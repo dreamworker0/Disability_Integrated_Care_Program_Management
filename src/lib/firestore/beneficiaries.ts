@@ -1,0 +1,79 @@
+import {
+  collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc,
+  query, where, orderBy, serverTimestamp, Timestamp
+} from 'firebase/firestore';
+import { db } from '../firebase';
+import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
+
+const COL = 'beneficiaries';
+
+function toDate(v: Timestamp | string | undefined): string {
+  if (!v) return '';
+  if (v instanceof Timestamp) return v.toDate().toISOString();
+  return v;
+}
+
+function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
+  return {
+    id,
+    orgId: data.orgId as string,
+    name: data.name as string,
+    birthDate: data.birthDate as string,
+    gender: data.gender as '남' | '여',
+    allottedHours: data.allottedHours as 132 | 176,
+    disabilityType: data.disabilityType as string,
+    group: data.group as string | undefined,
+    note: data.note as string | undefined,
+    registrationDate: data.registrationDate as string | undefined,
+    isActive: (data.isActive as boolean) ?? true,
+    assignedStaffUids: (data.assignedStaffUids as string[]) || [],
+    createdAt: toDate(data.createdAt as Timestamp),
+    updatedAt: toDate(data.updatedAt as Timestamp),
+  };
+}
+
+export async function getBeneficiaries(orgId: string): Promise<Beneficiary[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    orderBy('name')
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+export async function getBeneficiary(id: string): Promise<Beneficiary | null> {
+  const snap = await getDoc(doc(db, COL, id));
+  if (!snap.exists()) return null;
+  return fromDoc(snap.id, snap.data());
+}
+
+export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): Promise<string> {
+  // Firestore는 undefined 값을 허용하지 않으므로 제거
+  const cleanData = Object.fromEntries(
+    Object.entries(data).filter(([, v]) => v !== undefined)
+  );
+  const ref = await addDoc(collection(db, COL), {
+    ...cleanData,
+    orgId,
+    assignedStaffUids: data.assignedStaffUids || [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFormData>): Promise<void> {
+  // Firestore는 undefined 값을 허용하지 않으므로 제거
+  const cleanData = Object.fromEntries(
+    Object.entries(data).filter(([, v]) => v !== undefined)
+  );
+  await updateDoc(doc(db, COL, id), {
+    ...cleanData,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteBeneficiary(id: string): Promise<void> {
+  await deleteDoc(doc(db, COL, id));
+}

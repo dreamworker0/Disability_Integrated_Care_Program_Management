@@ -1,0 +1,97 @@
+import {
+  collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  query, where, serverTimestamp, Timestamp, writeBatch
+} from 'firebase/firestore';
+import { db } from '../firebase';
+import type { Program, ProgramFormData } from '../../types/program';
+
+const COL = 'programs';
+
+function toDate(v: Timestamp | string | undefined): string {
+  if (!v) return '';
+  if (v instanceof Timestamp) return v.toDate().toISOString();
+  return v;
+}
+
+function fromDoc(id: string, data: Record<string, unknown>): Program {
+  return {
+    id,
+    orgId: data.orgId as string,
+    subCategory: data.subCategory as string,
+    midCategory: (data.midCategory as string) ?? '',
+    mainCategory: data.mainCategory as string,
+    isActive: (data.isActive as boolean) ?? true,
+    createdAt: toDate(data.createdAt as Timestamp),
+  };
+}
+
+export async function getPrograms(orgId: string): Promise<Program[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId)
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map(d => fromDoc(d.id, d.data()))
+    .sort((a, b) => {
+      if (a.mainCategory !== b.mainCategory) return a.mainCategory.localeCompare(b.mainCategory);
+      if (a.midCategory !== b.midCategory) return a.midCategory.localeCompare(b.midCategory);
+      return a.subCategory.localeCompare(b.subCategory);
+    });
+}
+
+export async function addProgram(orgId: string, data: ProgramFormData): Promise<string> {
+  const ref = await addDoc(collection(db, COL), {
+    ...data,
+    orgId,
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function updateProgram(id: string, data: Partial<ProgramFormData>): Promise<void> {
+  await updateDoc(doc(db, COL, id), data);
+}
+
+export async function deleteProgram(id: string): Promise<void> {
+  await deleteDoc(doc(db, COL, id));
+}
+
+/**
+ * 엑셀에서 파싱된 프로그램 행을 일괄 추가.
+ * 기존 데이터와 (대분류+중분류+소분류) 조합이 동일한 행은 스킵.
+ * @returns { addedCount, skippedCount }
+ */
+export async function bulkAddPrograms(
+  orgId: string,
+  rows: ProgramFormData[]
+): Promise<{ addedCount: number; skippedCount: number }> {
+  // 기존 데이터 조합 집합 생성
+  const existing = await getPrograms(orgId);
+  const existingKeys = new Set(
+    existing.map(p => `${p.mainCategory}||${p.midCategory}||${p.subCategory}`)
+  );
+
+  const toAdd = rows.filter(
+    r => !existingKeys.has(`${r.mainCategory}||${r.midCategory}||${r.subCategory}`)
+  );
+
+  if (toAdd.length === 0) {
+    return { addedCount: 0, skippedCount: rows.length };
+  }
+
+  // Firestore writeBatch 최대 500건 제한 처리
+  const BATCH_SIZE = 499;
+  for (let i = 0; i < toAdd.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db);
+    const chunk = toAdd.slice(i, i + BATCH_SIZE);
+    chunk.forEach(r => {
+      const ref = doc(collection(db, COL));
+      batch.set(ref, { ...r, orgId, createdAt: serverTimestamp() });
+    });
+    await batch.commit();
+  }
+
+  return { addedCount: toAdd.length, skippedCount: rows.length - toAdd.length };
+}
+

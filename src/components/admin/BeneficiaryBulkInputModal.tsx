@@ -1,0 +1,416 @@
+import React, { useState, useEffect } from 'react';
+import { X, Save, Trash2, Plus, Loader2, Info } from 'lucide-react';
+import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
+import { updateBeneficiary, addBeneficiary } from '../../lib/firestore/beneficiaries';
+import toast from 'react-hot-toast';
+
+interface BeneficiaryInputRow {
+  id: string; // 로컬 식별용
+  originalId?: string; // 기존 데이터인 경우 Firestore ID
+  name: string;
+  birthDate: string;
+  gender: string;
+  disabilityType: string;
+  registrationDate: string; // 등록날짜
+  group: string;
+  allottedHours: number;
+  note: string;
+  isActive: boolean;
+  assignedStaffUids: string[];
+}
+
+interface BeneficiaryBulkInputModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  existingBeneficiaries: Beneficiary[];
+  organizationId: string;
+  onSuccess: () => void;
+}
+
+export default function BeneficiaryBulkInputModal({
+  isOpen,
+  onClose,
+  existingBeneficiaries,
+  organizationId,
+  onSuccess
+}: BeneficiaryBulkInputModalProps) {
+  const [rows, setRows] = useState<BeneficiaryInputRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [activeRowIndex, setActiveRowIndex] = useState<number>(0);
+  const [activeColIndex, setActiveColIndex] = useState<number>(0);
+  const [, setPastRows] = useState<BeneficiaryInputRow[][]>([]);
+
+  const pushHistory = (currentRows: BeneficiaryInputRow[]) => {
+    setPastRows(prev => [...prev, currentRows]);
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setPastRows(prev => {
+          if (prev.length === 0) return prev;
+          const lastState = prev[prev.length - 1];
+          setRows(lastState);
+          return prev.slice(0, -1);
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  const today = new Date().toISOString().split('T')[0];
+  const createNewRow = (): BeneficiaryInputRow => ({
+    id: Math.random().toString(36).substring(2, 9),
+    name: '',
+    birthDate: '',
+    gender: '남',
+    disabilityType: '지적',
+    registrationDate: today,
+    group: '',
+    allottedHours: 132,
+    note: '',
+    isActive: true,
+    assignedStaffUids: [],
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      // 기존 데이터 로드
+      const initialRows: BeneficiaryInputRow[] = existingBeneficiaries.map(b => ({
+        id: Math.random().toString(36).substring(2, 9),
+        originalId: b.id,
+        name: b.name,
+        birthDate: b.birthDate,
+        gender: b.gender,
+        disabilityType: b.disabilityType,
+        registrationDate: b.registrationDate || today,
+        group: b.group || '',
+        allottedHours: b.allottedHours,
+        note: b.note || '',
+        isActive: b.isActive,
+        assignedStaffUids: b.assignedStaffUids || [],
+      }));
+      // 빈 행 10개 추가 제공
+      for (let i = 0; i < 10; i++) {
+        initialRows.push(createNewRow());
+      }
+      setRows(initialRows);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, existingBeneficiaries]);
+
+  const handleAddRow = () => {
+    pushHistory(rows);
+    setRows([...rows, createNewRow()]);
+  };
+
+  const handleRemoveRow = (id: string) => {
+    pushHistory(rows);
+    setRows(rows.filter(r => r.id !== id));
+  };
+
+  const handleChange = (id: string, field: keyof BeneficiaryInputRow, value: string | number | boolean | string[]) => {
+    setRows(rows.map(r => r.id === id ? { ...r, [field]: value } : r));
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    // 엑셀에서 복사한 텍스트 붙여넣기 처리
+    const text = e.clipboardData.getData('text');
+    if (!text) return;
+    
+    // 만약 단일 셀 내 텍스트 붙여넣기라면 무시하도록 할 수 있지만
+    // 표 전체 수준에서 잡거나, 여러 줄일 때만 덮어쓰도록 처리
+    const clipRows = text.split('\n').map(r => r.split('\t'));
+    
+    // 단일 셀 복사/붙여넣기인 경우는 브라우저 기본 동작에 맡김 (선택사항)
+    // 여기서는 탭이나 개행이 포함된 경우만 일괄 붙여넣기로 간주
+    if (clipRows.length <= 1 && clipRows[0].length <= 1) {
+      return; 
+    }
+
+    e.preventDefault();
+    pushHistory(rows);
+    const newRows = rows.map(r => ({ ...r })); // 얕은 복사로 불변성 보장
+    let addedCount = 0;
+
+    clipRows.forEach((clipRow, i) => {
+      // 엑셀 복사 시 마지막에 빈 줄이 들어가는 경우 무시
+      if (clipRow.length <= 1 && clipRow[0].trim() === '') return; 
+      
+      const targetIndex = activeRowIndex + i;
+      
+      // 행이 부족하면 추가
+      while (targetIndex >= newRows.length) {
+        newRows.push(createNewRow());
+      }
+      
+      clipRow.forEach((cellValue, j) => {
+        if (cellValue === undefined) return;
+        const val = cellValue.trim();
+        const targetCol = activeColIndex + j;
+
+        if (targetCol === 0 && val) {
+          newRows[targetIndex].name = val;
+        } else if (targetCol === 1 && val) {
+          let d = val.replace(/\//g, '-').replace(/\./g, '-');
+          if(d.endsWith('-')) d = d.slice(0, -1);
+          newRows[targetIndex].birthDate = d;
+        } else if (targetCol === 2 && val) {
+          if (['남', '여'].includes(val)) newRows[targetIndex].gender = val;
+        } else if (targetCol === 3 && val) {
+          const hours = parseInt(val.replace(/[^0-9]/g, ''), 10);
+          if (!isNaN(hours)) newRows[targetIndex].allottedHours = hours;
+        } else if (targetCol === 4 && val) {
+          if (['지적', '자폐성', '지체', '뇌병변', '기타'].includes(val)) newRows[targetIndex].disabilityType = val;
+          else newRows[targetIndex].disabilityType = '기타';
+        } else if (targetCol === 5 && val) {
+          // 등록날짜: YYYY-MM-DD 형식으로 정리
+          let d = val.replace(/\//g, '-').replace(/\./g, '-');
+          if(d.endsWith('-')) d = d.slice(0, -1);
+          newRows[targetIndex].registrationDate = d;
+        }
+      });
+
+      addedCount++;
+    });
+    
+    setRows(newRows);
+    if (addedCount > 0) {
+      toast.success(`${addedCount}개 행을 붙여넣었습니다.`);
+    }
+  };
+
+  const handleSave = async () => {
+    // 이름과 생년월일이 있는 행만 유효한 것으로 간주
+    const validRows = rows.filter(r => r.name.trim() !== '' && r.birthDate.trim() !== '');
+    
+    if (validRows.length === 0) {
+      toast.error('저장할 데이터가 없습니다. 이름과 생년월일은 필수입니다.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      // 기존/신규 구분하여 저장
+      const promises = validRows.map(row => {
+        const data: BeneficiaryFormData = {
+          name: row.name,
+          birthDate: row.birthDate,
+          gender: row.gender as '남'|'여',
+          disabilityType: row.disabilityType,
+          ...(row.registrationDate ? { registrationDate: row.registrationDate } : {}),
+          group: row.group,
+          allottedHours: row.allottedHours as 132|176,
+          note: row.note,
+          isActive: row.isActive,
+          assignedStaffUids: row.assignedStaffUids
+        };
+
+        if (row.originalId) {
+          // 수정
+          return updateBeneficiary(row.originalId, data);
+        } else {
+          // 신규 추가
+          return addBeneficiary(organizationId, data);
+        }
+      });
+
+      await Promise.all(promises);
+      toast.success(`${validRows.length}명의 데이터가 저장되었습니다.`);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      toast.error('저장 중 오류가 발생했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-6xl overflow-hidden flex flex-col h-[90vh]">
+        {/* Header */}
+        <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
+          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            당사자 일괄 관리 및 등록 (엑셀 붙여넣기 지원)
+          </h2>
+          <button onClick={onClose} className="text-white/80 hover:text-white transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        {/* Body */}
+        <div className="flex-1 flex flex-col p-6 overflow-hidden gap-4">
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800 shrink-0 text-sm text-blue-800 dark:text-blue-300">
+            <div className="flex items-start gap-2">
+              <Info className="w-5 h-5 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold mb-1">엑셀(스프레드시트) 복사/붙여넣기 가이드</p>
+                <p>1. 엑셀에서 아래 열 순서에 맞춰 데이터를 작성하고 복사하세요.</p>
+                <p className="font-mono bg-white dark:bg-surface-800 px-2 py-1 rounded my-1 font-semibold text-xs border border-blue-100 dark:border-blue-700 inline-block">
+                  이름 | 생년월일 | 성별(남/여) | 수급시간 | 장애유형 | 등록날짜
+                </p>
+                <p>2. 아래 표의 입력칸(이름 부분 등)을 클릭한 후 <strong>Ctrl + V (붙여넣기)</strong> 하시면 일괄 입력됩니다.</p>
+                <p>3. 이름과 생년월일이 입력된 행만 저장됩니다. (<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Data Grid */}
+          <div className="flex-1 overflow-auto rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 relative">
+            <table className="w-full text-sm text-left relative" onPaste={handlePaste}>
+              <thead className="sticky top-0 z-10 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 font-semibold border-b border-surface-200 dark:border-surface-700 shadow-sm">
+                <tr>
+                  <th className="px-3 py-3 w-10 text-center">No</th>
+                  <th className="px-3 py-3 w-28">이름*</th>
+                  <th className="px-3 py-3 w-36">생년월일*</th>
+                  <th className="px-3 py-3 w-20">성별</th>
+                  <th className="px-3 py-3 w-28">수급시간</th>
+                  <th className="px-3 py-3 w-32">장애유형</th>
+                  <th className="px-3 py-3 w-36">등록날짜</th>
+                  <th className="px-3 py-3 w-16 text-center">상태</th>
+                  <th className="px-3 py-3 w-16 text-center">삭제</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => {
+                  const isExisting = !!row.originalId;
+                  return (
+                    <tr 
+                      key={row.id} 
+                      className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${isExisting ? 'bg-surface-50/50 dark:bg-surface-800/30' : 'bg-white dark:bg-surface-900'}`}
+                      onFocus={() => setActiveRowIndex(index)}
+                    >
+                      <td className="px-3 py-2 text-center text-surface-400 font-medium">
+                        {index + 1}
+                      </td>
+                      <td className="px-2 py-1">
+                        <input
+                          type="text"
+                          value={row.name}
+                          onChange={e => handleChange(row.id, 'name', e.target.value)}
+                          onFocus={() => setActiveColIndex(0)}
+                          placeholder="이름"
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        />
+                      </td>
+                      <td className="px-2 py-1">
+                        <input
+                          type="date"
+                          value={row.birthDate}
+                          onChange={e => handleChange(row.id, 'birthDate', e.target.value)}
+                          onFocus={() => setActiveColIndex(1)}
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        />
+                      </td>
+                      <td className="px-2 py-1">
+                        <select
+                          value={row.gender}
+                          onChange={e => handleChange(row.id, 'gender', e.target.value)}
+                          onFocus={() => setActiveColIndex(2)}
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        >
+                          <option value="남" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">남</option>
+                          <option value="여" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">여</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1">
+                        <select
+                          value={row.allottedHours}
+                          onChange={e => handleChange(row.id, 'allottedHours', Number(e.target.value))}
+                          onFocus={() => setActiveColIndex(3)}
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        >
+                          <option value={132} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">132시간</option>
+                          <option value={176} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">176시간</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1">
+                        <select
+                          value={row.disabilityType}
+                          onChange={e => handleChange(row.id, 'disabilityType', e.target.value)}
+                          onFocus={() => setActiveColIndex(4)}
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        >
+                          <option value="지적" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">지적장애</option>
+                          <option value="자폐성" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">자폐성장애</option>
+                          <option value="지체" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">지체장애</option>
+                          <option value="뇌병변" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">뇌병변장애</option>
+                          <option value="기타" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">기타</option>
+                        </select>
+                      </td>
+
+                      <td className="px-2 py-1">
+                        <input
+                          type="date"
+                          value={row.registrationDate}
+                          onChange={e => handleChange(row.id, 'registrationDate', e.target.value)}
+                          onFocus={() => setActiveColIndex(5)}
+                          max={new Date().toISOString().split('T')[0]}
+                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                        />
+                      </td>
+
+                      <td className="px-2 py-1 text-center">
+                        <label className="flex items-center justify-center cursor-pointer p-1">
+                          <input 
+                            type="checkbox" 
+                            checked={row.isActive} 
+                            onChange={e => handleChange(row.id, 'isActive', e.target.checked)} 
+                            onFocus={() => setActiveColIndex(6)}
+                            className="w-4 h-4 text-primary-600 rounded border-surface-300" 
+                          />
+                        </label>
+                      </td>
+                      <td className="px-2 py-1 text-center">
+                        <button
+                          onClick={() => handleRemoveRow(row.id)}
+                          className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
+                          title="행 삭제"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex justify-start">
+            <button
+              onClick={handleAddRow}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              입력 칸 추가
+            </button>
+          </div>
+
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3 shrink-0">
+          <div className="mr-auto text-sm text-surface-500 dark:text-surface-400 font-medium flex items-center">
+            {rows.filter(r => r.name.trim() !== '' && r.birthDate.trim() !== '').length}건 저장 가능 (이름/생년월일 필수)
+          </div>
+          <button onClick={onClose} className="btn btn-outline" disabled={loading}>
+            취소
+          </button>
+          <button onClick={handleSave} className="btn btn-primary" disabled={loading}>
+            {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+            {loading ? '저장 중...' : '일괄 저장'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
