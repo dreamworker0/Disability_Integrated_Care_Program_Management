@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────
+    // 공통 헬퍼 함수
+    // ─────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superAdmin';
+    }
+
+    function isAdmin(orgId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
+    }
+
+    function isEmployee(orgId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'employee' ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    // ─────────────────────────────────────────────
+    // users
+    // ─────────────────────────────────────────────
+    match /users/{userId} {
+      // 본인 또는 슈퍼관리자: 단일 문서 읽기/쓰기
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isSuperAdmin() ||
+        // admin이 자기 조직 멤버 목록 쿼리(getOrganizationMembers)를 위해 허용
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+      allow create: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
+      allow update: if isSignedIn() && (
+        request.auth.uid == userId || 
+        isSuperAdmin() || 
+        (
+          isAdmin(resource.data.organizationId) && 
+          request.resource.data.organizationId == resource.data.organizationId &&
+          request.resource.data.get('role', '') != 'superAdmin' // 관리자가 다른 사용자를 superAdmin으로 승격 불가
+        )
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == userId || 
+        isSuperAdmin() || 
+        isAdmin(resource.data.organizationId)
+      );
+    }
+
+    // ─────────────────────────────────────────────
+    // organizations
+    // ─────────────────────────────────────────────
+    match /organizations/{orgId} {
+      allow read: if isEmployee(orgId) || isSuperAdmin();
+      allow write: if isAdmin(orgId) || isSuperAdmin();
+
+      match /preRegistered/{docId} {
+        allow read, write: if isAdmin(orgId) || isSuperAdmin();
+      }
+      
+      match /customHolidays/{docId} {
+        allow read: if isEmployee(orgId) || isSuperAdmin();
+        allow write: if isAdmin(orgId) || isSuperAdmin();
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // beneficiaries (이용자)
+    // ─────────────────────────────────────────────
+    match /beneficiaries/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // groups (반 편성)
+    // ─────────────────────────────────────────────
+    match /groups/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // classMatchings (반별 매칭)
+    // ─────────────────────────────────────────────
+    match /classMatchings/{docId} {
+      allow read: if isEmployee(resource.data.organizationId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.organizationId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.organizationId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // programs (프로그램 분류표)
+    // ─────────────────────────────────────────────
+    match /programs/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // activityPlans (월간 활동계획)
+    // ─────────────────────────────────────────────
+    match /activityPlans/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // activityRecords (실제 활동기록) — 직원 작성 가능, 관리자도 수정 가능
+    // ─────────────────────────────────────────────
+    match /activityRecords/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isEmployee(request.resource.data.orgId);
+      allow update: if (isEmployee(resource.data.orgId) && request.auth.uid == resource.data.staffId)
+                       || isAdmin(resource.data.orgId)
+                       || isSuperAdmin();
+      allow delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // voucherPayments (바우처 결제) — 관리자 전용 업로드
+    // ─────────────────────────────────────────────
+    match /voucherPayments/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // substituteStaff (대체인력 관리)
+    // ─────────────────────────────────────────────
+    match /substituteStaff/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // notifications (알림)
+    // ─────────────────────────────────────────────
+    match /notifications/{docId} {
+      allow read: if isSignedIn() && request.auth.uid == resource.data.targetUid;
+      allow write: if isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // feedbacks (의견 / 문의)
+    // ─────────────────────────────────────────────
+    match /feedbacks/{docId} {
+      // 슈퍼관리자: 전체 읽기 / 상태 업데이트
+      allow read, write: if isSuperAdmin();
+      // 로그인 사용자: 자신의 피드백 생성 가능
+      allow create: if isSignedIn();
+    }
+    // ─────────────────────────────────────────────
+    // system (공통 시스템 데이터, 예: 공휴일)
+    // ─────────────────────────────────────────────
+    match /system/{docId} {
+      allow read: if isSignedIn();
+    }
+  }
+}

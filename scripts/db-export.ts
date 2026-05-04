@@ -1,0 +1,71 @@
+import admin from 'firebase-admin';
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Firebase Admin 초기화
+// gcloud auth application-default login 이 되어 있거나
+// GOOGLE_APPLICATION_CREDENTIALS 환경 변수가 필요합니다.
+if (!admin.apps || admin.apps.length === 0) {
+  try {
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+    });
+  } catch (error) {
+    console.error('❌ Firebase Admin 초기화 실패. GCP 인증(gcloud auth)을 확인하세요.', error);
+    process.exit(1);
+  }
+}
+
+const db = admin.firestore();
+
+// 백업할 대상 컬렉션 목록
+const TARGET_COLLECTIONS = [
+  'organizations',
+  'users',
+  'clients',
+  'programs',
+  'activityPlans'
+];
+
+async function exportCollection(collectionName: string, outputDir: string) {
+  const snapshot = await db.collection(collectionName).get();
+  const data: Record<string, unknown> = {};
+
+  snapshot.forEach((doc) => {
+    // Firestore Timestamp 등의 특수 타입 처리도 필요하다면 직렬화 처리를 추가할 수 있습니다.
+    data[doc.id] = doc.data();
+  });
+
+  const filePath = path.join(outputDir, `${collectionName}.json`);
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+  console.log(`✅ [${collectionName}] ${snapshot.size}개의 문서를 추출했습니다.`);
+}
+
+async function main() {
+  console.log('🔄 Firestore 데이터 백업 시작...');
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const seedsDir = path.resolve(__dirname, '../seeds', timestamp);
+
+  if (!fs.existsSync(seedsDir)) {
+    fs.mkdirSync(seedsDir, { recursive: true });
+  }
+
+  for (const collection of TARGET_COLLECTIONS) {
+    try {
+      await exportCollection(collection, seedsDir);
+    } catch (error) {
+      console.error(`❌ [${collection}] 추출 중 오류 발생:`, error);
+    }
+  }
+
+  console.log(`\n🎉 모든 백업이 완료되었습니다!\n백업 경로: ${seedsDir}`);
+}
+
+main().catch(console.error);
