@@ -36,7 +36,6 @@ export default function TodayDashboard() {
   const [activeModal, setActiveModal] = useState<ModalState>(null);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [navDirection, setNavDirection] = useState<'prev' | 'next' | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
@@ -89,19 +88,7 @@ export default function TodayDashboard() {
     return candidate;
   }, [isNonWorkingDay]);
 
-  // 선택된 날짜가 주말/공휴일이면 자동으로 근무일로 이동
-  useEffect(() => {
-    if (navDirection && isNonWorkingDay(selectedDate)) {
-      const next = findNextWorkingDay(selectedDate, navDirection);
-      if (!isSameDay(next, selectedDate)) {
-        setSelectedDate(next);
-      } else {
-        setNavDirection(null);
-      }
-    } else {
-      setNavDirection(null);
-    }
-  }, [selectedDate, navDirection, holidays, findNextWorkingDay, isNonWorkingDay]);
+
 
   const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
 
@@ -183,13 +170,11 @@ export default function TodayDashboard() {
   }
 
   const handlePrevDay = () => {
-    setNavDirection('prev');
     const target = findNextWorkingDay(selectedDate, 'prev');
     setSelectedDate(target);
   };
 
   const handleNextDay = () => {
-    setNavDirection('next');
     const target = findNextWorkingDay(selectedDate, 'next');
     setSelectedDate(target);
   };
@@ -197,7 +182,6 @@ export default function TodayDashboard() {
   const handleDateSelect = (date: Date) => {
     setSelectedDate(startOfDay(date));
     setShowCalendar(false);
-    setNavDirection(null);
   };
 
   // 달력 그리드 생성

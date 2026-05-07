@@ -110,7 +110,6 @@ export default function ActivityRecordModal({
     if (isOpen) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsRecordEditing(false);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEditingSlot(null);
     }
   }, [isOpen, selectedDate, selectedClient]);

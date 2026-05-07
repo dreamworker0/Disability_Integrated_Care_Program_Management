@@ -62,7 +62,7 @@ describe('TodayDashboard', () => {
                 <TodayDashboard />
             </MemoryRouter>
         );
-        expect(screen.getByText(/오늘의 활동/i)).toBeInTheDocument();
+        expect(screen.getByText(/이용자 목록/i)).toBeInTheDocument();
     });
 
     it('데이터가 없을 때 기본 렌더링이 크래시 없이 동작한다', () => {
