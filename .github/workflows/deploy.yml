@@ -49,6 +49,9 @@ jobs:
           channelId: live
           projectId: disability-record-app
 
+      - name: Build Functions
+        run: cd functions && npm run build
+
       - name: Deploy Functions & Rules
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
