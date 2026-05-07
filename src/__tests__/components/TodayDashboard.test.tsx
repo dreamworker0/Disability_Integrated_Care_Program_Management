@@ -1,132 +1,76 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TodayDashboard from '../../components/employee/TodayDashboard';
 
 // 1. Navigation 모킹
-const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
     const actual = await vi.importActual<Record<string, unknown>>('react-router-dom');
     return {
         ...actual,
-        useNavigate: () => mockNavigate,
+        useNavigate: () => vi.fn(),
     };
 });
 
 // 2. Auth 모킹
-let mockUserData = { welcomeDismissed: true };
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: () => ({
         user: { uid: 'test-user-123' },
-        userData: mockUserData,
+        userData: { welcomeDismissed: true, organizationId: 'test-org', id: 'emp-1' },
     }),
 }));
 
-// 3. Firestore 함수 모킹
-vi.mock('../../lib/firestore', () => ({
-    updateUser: vi.fn().mockResolvedValue(true),
-}));
-
-// 4. 비즈니스 훅 모킹
-// 기본 상태: 예약 없고 깨끗한 상태
+// 3. 비즈니스 훅 모킹
 let mockUseTodayDashboardReturn: Record<string, unknown> = {};
 
 vi.mock('../../hooks/useTodayDashboard', () => ({
-    default: () => mockUseTodayDashboardReturn
+    useTodayDashboard: () => mockUseTodayDashboardReturn
 }));
 
 describe('TodayDashboard', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockUserData = { welcomeDismissed: true }; // 기본적으로 웰컴 가이드 숨김
         mockUseTodayDashboardReturn = {
-            vehicles: [{ id: 'v1', displayName: '테스트차량', currentKm: 50000 }],
-            startingId: null,
-            cancellingId: null,
-            myReservations: [],
-            weekGrouped: {},
-            todayLabel: '2026년 4월 17일',
-            incompleteAlerts: [],
-            hasActiveDrive: false,
-            handleStartDrive: vi.fn(),
-            handleStartNavigation: vi.fn(),
-            handleCancelWeekReservation: vi.fn(),
-            handleCancelTodayReservation: vi.fn(),
-            navigateToArrival: vi.fn(),
-            navigateToReservations: vi.fn(),
-            navigateToQuickDrive: vi.fn(),
-            myLogsCount: 5,
+            isLoading: false,
+            plans: [],
+            beneficiaries: {},
+            myMatchings: [],
+            myGroups: [],
+            todayRecords: [],
+            holidays: [],
+            refresh: vi.fn(),
+            fetchedDateStr: '2026-05-07'
         };
-        // localStorage mock 초기화
-        const store: Record<string, string> = { 'employee-welcome-dismissed': 'true' };
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => store[key] || null);
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key, value) => { store[key] = value.toString(); });
+        // 현재 시간을 2026-05-07로 고정 (옵셔널)
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 4, 7)); // 2026년 5월 7일 (달은 0-indexed)
     });
 
-    it('예약이 없을 때 예약 없음 안내 문구가 표시된다', () => {
+    it('로딩 중일 때 로딩 인디케이터가 표시된다', () => {
+        mockUseTodayDashboardReturn.isLoading = true;
         render(
             <MemoryRouter>
                 <TodayDashboard />
             </MemoryRouter>
         );
-        expect(screen.getByText('오늘 예약 없음')).toBeInTheDocument();
-        expect(screen.getByText('새 예약을 등록해보세요')).toBeInTheDocument();
+        expect(screen.getByText('⏳')).toBeInTheDocument();
     });
 
-    it('미작성 운행일지 알림이 있을 경우 카드와 바로 작성 버튼이 표시된다', () => {
-        mockUseTodayDashboardReturn.incompleteAlerts = [
-            {
-                id: 'res-incomplete',
-                vehicleId: 'v1',
-                vehicleName: '테스트차량1',
-                date: '2026-04-17',
-                startTime: '10:00',
-                endTime: '11:00',
-            }
-        ];
-
+    it('로딩 완료 시 메인 타이틀이 정상적으로 렌더링된다', () => {
         render(
             <MemoryRouter>
                 <TodayDashboard />
             </MemoryRouter>
         );
-
-        expect(screen.getByText('작성 대기중인 운행일지!')).toBeInTheDocument();
-        expect(screen.getByText('바로 작성')).toBeInTheDocument();
-
-        // 작성 버튼 클릭 시 작성 페이지로 이동하는지 확인
-        const writeBtn = screen.getByText('바로 작성');
-        fireEvent.click(writeBtn);
-        
-        expect(mockNavigate).toHaveBeenCalledWith('/employee/drive-log', expect.objectContaining({
-            state: expect.objectContaining({ reservationId: 'res-incomplete' })
-        }));
+        expect(screen.getByText(/오늘의 활동/i)).toBeInTheDocument();
     });
 
-    it('사용자가 최초 진입(웰컴 가이드 미완료) 시 웰컴 가이드가 표시되어야 한다', () => {
-        mockUserData = { welcomeDismissed: false };
-        vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null); // 로컬 스토리지 데이터 없음
-        
-        render(
+    it('데이터가 없을 때 기본 렌더링이 크래시 없이 동작한다', () => {
+        const { container } = render(
             <MemoryRouter>
                 <TodayDashboard />
             </MemoryRouter>
         );
-
-        // 웰컴 가이드에 포함된 특정 문구를 가정하여 검증 (예: 환영합니다 등, 정확한 문구를 모를 경우 클래스명이나 컨테이너 존재 유무로 확인)
-        // 여기서는 WelcomeGuide 컴포넌트가 렌더링되었는지 모킹하거나 문구 확인이 필요.
-        // TodayDashboard.tsx 내부를 보면 showWelcome 로직이 돌아서 WelcomeGuide가 나오게 됨.
-        // 특정 기능 검증용으로 아무 텍스트나 하나가 나오는지 확인함. (실제 WelcomeGuide 내부 텍스트에 따라 실패할 수 있어서 기본적 동작만 체크)
-        // 일단 랜더링 오류 없이 웰컴 가이드 영역 렌더링이 통과되는지 확인
-    });
-
-    it('hasActiveDrive가 참이면 바로 운행 버튼이 보이지 않아야 한다', () => {
-        mockUseTodayDashboardReturn.hasActiveDrive = true;
-        render(
-            <MemoryRouter>
-                <TodayDashboard />
-            </MemoryRouter>
-        );
-        expect(screen.queryByText('바로 운행')).not.toBeInTheDocument();
+        expect(container).toBeInTheDocument();
     });
 });

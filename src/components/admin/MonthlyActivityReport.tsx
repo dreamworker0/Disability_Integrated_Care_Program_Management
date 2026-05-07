@@ -95,7 +95,7 @@ export default function MonthlyActivityReport() {
       setPrograms(progData);
       setEmployees(empData as unknown as AppUser[]);
       setHolidays(holidayData);
-      setOrganization(orgData as any);
+      setOrganization(orgData as unknown as Organization);
       setVouchers(vSnap.docs.map(d => ({ id: d.id, ...d.data() } as unknown as VoucherPayment)));
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -331,11 +331,11 @@ export default function MonthlyActivityReport() {
           const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
           startDateStr = dt.toISOString().split('T')[0];
         } else {
-          startDateStr = stStr.substring(0, 10).replace(/[\/.]/g, '-');
+          startDateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
         }
       }
       const isDate = /^\d{4}-\d{2}-\d{2}/.test(startDateStr);
-      let dateKey = isDate ? startDateStr : (v.approvedAt ? String(v.approvedAt).substring(0, 10).replace(/[\/.]/g, '-') : '');
+      let dateKey = isDate ? startDateStr : (v.approvedAt ? String(v.approvedAt).substring(0, 10).replace(/[\\/.]/g, '-') : '');
       
       if (/^\d{8}$/.test(dateKey)) {
         dateKey = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
@@ -351,8 +351,8 @@ export default function MonthlyActivityReport() {
         map.set(key, { voucherHours: 0, activityHours: 0, clientId: client.id });
       }
       
-      const anyV = v as any;
-      const baseMins = Math.abs(anyV.totalMinutes ?? (anyV.usedHours ? anyV.usedHours * 60 : 0));
+      const vRecord = v as VoucherPayment & { usedHours?: number };
+      const baseMins = Math.abs(vRecord.totalMinutes ?? (vRecord.usedHours ? vRecord.usedHours * 60 : 0));
       const baseHours = baseMins / 60;
       let hours = 0;
       if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
@@ -442,7 +442,7 @@ export default function MonthlyActivityReport() {
     return stats;
   }, [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate]);
 
-  const getSlotCategory = (programName: string) => {
+  const getSlotCategory = useCallback((programName: string) => {
     if (!programName) return '내부';
     const cleanName = programName.trim();
     if (cleanName.includes('송영')) return '송영';
@@ -457,7 +457,7 @@ export default function MonthlyActivityReport() {
       return '내부';
     }
     return '내부';
-  };
+  }, [programs]);
 
   const getDaysString = (dates: string[]) => {
     if (dates.length === 0) return '';
@@ -647,7 +647,7 @@ export default function MonthlyActivityReport() {
       totalActivityTime: tActivity,
       programTime: pTime
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, programs, assignedStaff]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, programs, assignedStaff, getSlotCategory]);
 
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
