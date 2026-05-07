@@ -26,7 +26,7 @@ import type { User as AppUser } from '../../types/user';
 import type { Organization } from '../../types/organization';
 import ActivityPlanDirectInputModal from './ActivityPlanDirectInputModal';
 import { DailyPlanTemplateItem } from './DailyPlanTemplateModal';
-import { updateOrganization } from '../../lib/firestore/organizations';
+import { DailyPlanTemplateItem } from './DailyPlanTemplateModal';
 import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import toast from 'react-hot-toast';
@@ -637,7 +637,6 @@ export default function ActivityPlanManager() {
                         
                         const isUnentered = groupPlans.length === 0;
                         let hasMissing = true;
-                        let hasDuplicate = false;
                         let isOk = false;
                         let isIncomplete = false;
 
