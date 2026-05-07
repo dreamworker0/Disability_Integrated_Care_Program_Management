@@ -25,10 +25,18 @@ interface ActivityPlanDirectInputModalProps {
   onSuccess: () => void;
   existingPlans: ActivityPlan[];
   currentMonth: Date;
+  defaultExcludeWeekends?: boolean;
+  defaultExcludeHolidays?: boolean;
+  dailyPlanTemplate?: {
+    id: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+  }[];
 }
 
 export default function ActivityPlanDirectInputModal({
-  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth
+  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, dailyPlanTemplate
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -63,14 +71,16 @@ export default function ActivityPlanDirectInputModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
-  // isOpen될 때 currentMonth 기준으로 날짜 초기화
+  // isOpen될 때 currentMonth 기준으로 날짜 및 설정 초기화
   useEffect(() => {
     if (isOpen) {
       setStartDate(format(startOfMonth(currentMonth), 'yyyy-MM-dd'));
       setEndDate(format(endOfMonth(currentMonth), 'yyyy-MM-dd'));
       setSelectedGroups(allGroups);
+      setExcludeWeekends(defaultExcludeWeekends ?? true);
+      setExcludeHolidays(defaultExcludeHolidays ?? true);
     }
-  }, [isOpen, allGroups, currentMonth]);
+  }, [isOpen, allGroups, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays]);
 
   const handleGenerateRows = () => {
     if (!startDate || !endDate) {
@@ -87,8 +97,10 @@ export default function ActivityPlanDirectInputModal({
     const days = eachDayOfInterval({ start, end });
     const newRows: InputRow[] = [];
     
-    // 필수 시간대
-    const REQUIRED_SLOTS: TimeSlot[] = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+    // 필수 시간대 (하루 계획틀이 있으면 해당 항목, 없으면 기존 TIME_SLOTS의 일부)
+    const REQUIRED_SLOTS: TimeSlot[] = dailyPlanTemplate && dailyPlanTemplate.length > 0
+      ? dailyPlanTemplate.map(t => t.name)
+      : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
     // 반 → 날짜 → 시간대 순으로 행 생성
     const validDays = days.filter(day => {
@@ -283,26 +295,7 @@ export default function ActivityPlanDirectInputModal({
                 </div>
               </div>
               
-              <div className="flex items-center gap-4 pb-1">
-                <label className="flex items-center gap-2 text-sm text-surface-700 dark:text-surface-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={excludeWeekends}
-                    onChange={(e) => setExcludeWeekends(e.target.checked)}
-                    className="rounded border-surface-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
-                  />
-                  <span>주말 제외</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm text-surface-700 dark:text-surface-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={excludeHolidays}
-                    onChange={(e) => setExcludeHolidays(e.target.checked)}
-                    className="rounded border-surface-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
-                  />
-                  <span>공휴일 제외</span>
-                </label>
-              </div>
+
 
               <div className="ml-auto">
                 <button onClick={handleGenerateRows} className="btn btn-primary shadow-sm py-1.5">
@@ -404,7 +397,7 @@ export default function ActivityPlanDirectInputModal({
                               className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                             >
                               <option value="" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">선택</option>
-                              {TIME_SLOTS.map(s => <option key={s} value={s} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{s}</option>)}
+                              {(dailyPlanTemplate && dailyPlanTemplate.length > 0 ? dailyPlanTemplate.map(t => t.name) : TIME_SLOTS).map(s => <option key={s} value={s} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{s}</option>)}
                             </select>
                           </td>
                           <td className="px-4 py-2">

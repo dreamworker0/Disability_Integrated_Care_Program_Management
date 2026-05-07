@@ -1,4 +1,5 @@
 import { getOfflineActions, removeOfflineAction, incrementRetryCount, purgeStaleActions } from './offlineSync';
+import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from './firestore/activityRecords';
 
 // 동시 실행 방지 lock
 let _processing = false;
@@ -33,8 +34,18 @@ export const processOfflineQueue = async (): Promise<number> => {
                     continue;
                 }
 
-                // TODO: 활동기록 오프라인 동기화 지원 시 이곳에 구현
-                console.warn(`[OfflineSync] 처리되지 않은 액션 타입: ${action.type}`);
+                if (action.type === 'ADD_ACTIVITY_RECORD') {
+                    const { orgId, uid, data } = action.payload as any;
+                    await addActivityRecord(orgId, uid, data);
+                } else if (action.type === 'UPDATE_ACTIVITY_RECORD') {
+                    const { id, data } = action.payload as any;
+                    await updateActivityRecord(id, data);
+                } else if (action.type === 'DELETE_ACTIVITY_RECORD') {
+                    const { id } = action.payload as any;
+                    await deleteActivityRecord(id);
+                } else {
+                    console.warn(`[OfflineSync] 처리되지 않은 액션 타입: ${action.type}`);
+                }
 
                 await removeOfflineAction(action.id);
                 processed++;

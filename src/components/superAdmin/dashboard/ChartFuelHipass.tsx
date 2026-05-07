@@ -73,7 +73,7 @@ function ChartFuelHipass({ fuelStats, hipassStats, dailyFuelCost, dailyHipassAmo
                                 서비스 전체 일별 주유 금액
                             </p>
                             <div>
-                                <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                                <ResponsiveContainer minWidth={1} minHeight={1}>
                                     <AreaChart data={dailyFuelCost} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                         <defs>
                                             <linearGradient id="colorFuelCost" x1="0" y1="0" x2="0" y2="1">
@@ -104,7 +104,7 @@ function ChartFuelHipass({ fuelStats, hipassStats, dailyFuelCost, dailyHipassAmo
                                 서비스 전체 일별 하이패스 충전 금액
                             </p>
                             <div>
-                                <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                                <ResponsiveContainer minWidth={1} minHeight={1}>
                                     <AreaChart data={dailyHipassAmount} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                         <defs>
                                             <linearGradient id="colorHipassAmt" x1="0" y1="0" x2="0" y2="1">

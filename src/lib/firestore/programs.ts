@@ -66,14 +66,14 @@ export async function bulkAddPrograms(
   orgId: string,
   rows: ProgramFormData[]
 ): Promise<{ addedCount: number; skippedCount: number }> {
-  // 기존 데이터 조합 집합 생성
+  // 기존 데이터 소분류 집합 생성
   const existing = await getPrograms(orgId);
   const existingKeys = new Set(
-    existing.map(p => `${p.mainCategory}||${p.midCategory}||${p.subCategory}`)
+    existing.map(p => p.subCategory)
   );
 
   const toAdd = rows.filter(
-    r => !existingKeys.has(`${r.mainCategory}||${r.midCategory}||${r.subCategory}`)
+    r => !existingKeys.has(r.subCategory)
   );
 
   if (toAdd.length === 0) {

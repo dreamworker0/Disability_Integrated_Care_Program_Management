@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../../lib/firestore/beneficiaries';
+import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
-import { Plus, Edit2, Trash2, User as UserIcon, Search, Loader2 } from 'lucide-react';
+import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import { Plus, Edit2, Trash2, User as UserIcon, Search, Loader2, Upload } from 'lucide-react';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import toast from 'react-hot-toast';
 import BeneficiaryBulkInputModal from './BeneficiaryBulkInputModal';
+import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
+
 
 export default function BeneficiaryManager() {
   const { userData } = useAuth();
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
+  const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   // const [staffs, setStaffs] = useState<User[]>([]);
   // const [beneficiaryGroups, setBeneficiaryGroups] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,6 +39,7 @@ export default function BeneficiaryManager() {
     registrationDate: today,
     isActive: true,
     assignedStaffUids: [],
+    dailyPlanTemplateId: '',
   });
 
   const confirm = useConfirmStore(state => state.confirm);
@@ -42,8 +48,12 @@ export default function BeneficiaryManager() {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
-      const benData = await getBeneficiaries(userData.organizationId);
+      const [benData, tmplData] = await Promise.all([
+        getBeneficiaries(userData.organizationId),
+        getDailyPlanTemplates(userData.organizationId),
+      ]);
       setBeneficiaries(benData);
+      setTemplates(tmplData);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('데이터를 불러오는데 실패했습니다.');
@@ -70,6 +80,7 @@ export default function BeneficiaryManager() {
       registrationDate: b.registrationDate || today,
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
+      dailyPlanTemplateId: b.dailyPlanTemplateId || '',
     });
     setShowAddForm(false);
   };
@@ -88,6 +99,7 @@ export default function BeneficiaryManager() {
       registrationDate: today,
       isActive: true,
       assignedStaffUids: [],
+      dailyPlanTemplateId: '',
     });
     setShowAddForm(true);
   };
@@ -163,7 +175,17 @@ export default function BeneficiaryManager() {
         </div>
         <div className="space-y-1">
           <label className="text-xs font-medium text-surface-700 dark:text-surface-300">생년월일 *</label>
-          <input required type="date" className="input w-full py-1.5 text-sm" value={formData.birthDate} onChange={e => setFormData({...formData, birthDate: e.target.value})} min="1900-01-01" max={new Date().toISOString().split('T')[0]} />
+          <input required type="date" className="input w-full py-1.5 text-sm" value={formData.birthDate} onChange={e => {
+            let val = e.target.value;
+            if (val) {
+              const parts = val.split('-');
+              if (parts[0].length > 4) {
+                parts[0] = parts[0].slice(0, 4);
+                val = parts.join('-');
+              }
+            }
+            setFormData({...formData, birthDate: val});
+          }} min="1900-01-01" max={new Date().toISOString().split('T')[0]} />
         </div>
       </div>
 
@@ -220,6 +242,23 @@ export default function BeneficiaryManager() {
         <textarea className="input w-full min-h-[60px] resize-none py-1.5 text-sm" value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="복용 약물, 주의사항 등" />
       </div>
 
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">하루 계획틀</label>
+        <select
+          className="input w-full py-1.5 text-sm"
+          value={formData.dailyPlanTemplateId ?? ''}
+          onChange={e => setFormData({...formData, dailyPlanTemplateId: e.target.value || undefined})}
+        >
+          <option value="">— 미지정 —</option>
+          {templates.map(t => (
+            <option key={t.id} value={t.id}>{t.label}</option>
+          ))}
+        </select>
+        {templates.length === 0 && (
+          <p className="text-xs text-surface-400 mt-0.5">등록된 계획틀이 없습니다. 먼저 '하루 계획틀' 메뉴에서 추가하세요.</p>
+        )}
+      </div>
+
       <div className="flex gap-2 pt-2">
         <button type="button" onClick={handleCancelEdit} className="btn-secondary flex-1 py-1.5 text-sm">취소</button>
         <button type="submit" className="btn-primary flex-1 py-1.5 text-sm">저장</button>
@@ -241,11 +280,12 @@ export default function BeneficiaryManager() {
           <p className="text-surface-500 dark:text-surface-400 mt-1">당사자 등록 및 담당 활동지원사 매칭을 관리합니다.</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <button onClick={() => setIsBulkInputModalOpen(true)} className="btn btn-secondary w-full sm:w-auto shadow-sm text-primary-700 dark:text-primary-400">
+          <button onClick={() => setIsBulkInputModalOpen(true)} className="btn btn-outline w-full sm:w-auto shadow-sm">
+            <Upload className="w-4 h-4 mr-2" />
             당사자 일괄 등록
           </button>
           <button onClick={handleAddNew} className="btn btn-primary w-full sm:w-auto shadow-sm">
-            <Plus className="w-5 h-5" />
+            <Plus className="w-4 h-4 mr-2" />
             당사자 등록
           </button>
         </div>
@@ -282,8 +322,8 @@ export default function BeneficiaryManager() {
                   onClick={() => { setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null); }}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-full ${!b.isActive ? 'bg-surface-100 text-surface-500 dark:bg-surface-800' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'} flex items-center justify-center font-bold text-lg flex-shrink-0`}>
-                      {b.name[0]}
+                    <div className={`w-10 h-10 rounded-full ${!b.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'} flex items-center justify-center text-xl flex-shrink-0`}>
+                      {getBeneficiaryEmoji(b.id, b.gender)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -348,8 +388,8 @@ export default function BeneficiaryManager() {
                   </div>
 
                   <div className="flex flex-col items-center text-center mb-8">
-                      <div className={`w-24 h-24 rounded-full flex items-center justify-center text-3xl font-bold mb-4 ${!selectedB.isActive ? 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'}`}>
-                          {selectedB.name[0]}
+                      <div className={`w-24 h-24 rounded-full flex items-center justify-center text-5xl mb-4 ${!selectedB.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'}`}>
+                          {getBeneficiaryEmoji(selectedB.id, selectedB.gender)}
                       </div>
                       
                       {editingId === selectedB.id ? (
@@ -390,6 +430,14 @@ export default function BeneficiaryManager() {
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">등록일자</p>
                           <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
                         </div>
+                        <div className="col-span-2">
+                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">하루 계획틀</p>
+                          <p className="text-surface-900 dark:text-surface-100 font-medium">
+                            {selectedB.dailyPlanTemplateId
+                              ? (templates.find(t => t.id === selectedB.dailyPlanTemplateId)?.label ?? '알 수 없음')
+                              : <span className="text-surface-400">미지정</span>}
+                          </p>
+                        </div>
                       </div>
                       {selectedB.note && (
                         <div>
@@ -399,6 +447,7 @@ export default function BeneficiaryManager() {
                       )}
                     </div>
                   )}
+
                 </div>
               );
             })()

@@ -21,6 +21,8 @@ interface SettingsForm {
     approvalLine: { title: string }[];
     hideApprovalLine: boolean;
     beneficiaryGroups: string[];
+    excludeWeekends: boolean;
+    excludeHolidays: boolean;
 }
 
 interface HolidayForm {
@@ -44,6 +46,8 @@ export default function useSettings() {
         approvalLine: [{ title: '담당' }, { title: '팀장' }],
         hideApprovalLine: false,
         beneficiaryGroups: [],
+        excludeWeekends: true,
+        excludeHolidays: true,
     });
 
     // 공휴일 관리 상태
@@ -76,6 +80,8 @@ export default function useSettings() {
                             : [{ title: '담당' }, { title: '팀장' }],
                         hideApprovalLine: orgData.hideApprovalLine ?? false,
                         beneficiaryGroups: orgData.beneficiaryGroups || [],
+                        excludeWeekends: orgData.excludeWeekends ?? true,
+                        excludeHolidays: orgData.excludeHolidays ?? true,
                     });
                 }
                 setCustomHolidays(holidays as CustomHoliday[]);
@@ -122,6 +128,8 @@ export default function useSettings() {
                 approvalLine: targetData.approvalLine.filter(a => a.title.trim()).map(a => ({ title: a.title.trim() })),
                 hideApprovalLine: targetData.hideApprovalLine,
                 beneficiaryGroups: targetData.beneficiaryGroups.map(g => g.trim()).filter(Boolean),
+                excludeWeekends: targetData.excludeWeekends,
+                excludeHolidays: targetData.excludeHolidays,
             });
             if (overrides) {
                 setForm(targetData);

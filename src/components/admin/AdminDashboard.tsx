@@ -10,6 +10,8 @@ import { SkeletonStatCard } from '../common/Skeleton';
 import type { Organization } from '../../types/organization';
 import AdminOnboardingWizard from './AdminOnboardingWizard';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
+import { getTodayActivityCount, getRecentActivityRecords } from '../../lib/firestore/activityRecords';
+import type { ActivityRecord } from '../../types/activityRecord';
 
 export default function AdminDashboard() {
     const { userData } = useAuth();
@@ -18,6 +20,7 @@ export default function AdminDashboard() {
         employeeCount: 0,
         todayActivities: 0,
     });
+    const [recentRecords, setRecentRecords] = useState<ActivityRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [inviteCode, setInviteCode] = useState('');
@@ -28,16 +31,19 @@ export default function AdminDashboard() {
 
         const fetchStats = async (retryCount = 0) => {
             try {
-                const [beneficiaries, members] = await Promise.all([
+                const [beneficiaries, members, todayCount, recent] = await Promise.all([
                     getBeneficiaries(orgId),
                     getOrganizationMembers(orgId),
+                    getTodayActivityCount(orgId),
+                    getRecentActivityRecords(orgId, 5),
                 ]);
 
                 setStats({
                     beneficiaryCount: beneficiaries.length,
                     employeeCount: members.filter(m => m.role !== 'superAdmin').length,
-                    todayActivities: 0, // TODO: 오늘 활동기록 건수 연동
+                    todayActivities: todayCount,
                 });
+                setRecentRecords(recent);
 
                 if (AdminOnboardingWizard.shouldShow(beneficiaries.length, members.length)) {
                     setShowOnboarding(true);
@@ -107,11 +113,35 @@ export default function AdminDashboard() {
                     ))}
             </div>
 
-            {/* TODO: 오늘 일정 요약, 최근 활동기록, 미승인 이용자 등 위젯 추가 */}
-            <div className="glass-card p-8 text-center">
-                <div className="text-4xl mb-3">🏥</div>
-                <p className="text-surface-500 dark:text-surface-400 font-medium mb-1">활동 현황 위젯 준비 중</p>
-                <p className="text-sm text-surface-400">이용자 일정, 활동기록 현황이 여기에 표시됩니다.</p>
+            {/* 최근 활동기록 위젯 */}
+            <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-4 mt-8">최근 활동기록</h2>
+            <div className="glass-card overflow-hidden">
+                {recentRecords.length > 0 ? (
+                    <div className="divide-y divide-surface-100 dark:divide-surface-800">
+                        {recentRecords.map(record => (
+                            <div key={record.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="font-semibold text-surface-900 dark:text-surface-100">{record.beneficiaryName}</span>
+                                        <span className="text-xs bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full">
+                                            {record.programCategory}
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-surface-500 dark:text-surface-400 line-clamp-1">{record.supportContent || '내용 없음'}</p>
+                                </div>
+                                <div className="text-left sm:text-right text-xs text-surface-400">
+                                    <p>{record.date} {record.startTime}~{record.endTime}</p>
+                                    <p className="mt-0.5">작성: {new Date(record.createdAt).toLocaleString('ko-KR')}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="p-8 text-center">
+                        <div className="text-4xl mb-3">📝</div>
+                        <p className="text-surface-500 dark:text-surface-400 font-medium mb-1">등록된 활동기록이 없습니다.</p>
+                    </div>
+                )}
             </div>
         </div>
     );

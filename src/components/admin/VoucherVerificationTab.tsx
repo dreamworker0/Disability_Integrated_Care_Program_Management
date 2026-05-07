@@ -1,8 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import type { ActivityRecord } from '../../types/activityRecord';
+import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
+import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
+import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
+import { getClassMatchings } from '../../lib/firestore/classMatchings';
+import { getOrganizationMembers } from '../../lib/firestore/users';
+import { getOrganization } from '../../lib/firestore/organizations';
+import { fetchPublicHolidays } from '../../lib/holidayApi';
+import { format, isWeekend, parse, differenceInMinutes, eachDayOfInterval, startOfMonth, endOfMonth, parseISO } from 'date-fns';
+import { Search, ClipboardCheck } from 'lucide-react';
 
 interface VoucherPayment {
     id: string;
@@ -11,10 +19,13 @@ interface VoucherPayment {
     approvedAt: string;
     beneficiaryName: string;
     serviceType: string;
+    paymentType?: string;
     usedHours: number;
     amount: number;
     cardNumber?: string;
     note?: string;
+    startTime?: string;
+    retroactiveReason?: string;
 }
 
 interface VerificationRow {
@@ -26,13 +37,27 @@ interface VerificationRow {
     employeeName?: string;
 }
 
-function calculateHours(startTime?: string, endTime?: string): number {
-    if (!startTime || !endTime) return 0;
-    const [sh, sm] = startTime.split(':').map(Number);
-    const [eh, em] = endTime.split(':').map(Number);
-    const totalMins = (eh * 60 + em) - (sh * 60 + sm);
-    return Math.max(0, totalMins / 60);
-}
+const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+const DEFAULT_TIMES: Record<string, { start: string, end: string }> = {
+  '오전송영': { start: '09:00', end: '09:30' },
+  '오전': { start: '09:30', end: '12:00' },
+  '점심': { start: '12:00', end: '13:00' },
+  '오후1': { start: '13:00', end: '15:00' },
+  '오후2': { start: '15:00', end: '17:30' },
+  '오후송영': { start: '17:30', end: '18:00' }
+};
+
+const calculateDurationHours = (start?: string, end?: string) => {
+  if (!start || !end) return 0;
+  try {
+    const s = parse(start, 'HH:mm', new Date());
+    const e = parse(end, 'HH:mm', new Date());
+    const diff = differenceInMinutes(e, s);
+    return diff > 0 ? diff / 60 : 0;
+  } catch {
+    return 0;
+  }
+};
 
 function getYearMonth() {
     const d = new Date();
@@ -43,19 +68,85 @@ export default function VoucherVerificationTab() {
     const { userData } = useAuth();
     const orgId = userData?.organizationId || '';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
+    const [searchName, setSearchName] = useState('');
+    const [showAutocomplete, setShowAutocomplete] = useState(false);
+    const [selectedIndex, setSelectedIndex] = useState(-1);
+    const searchRef = useRef<HTMLDivElement>(null);
     
     const [loading, setLoading] = useState(false);
     const [rows, setRows] = useState<VerificationRow[]>([]);
+
+    useEffect(() => {
+        function handleClickOutside(event: MouseEvent) {
+            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+                setShowAutocomplete(false);
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const uniqueBeneficiaryNames = useMemo(() => {
+        const names = Array.from(new Set(rows.map(r => r.beneficiaryName)));
+        return names.sort((a, b) => a.localeCompare(b));
+    }, [rows]);
+
+    const autocompleteOptions = useMemo(() => {
+        if (!searchName.trim()) return uniqueBeneficiaryNames;
+        return uniqueBeneficiaryNames.filter(name => name.includes(searchName.trim()));
+    }, [searchName, uniqueBeneficiaryNames]);
+
+    useEffect(() => {
+        setSelectedIndex(-1);
+    }, [autocompleteOptions]);
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!showAutocomplete && e.key === 'ArrowDown') {
+            setShowAutocomplete(true);
+            return;
+        }
+
+        if (!showAutocomplete) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSelectedIndex(prev => (prev < autocompleteOptions.length - 1 ? prev + 1 : prev));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSelectedIndex(prev => (prev > 0 ? prev - 1 : -1));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (selectedIndex >= 0 && selectedIndex < autocompleteOptions.length) {
+                setSearchName(autocompleteOptions[selectedIndex]);
+                setShowAutocomplete(false);
+                setSelectedIndex(-1);
+            }
+        } else if (e.key === 'Escape') {
+            setShowAutocomplete(false);
+            setSelectedIndex(-1);
+        }
+    };
     
-    // 통계용
-    const [stats, setStats] = useState({
-        totalVoucherHours: 0,
-        totalActivityHours: 0,
-        matchCount: 0,
-        mismatchCount: 0,
-        missingRecordCount: 0,
-        missingVoucherCount: 0,
-    });
+    const filteredRows = useMemo(() => {
+        if (!searchName.trim()) return rows;
+        return rows.filter(r => r.beneficiaryName.includes(searchName.trim()));
+    }, [rows, searchName]);
+
+    const displayStats = useMemo(() => {
+        let matchCount = 0;
+        let mismatchCount = 0;
+        let missingRecordCount = 0;
+        let missingVoucherCount = 0;
+        
+        filteredRows.forEach(r => {
+            if (r.status === 'MATCH') matchCount++;
+            else if (r.status === 'MISMATCH') mismatchCount++;
+            else if (r.status === 'MISSING_RECORD') missingRecordCount++;
+            else if (r.status === 'MISSING_VOUCHER') missingVoucherCount++;
+        });
+
+        return { matchCount, mismatchCount, missingRecordCount, missingVoucherCount };
+    }, [filteredRows]);
 
     const fetchData = async () => {
         if (!orgId) return;
@@ -69,38 +160,52 @@ export default function VoucherVerificationTab() {
             ));
             const vouchers = vSnap.docs.map(d => ({ id: d.id, ...d.data() } as VoucherPayment));
 
-            // 2. 일지 데이터 로드 (시작일~종료일 기준 또는 yearMonth 기준)
-            // ActivityRecord는 date 필드가 YYYY-MM-DD 형식
-            // 여기서는 성능을 위해 orgId로 가져온 후 메모리에서 필터링하거나 month 접두사로 필터링
-            // firestore에 yearMonth 필드가 없으므로, date >= YYYY-MM-01 && date <= YYYY-MM-31 로 쿼리
-            const startDate = `${yearMonth}-01`;
-            const endDate = `${yearMonth}-31`;
-            
-            const aSnap = await getDocs(query(
-                collection(db, 'activityRecords'),
-                where('orgId', '==', orgId),
-                where('date', '>=', startDate),
-                where('date', '<=', endDate)
-            ));
-            const activities = aSnap.docs.map(d => ({ id: d.id, ...d.data() } as ActivityRecord));
+            // 2. Activity Plans 기반 데이터 로드
+            const yYear = parseInt(yearMonth.split('-')[0]);
+            const [plans, records, beneficiaries, classMatchings, employees, holidays, orgData] = await Promise.all([
+                getActivityPlansByMonth(orgId, yearMonth),
+                getActivityRecordsByMonth(orgId, yearMonth),
+                getBeneficiaries(orgId),
+                getClassMatchings(orgId, yearMonth),
+                getOrganizationMembers(orgId),
+                fetchPublicHolidays(yYear),
+                getOrganization(orgId)
+            ]);
 
-            // 2-2. 직원(users) 데이터 로드 (이름 매핑용)
-            const uSnap = await getDocs(query(
-                collection(db, 'users'),
-                where('organizationId', '==', orgId)
-            ));
-            const usersMap = new Map<string, string>();
-            uSnap.forEach(d => {
-                usersMap.set(d.id, d.data().name || '알수없음');
-            });
+            const template = (orgData as { dailyPlanTemplate?: Array<{ name: string, startTime: string, endTime: string }> })?.dailyPlanTemplate || [
+                { name: '오전송영', startTime: '09:00', endTime: '09:30' },
+                { name: '오전', startTime: '09:30', endTime: '12:00' },
+                { name: '점심', startTime: '12:00', endTime: '13:00' },
+                { name: '오후1', startTime: '13:00', endTime: '15:00' },
+                { name: '오후2', startTime: '15:00', endTime: '17:30' },
+                { name: '오후송영', startTime: '17:30', endTime: '18:00' }
+            ];
+
+            const activeClients = beneficiaries.filter(b => b.isActive);
 
             // 3. 매핑 로직 (수급자명 + 날짜)
             const map = new Map<string, VerificationRow>();
 
             // 3-1. 바우처 기준 맵 구성
             vouchers.forEach(v => {
-                // 승인일시를 YYYY-MM-DD 로 간주 (VoucherUploadTab에서 파싱 완료)
-                const dateKey = v.approvedAt;
+                let startDateStr = '';
+                if (v.startTime) {
+                    const stStr = String(v.startTime).trim();
+                    const numVal = Number(stStr);
+                    // 엑셀 숫자 포맷인 경우 (예: 45000.123)
+                    if (!isNaN(numVal) && numVal > 20000) {
+                        const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                        const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
+                        startDateStr = dt.toISOString().split('T')[0];
+                    } else {
+                        // 구분자를 '-'로 통일
+                        startDateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
+                    }
+                }
+                const isDate = /^\d{4}-\d{2}-\d{2}/.test(startDateStr);
+                // startTime 파싱 실패 시 approvedAt 사용 (승인일시도 첫 10자리만 추출)
+                const dateKey = isDate ? startDateStr : (v.approvedAt ? v.approvedAt.substring(0, 10).replace(/[\\/.]/g, '-') : '');
+                
                 const bName = v.beneficiaryName.trim();
                 const key = `${dateKey}_${bName}`;
                 
@@ -114,57 +219,110 @@ export default function VoucherVerificationTab() {
                     });
                 }
                 const row = map.get(key)!;
-                row.voucherHours += v.usedHours;
+                
+                // Excel formula: +정상결제 +소급결제 -승인취소 -매입취소 -인정결제(serviceType)
+                const baseHours = Math.abs(v.usedHours || 0);
+                let hours = 0;
+                if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
+                    hours += baseHours;
+                } else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') {
+                    hours -= baseHours;
+                }
+                if (v.serviceType === '인정결제') {
+                    hours -= baseHours;
+                }
+
+                row.voucherHours += hours;
             });
 
-            // 3-2. 일지 기준 병합
-            activities.forEach(a => {
-                const dateKey = a.date;
-                const bName = (a.beneficiaryName || '').trim();
-                const key = `${dateKey}_${bName}`;
-                
-                const actHours = calculateHours(a.startTime, a.endTime);
+            // 3-2. 해당 월의 모든 수급자별, 일자별 일지 활동시간 산출
+            const currentMonthDate = parseISO(`${yearMonth}-01`);
+            const daysInMonth = eachDayOfInterval({
+                start: startOfMonth(currentMonthDate),
+                end: endOfMonth(currentMonthDate)
+            });
 
-                if (!map.has(key)) {
-                    map.set(key, {
-                        date: dateKey,
-                        beneficiaryName: bName,
-                        voucherHours: 0,
-                        activityHours: 0,
-                        status: 'MISSING_VOUCHER',
-                        employeeName: '',
+            activeClients.forEach(client => {
+                const clientId = client.id;
+                const bName = client.name.trim();
+                const matching = classMatchings.find(m => m.beneficiaryId === clientId);
+                
+                let defaultEmpName = '';
+                if (matching?.staffId) {
+                    const emp = employees.find(e => e.id === matching.staffId);
+                    if (emp) defaultEmpName = emp.name;
+                }
+
+                daysInMonth.forEach(day => {
+                    const dateStr = format(day, 'yyyy-MM-dd');
+                    const key = `${dateStr}_${bName}`;
+                    const dayPlans = plans.filter(p => p.date === dateStr);
+                    const dayRecords = records.filter(r => r.date === dateStr);
+                    const holidayName = holidays[dateStr];
+                    const hasRealRecord = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'completed') || 
+                                          dayPlans.some(p => p.clientId === clientId && (p.status === 'completed' || p.note));
+
+                    if ((isWeekend(day) || holidayName) && !hasRealRecord) {
+                        return; // 주말/공휴일인데 실제 기록 없으면 패스
+                    }
+
+                    let dailyTotal = 0;
+                    let employeeName = '';
+                    const dailyNoteRecord = dayRecords.find(r => r.timeSlot === '기타' && r.beneficiaryId === clientId);
+                    if (dailyNoteRecord?.substituteStaffName) {
+                        employeeName = dailyNoteRecord.substituteStaffName;
+                    }
+
+                    template.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
+                        const slot = slotInfo.name;
+                        const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
+                        const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
+                        const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
+
+                        if (!record && !groupPlan && !planRecord) return;
+                        if (record?.status === 'hidden') return;
+
+                        const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
+                        const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
+                        
+                        const recStartTime = record?.startTime || planStartTime;
+                        const recEndTime = record?.endTime || planEndTime;
+                        
+                        dailyTotal += calculateDurationHours(recStartTime, recEndTime);
                     });
-                }
-                const row = map.get(key)!;
-                row.activityHours += actHours;
-                
-                const empName = a.substituteStaffName || usersMap.get(a.createdBy) || '알수없음';
-                if (!row.employeeName && empName) {
-                    row.employeeName = empName;
-                }
+
+                    if (dailyTotal > 0) {
+                        if (!map.has(key)) {
+                            map.set(key, {
+                                date: dateStr,
+                                beneficiaryName: bName,
+                                voucherHours: 0,
+                                activityHours: 0,
+                                status: 'MISSING_VOUCHER',
+                                employeeName: employeeName || defaultEmpName,
+                            });
+                        }
+                        const row = map.get(key)!;
+                        row.activityHours += dailyTotal;
+                        if (!row.employeeName) {
+                            row.employeeName = employeeName || defaultEmpName;
+                        }
+                    }
+                });
             });
 
-            // 4. 상태 및 통계 판별
-            let tVoucher = 0, tAct = 0, matchC = 0, misC = 0, mrC = 0, mvC = 0;
+            // 4. 상태 판별
             const resultList = Array.from(map.values()).map(r => {
-                tVoucher += r.voucherHours;
-                tAct += r.activityHours;
-                
-                // 소수점 오차 방지용 (0.1시간 단위 허용 혹은 반올림 비교)
                 const diff = Math.abs(r.voucherHours - r.activityHours);
                 
                 if (r.voucherHours > 0 && r.activityHours === 0) {
                     r.status = 'MISSING_RECORD';
-                    mrC++;
                 } else if (r.voucherHours === 0 && r.activityHours > 0) {
                     r.status = 'MISSING_VOUCHER';
-                    mvC++;
-                } else if (diff < 0.1) { // 약간의 분 단위 오차는 MATCH로 처리 (필요시 조정)
+                } else if (diff < 0.1) { // 약간의 분 단위 오차는 MATCH로 처리
                     r.status = 'MATCH';
-                    matchC++;
                 } else {
                     r.status = 'MISMATCH';
-                    misC++;
                 }
                 return r;
             });
@@ -173,14 +331,6 @@ export default function VoucherVerificationTab() {
             resultList.sort((a, b) => b.date.localeCompare(a.date) || a.beneficiaryName.localeCompare(b.beneficiaryName));
 
             setRows(resultList);
-            setStats({
-                totalVoucherHours: tVoucher,
-                totalActivityHours: tAct,
-                matchCount: matchC,
-                mismatchCount: misC,
-                missingRecordCount: mrC,
-                missingVoucherCount: mvC
-            });
             
         } catch (error) {
             console.error('검증 데이터 로드 실패:', error);
@@ -193,6 +343,18 @@ export default function VoucherVerificationTab() {
         fetchData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [orgId, yearMonth]);
+
+    const handlePrevMonth = () => {
+        const [y, m] = yearMonth.split('-').map(Number);
+        const d = new Date(y, m - 2, 1);
+        setYearMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    };
+
+    const handleNextMonth = () => {
+        const [y, m] = yearMonth.split('-').map(Number);
+        const d = new Date(y, m, 1);
+        setYearMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    };
 
     const getStatusBadge = (status: VerificationRow['status']) => {
         switch (status) {
@@ -209,36 +371,101 @@ export default function VoucherVerificationTab() {
 
     return (
         <div className="animate-fade-in w-full mx-auto pb-10">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                <div>
-                    <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100">바우처-일지 대조 검수</h1>
-                    <p className="text-sm text-surface-500 mt-1">업로드된 결제 내역과 직원이 제출한 일지 시간을 비교합니다.</p>
+            <div className="flex flex-col mb-6 gap-4">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative">
+                    <div className="sm:w-full">
+                        <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                            <ClipboardCheck className="w-6 h-6 text-primary-500" />
+                            바우처 대조 검수
+                        </h1>
+                        <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">업로드된 결제 내역과 직원이 제출한 일지 시간을 비교합니다.</p>
+                    </div>
                 </div>
-                <input
-                    type="month"
-                    value={yearMonth}
-                    onChange={(e) => setYearMonth(e.target.value)}
-                    className="input-field w-auto px-4 py-2 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg text-surface-900 dark:text-surface-100 shadow-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors [color-scheme:light] dark:[color-scheme:dark]"
-                />
+                
+                <div className="flex flex-wrap items-center justify-start gap-6 mt-4">
+                    <div className="flex items-center gap-4">
+                        <button 
+                            onClick={handlePrevMonth}
+                            className="p-2 rounded-full hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors text-surface-500 hover:text-surface-900 dark:hover:text-surface-100"
+                        >
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                            </svg>
+                        </button>
+                        <input
+                            type="month"
+                            value={yearMonth}
+                            onChange={(e) => setYearMonth(e.target.value)}
+                            className="input-field text-xl font-bold text-center w-auto min-w-[180px] px-4 py-2 bg-transparent hover:bg-surface-50 dark:hover:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 [color-scheme:light] dark:[color-scheme:dark] cursor-pointer transition-colors"
+                        />
+                        <button 
+                            onClick={handleNextMonth}
+                            className="p-2 rounded-full hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors text-surface-500 hover:text-surface-900 dark:hover:text-surface-100"
+                        >
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div className="relative z-[100] w-full max-w-xs" ref={searchRef}>
+                        <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-surface-400" />
+                        <input
+                            type="text"
+                            placeholder="수급자명 검색..."
+                            value={searchName}
+                            onChange={(e) => {
+                                setSearchName(e.target.value);
+                                setShowAutocomplete(true);
+                            }}
+                            onFocus={() => setShowAutocomplete(true)}
+                            onKeyDown={handleKeyDown}
+                            className="input-field w-full pl-10 pr-4 py-2 bg-transparent hover:bg-surface-50 dark:hover:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        />
+                        {showAutocomplete && autocompleteOptions.length > 0 && (
+                            <div className="absolute z-[110] w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
+                                <ul className="py-1">
+                                    {autocompleteOptions.map((name, index) => (
+                                        <li 
+                                            key={name}
+                                            onClick={() => {
+                                                setSearchName(name);
+                                                setShowAutocomplete(false);
+                                                setSelectedIndex(-1);
+                                            }}
+                                            className={`px-4 py-2 cursor-pointer text-sm transition-colors ${
+                                                selectedIndex === index 
+                                                    ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' 
+                                                    : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
+                                            }`}
+                                        >
+                                            {name}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
 
             {/* 통계 요약 카드 */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                 <div className="glass-card p-4 border-l-4 border-emerald-500">
                     <p className="text-xs text-surface-500 mb-1">정상 일치</p>
-                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{stats.matchCount}건</p>
+                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{displayStats.matchCount}건</p>
                 </div>
                 <div className="glass-card p-4 border-l-4 border-amber-500">
                     <p className="text-xs text-surface-500 mb-1">시간 불일치</p>
-                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{stats.mismatchCount}건</p>
+                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{displayStats.mismatchCount}건</p>
                 </div>
                 <div className="glass-card p-4 border-l-4 border-red-500">
                     <p className="text-xs text-surface-500 mb-1">일지 누락</p>
-                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{stats.missingRecordCount}건</p>
+                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{displayStats.missingRecordCount}건</p>
                 </div>
                 <div className="glass-card p-4 border-l-4 border-purple-500">
                     <p className="text-xs text-surface-500 mb-1">결제 미발생</p>
-                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{stats.missingVoucherCount}건</p>
+                    <p className="text-2xl font-bold text-surface-900 dark:text-surface-100">{displayStats.missingVoucherCount}건</p>
                 </div>
             </div>
 
@@ -246,6 +473,8 @@ export default function VoucherVerificationTab() {
                 <div className="flex justify-center py-20"><div className="w-8 h-8 spinner border-primary-500" /></div>
             ) : rows.length === 0 ? (
                 <div className="glass-card p-10 text-center text-surface-500">해당 월에 비교할 데이터가 없습니다.</div>
+            ) : filteredRows.length === 0 ? (
+                <div className="glass-card p-10 text-center text-surface-500">'{searchName}' 검색 결과가 없습니다.</div>
             ) : (
                 <div className="glass-card overflow-hidden">
                     <div className="overflow-x-auto">
@@ -261,7 +490,7 @@ export default function VoucherVerificationTab() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                                {rows.map((row, idx) => (
+                                {filteredRows.map((row, idx) => (
                                     <tr key={idx} className="hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors">
                                         <td className="px-4 py-3 whitespace-nowrap">{row.date}</td>
                                         <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</td>
@@ -285,3 +514,4 @@ export default function VoucherVerificationTab() {
         </div>
     );
 }
+

@@ -5,8 +5,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
+import { toast } from 'react-hot-toast';
 import { collection, writeBatch, doc, serverTimestamp, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
+
+import { CreditCard, Upload } from 'lucide-react';
+import ConfirmModal from '../common/ConfirmModal';
 
 interface VoucherRow {
     seq: number;
@@ -52,6 +56,16 @@ function parseAmount(val: unknown): number {
     return Number(str) || 0;
 }
 
+/** 430 -> 4시간 30분(4.5), 600 -> 6시간(6.0), 30 -> 30분(0.5) */
+function parseUsedHours(val: unknown): number {
+    const raw = Number(val || 0);
+    if (isNaN(raw) || raw === 0) return 0;
+    
+    const hours = Math.floor(raw / 100);
+    const minutes = raw % 100;
+    return hours + (minutes / 60);
+}
+
 function parseDateString(val: unknown): string {
     if (!val) return '';
     if (typeof val === 'number' && val > 20000) {
@@ -73,6 +87,33 @@ function detectYearMonth(rows: VoucherRow[]): string {
     return first.approvedAt.substring(0, 7);
 }
 
+function getRowYearMonth(row: VoucherRow, fallback: string): string {
+    let dateStr = '';
+    // startTime에서 yyyy-MM 추출 시도
+    if (row.startTime) {
+        const stStr = String(row.startTime).trim();
+        const numVal = Number(stStr);
+        if (!isNaN(numVal) && numVal > 20000) {
+            const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+            const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
+            dateStr = dt.toISOString().split('T')[0];
+        } else {
+            dateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
+        }
+    }
+    
+    if (/^\d{4}-\d{2}/.test(dateStr)) {
+        return dateStr.substring(0, 7);
+    }
+    
+    // approvedAt에서 추출 시도
+    if (row.approvedAt && /^\d{4}-\d{2}/.test(row.approvedAt)) {
+        return row.approvedAt.substring(0, 7);
+    }
+    
+    return fallback;
+}
+
 export default function VoucherUploadTab() {
     const { userData } = useAuth();
     const orgId = userData?.organizationId || '';
@@ -85,8 +126,10 @@ export default function VoucherUploadTab() {
     const [detectedYearMonth, setDetectedYearMonth] = useState('');
     const [fileName, setFileName] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
     // 필터 상태 추가
     const [selectedMonth, setSelectedMonth] = useState(monthOptions[0]);
@@ -106,8 +149,66 @@ export default function VoucherUploadTab() {
         startDate: '-', endDate: '-', totalCount: 0, uniqueBeneficiaries: 0, loading: false
     });
 
-    // 검색 필터 (클라이언트 사이드)
+    // 검색 필터 (클라이언트 사이드) 및 자동완성
     const [searchName, setSearchName] = useState('');
+    const [showAutocomplete, setShowAutocomplete] = useState(false);
+    const [selectedIndex, setSelectedIndex] = useState(-1);
+    const searchRef = useRef<HTMLDivElement>(null);
+
+    // 외부 클릭 시 자동완성 닫기
+    useEffect(() => {
+        function handleClickOutside(event: MouseEvent) {
+            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+                setShowAutocomplete(false);
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    // 고유 대상자명 추출
+    const uniqueBeneficiaryNames = useMemo(() => {
+        const names = Array.from(new Set(savedList.map(v => v.beneficiaryName)));
+        return names.sort((a, b) => a.localeCompare(b));
+    }, [savedList]);
+
+    // 자동완성 옵션 필터링
+    const autocompleteOptions = useMemo(() => {
+        if (!searchName.trim()) return uniqueBeneficiaryNames;
+        return uniqueBeneficiaryNames.filter(name => name.includes(searchName.trim()));
+    }, [searchName, uniqueBeneficiaryNames]);
+
+    useEffect(() => {
+        setSelectedIndex(-1);
+    }, [autocompleteOptions]);
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!showAutocomplete && e.key === 'ArrowDown') {
+            setShowAutocomplete(true);
+            return;
+        }
+
+        if (!showAutocomplete) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSelectedIndex(prev => (prev < autocompleteOptions.length - 1 ? prev + 1 : prev));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSelectedIndex(prev => (prev > 0 ? prev - 1 : -1));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (selectedIndex >= 0 && selectedIndex < autocompleteOptions.length) {
+                setSearchName(autocompleteOptions[selectedIndex]);
+                setShowAutocomplete(false);
+                setSelectedIndex(-1);
+            }
+        } else if (e.key === 'Escape') {
+            setShowAutocomplete(false);
+            setSelectedIndex(-1);
+        }
+    };
+
 
     // 필터링된 목록
     const filteredList = useMemo(() => {
@@ -282,7 +383,7 @@ export default function VoucherUploadTab() {
                         targetPersonnel: String(r['대상자 인원'] || ''),
                         providerName: String(r['제공인력명'] || ''),
                         amount: parseAmount(r['총금액'] || r['결제금액'] || r['금액']),
-                        usedHours: Number(r['총시간'] || r['이용시간'] || r['시간'] || 0),
+                        usedHours: parseUsedHours(r['총시간'] || r['이용시간'] || r['시간']),
                         startTime: String(r['시작시간'] || ''),
                         endTime: String(r['종료시간'] || ''),
                         paymentMethod: String(r['결제방식'] || ''),
@@ -314,10 +415,11 @@ export default function VoucherUploadTab() {
                 const chunk = preview.slice(i, i + BATCH_SIZE);
                 const batch = writeBatch(db);
                 chunk.forEach(row => {
+                    const rowYearMonth = getRowYearMonth(row, targetYearMonth);
                     const ref = doc(collection(db, 'voucherPayments'));
                     batch.set(ref, {
                         orgId,
-                        yearMonth: targetYearMonth,
+                        yearMonth: rowYearMonth,
                         ...row,
                         uploadedBy,
                         createdAt: serverTimestamp(),
@@ -344,24 +446,59 @@ export default function VoucherUploadTab() {
         }
     };
 
+    // 해당 월 일괄 삭제 모달 띄우기
+    const handleDeleteMonth = () => {
+        if (!orgId || savedList.length === 0) return;
+        setIsDeleteModalOpen(true);
+    };
+
+    // 실제 삭제 실행
+    const executeDeleteMonth = async () => {
+        setIsDeleteModalOpen(false);
+        setDeleting(true);
+        try {
+            const BATCH_SIZE = 500;
+            for (let i = 0; i < savedList.length; i += BATCH_SIZE) {
+                const chunk = savedList.slice(i, i + BATCH_SIZE);
+                const batch = writeBatch(db);
+                chunk.forEach(row => {
+                    const ref = doc(db, 'voucherPayments', row.id);
+                    batch.delete(ref);
+                });
+                await batch.commit();
+            }
+            toast.success('삭제 완료되었습니다. 이제 수정된 방식으로 다시 업로드해주세요.');
+            fetchSaved(selectedMonth);
+        } catch (err) {
+            console.error('[VoucherUpload] 전체 삭제 실패:', err);
+            toast.error('삭제 중 오류가 발생했습니다.');
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     return (
         <div className="w-full mx-auto animate-fade-in space-y-6">
             
             {/* 상단 헤더 영역 */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100">바우처 결제</h1>
-                    <p className="text-sm text-surface-500 mt-1">결제 승인 내역을 확인하고 전체 현황을 관리합니다.</p>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative">
+                <div className="sm:w-1/3">
+                    <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+                        <CreditCard className="w-6 h-6 text-primary-500" />
+                        바우처 결제 데이터
+                    </h1>
+                    <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">결제 승인 내역을 확인하고 전체 현황을 관리합니다.</p>
                 </div>
-                <button 
-                    onClick={() => setIsUploadModalOpen(true)}
-                    className="btn-primary flex items-center gap-2 text-sm px-4 py-2 shrink-0 self-start sm:self-auto"
-                >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                    </svg>
-                    데이터 일괄 업로드
-                </button>
+                
+                <div className="flex gap-2 w-full sm:w-auto">
+                    <button 
+                        onClick={() => setIsUploadModalOpen(true)}
+                        className="btn btn-primary w-full sm:w-auto shadow-sm"
+                    >
+                        <Upload className="w-4 h-4 mr-2" />
+                        데이터 일괄 업로드
+                    </button>
+                </div>
             </div>
 
             {/* 전체 누적 통계 배너 (All-time Dashboard) */}
@@ -406,7 +543,7 @@ export default function VoucherUploadTab() {
             </div>
 
             {/* 월별 조회 필터 */}
-            <div className="glass-card p-4">
+            <div className="glass-card p-4 relative z-[100]">
                 <div className="flex flex-col sm:flex-row gap-4 items-end">
                     {/* 월 선택 */}
                     <div className="flex-1 w-full">
@@ -414,15 +551,15 @@ export default function VoucherUploadTab() {
                         <select
                             value={selectedMonth}
                             onChange={e => setSelectedMonth(e.target.value)}
-                            className="input-field text-sm w-full font-medium"
+                            className="input text-sm w-full font-medium"
                         >
                             {monthOptions.map(m => (
-                                <option key={m} value={m}>{formatYearMonth(m)}</option>
+                                <option key={m} value={m} className="dark:bg-surface-800 dark:text-surface-100">{formatYearMonth(m)}</option>
                             ))}
                         </select>
                     </div>
                     {/* 대상자명 검색 */}
-                    <div className="flex-1 w-full">
+                    <div className="flex-1 w-full relative" ref={searchRef}>
                         <label className="block text-xs font-semibold text-surface-500 mb-1.5">대상자명 검색</label>
                         <div className="relative">
                             <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -432,10 +569,55 @@ export default function VoucherUploadTab() {
                                 type="text"
                                 placeholder="이름 입력..."
                                 value={searchName}
-                                onChange={e => setSearchName(e.target.value)}
-                                className="input-field text-sm pl-9 w-full"
+                                onChange={e => {
+                                    setSearchName(e.target.value);
+                                    setShowAutocomplete(true);
+                                }}
+                                onFocus={() => setShowAutocomplete(true)}
+                                onKeyDown={handleKeyDown}
+                                className="input text-sm pl-9 w-full focus:ring-2 focus:ring-primary-500"
                             />
                         </div>
+                        {showAutocomplete && autocompleteOptions.length > 0 && (
+                            <div className="absolute z-[110] w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto custom-scrollbar">
+                                <ul className="py-1">
+                                    {autocompleteOptions.map((name, index) => (
+                                        <li 
+                                            key={name}
+                                            onClick={() => {
+                                                setSearchName(name);
+                                                setShowAutocomplete(false);
+                                                setSelectedIndex(-1);
+                                            }}
+                                            className={`px-4 py-2 cursor-pointer text-sm transition-colors ${
+                                                selectedIndex === index 
+                                                    ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' 
+                                                    : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
+                                            }`}
+                                        >
+                                            {name}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                    {/* 삭제 버튼 */}
+                    <div className="flex-none pb-0.5">
+                        <button 
+                            onClick={handleDeleteMonth}
+                            disabled={loadingSaved || savedList.length === 0 || deleting}
+                            className="btn-danger flex items-center justify-center gap-2 text-sm px-4 py-2 w-full sm:w-auto min-w-[140px]"
+                        >
+                            {deleting ? (
+                                <div className="w-4 h-4 spinner border-red-200" />
+                            ) : (
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                </svg>
+                            )}
+                            {deleting ? '삭제 중...' : '해당 월 전체 삭제'}
+                        </button>
                     </div>
                 </div>
             </div>
@@ -708,6 +890,17 @@ export default function VoucherUploadTab() {
                     </div>
                 </div>
             )}
+
+            {/* 삭제 확인 모달 */}
+            <ConfirmModal
+                open={isDeleteModalOpen}
+                title="결제 내역 전체 삭제"
+                message={`${formatYearMonth(selectedMonth)} 결제 내역 ${savedList.length}건을 전체 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`}
+                confirmText="삭제"
+                confirmColor="danger"
+                onConfirm={executeDeleteMonth}
+                onCancel={() => setIsDeleteModalOpen(false)}
+            />
         </div>
     );
 }

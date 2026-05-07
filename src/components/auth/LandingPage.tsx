@@ -134,13 +134,13 @@ export default function LandingPage() {
                         onClick={() => navigate('/apply')}
                         className="flex-1 btn bg-white dark:bg-surface-800 text-primary-700 font-bold hover:bg-primary-50 shadow-lg hover:shadow-xl transition-all"
                     >
-                        기관 신청하기
+                        서비스 도입 신청
                     </button>
                     <button
                         onClick={() => navigate('/login')}
                         className="flex-1 btn bg-white/10 dark:bg-surface-800/10 backdrop-blur-sm text-white border border-white/20 hover:bg-white/20 transition-all"
                     >
-                        로그인
+                        직원 로그인
                     </button>
                 </div>
 
@@ -200,21 +200,6 @@ export default function LandingPage() {
                                 {s.icon} {s.label}
                             </span>
                         ))}
-                    </div>
-                </div>
-            </section>
-
-            {/* ─── 대상 안내 ─── */}
-            <section className="relative bg-surface-50 dark:bg-surface-800 text-surface-900 dark:text-surface-100 px-4 py-12 sm:py-16">
-                <div className="max-w-2xl mx-auto text-center">
-                    <h2 className="text-xl font-bold mb-4">누가 사용할 수 있나요?</h2>
-                    <p className="text-surface-600 dark:text-surface-400 text-sm leading-relaxed mb-6">
-                        사회복지법인, 사회복지시설, 비영리사단법인·재단법인 등<br />
-                        <strong>고유번호증 또는 사업자등록증을 보유한 비영리단체</strong>라면 누구나 신청할 수 있습니다.
-                    </p>
-                    <div className="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-2 text-sm">
-                        <span>⚠️</span>
-                        <span>영리 기업 및 종교단체, 학교, 병원은 이용 대상이 아닙니다</span>
                     </div>
                 </div>
             </section>

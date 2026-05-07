@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { 
   format, addMonths, subMonths, startOfMonth, endOfMonth, 
-  startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, parseISO
+  startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, parseISO,
+  addWeeks, subWeeks, addDays, subDays
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Plus, X, Calendar as CalendarIcon, Clock, User, FileText, Trash2, Edit2, Shield, Upload, Download, FileSpreadsheet, Loader2 } from 'lucide-react';
@@ -20,9 +21,11 @@ import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
 import type { Organization } from '../../types/organization';
 import ActivityPlanDirectInputModal from './ActivityPlanDirectInputModal';
+import DailyPlanTemplateModal, { DailyPlanTemplateItem } from './DailyPlanTemplateModal';
+import { updateOrganization } from '../../lib/firestore/organizations';
+import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import toast from 'react-hot-toast';
-
 export default function ActivityPlanManager() {
   const { userData } = useAuth();
   const confirm = useConfirmStore(state => state.confirm);
@@ -35,6 +38,34 @@ export default function ActivityPlanManager() {
   const [programs, setPrograms] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
+  const [orgSettings, setOrgSettings] = useState<{
+    excludeWeekends: boolean;
+    excludeHolidays: boolean;
+    dailyPlanTemplate?: DailyPlanTemplateItem[];
+  }>({ excludeWeekends: true, excludeHolidays: true });
+
+  const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
+
+  const toggleFilter = (id: string) => {
+    if (id === 'all') {
+      setFilterTypes(['all']);
+    } else {
+      let newFilters = filterTypes.filter(f => f !== 'all');
+      if (newFilters.includes(id)) {
+        newFilters = newFilters.filter(f => f !== id);
+      } else {
+        newFilters.push(id);
+      }
+      if (newFilters.length === 0) {
+        newFilters = ['all'];
+      }
+      setFilterTypes(newFilters);
+    }
+  };
+  const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
+
+  const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
+  const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,6 +86,7 @@ export default function ActivityPlanManager() {
 
   // Group Modal & Excel states
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+  const [isGroupEditing, setIsGroupEditing] = useState(false);
   const [selectedGroupModal, setSelectedGroupModal] = useState<{date: Date, group: string} | null>(null);
   const [groupFormData, setGroupFormData] = useState<Record<string, string>>({});
   
@@ -63,13 +95,12 @@ export default function ActivityPlanManager() {
   const [isDirectInputModalOpen, setIsDirectInputModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
 
   // Excel Template Options
   const [excelStartDate, setExcelStartDate] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [excelEndDate, setExcelEndDate] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
-  const [excelExcludeWeekends, setExcelExcludeWeekends] = useState(true);
-  const [excelExcludeHolidays, setExcelExcludeHolidays] = useState(true);
+
 
 
 
@@ -130,7 +161,9 @@ export default function ActivityPlanManager() {
     });
     setSelectedGroupModal({ date, group });
     setGroupFormData(initData);
+    setIsModalOpen(false);
     setIsGroupModalOpen(true);
+    setIsGroupEditing(false);
   };
 
   const handleGroupSubmit = async (e: React.FormEvent) => {
@@ -156,6 +189,17 @@ export default function ActivityPlanManager() {
     }
   };
 
+  const handleSaveTemplate = async (newTemplates: DailyPlanTemplateItem[]) => {
+    if (!userData?.organizationId) return;
+    try {
+      await updateOrganization(userData.organizationId, { dailyPlanTemplate: newTemplates });
+      fetchData(); // reload
+    } catch (err) {
+      console.error(err);
+      throw err;
+    }
+  };
+
   const fetchData = async () => {
     if (!userData?.organizationId) return;
     try {
@@ -169,9 +213,15 @@ export default function ActivityPlanManager() {
       const benData = await getBeneficiaries(userData.organizationId);
       setBeneficiaries(benData.filter(b => b.isActive));
 
-      // 2-1. 반 목록 (organization.beneficiaryGroups에서 가져오기)
-      const orgData = await getOrganization(userData.organizationId);
-      setAllGroups((orgData as Organization)?.beneficiaryGroups || []);
+      // 2-1. 반 목록 및 기관 설정 (organization.beneficiaryGroups 및 groupHistory에서 가져오기)
+      const orgData = await getOrganization(userData.organizationId) as Organization;
+      const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
+      setAllGroups(currentGroups);
+      setOrgSettings({
+        excludeWeekends: orgData?.excludeWeekends ?? true,
+        excludeHolidays: orgData?.excludeHolidays ?? true,
+        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      });
 
       // 3. 소속 직원 목록
       const empData = await getOrganizationMembers(userData.organizationId);
@@ -207,35 +257,46 @@ export default function ActivityPlanManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth, userData?.organizationId]);
 
-  const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
-  const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+  const handlePrevMonth = () => {
+    if (viewType === 'month') setCurrentMonth(subMonths(currentMonth, 1));
+    else if (viewType === 'week') setCurrentMonth(subWeeks(currentMonth, 1));
+    else setCurrentMonth(subDays(currentMonth, 1));
+  };
+  const handleNextMonth = () => {
+    if (viewType === 'month') setCurrentMonth(addMonths(currentMonth, 1));
+    else if (viewType === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
+    else setCurrentMonth(addDays(currentMonth, 1));
+  };
 
   // Calendar Days
-  const startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
-  const endDay = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
-  const days = eachDayOfInterval({ start: startDay, end: endDay });
+  const getDisplayDays = () => {
+    let startDay, endDay;
+    if (viewType === 'month') {
+      startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
+      endDay = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
+    } else if (viewType === 'week') {
+      startDay = startOfWeek(currentMonth, { weekStartsOn: 0 });
+      endDay = endOfWeek(currentMonth, { weekStartsOn: 0 });
+    } else {
+      startDay = currentMonth;
+      endDay = currentMonth;
+    }
+    
+    const days = eachDayOfInterval({ start: startDay, end: endDay });
+    return days.filter(day => {
+      if (orgSettings.excludeWeekends) {
+        const dayOfWeek = day.getDay();
+        return dayOfWeek !== 0 && dayOfWeek !== 6;
+      }
+      return true;
+    });
+  };
+
+  const displayDays = getDisplayDays();
 
   const getPlansForDay = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd');
     return plans.filter(p => p.date === dateStr);
-  };
-
-  const handleDayClick = (date: Date) => {
-    setSelectedDate(date);
-    setEditingId(null);
-    setPlanType('1:1');
-    setFormData({
-      date: format(date, 'yyyy-MM-dd'),
-      activityType: '신체활동지원',
-      startTime: '09:00',
-      endTime: '12:00',
-      beneficiaryId: beneficiaries.length > 0 ? beneficiaries[0].id : '',
-      staffUid: employees.length > 0 ? (employees[0].id || employees[0].uid || '') : '', // 기본 직원 선택
-      group: '',
-      program: '',
-      timeSlot: '오전',
-    });
-    setIsModalOpen(true);
   };
 
   const handleEditPlan = (e: React.MouseEvent, plan: ActivityPlan) => {
@@ -254,6 +315,7 @@ export default function ActivityPlanManager() {
       program: plan.program || '',
       timeSlot: plan.timeSlot || '오전',
     });
+    setIsGroupModalOpen(false);
     setIsModalOpen(true);
   };
 
@@ -320,7 +382,9 @@ export default function ActivityPlanManager() {
     }
   };
 
-  const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
+  const gridColsClass = orgSettings.excludeWeekends ? 'grid-cols-5' : 'grid-cols-7';
+  const colsCount = orgSettings.excludeWeekends ? 5 : 7;
 
   const getStaffName = (uid?: string) => {
     if (!uid) return '직원 미지정';
@@ -334,24 +398,19 @@ export default function ActivityPlanManager() {
         <div className="sm:w-1/3">
           <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
             <CalendarIcon className="w-6 h-6 text-primary-500" />
-            기관 전체 활동계획 관리
+            활동계획 관리
           </h1>
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">소속 직원들의 모든 활동 일정을 조회하고 관리합니다.</p>
         </div>
         
-        <div className="flex items-center justify-center gap-4 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-2 rounded-xl sm:absolute sm:left-1/2 sm:-translate-x-1/2">
-          <button onClick={handlePrevMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-            <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
+        <div className="flex gap-2 w-full sm:w-auto">
+          <button 
+            onClick={() => setIsTemplateModalOpen(true)} 
+            className="btn btn-outline w-full sm:w-auto shadow-sm"
+          >
+            <Clock className="w-4 h-4 mr-2" />
+            하루 계획틀
           </button>
-          <span className="font-bold text-lg text-surface-900 dark:text-surface-50 min-w-[120px] text-center">
-            {format(currentMonth, 'yyyy년 M월', { locale: ko })}
-          </span>
-          <button onClick={handleNextMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-            <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 w-full sm:w-1/3">
           <button 
             onClick={() => setIsDirectInputModalOpen(true)} 
             className="btn btn-outline w-full sm:w-auto shadow-sm"
@@ -360,8 +419,13 @@ export default function ActivityPlanManager() {
             일괄 입력
           </button>
           <button 
-            onClick={() => { setSelectedFile(null); setIsBulkModalOpen(true); }} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm"
+            onClick={() => { 
+              setSelectedFile(null); 
+              setIsBulkModalOpen(true); 
+              setExcelStartDate(format(startOfMonth(currentMonth), 'yyyy-MM-dd'));
+              setExcelEndDate(format(endOfMonth(currentMonth), 'yyyy-MM-dd'));
+            }} 
+            className="btn btn-primary w-full sm:w-auto shadow-sm"
           >
             <FileSpreadsheet className="w-4 h-4 mr-2" />
             일괄 업로드
@@ -369,24 +433,116 @@ export default function ActivityPlanManager() {
         </div>
       </div>
 
-      <div className="card overflow-hidden">
-        {/* Calendar Header */}
-        <div className="grid grid-cols-7 border-b border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30">
-          {WEEKDAYS.map((day, i) => (
-            <div key={day} className={`p-3 text-center text-sm font-semibold ${i === 0 ? 'text-red-500' : i === 6 ? 'text-blue-500' : 'text-surface-600 dark:text-surface-400'}`}>
-              {day}
+      {/* 메인 영역 (좌측 달력 묶음 + 우측 패널) */}
+      <div className="flex flex-col xl:flex-row gap-6">
+        {/* 좌측 영역 (필터 제어바 + 달력 그리드) */}
+        <div className="flex-1 flex flex-col gap-4">
+          {/* 상단 통합 제어 영역 (필터 + 날짜 + 뷰 모드) */}
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white dark:bg-surface-900 p-3 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm">
+            
+            {/* 왼쪽: 상태 필터 영역 */}
+            <div className="flex flex-1 justify-start items-center gap-3 overflow-x-auto w-full sm:w-auto">
+              <div className="flex items-center gap-2 shrink-0">
+                {[
+                  { id: 'all', label: '전체' },
+                  { id: 'complete', label: '계획완료' },
+                  { id: 'incomplete', label: '계획미완료' },
+                  { id: 'unentered', label: '계획미입력' },
+                ].map(f => (
+                  <button
+                    key={f.id}
+                    onClick={() => toggleFilter(f.id)}
+                    className={`whitespace-nowrap px-3 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                      filterTypes.includes(f.id)
+                        ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:border-primary-500 dark:text-primary-300 shadow-sm' 
+                        : 'border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400'
+                    }`}
+                  >
+                    {f.id !== 'all' && (
+                      <span className={`inline-block w-2 h-2 rounded-full mr-2 ${
+                        f.id === 'complete' ? 'bg-green-500' : f.id === 'incomplete' ? 'bg-red-500' : 'bg-surface-400'
+                      }`}></span>
+                    )}
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
+
+            {/* 중앙: 날짜 네비게이션 */}
+            <div className="flex justify-center shrink-0">
+              <div className="flex items-center gap-2 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-1.5 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 shrink-0">
+                <button onClick={handlePrevMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
+                  <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
+                </button>
+                <span className="text-sm font-bold w-32 text-center text-surface-900 dark:text-surface-100 flex items-center justify-center gap-1">
+                  <CalendarIcon className="w-4 h-4 text-surface-400" />
+                  {viewType === 'month' ? format(currentMonth, 'yyyy년 M월') : viewType === 'week' ? format(currentMonth, 'M월 w주차') : format(currentMonth, 'M월 d일')}
+                </span>
+                <button onClick={handleNextMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
+                  <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
+                </button>
+              </div>
+            </div>
+
+            {/* 오른쪽: 뷰어 제어 버튼 */}
+            <div className="flex flex-1 justify-end w-full sm:w-auto shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 w-full sm:w-auto shrink-0">
+                  {[
+                    { id: 'month', label: '월' },
+                    { id: 'week', label: '주' },
+                  ].map(v => (
+                    <button
+                      key={v.id}
+                      onClick={() => setViewType(v.id as 'month' | 'week' | 'day')}
+                      className={`flex-1 sm:flex-none px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                        viewType === v.id 
+                          ? 'bg-white dark:bg-surface-700 shadow-sm text-primary-600 dark:text-primary-400' 
+                          : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    setCurrentMonth(new Date());
+                    if (viewType === 'day') setViewType('month');
+                  }}
+                  className="px-4 py-2 text-sm font-medium rounded-xl transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-700 shadow-sm shrink-0"
+                >
+                  오늘
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl">
+            {/* Calendar Header */}
+        {viewType !== 'day' ? (
+          <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
+            {WEEKDAYS.map((day, idx) => (
+              <div key={day} className={`p-3 text-center text-sm font-semibold border-surface-200 dark:border-surface-700 ${idx !== colsCount - 1 ? 'border-r' : ''} ${day === '일' ? 'text-red-500' : day === '토' ? 'text-blue-500' : 'text-surface-600 dark:text-surface-400'}`}>
+                {day}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50 p-3 text-center text-sm font-semibold text-surface-600 dark:text-surface-400">
+            {format(currentMonth, 'M월 d일 (E)', { locale: ko })}
+          </div>
+        )}
 
         {/* Calendar Grid */}
-        <div className="grid grid-cols-7 auto-rows-[minmax(120px,auto)] relative">
+        <div className={`grid ${viewType === 'day' ? 'grid-cols-1' : gridColsClass} auto-rows-[minmax(120px,auto)] relative bg-surface-200 dark:bg-surface-700 gap-[1px]`}>
           {loading && (
             <div className="absolute inset-0 bg-white/50 dark:bg-surface-900/50 z-10 flex items-center justify-center backdrop-blur-sm">
               <span className="animate-spin text-primary-500 text-3xl">⏳</span>
             </div>
           )}
-          {days.map((day, idx) => {
+          {displayDays.map((day) => {
             const isCurrentMonth = isSameMonth(day, currentMonth);
             const isToday = isSameDay(day, new Date());
             const dayPlans = getPlansForDay(day);
@@ -396,22 +552,23 @@ export default function ActivityPlanManager() {
             return (
               <div 
                 key={day.toString()} 
-                onClick={() => handleDayClick(day)}
                 className={`
-                  min-h-[120px] border-b border-r border-surface-100 dark:border-surface-800 p-2 cursor-pointer transition-colors hover:bg-surface-50 dark:hover:bg-surface-800/50
-                  ${!isCurrentMonth ? 'bg-surface-50/50 dark:bg-surface-900/50' : 'bg-white dark:bg-surface-900'}
-                  ${idx % 7 === 6 ? 'border-r-0' : ''}
+                  min-h-[120px] p-2 transition-all duration-200 relative group
+                  ${!isCurrentMonth 
+                    ? 'bg-surface-50/50 dark:bg-surface-900/50 opacity-50' 
+                    : 'bg-white dark:bg-surface-900'}
                 `}
               >
                 <div className="flex justify-between items-start mb-1">
                   <span className={`
                     text-sm font-medium w-7 h-7 flex items-center justify-center rounded-full
-                    ${isToday ? 'bg-primary-500 text-white shadow-sm' : 
-                      isHoliday || idx % 7 === 0 ? 'text-red-500' : 
-                      idx % 7 === 6 ? 'text-blue-500' : 
+                    ${isToday 
+                      ? (isHoliday || day.getDay() === 0 ? 'bg-red-500 text-white shadow-sm' : 'bg-primary-500 text-white shadow-sm')
+                      : isHoliday || day.getDay() === 0 ? 'text-red-500' : 
+                      day.getDay() === 6 ? 'text-blue-500' : 
                       'text-surface-700 dark:text-surface-300'
                     }
-                    ${!isCurrentMonth && !isToday ? 'opacity-40' : ''}
+                    ${!isCurrentMonth && !isToday ? 'opacity-40' : dayPlans.length === 0 && !isToday && !isHoliday && day.getDay() !== 0 ? 'opacity-60' : ''}
                   `} title={isHoliday ? holidays[dateStr] : undefined}>
                     {format(day, 'd')}
                   </span>
@@ -419,11 +576,35 @@ export default function ActivityPlanManager() {
 
                 <div className="flex flex-col gap-1.5 mt-2">
                   {/* 반별 뱃지 (O/X) */}
-                  {allGroups.length > 0 && (
+                  {!(orgSettings.excludeHolidays && isHoliday) && allGroups.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {allGroups.map(grp => {
                         const groupPlans = dayPlans.filter(p => p.group === grp);
-                        if (groupPlans.length === 0) {
+                        
+                        const isUnentered = groupPlans.length === 0;
+                        let hasMissing = true;
+                        let hasDuplicate = false;
+                        let isOk = false;
+                        let isIncomplete = false;
+
+                        if (!isUnentered) {
+                          const counts: Record<string, number> = {};
+                          REQUIRED_SLOTS.forEach(s => counts[s] = 0);
+                          groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
+                          
+                          hasMissing = REQUIRED_SLOTS.length === 0 ? true : REQUIRED_SLOTS.some(s => counts[s] === 0);
+                          hasDuplicate = REQUIRED_SLOTS.some(s => counts[s] > 1);
+                          isOk = REQUIRED_SLOTS.length > 0 && !hasMissing && !hasDuplicate;
+                          isIncomplete = !isOk;
+                        }
+
+                        if (!filterTypes.includes('all')) {
+                          if (isOk && !filterTypes.includes('complete')) return null;
+                          if (isIncomplete && !filterTypes.includes('incomplete')) return null;
+                          if (isUnentered && !filterTypes.includes('unentered')) return null;
+                        }
+
+                        if (isUnentered) {
                           return (
                             <div key={grp} onClick={(e) => handleGroupClick(e, day, grp)} className="text-[10px] px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-400 dark:text-surface-500 cursor-pointer hover:bg-surface-200 dark:hover:bg-surface-700 flex items-center gap-1 transition-colors border border-transparent">
                               <span>{grp}</span>
@@ -431,14 +612,6 @@ export default function ActivityPlanManager() {
                             </div>
                           );
                         }
-                        const counts: Record<string, number> = {};
-                        REQUIRED_SLOTS.forEach(s => counts[s] = 0);
-                        groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
-                        
-                        const CORE_SLOTS = ['오전', '오후1', '오후2'];
-                        const hasMissing = CORE_SLOTS.some(s => counts[s] === 0);
-                        const hasDuplicate = CORE_SLOTS.some(s => counts[s] > 1);
-                        const isOk = !hasMissing && !hasDuplicate;
                         
                         return (
                           <div key={grp} onClick={(e) => handleGroupClick(e, day, grp)} className={`text-[10px] px-1.5 py-0.5 rounded cursor-pointer font-bold flex items-center gap-1 transition-colors border ${isOk ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800/50 hover:bg-green-100 dark:hover:bg-green-900/40' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/50 hover:bg-red-100 dark:hover:bg-red-900/40'}`}>
@@ -474,72 +647,122 @@ export default function ActivityPlanManager() {
                       </div>
                     );
                   })}
+                  {/* 활동계획 없음 텍스트 (제거됨) */}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
+      </div>
 
-      {/* Group Plan Modal */}
-      {isGroupModalOpen && selectedGroupModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30">
-              <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+      {/* Right Side Panel */}
+      <div className="w-full xl:w-[400px] shrink-0 sticky top-24">
+        {isGroupModalOpen && selectedGroupModal ? (
+          <div className="glass-card p-6 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg">
+            <div className="flex justify-between items-start mb-6">
+              <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-primary-500" />
                 {format(selectedGroupModal.date, 'M월 d일 (E)', { locale: ko })} - {selectedGroupModal.group}반
               </h3>
-              <button onClick={() => setIsGroupModalOpen(false)} className="p-1 text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
-                <X className="w-5 h-5" />
+              <button onClick={() => setIsGroupModalOpen(false)} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             
-            <form id="group-plan-form" onSubmit={handleGroupSubmit} className="p-5 overflow-y-auto space-y-4">
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 text-sm rounded-lg mb-4 flex gap-2">
-                <span className="shrink-0 mt-0.5">💡</span>
-                <span>시간대별 프로그램을 입력하세요. 비워두면 일정이 저장되지 않습니다. (O가 되려면 오전, 오후1, 오후2가 필수로 채워져야 합니다.)</span>
-              </div>
-              {REQUIRED_SLOTS.map(slot => (
-                <div key={slot} className="flex items-center gap-3">
-                  <label className="w-20 text-sm font-bold text-surface-700 dark:text-surface-300 text-right shrink-0">
-                    {slot}
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="프로그램명 (예: 미술교실)"
-                    className="input flex-1 bg-white dark:bg-surface-900 border-surface-300"
-                    value={groupFormData[slot] || ''}
-                    onChange={e => setGroupFormData({...groupFormData, [slot]: e.target.value})}
-                    list="program-suggestions"
-                  />
+            {!isGroupEditing ? (
+              <div className="space-y-4">
+                {dailyPlanTemplate.length === 0 ? (
+                  <div className="text-center py-6 text-surface-500">
+                    <p>하루 계획틀이 설정되지 않았습니다.</p>
+                    <p className="text-sm mt-1">상단의 <strong>'하루 계획틀'</strong> 버튼을 눌러 먼저 틀을 설정해주세요.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {dailyPlanTemplate.map(slot => (
+                      <div key={slot.id} className="flex items-center gap-3">
+                        <div className="w-24 text-sm font-bold text-surface-700 dark:text-surface-300 text-right shrink-0 flex flex-col items-end">
+                          <span>{slot.name}</span>
+                          <span className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</span>
+                        </div>
+                        <div className="flex-1 px-3 py-2 text-base font-semibold text-surface-900 dark:text-surface-100 min-h-[40px] flex items-center">
+                          {groupFormData[slot.name] ? groupFormData[slot.name] : <span className="text-surface-400 italic font-normal text-sm">미입력</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
+                  <button type="button" onClick={() => setIsGroupModalOpen(false)} className="btn btn-outline">닫기</button>
+                  <button type="button" onClick={() => setIsGroupEditing(true)} className="btn btn-primary">수정</button>
                 </div>
-              ))}
-            </form>
+              </div>
+            ) : (
+              <>
+                <form id="group-plan-form" onSubmit={handleGroupSubmit} className="space-y-4">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 text-sm rounded-lg mb-4 flex gap-2">
+                    <span className="shrink-0 mt-0.5">💡</span>
+                    <span>시간대별 프로그램을 입력하세요. 하루 계획틀에 지정된 모든 항목이 채워져야 달력에 초록색(O) 뱃지가 표시됩니다.</span>
+                  </div>
+                  {dailyPlanTemplate.length === 0 ? (
+                    <div className="text-center py-6 text-surface-500">
+                      <p>하루 계획틀이 설정되지 않았습니다.</p>
+                      <p className="text-sm mt-1">상단의 <strong>'하루 계획틀'</strong> 버튼을 눌러 먼저 틀을 설정해주세요.</p>
+                    </div>
+                  ) : (
+                    dailyPlanTemplate.map(slot => (
+                      <div key={slot.id} className="flex items-center gap-3">
+                        <div className="w-24 text-sm font-bold text-surface-700 dark:text-surface-300 text-right shrink-0 flex flex-col items-end">
+                          <span>{slot.name}</span>
+                          <span className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</span>
+                        </div>
+                        <input 
+                          type="text" 
+                          placeholder="프로그램명 (예: 미술교실)"
+                          className="input flex-1 bg-white dark:bg-surface-900 border-surface-300"
+                          value={groupFormData[slot.name] || ''}
+                          onChange={e => setGroupFormData({...groupFormData, [slot.name]: e.target.value})}
+                          list="program-suggestions"
+                        />
+                      </div>
+                    ))
+                  )}
+                </form>
 
-            <div className="p-5 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3">
-              <button type="button" onClick={() => setIsGroupModalOpen(false)} className="btn btn-outline">취소</button>
-              <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
-            </div>
+                <div className="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
+                  <button type="button" onClick={() => {
+                    const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
+                    const dayPlans = plans.filter(p => p.date === dateStr && p.group === selectedGroupModal.group);
+                    const initData: Record<string, string> = {};
+                    REQUIRED_SLOTS.forEach(slot => {
+                      const p = dayPlans.find(x => x.timeSlot === slot);
+                      initData[slot] = p ? (p.program || '') : '';
+                    });
+                    setGroupFormData(initData);
+                    setIsGroupEditing(false);
+                  }} className="btn btn-outline">취소</button>
+                  <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
+                </div>
+              </>
+            )}
           </div>
-        </div>
-      )}
-
-      {/* Plan Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-            <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30">
-              <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+        ) : isModalOpen ? (
+          <div className="glass-card p-6 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg">
+            <div className="flex justify-between items-start mb-6">
+              <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
                 {editingId ? <Edit2 className="w-5 h-5 text-primary-500" /> : <Plus className="w-5 h-5 text-primary-500" />}
                 {format(selectedDate, 'M월 d일 (E)', { locale: ko })} 일정 {editingId ? '수정' : '등록'}
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="p-1 text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
-                <X className="w-5 h-5" />
+              <button onClick={() => setIsModalOpen(false)} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             
-            <form id="plan-form" onSubmit={handleSubmit} className="p-5 space-y-4">
+            <form id="plan-form" onSubmit={handleSubmit} className="space-y-4">
               <div className="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-lg">
                 <button
                   type="button"
@@ -695,17 +918,26 @@ export default function ActivityPlanManager() {
               )}
             </form>
 
-            <div className="p-5 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3">
-              <button type="button" onClick={() => setIsModalOpen(false)} className="btn btn-outline">
-                취소
-              </button>
+            <div className="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
+              <button type="button" onClick={() => setIsModalOpen(false)} className="btn btn-outline">닫기</button>
               <button type="submit" form="plan-form" className="btn btn-primary">
                 {editingId ? '수정 내용 저장' : '일정 등록'}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">
+            <div className="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-4">
+              <CalendarIcon className="w-8 h-8 text-surface-400 dark:text-surface-500" />
+            </div>
+            <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">일정 상세 정보</h3>
+            <p className="text-surface-500 dark:text-surface-400 text-sm max-w-[200px]">
+              왼쪽 달력에서 날짜나 일정을 선택하면<br/>상세 정보가 표시됩니다.
+            </p>
+          </div>
+        )}
+      </div>
+      </div>
 
       {/* Direct Input Modal */}
       <ActivityPlanDirectInputModal
@@ -719,6 +951,17 @@ export default function ActivityPlanManager() {
         onSuccess={fetchData}
         existingPlans={plans}
         currentMonth={currentMonth}
+        defaultExcludeWeekends={orgSettings.excludeWeekends}
+        defaultExcludeHolidays={orgSettings.excludeHolidays}
+        dailyPlanTemplate={dailyPlanTemplate}
+      />
+
+      {/* Daily Plan Template Modal */}
+      <DailyPlanTemplateModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+        templates={dailyPlanTemplate}
+        onSave={handleSaveTemplate}
       />
 
       {/* Excel Bulk Upload Modal */}
@@ -766,26 +1009,6 @@ export default function ActivityPlanManager() {
                           className="input flex-1 text-sm py-1.5 px-2 bg-white dark:bg-surface-900"
                         />
                       </div>
-                      <div className="flex items-center gap-4">
-                        <label className="flex items-center gap-2 text-sm text-surface-700 dark:text-surface-300 cursor-pointer select-none w-fit">
-                          <input
-                            type="checkbox"
-                            checked={excelExcludeWeekends}
-                            onChange={(e) => setExcelExcludeWeekends(e.target.checked)}
-                            className="rounded border-surface-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
-                          />
-                          <span>주말(토/일) 제외하기</span>
-                        </label>
-                        <label className="flex items-center gap-2 text-sm text-surface-700 dark:text-surface-300 cursor-pointer select-none w-fit">
-                          <input
-                            type="checkbox"
-                            checked={excelExcludeHolidays}
-                            onChange={(e) => setExcelExcludeHolidays(e.target.checked)}
-                            className="rounded border-surface-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
-                          />
-                          <span>공휴일 제외하기</span>
-                        </label>
-                      </div>
                     </div>
                   </div>
 
@@ -795,9 +1018,11 @@ export default function ActivityPlanManager() {
                       programs: programs,
                       startDate: new Date(excelStartDate),
                       endDate: new Date(excelEndDate),
-                      excludeWeekends: excelExcludeWeekends,
-                      excludeHolidays: excelExcludeHolidays,
-                      holidays: holidays
+                      excludeWeekends: orgSettings.excludeWeekends,
+                      excludeHolidays: orgSettings.excludeHolidays,
+                      holidays: holidays,
+                      timeSlots: REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : undefined,
+                      existingPlans: plans as unknown as { date: string; group: string; timeSlot: string; program?: string; [key: string]: unknown }[]
                     })}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors shadow-sm mt-2"
                   >
@@ -842,7 +1067,12 @@ export default function ActivityPlanManager() {
                       </tbody>
                     </table>
                   </div>
-                  <p className="text-xs text-surface-400">오전/오후 가능 값: <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">오전송영</code>, <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">오전</code>, <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">점심</code>, <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">오후1</code>, <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">오후2</code>, <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">오후송영</code></p>
+                  <p className="text-xs text-surface-400">오전/오후 가능 값: {(REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영']).map((slot, i, arr) => (
+                    <span key={slot}>
+                      <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">{slot}</code>
+                      {i < arr.length - 1 && ', '}
+                    </span>
+                  ))}</p>
                   <p className="text-xs text-amber-600 dark:text-amber-400">※ 필수 항목 누락 시 해당 줄은 무시됩니다.</p>
                 </div>
               </div>

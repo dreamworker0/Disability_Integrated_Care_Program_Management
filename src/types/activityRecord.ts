@@ -20,6 +20,7 @@ export interface ActivityRecord {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  status?: 'completed' | 'hidden'; // 상태 (기록 완료 또는 숨김 처리)
 }
 
 export type ActivityRecordFormData = Omit<

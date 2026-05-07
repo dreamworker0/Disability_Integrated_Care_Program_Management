@@ -95,7 +95,7 @@ export default function AnalyticsDashboard() {
                     type="month"
                     value={yearMonth}
                     onChange={(e) => setYearMonth(e.target.value)}
-                    className="input-field w-auto dark:[color-scheme:dark]"
+                    className="input w-auto dark:[color-scheme:dark]"
                 />
             </div>
 
@@ -126,7 +126,7 @@ export default function AnalyticsDashboard() {
 
                     <div className="glass-card p-6 h-96">
                         <h2 className="text-sm font-semibold text-surface-600 dark:text-surface-400 mb-6">결제 vs 기록 비교 차트</h2>
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer minWidth={1} minHeight={1}>
                             <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tw-colors-surface-200)" />
                                 <XAxis dataKey="name" tick={{ fill: 'var(--tw-colors-surface-500)' }} axisLine={false} tickLine={false} />

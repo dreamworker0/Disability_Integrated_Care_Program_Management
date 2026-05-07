@@ -72,3 +72,4 @@ export * from './groups';
 export * from './programs';
 export * from './activityPlans';
 export * from './activityRecords';
+export * from './dailyPlanTemplates';

@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp
+  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -35,6 +35,7 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
     createdBy: data.createdBy as string,
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
+    status: data.status as 'completed' | 'hidden' | undefined,
   };
 }
 
@@ -113,3 +114,34 @@ export async function updateActivityRecord(
 export async function deleteActivityRecord(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
 }
+
+/** 오늘 등록된 활동기록 건수 조회 (쿼리 최적화) */
+export async function getTodayActivityCount(orgId: string): Promise<number> {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const date = String(today.getDate()).padStart(2, '0');
+  const todayStr = `${year}-${month}-${date}`;
+
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '==', todayStr)
+  );
+  
+  const snap = await getCountFromServer(q);
+  return snap.data().count;
+}
+
+/** 최근 활동기록 조회 (대시보드 위젯용) */
+export async function getRecentActivityRecords(orgId: string, limitCount = 5): Promise<ActivityRecord[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    orderBy('createdAt', 'desc'),
+    limit(limitCount)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+

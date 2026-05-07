@@ -4,7 +4,7 @@ export interface Program {
   orgId: string;
   subCategory: string;   // 소분류 (예: '요리(간식 및 쿠킹)')
   midCategory: string;   // 중분류 (예: '일상')
-  mainCategory: string;  // 대분류 (예: '직접제공_내부' | '직접제공_외부' | '기타')
+  mainCategory: string;  // 대분류 (예: '내부' | '외부' | '협력' | '송영' | '기타')
   isActive: boolean;
   createdAt: string;
 }
@@ -12,5 +12,5 @@ export interface Program {
 export type ProgramFormData = Omit<Program, 'id' | 'orgId' | 'createdAt'>;
 
 /** 대분류 enum */
-export const PROGRAM_MAIN_CATEGORIES = ['직접제공_내부', '직접제공_외부', '기타'] as const;
+export const PROGRAM_MAIN_CATEGORIES = ['내부', '외부', '협력', '송영', '기타'] as const;
 export type ProgramMainCategory = (typeof PROGRAM_MAIN_CATEGORIES)[number];

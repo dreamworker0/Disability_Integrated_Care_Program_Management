@@ -54,7 +54,7 @@ function ChartQuickDrive({ quickDriveStats, quickDriveRatio }: Props) {
                 </div>
 
                 <div className="mt-6">
-                    <ResponsiveContainer width="100%" height={256} minWidth={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <AreaChart data={quickDriveStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                             <defs>
                                 <linearGradient id="colorRegular" x1="0" y1="0" x2="0" y2="1">

@@ -8,7 +8,7 @@ import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import useRetry from './useRetry';
 import { getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser, updateOrganization } from '../lib/firestore';
-import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
@@ -29,7 +29,7 @@ export default function useEmployeeManager() {
     const [copiedType, setCopiedType] = useState<'none' | 'link' | 'code'>('none');
     const [regenerating, setRegenerating] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; role?: UserRole }>({ name: '', email: '', position: '', department: '' });
+    const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; providerId: string; role?: UserRole }>({ name: '', email: '', position: '', department: '', providerId: '' });
     const [searchQuery, setSearchQuery] = useState('');
 
     const orgId = userData?.organizationId;
@@ -127,6 +127,7 @@ export default function useEmployeeManager() {
             email: emp.email || '',
             position: emp.position || '',
             department: emp.department || '',
+            providerId: emp.providerId || '',
             role: emp.role
         });
     };
@@ -154,6 +155,7 @@ export default function useEmployeeManager() {
                 name: editForm.name.trim(),
                 position: editForm.position.trim(),
                 department: editForm.department.trim(),
+                providerId: editForm.providerId.trim(),
                 ...(editForm.role ? { role: editForm.role } : {})
             });
             setEditingId(null);
@@ -336,6 +338,38 @@ export default function useEmployeeManager() {
         }, { errorMessage: '부서 삭제에 실패했습니다.' });
     };
 
+    const handleEditDepartment = async (oldName: string, newName: string) => {
+        if (!orgId || !organization) return;
+        const trimmedOld = oldName.trim();
+        const trimmedNew = newName.trim();
+        if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return;
+
+        if (organization.departments?.includes(trimmedNew)) {
+            showToast('이미 존재하는 부서입니다.', 'warning');
+            return;
+        }
+
+        const nextDepartments = (organization.departments || []).map(d => d === trimmedOld ? trimmedNew : d);
+        await runWithRetry('edit-dept', async () => {
+            const batch = writeBatch(db);
+            
+            // 1. 소속된 직원들의 부서명도 함께 업데이트
+            const usersToUpdate = [...employees, ...disabledEmployees].filter(emp => emp.department === trimmedOld);
+            usersToUpdate.forEach(user => {
+                const userRef = doc(db, 'users', user.id);
+                batch.update(userRef, { department: trimmedNew });
+            });
+            
+            await batch.commit();
+
+            // 2. 기관 정보 업데이트
+            await updateOrganization(orgId, { departments: nextDepartments });
+            setOrganization({ ...organization, departments: nextDepartments });
+            showToast('부서명이 수정되었습니다.', 'success');
+            await fetchData();
+        }, { errorMessage: '부서명 수정에 실패했습니다.' });
+    };
+
     return {
         employees, disabledEmployees, preRegisteredEmployees, organization, loading,
         showAddForm, setShowAddForm,
@@ -348,6 +382,6 @@ export default function useEmployeeManager() {
         handleAddEmployee, handleCopyInviteCode, handleRegenerateCode,
         handleEditEmployee, handleSaveEdit, handleDeleteEmployee, handleChangeRole,
         handleDeletePreRegistered, handleRestoreEmployee,
-        handleAddDepartment, handleDeleteDepartment,
+        handleAddDepartment, handleDeleteDepartment, handleEditDepartment,
     };
 }

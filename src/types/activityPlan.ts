@@ -8,7 +8,7 @@ export interface ActivityPlan {
   group?: string;        // 반 이름 (예: 'A')
   program?: string;      // 프로그램 소분류명
   programId?: string;   // 연결된 프로그램 ID (선택)
-  timeSlot?: '오전송영' | '오전' | '점심' | '오후1' | '오후2' | '오후송영' | '기타';
+  timeSlot?: string; // 하루 계획틀에 지정된 항목 이름 (예: 오전송영, 점심, 커스텀이름 등)
 
   // -- (1:1) 활동지원서비스의 경우 --
   staffUid?: string;           // 담당 활동지원사 UID
@@ -35,5 +35,5 @@ export interface ActivityPlan {
 
 export type ActivityPlanFormData = Omit<ActivityPlan, 'id' | 'orgId' | 'createdBy' | 'createdAt' | 'updatedAt'>;
 
-export const TIME_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영', '기타'] as const;
-export type TimeSlot = (typeof TIME_SLOTS)[number];
+export const TIME_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영', '기타']; // 기본값, 실제 UI에서는 기관 설정의 dailyPlanTemplate을 사용
+export type TimeSlot = string;
