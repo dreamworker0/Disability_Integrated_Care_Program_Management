@@ -89,6 +89,22 @@ export async function deleteActivityPlan(id: string): Promise<void> {
 
 import { writeBatch } from 'firebase/firestore';
 
+/** 특정 날짜 + 특정 반의 활동계획 조회 */
+export async function getActivityPlansByDateAndGroup(
+  orgId: string,
+  date: string,
+  group: string
+): Promise<ActivityPlan[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '==', date),
+    where('group', '==', group)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
 /** 특정 날짜, 특정 반의 기존 일정을 모두 삭제하고 새로운 일정들로 덮어쓰는 배치 함수 */
 export async function replaceGroupActivityPlansBatch(
   orgId: string,

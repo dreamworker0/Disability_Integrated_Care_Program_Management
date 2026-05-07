@@ -9,6 +9,10 @@ import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Plus, X, Calendar as CalendarIcon, Clock, User, FileText, Trash2, Edit2, Shield, Upload, Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
+import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
+import { getClassMatchings } from '../../lib/firestore/classMatchings';
+import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import type { ClassMatching } from '../../types/classMatching';
 import { getOrganizationMembers } from '../../lib/firestore/users';
 import { getCustomHolidays } from '../../lib/firestore';
 import { getOrganization } from '../../lib/firestore/organizations';
@@ -21,7 +25,7 @@ import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
 import type { Organization } from '../../types/organization';
 import ActivityPlanDirectInputModal from './ActivityPlanDirectInputModal';
-import DailyPlanTemplateModal, { DailyPlanTemplateItem } from './DailyPlanTemplateModal';
+import { DailyPlanTemplateItem } from './DailyPlanTemplateModal';
 import { updateOrganization } from '../../lib/firestore/organizations';
 import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import { useConfirmStore } from '../../store/useConfirmStore';
@@ -36,6 +40,8 @@ export default function ActivityPlanManager() {
   const [allGroups, setAllGroups] = useState<string[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [programs, setPrograms] = useState<string[]>([]);
+  const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
+  const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [orgSettings, setOrgSettings] = useState<{
@@ -88,14 +94,14 @@ export default function ActivityPlanManager() {
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [isGroupEditing, setIsGroupEditing] = useState(false);
   const [selectedGroupModal, setSelectedGroupModal] = useState<{date: Date, group: string} | null>(null);
-  const [groupFormData, setGroupFormData] = useState<Record<string, string>>({});
+  // templateId → slotName → program
+  const [groupFormData, setGroupFormData] = useState<Record<string, Record<string, string>>>({});
   
   // Bulk Excel Upload states
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isDirectInputModalOpen, setIsDirectInputModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
 
   // Excel Template Options
   const [excelStartDate, setExcelStartDate] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
@@ -154,11 +160,47 @@ export default function ActivityPlanManager() {
     e.stopPropagation();
     const dateStr = format(date, 'yyyy-MM-dd');
     const dayPlans = plans.filter(p => p.date === dateStr && p.group === group);
-    const initData: Record<string, string> = {};
-    REQUIRED_SLOTS.forEach(slot => {
-      const p = dayPlans.find(x => x.timeSlot === slot);
-      initData[slot] = p ? (p.program || '') : '';
+
+    // 이용자별 계획틀로 초기값 구성: templateId → slotName → program
+    const initData: Record<string, Record<string, string>> = {};
+    const groupMembers = classMatchings.filter(m => m.group === group);
+    const usedTemplateIds = new Set<string>();
+    groupMembers.forEach(m => {
+      const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
+      if (ben?.dailyPlanTemplateId) usedTemplateIds.add(ben.dailyPlanTemplateId);
     });
+    // 계획틀이 없는 경우 fallback: 기관 공통 계획틀
+    if (usedTemplateIds.size === 0) {
+      const fallbackKey = '__legacy__';
+      initData[fallbackKey] = {};
+      REQUIRED_SLOTS.forEach(slot => {
+        const p = dayPlans.find(x => x.timeSlot === slot && !x.beneficiaryId);
+        initData[fallbackKey][slot] = p?.program || '';
+      });
+    } else {
+      usedTemplateIds.forEach(tmplId => {
+        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+        if (!tmpl) return;
+        initData[tmplId] = {};
+        tmpl.slots.forEach(slot => {
+          // 해당 계획틀 사용 이용자들 중 첫 번째 이용자의 기존 일정으로 초기화
+          const members = groupMembers.filter(m => {
+            const b = beneficiaries.find(b => b.id === m.beneficiaryId);
+            return b?.dailyPlanTemplateId === tmplId;
+          });
+          const firstBenId = members[0]?.beneficiaryId;
+          
+          let p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
+          if (!p) {
+            // 개별 일정이 없으면 이전 방식으로 저장된 공통 일정을 가져옴
+            p = dayPlans.find(x => x.timeSlot === slot.name && !x.beneficiaryId);
+          }
+          
+          initData[tmplId][slot.name] = p?.program || '';
+        });
+      });
+    }
+
     setSelectedGroupModal({ date, group });
     setGroupFormData(initData);
     setIsModalOpen(false);
@@ -172,12 +214,34 @@ export default function ActivityPlanManager() {
     const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
     const group = selectedGroupModal.group;
     const newPlans: ActivityPlanFormData[] = [];
-    for (const slot of REQUIRED_SLOTS) {
-      const program = groupFormData[slot];
-      if (program && program.trim() !== '') {
-        newPlans.push({ date: dateStr, group, timeSlot: slot as TimeSlot, program: program.trim() });
+    const groupMembers = classMatchings.filter(m => m.group === group);
+
+    // 계획틀별로 저장
+    Object.entries(groupFormData).forEach(([tmplId, slotMap]) => {
+      if (tmplId === '__legacy__') {
+        // fallback: 기관 공통 계획틀
+        Object.entries(slotMap).forEach(([slot, program]) => {
+          if (program.trim()) newPlans.push({ date: dateStr, group, timeSlot: slot as TimeSlot, program: program.trim() });
+        });
+      } else {
+        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+        if (!tmpl) return;
+        // 해당 계획틀 이용자들에게 각각 저장
+        const members = groupMembers.filter(m => {
+          const b = beneficiaries.find(b => b.id === m.beneficiaryId);
+          return b?.dailyPlanTemplateId === tmplId;
+        });
+        members.forEach(m => {
+          tmpl.slots.forEach(slot => {
+            const program = slotMap[slot.name];
+            if (program && program.trim()) {
+              newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });
+            }
+          });
+        });
       }
-    }
+    });
+
     try {
       await replaceGroupActivityPlansBatch(userData.organizationId, dateStr, group, newPlans, userData.id);
       toast.success(group + '반 일정이 저장되었습니다.');
@@ -186,17 +250,6 @@ export default function ActivityPlanManager() {
     } catch (err) {
       console.error(err);
       toast.error('일정 저장에 실패했습니다.');
-    }
-  };
-
-  const handleSaveTemplate = async (newTemplates: DailyPlanTemplateItem[]) => {
-    if (!userData?.organizationId) return;
-    try {
-      await updateOrganization(userData.organizationId, { dailyPlanTemplate: newTemplates });
-      fetchData(); // reload
-    } catch (err) {
-      console.error(err);
-      throw err;
     }
   };
 
@@ -213,7 +266,7 @@ export default function ActivityPlanManager() {
       const benData = await getBeneficiaries(userData.organizationId);
       setBeneficiaries(benData.filter(b => b.isActive));
 
-      // 2-1. 반 목록 및 기관 설정 (organization.beneficiaryGroups 및 groupHistory에서 가져오기)
+      // 2-1. 반 목록 및 기관 설정
       const orgData = await getOrganization(userData.organizationId) as Organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);
@@ -222,6 +275,14 @@ export default function ActivityPlanManager() {
         excludeHolidays: orgData?.excludeHolidays ?? true,
         dailyPlanTemplate: orgData?.dailyPlanTemplate,
       });
+
+      // 2-2. 이용자별 계획틀 + 반 매칭 데이터
+      const [tmplData, matchingData] = await Promise.all([
+        getDailyPlanTemplates(userData.organizationId),
+        getClassMatchings(userData.organizationId, yearMonth),
+      ]);
+      setDailyPlanTemplatesData(tmplData);
+      setClassMatchings(matchingData);
 
       // 3. 소속 직원 목록
       const empData = await getOrganizationMembers(userData.organizationId);
@@ -405,13 +466,6 @@ export default function ActivityPlanManager() {
         
         <div className="flex gap-2 w-full sm:w-auto">
           <button 
-            onClick={() => setIsTemplateModalOpen(true)} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm"
-          >
-            <Clock className="w-4 h-4 mr-2" />
-            하루 계획틀
-          </button>
-          <button 
             onClick={() => setIsDirectInputModalOpen(true)} 
             className="btn btn-outline w-full sm:w-auto shadow-sm"
           >
@@ -588,13 +642,44 @@ export default function ActivityPlanManager() {
                         let isIncomplete = false;
 
                         if (!isUnentered) {
-                          const counts: Record<string, number> = {};
-                          REQUIRED_SLOTS.forEach(s => counts[s] = 0);
-                          groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
+                          const members = classMatchings.filter(m => m.group === grp);
                           
-                          hasMissing = REQUIRED_SLOTS.length === 0 ? true : REQUIRED_SLOTS.some(s => counts[s] === 0);
-                          hasDuplicate = REQUIRED_SLOTS.some(s => counts[s] > 1);
-                          isOk = REQUIRED_SLOTS.length > 0 && !hasMissing && !hasDuplicate;
+                          if (members.length === 0) {
+                            const counts: Record<string, number> = {};
+                            REQUIRED_SLOTS.forEach(s => counts[s] = 0);
+                            groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
+                            
+                            hasMissing = REQUIRED_SLOTS.length === 0 ? true : REQUIRED_SLOTS.some(s => counts[s] === 0);
+                            isOk = REQUIRED_SLOTS.length > 0 && !hasMissing;
+                          } else {
+                            isOk = true;
+                            const legacyPlans = groupPlans.filter(p => !p.beneficiaryId);
+                            
+                            for (const m of members) {
+                              const b = beneficiaries.find(x => x.id === m.beneficiaryId);
+                              const tmpl = dailyPlanTemplatesData.find(t => t.id === b?.dailyPlanTemplateId);
+                              const requiredSlotsForUser = tmpl ? tmpl.slots.map(s => s.name) : REQUIRED_SLOTS;
+                              
+                              if (requiredSlotsForUser.length === 0) {
+                                isOk = false;
+                                break;
+                              }
+                              
+                              const userPlans = groupPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
+                              const plansToCheck = userPlans.length > 0 ? userPlans : legacyPlans;
+                              
+                              const counts: Record<string, number> = {};
+                              requiredSlotsForUser.forEach(s => counts[s] = 0);
+                              plansToCheck.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
+                              
+                              const uMissing = requiredSlotsForUser.some(s => counts[s] === 0);
+                              
+                              if (uMissing) {
+                                isOk = false;
+                                break;
+                              }
+                            }
+                          }
                           isIncomplete = !isOk;
                         }
 
@@ -672,81 +757,112 @@ export default function ActivityPlanManager() {
               </button>
             </div>
             
-            {!isGroupEditing ? (
-              <div className="space-y-4">
-                {dailyPlanTemplate.length === 0 ? (
-                  <div className="text-center py-6 text-surface-500">
-                    <p>하루 계획틀이 설정되지 않았습니다.</p>
-                    <p className="text-sm mt-1">상단의 <strong>'하루 계획틀'</strong> 버튼을 눌러 먼저 틀을 설정해주세요.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {dailyPlanTemplate.map(slot => (
-                      <div key={slot.id} className="flex items-center gap-3">
-                        <div className="w-24 text-sm font-bold text-surface-700 dark:text-surface-300 text-right shrink-0 flex flex-col items-end">
-                          <span>{slot.name}</span>
-                          <span className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</span>
-                        </div>
-                        <div className="flex-1 px-3 py-2 text-base font-semibold text-surface-900 dark:text-surface-100 min-h-[40px] flex items-center">
-                          {groupFormData[slot.name] ? groupFormData[slot.name] : <span className="text-surface-400 italic font-normal text-sm">미입력</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
-                  <button type="button" onClick={() => setIsGroupModalOpen(false)} className="btn btn-outline">닫기</button>
-                  <button type="button" onClick={() => setIsGroupEditing(true)} className="btn btn-primary">수정</button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <form id="group-plan-form" onSubmit={handleGroupSubmit} className="space-y-4">
-                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 text-sm rounded-lg mb-4 flex gap-2">
-                    <span className="shrink-0 mt-0.5">💡</span>
-                    <span>시간대별 프로그램을 입력하세요. 하루 계획틀에 지정된 모든 항목이 채워져야 달력에 초록색(O) 뱃지가 표시됩니다.</span>
-                  </div>
-                  {dailyPlanTemplate.length === 0 ? (
+{(() => {
+              // 해당 반 이용자들 사용 계획틀 목록
+              const grp = selectedGroupModal.group;
+              const groupMembers = classMatchings.filter(m => m.group === grp);
+              const usedTemplates = dailyPlanTemplatesData.filter(t =>
+                groupMembers.some(m => beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId === t.id)
+              );
+              const hasTmpl = usedTemplates.length > 0;
+
+              return !isGroupEditing ? (
+                /* ── 보기 모드 ── */
+                <div className="space-y-4">
+                  {!hasTmpl ? (
                     <div className="text-center py-6 text-surface-500">
-                      <p>하루 계획틀이 설정되지 않았습니다.</p>
-                      <p className="text-sm mt-1">상단의 <strong>'하루 계획틀'</strong> 버튼을 눌러 먼저 틀을 설정해주세요.</p>
+                      <p>이용자에게 계획틀이 지정되지 않았습니다.</p>
+                      <p className="text-sm mt-1">이용자 관리에서 계획틀을 지정해주세요.</p>
                     </div>
                   ) : (
-                    dailyPlanTemplate.map(slot => (
-                      <div key={slot.id} className="flex items-center gap-3">
-                        <div className="w-24 text-sm font-bold text-surface-700 dark:text-surface-300 text-right shrink-0 flex flex-col items-end">
-                          <span>{slot.name}</span>
-                          <span className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</span>
+                    usedTemplates.map(tmpl => {
+                      const members = groupMembers
+                        .map(m => beneficiaries.find(b => b.id === m.beneficiaryId))
+                        .filter(b => b?.dailyPlanTemplateId === tmpl.id);
+                      return (
+                        <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
+                          <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">
+                            <span className="text-xs font-bold text-primary-700 dark:text-primary-300">{tmpl.label}</span>
+                            <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
+                          </div>
+                          <div className="divide-y divide-surface-100 dark:divide-surface-700">
+                            {tmpl.slots.map(slot => (
+                              <div key={slot.id} className="flex items-center gap-3 px-3 py-2">
+                                <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
+                                  <div>{slot.name}</div>
+                                  <div className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</div>
+                                </div>
+                                <div className="flex-1 text-sm font-semibold text-surface-900 dark:text-surface-100">
+                                  {groupFormData[tmpl.id]?.[slot.name] || <span className="text-surface-400 italic font-normal text-xs">미입력</span>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <input 
-                          type="text" 
-                          placeholder="프로그램명 (예: 미술교실)"
-                          className="input flex-1 bg-white dark:bg-surface-900 border-surface-300"
-                          value={groupFormData[slot.name] || ''}
-                          onChange={e => setGroupFormData({...groupFormData, [slot.name]: e.target.value})}
-                          list="program-suggestions"
-                        />
-                      </div>
-                    ))
+                      );
+                    })
                   )}
-                </form>
-
-                <div className="mt-6 pt-6 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
-                  <button type="button" onClick={() => {
-                    const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
-                    const dayPlans = plans.filter(p => p.date === dateStr && p.group === selectedGroupModal.group);
-                    const initData: Record<string, string> = {};
-                    REQUIRED_SLOTS.forEach(slot => {
-                      const p = dayPlans.find(x => x.timeSlot === slot);
-                      initData[slot] = p ? (p.program || '') : '';
-                    });
-                    setGroupFormData(initData);
-                    setIsGroupEditing(false);
-                  }} className="btn btn-outline">취소</button>
-                  <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
+                  <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3">
+                    <button type="button" onClick={() => setIsGroupModalOpen(false)} className="btn btn-outline">닫기</button>
+                    <button type="button" onClick={() => setIsGroupEditing(true)} className="btn btn-primary">수정</button>
+                  </div>
                 </div>
-              </>
-            )}
+              ) : (
+                /* ── 수정 모드 ── */
+                <>
+                  <form id="group-plan-form" onSubmit={handleGroupSubmit} className="space-y-4">
+                    <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 text-sm rounded-lg flex gap-2">
+                      <span className="shrink-0 mt-0.5">💡</span>
+                      <span>계획틀별 슬롯에 프로그램을 입력하세요. 같은 계획틀 이용자들은 동일한 프로그램이 적용됩니다.</span>
+                    </div>
+                    {!hasTmpl ? (
+                      <div className="text-center py-6 text-surface-500">
+                        <p>이용자에게 계획틀이 지정되지 않았습니다.</p>
+                      </div>
+                    ) : (
+                      usedTemplates.map(tmpl => {
+                        const members = groupMembers
+                          .map(m => beneficiaries.find(b => b.id === m.beneficiaryId))
+                          .filter(b => b?.dailyPlanTemplateId === tmpl.id);
+                        return (
+                          <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
+                            <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">
+                              <span className="text-xs font-bold text-primary-700 dark:text-primary-300">{tmpl.label}</span>
+                              <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
+                            </div>
+                            <div className="divide-y divide-surface-100 dark:divide-surface-700">
+                              {tmpl.slots.map(slot => (
+                                <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
+                                  <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
+                                    <div>{slot.name}</div>
+                                    <div className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</div>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    placeholder="프로그램명"
+                                    className="input flex-1 py-1.5 text-sm"
+                                    value={groupFormData[tmpl.id]?.[slot.name] || ''}
+                                    onChange={e => setGroupFormData(prev => ({
+                                      ...prev,
+                                      [tmpl.id]: { ...(prev[tmpl.id] || {}), [slot.name]: e.target.value }
+                                    }))}
+                                    list="program-suggestions"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </form>
+                  <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3">
+                    <button type="button" onClick={() => setIsGroupEditing(false)} className="btn btn-outline">취소</button>
+                    <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         ) : isModalOpen ? (
           <div className="glass-card p-6 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg">
@@ -953,15 +1069,9 @@ export default function ActivityPlanManager() {
         currentMonth={currentMonth}
         defaultExcludeWeekends={orgSettings.excludeWeekends}
         defaultExcludeHolidays={orgSettings.excludeHolidays}
-        dailyPlanTemplate={dailyPlanTemplate}
-      />
-
-      {/* Daily Plan Template Modal */}
-      <DailyPlanTemplateModal
-        isOpen={isTemplateModalOpen}
-        onClose={() => setIsTemplateModalOpen(false)}
-        templates={dailyPlanTemplate}
-        onSave={handleSaveTemplate}
+        allTemplates={dailyPlanTemplatesData}
+        beneficiaries={beneficiaries}
+        classMatchings={classMatchings}
       />
 
       {/* Excel Bulk Upload Modal */}

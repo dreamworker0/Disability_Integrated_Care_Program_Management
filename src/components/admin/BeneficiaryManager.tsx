@@ -333,6 +333,7 @@ export default function BeneficiaryManager() {
                       </div>
                       <p className="text-sm text-surface-500 truncate">
                         {b.birthDate} ({b.gender}) / {b.disabilityType} / {b.allottedHours}시간
+                        {b.dailyPlanTemplateId ? ` / ${templates.find(t => t.id === b.dailyPlanTemplateId)?.label ?? ''}` : ''}
                         {b.registrationDate ? ` / 등록: ${b.registrationDate}` : ''}
                       </p>
                     </div>
@@ -427,16 +428,16 @@ export default function BeneficiaryManager() {
                           <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
                         </div>
                         <div className="col-span-2">
-                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">등록일자</p>
-                          <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
-                        </div>
-                        <div className="col-span-2">
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">하루 계획틀</p>
                           <p className="text-surface-900 dark:text-surface-100 font-medium">
                             {selectedB.dailyPlanTemplateId
                               ? (templates.find(t => t.id === selectedB.dailyPlanTemplateId)?.label ?? '알 수 없음')
                               : <span className="text-surface-400">미지정</span>}
                           </p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">등록일자</p>
+                          <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
                         </div>
                       </div>
                       {selectedB.note && (
