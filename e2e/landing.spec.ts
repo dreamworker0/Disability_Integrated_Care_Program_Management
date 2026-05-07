@@ -7,7 +7,7 @@ test.describe('랜딩 페이지', () => {
 
     test('히어로 영역이 정상 렌더링된다', async ({ page }) => {
         // 메인 타이틀
-        await expect(page.getByRole('heading', { name: /차량 운행일지/ })).toBeVisible({ timeout: 10000 });
+        await expect(page.getByRole('heading', { name: /장애인 활동 지원/ })).toBeVisible({ timeout: 10000 });
         // 서브 타이틀
         await expect(page.getByText('사회복지기관·비영리단체 전용')).toBeVisible();
         // CTA 버튼 2개
@@ -20,32 +20,27 @@ test.describe('랜딩 페이지', () => {
     test('3단계 시작 섹션이 표시된다', async ({ page }) => {
         const heading = page.getByText('3단계로 시작하세요');
         await expect(heading).toBeVisible({ timeout: 10000 });
-        const steps = ['기관 신청', '직원 초대', '바로 사용'];
+        const steps = ['기관 신청', '등록 및 매칭', '활동 시작'];
         for (const step of steps) {
             await expect(page.getByRole('heading', { name: step })).toBeVisible({ timeout: 10000 });
         }
     });
 
     test('주요 기능 카드 6개가 표시된다', async ({ page }) => {
-        const features = ['AI 계기판 인식', '운행일지 자동화', '차량 예약 시스템', '길안내 앱 연동', '통계·분석·출력', '정비 기록 관리'];
+        const features = ['활동 계획 수립', '실시간 활동 일지', '당사자 맞춤 관리', '기관 통합 모니터링', '데이터 완벽 격리', '모바일 최적화'];
         for (const title of features) {
             await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10000 });
         }
     });
 
     test('부가 기능 칩이 표시된다', async ({ page }) => {
-        const chips = ['구글 캘린더 연동', '오프라인 지원', '푸시 알림', '기관별 데이터 격리', '다크 모드', '매일 자동 백업'];
+        const chips = ['당사자 매칭', '캘린더 스케줄링', '모바일 일지 작성', '오프라인 캐시 지원', '다크 모드', '글꼴 크기 조절', '권한 및 데이터 격리', '안전한 자동 백업', '결재 시스템', '의견 보내기'];
         for (const label of chips) {
-            await expect(page.getByText(label)).toBeVisible({ timeout: 10000 });
+            await expect(page.getByText(label).first()).toBeVisible({ timeout: 10000 });
         }
     });
 
-    test('대상 안내 섹션이 표시된다', async ({ page }) => {
-        const heading = page.getByText('누가 사용할 수 있나요?');
-        await expect(heading).toBeVisible({ timeout: 10000 });
-        await expect(page.getByText(/고유번호증 또는 사업자등록증/)).toBeVisible();
-        await expect(page.getByText(/영리 기업/)).toBeVisible();
-    });
+
 
     test('하단 CTA 섹션이 표시된다', async ({ page }) => {
         await expect(page.getByText('지금 바로 시작하세요')).toBeVisible({ timeout: 10000 });
