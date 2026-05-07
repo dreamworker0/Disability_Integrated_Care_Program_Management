@@ -35,13 +35,13 @@ export const processOfflineQueue = async (): Promise<number> => {
                 }
 
                 if (action.type === 'ADD_ACTIVITY_RECORD') {
-                    const { orgId, uid, data } = action.payload as any;
+                    const { orgId, uid, data } = action.payload as { orgId: string; uid: string; data: Parameters<typeof addActivityRecord>[2] };
                     await addActivityRecord(orgId, uid, data);
                 } else if (action.type === 'UPDATE_ACTIVITY_RECORD') {
-                    const { id, data } = action.payload as any;
+                    const { id, data } = action.payload as { id: string; data: Parameters<typeof updateActivityRecord>[1] };
                     await updateActivityRecord(id, data);
                 } else if (action.type === 'DELETE_ACTIVITY_RECORD') {
-                    const { id } = action.payload as any;
+                    const { id } = action.payload as { id: string };
                     await deleteActivityRecord(id);
                 } else {
                     console.warn(`[OfflineSync] 처리되지 않은 액션 타입: ${action.type}`);

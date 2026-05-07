@@ -93,14 +93,17 @@ export default function TodayDashboard() {
     if (navDirection && isNonWorkingDay(selectedDate)) {
       const next = findNextWorkingDay(selectedDate, navDirection);
       if (!isSameDay(next, selectedDate)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSelectedDate(next);
       } else {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setNavDirection(null);
       }
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setNavDirection(null);
     }
-  }, [selectedDate, navDirection, holidays]);
+  }, [selectedDate, navDirection, holidays, findNextWorkingDay, isNonWorkingDay]);
 
   const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
 

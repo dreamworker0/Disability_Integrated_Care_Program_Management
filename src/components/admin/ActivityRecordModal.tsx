@@ -178,8 +178,8 @@ export default function ActivityRecordModal({
       })
       .reduce((sum, vp) => {
         // Handle mismatch between schema (totalMinutes) and uploaded data (usedHours)
-        const anyVp = vp as any;
-        const baseMins = Math.abs((anyVp.totalMinutes as number) ?? (anyVp.usedHours ? (anyVp.usedHours as number) * 60 : 0));
+        const vpRecord = vp as VoucherPayment & { usedHours?: number };
+        const baseMins = Math.abs(vpRecord.totalMinutes ?? (vpRecord.usedHours ? vpRecord.usedHours * 60 : 0));
 
         // Excel formula: +정상결제 +소급결제 -승인취소 -매입취소 -인정결제
         // 인정결제는 서비스유형(serviceType) 기준이며 paymentType과 독립적으로 추가 차감됨
@@ -194,7 +194,6 @@ export default function ActivityRecordModal({
         }
         return sum + contribution;
       }, 0);
-      // eslint-disable-next-line react-hooks/preserve-manual-memoization
   })();
 
   if (!isOpen) {

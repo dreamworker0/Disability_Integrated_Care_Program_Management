@@ -130,7 +130,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
     } finally {
       setIsLoading(false);
     }
-  }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr]);
+  }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr, targetDate]);
 
   useEffect(() => {
     fetchData();
