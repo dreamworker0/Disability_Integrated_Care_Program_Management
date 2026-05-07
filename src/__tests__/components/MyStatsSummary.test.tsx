@@ -1,20 +1,10 @@
 /**
- * MyStatsSummary — 월간 운행 통계 요약 컴포넌트 테스트
+ * MyStatsSummary — 월간 활동지원 통계 요약 컴포넌트 테스트
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import MyStatsSummary from '../../components/employee/MyStatsSummary';
-
-// 오늘 날짜 기준 테스트 로그 생성
-function makeLog(daysAgo: number, startKm: number, endKm: number) {
-    const d = new Date();
-    d.setDate(d.getDate() - daysAgo);
-    return {
-        date: d.toISOString().slice(0, 10),
-        startKm,
-        endKm,
-    };
-}
+import type { ActivityRecord } from '../../types/activityRecord';
 
 describe('MyStatsSummary', () => {
     beforeEach(() => {
@@ -22,36 +12,35 @@ describe('MyStatsSummary', () => {
     });
 
     it('로그가 없으면 렌더링하지 않음', () => {
-        const { container } = render(<MyStatsSummary logs={[]} />);
+        const { container } = render(<MyStatsSummary thisMonthRecords={[]} lastMonthRecords={[]} />);
         expect(container.innerHTML).toBe('');
     });
 
     it('이번 달 로그가 있으면 통계를 표시', () => {
-        const logs = [
-            makeLog(0, 1000, 1050), // 오늘, 50km
-            makeLog(1, 950, 1000),   // 어제, 50km
-        ];
+        const thisMonthRecords = [
+            { startTime: '10:00', endTime: '12:00' }, // 2 hours
+            { startTime: '14:00', endTime: '15:30' }, // 1.5 hours
+        ] as ActivityRecord[];
 
-        render(<MyStatsSummary logs={logs} />);
+        render(<MyStatsSummary thisMonthRecords={thisMonthRecords} lastMonthRecords={[]} />);
 
-        // 운행 횟수 2
+        // 서비스 횟수 2
         expect(screen.getByText('2')).toBeDefined();
-        // 주행거리 100
-        expect(screen.getByText('100')).toBeDefined();
-        // "운행 횟수" 라벨
-        expect(screen.getByText('운행 횟수')).toBeDefined();
-        // "주행거리(km)" 라벨
-        expect(screen.getByText('주행거리(km)')).toBeDefined();
+        // 총 제공시간 3.5
+        expect(screen.getByText('3.5')).toBeDefined();
+        // 라벨 확인
+        expect(screen.getByText('서비스 횟수')).toBeDefined();
+        expect(screen.getByText('총 제공시간')).toBeDefined();
     });
 
     it('지난 달 로그만 있어도 렌더링됨 (이번 달 0건 표시)', () => {
-        const logs = [
-            { date: '2025-01-15', startKm: 100, endKm: 200 },
-        ];
+        const lastMonthRecords = [
+            { startTime: '10:00', endTime: '12:00' },
+        ] as ActivityRecord[];
 
-        render(<MyStatsSummary logs={logs} />);
+        render(<MyStatsSummary thisMonthRecords={[]} lastMonthRecords={lastMonthRecords} />);
 
-        // 이번 달 0건 → 운행 횟수/주행거리/일평균 모두 "0" 표시
+        // 이번 달 0건 → 서비스 횟수/제공시간/급여 모두 "0" 표시
         const zeros = screen.getAllByText('0');
         expect(zeros.length).toBeGreaterThanOrEqual(1);
     });
