@@ -5,7 +5,7 @@ import { defineString } from "firebase-functions/params";
 import { createAuthenticatedProxy } from "./createAuthenticatedProxy";
 import { log } from "./helpers";
 
-const TMAP_API_KEY = defineString("TMAP_API_KEY");
+const TMAP_API_KEY = { value: () => "" };
 
 /**
  * T맵 API 응답을 안전하게 JSON으로 파싱한다.

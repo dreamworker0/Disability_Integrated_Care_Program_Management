@@ -6,7 +6,7 @@ import { onCall, HttpsError } from "firebase-functions/https";
 import { defineString } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
 
-const tmapApiKey = defineString("TMAP_API_KEY");
+const tmapApiKey = { value: () => "" };
 
 async function geocodeByTmapBackfill(address: string, apiKey: string): Promise<{ lat: number; lng: number } | null> {
     if (!address?.trim() || !apiKey) return null;
