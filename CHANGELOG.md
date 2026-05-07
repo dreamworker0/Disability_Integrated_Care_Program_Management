@@ -21,6 +21,7 @@
 ### Fixed
 - **캘린더 네비게이션 버그 수정**: 휴일이나 주말 등 일정이 없는 날짜를 정확히 건너뛰고 올바른 이전/다음 날짜로 이동하도록 로직 수정
 - **일정 표시 오류 해결**: 특정 날짜에 데이터가 없어도 스케줄이 잘못 표시되던 문제 해결
+- **TypeScript 빌드 오류 수정**: `ActivityPlanManager.tsx`에서 `DailyPlanTemplateItem` 중복 임포트로 발생하던 `TS2300: Duplicate identifier` 오류 제거
 
 ---
 
