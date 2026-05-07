@@ -18,6 +18,16 @@ interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        date: '2026-05-07',
+        title: '대시보드 편의성 및 매칭 시스템 업데이트 🚀',
+        items: [
+            { type: 'improved', text: '메인 대시보드가 이용자 중심으로 개편되어 한눈에 일정을 파악하기 쉬워졌습니다.' },
+            { type: 'new', text: '이제 하나의 반(그룹)에 여러 명의 활동지원사를 배정할 수 있습니다.' },
+            { type: 'improved', text: '매칭 관리 화면에서 페이지 이동 없이 이용자 정보를 바로 수정할 수 있는 기능이 추가되었습니다.' },
+            { type: 'fixed', text: '달력에서 휴일이나 주말 이동 시 간헐적으로 날짜를 건너뛰지 않던 문제가 해결되었습니다.' }
+        ]
+    },
+    {
         date: '2026-05-06',
         title: '주간 활동 계획 템플릿 기능 및 메뉴 개편 ✨',
         items: [

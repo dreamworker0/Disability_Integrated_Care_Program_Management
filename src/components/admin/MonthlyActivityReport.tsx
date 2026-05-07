@@ -647,7 +647,7 @@ export default function MonthlyActivityReport() {
       totalActivityTime: tActivity,
       programTime: pTime
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, programs, assignedStaff, getSlotCategory]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory]);
 
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">

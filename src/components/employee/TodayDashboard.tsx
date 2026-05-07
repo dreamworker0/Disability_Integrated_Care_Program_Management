@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from 'date-fns';
@@ -70,14 +70,14 @@ export default function TodayDashboard() {
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
 
   // 주말/공휴일인지 판단하는 헬퍼
-  const isNonWorkingDay = (date: Date): boolean => {
+  const isNonWorkingDay = useCallback((date: Date): boolean => {
     if (isWeekend(date)) return true;
     const dateStr = format(date, 'yyyy-MM-dd');
     return !!holidays[dateStr];
-  };
+  }, [holidays]);
 
   // 주어진 방향으로 다음 근무일을 찾는 헬퍼 (limit 없음)
-  const findNextWorkingDay = (fromDate: Date, direction: 'prev' | 'next'): Date => {
+  const findNextWorkingDay = useCallback((fromDate: Date, direction: 'prev' | 'next'): Date => {
     const step = direction === 'prev' ? -1 : 1;
     let candidate = addDays(fromDate, step);
     let maxIterations = 14;
@@ -87,21 +87,18 @@ export default function TodayDashboard() {
       maxIterations--;
     }
     return candidate;
-  };
+  }, [isNonWorkingDay]);
 
   // 선택된 날짜가 주말/공휴일이면 자동으로 근무일로 이동
   useEffect(() => {
     if (navDirection && isNonWorkingDay(selectedDate)) {
       const next = findNextWorkingDay(selectedDate, navDirection);
       if (!isSameDay(next, selectedDate)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSelectedDate(next);
       } else {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setNavDirection(null);
       }
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setNavDirection(null);
     }
   }, [selectedDate, navDirection, holidays, findNextWorkingDay, isNonWorkingDay]);
@@ -117,29 +114,6 @@ export default function TodayDashboard() {
     endTime: '',
     activityType: '신체활동지원',
   });
-
-  const handleOpenPlanModal = (plan: ActivityPlan) => {
-    const benId = plan.beneficiaryId || '';
-    const existingRecord = todayRecords?.find(r => r.beneficiaryId === benId);
-
-    setActiveModal({
-      source: 'plan',
-      beneficiaryId: benId,
-      planId: plan.id,
-      recordId: existingRecord?.id,
-      defaultStartTime: plan.startTime || '09:00',
-      defaultEndTime: plan.endTime || '18:00',
-      defaultActivityType: plan.activityType || '신체활동지원'
-    });
-    setRecordData({
-      bodyTemp: existingRecord?.bodyTemp || '36.5',
-      supportContent: existingRecord?.supportContent || '',
-      notes: existingRecord?.specialNote || '',
-      startTime: existingRecord?.startTime || plan.startTime || '09:00',
-      endTime: existingRecord?.endTime || plan.endTime || '18:00',
-      activityType: existingRecord?.programCategory || plan.activityType || '신체활동지원',
-    });
-  };
 
   const handleOpenMatchingModal = (match: ClassMatching) => {
     const existingRecord = todayRecords?.find(r => r.beneficiaryId === match.beneficiaryId);

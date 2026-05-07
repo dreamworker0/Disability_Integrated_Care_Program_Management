@@ -195,7 +195,6 @@ export default function ClassMatchingManager2() {
   };
 
   const getBeneficiaryName = (id: string) => beneficiaries.find(b => b.id === id)?.name || id;
-  const getStaffName = (id: string) => staffs.find(s => s.id === id)?.name || '';
 
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
   const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
