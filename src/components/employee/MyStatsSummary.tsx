@@ -27,7 +27,7 @@ function getMonthLabel(offset = 0) {
 // 활동지원 단가 (예시: 시급 16,150원 -> 1분당 약 269원, 여기선 간이로 시간당 16000원으로 계산)
 const HOURLY_WAGE = 16150; 
 
-export default function MyStatsSummary({ thisMonthRecords, lastMonthRecords }: MyStatsSummaryProps) {
+export default function MyStatsSummary({ thisMonthRecords = [], lastMonthRecords = [] }: MyStatsSummaryProps) {
     const thisMonthLabel = useMemo(() => getMonthLabel(0), []);
 
     const stats = useMemo(() => {
