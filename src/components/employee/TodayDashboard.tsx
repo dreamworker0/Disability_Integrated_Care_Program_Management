@@ -3,7 +3,7 @@ import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Clock, User, CheckCircle, X, Users, ChevronLeft, ChevronRight, Calendar, Lock } from 'lucide-react';
+import { Clock, User, CheckCircle, X, Users, ChevronLeft, ChevronRight, Calendar, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ClassMatching } from '../../types/classMatching';
@@ -38,9 +38,10 @@ export default function TodayDashboard() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [navDirection, setNavDirection] = useState<'prev' | 'next' | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
+  const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const calendarRef = useRef<HTMLDivElement>(null);
-  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
+  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
   const { userData } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -250,7 +251,7 @@ export default function TodayDashboard() {
     <div className="space-y-8 animate-fade-in pb-20">
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
-          📝 오늘의 활동
+          📝 하루 활동
         </h1>
         
         <div className="flex items-center gap-2 mt-1">
@@ -269,7 +270,7 @@ export default function TodayDashboard() {
             >
               <Calendar className="w-4 h-4 text-primary-500" />
               {format(selectedDate, 'yyyy년 M월 d일 (EEEE)', { locale: ko })}
-              {isTodayDate && <span className="ml-1 text-[10px] text-primary-600 font-bold bg-primary-100 dark:bg-primary-900/50 px-1.5 py-0.5 rounded-md">오늘</span>}
+              {isTodayDate && <span className="ml-1 text-[10px] text-primary-600 font-bold bg-primary-100 dark:bg-primary-900/50 px-1.5 py-0.5 rounded-md">하루</span>}
               {isReadOnly && <Lock className="w-3 h-3 text-amber-400 ml-0.5" />}
             </button>
 
@@ -345,7 +346,7 @@ export default function TodayDashboard() {
                 {/* 범례 */}
                 <div className="mt-3 pt-3 border-t border-surface-100 dark:border-surface-800 flex items-center gap-3 text-[10px] text-surface-400 dark:text-surface-500 flex-wrap">
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-500 inline-block" />선택됨</span>
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-100 ring-1 ring-primary-400 inline-block" />오늘</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-100 ring-1 ring-primary-400 inline-block" />하루</span>
                   <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-300 inline-block" />읽기전용</span>
                 </div>
               </div>
@@ -399,179 +400,192 @@ export default function TodayDashboard() {
       )}
 
       <section>
-        <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-surface-800 dark:text-surface-100">
-          <Clock className="w-5 h-5 text-primary-500" />
-          배정된 일정
+        <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-surface-800 dark:text-surface-100">
+          <Users className="w-5 h-5 text-primary-500" />
+          이용자 목록
         </h2>
-        {filteredPlans.length === 0 ? (
-          <div className="card p-8 text-center text-surface-500 flex flex-col items-center justify-center space-y-2">
-            <CheckCircle className="w-10 h-10 text-surface-300 dark:text-surface-600 mb-2" />
-            <p>오늘 배정된 활동 일정이 없습니다.</p>
+        
+        {Object.keys(matchingsByGroup).length === 0 ? (
+          <div className="card p-6 text-center text-surface-500 text-sm">
+            <p>담당으로 배정된 반이 없습니다.</p>
           </div>
         ) : (
-          <div className="flex flex-col divide-y divide-surface-100 dark:divide-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-2xl overflow-hidden bg-white dark:bg-surface-900 shadow-sm">
-            {filteredPlans.map(plan => {
-              const ben = plan.beneficiaryId ? beneficiaries[plan.beneficiaryId] : null;
-              const defaultTime = getTimeSlotDefault(plan.timeSlot);
-              const startT = plan.startTime || defaultTime.start;
-              const endT = plan.endTime || defaultTime.end;
-              const existingRecord = plan.beneficiaryId ? todayRecords?.find(r => r.beneficiaryId === plan.beneficiaryId) : null;
-              const isCompleted = !!existingRecord;
-
-              let isCurrentSlot = false;
-              if (isTodayDate && startT && endT) {
-                const [startHour, startMin] = startT.split(':').map(Number);
-                const [endHour, endMin] = endT.split(':').map(Number);
-                if (!isNaN(startHour) && !isNaN(endHour)) {
-                  const startTotalMinutes = startHour * 60 + (startMin || 0);
-                  const endTotalMinutes = endHour * 60 + (endMin || 0);
-                  isCurrentSlot = currentMinutes >= startTotalMinutes && currentMinutes < endTotalMinutes;
-                }
-              }
-
-              return (
-                <div key={plan.id} className={`flex items-center gap-3 px-4 py-3 transition-colors group ${
-                  isCurrentSlot 
-                    ? 'bg-primary-50/30 dark:bg-primary-900/10 hover:bg-primary-50 dark:hover:bg-primary-900/20' 
-                    : 'hover:bg-primary-50/50 dark:hover:bg-primary-900/10'
-                }`}>
-                  {/* 왼쪽: 시간 */}
-                  <div className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap min-w-[100px] justify-center shrink-0 transition-all duration-300 relative ${
-                    isCurrentSlot 
-                      ? 'bg-primary-500 text-white shadow-md shadow-primary-500/30 scale-105'
-                      : isCompleted 
-                        ? 'text-surface-500 dark:text-surface-400 bg-surface-100 dark:bg-surface-800'
-                        : 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30'
-                  }`}>
-                    {isCurrentSlot && (
-                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75 dark:bg-surface-50"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white dark:bg-surface-100"></span>
-                      </span>
-                    )}
-                    <Clock className="w-3.5 h-3.5" />
-                    {startT ? `${startT} – ${endT}` : '시간 미정'}
-                  </div>
-
-                  {/* 가운데: 타임슬롯 / 프로그램 */}
-                  <div className="flex-1 min-w-0">
-                    <span className={`font-semibold text-sm ${isCompleted ? 'text-surface-500 dark:text-surface-400' : 'text-surface-800 dark:text-surface-100'}`}>
-                      {plan.timeSlot && <span className="text-surface-500 dark:text-surface-400 font-normal mr-1.5">{plan.timeSlot}</span>}
-                      {plan.program || plan.activityType || '프로그램 미정'}
-                    </span>
-                  </div>
-
-                  {/* 오른쪽: 배지 및 상태 */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {ben ? (
-                      <span className="text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 px-2 py-0.5 rounded-full whitespace-nowrap">
-                        {ben.name}
-                      </span>
-                    ) : plan.group ? (
-                      <span className="text-xs bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 px-2 py-0.5 rounded-full whitespace-nowrap">
-                        {plan.group}반
-                      </span>
-                    ) : null}
-                    
-                    {ben && (
-                      <button
-                        onClick={() => handleOpenPlanModal(plan)}
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap flex items-center gap-1 ${
-                          isReadOnly
-                            ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 dark:hover:bg-amber-900/30'
-                            : isCompleted 
-                            ? 'text-surface-600 dark:text-surface-300 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700' 
-                            : 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50'
-                        }`}
-                      >
-                        {isReadOnly && <Lock className="w-3.5 h-3.5" />}
-                        {!isReadOnly && isCompleted && <CheckCircle className="w-3.5 h-3.5" />}
-                        {isReadOnly ? '기록 확인' : isCompleted ? '수정/이어쓰기' : '기록 남기기'}
-                      </button>
-                    )}
-                  </div>
+          <div className="flex flex-col gap-3">
+            {Object.entries(matchingsByGroup)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([groupName, matchings]) => (
+              <div key={groupName} className="border border-surface-200 dark:border-surface-700 rounded-2xl overflow-hidden bg-white dark:bg-surface-900 shadow-sm">
+                {/* 반 헤더 */}
+                <div className="flex items-center gap-2 px-4 py-2 bg-surface-50 dark:bg-surface-800/60 border-b border-surface-100 dark:border-surface-700/60">
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />
+                  <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{groupName}반</span>
+                  <span className="text-xs text-surface-400 dark:text-surface-500 ml-auto">{matchings.length}명</span>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                
+                {/* 이용자 리스트 */}
+                <div className="divide-y divide-surface-100 dark:divide-surface-700/50">
+                  {matchings.map(m => {
+                    const ben = beneficiaries[m.beneficiaryId];
+                    const existingRecord = todayRecords?.find(r => r.beneficiaryId === m.beneficiaryId);
+                    const isCompleted = !!existingRecord;
+                    const isExpanded = expandedBenId === m.beneficiaryId;
 
-      {filteredPlans.length > 0 && (
-        <section>
-          <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-surface-800 dark:text-surface-100">
-            <Users className="w-5 h-5 text-primary-500" />
-            내 담당 이용자
-          </h2>
-          {Object.keys(matchingsByGroup).length === 0 ? (
-            <div className="card p-6 text-center text-surface-500 text-sm">
-              <p>담당으로 배정된 반이 없습니다.</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {Object.entries(matchingsByGroup)
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([groupName, matchings]) => (
-                <div key={groupName} className="border border-surface-200 dark:border-surface-700 rounded-2xl overflow-hidden bg-white dark:bg-surface-900 shadow-sm">
-                  {/* 반 헤더 */}
-                  <div className="flex items-center gap-2 px-4 py-2 bg-surface-50 dark:bg-surface-800/60 border-b border-surface-100 dark:border-surface-700/60">
-                    <div className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />
-                    <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{groupName}반</span>
-                    <span className="text-xs text-surface-400 dark:text-surface-500 ml-auto">{matchings.length}명</span>
-                  </div>
-                  {/* 이용자 리스트 */}
-                  <div className="divide-y divide-surface-100 dark:divide-surface-700/50">
-                    {matchings.map(m => {
-                      const ben = beneficiaries[m.beneficiaryId];
-                      const existingRecord = todayRecords?.find(r => r.beneficiaryId === m.beneficiaryId);
-                      const isCompleted = !!existingRecord;
+                    // 해당 이용자의 일정 필터링:
+                    // 1) beneficiaryId가 일치하는 개인 일정
+                    // 2) 반 공통 일정 중, 이용자의 dailyPlanTemplateId에 해당하는 슬롯만 포함
+                    //    (미지정이면 반 공통 일정 전체 포함)
+                    const benData = beneficiaries[m.beneficiaryId];
+                    const tplId = benData?.dailyPlanTemplateId;
+                    const tpl = tplId ? templates.find(t => t.id === tplId) : null;
+                    const allowedSlotNames = tpl ? new Set(tpl.slots.map(s => s.name)) : null;
 
-                      return (
-                        <div key={m.id} className={`flex items-center gap-3 px-4 py-2.5 hover:bg-primary-50/50 dark:hover:bg-primary-900/10 transition-colors ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}>
+                    const userPlans = filteredPlans.filter(p => {
+                      if (p.beneficiaryId === m.beneficiaryId) return true;
+                      if (p.group !== groupName) return false;
+                      // 반 공통 일정: 이용자 템플릿 슬롯 기반 필터링
+                      if (allowedSlotNames === null) return true; // 템플릿 미지정 → 모두 표시
+                      return allowedSlotNames.has(p.timeSlot ?? '');
+                    });
+
+                    return (
+                      <div key={m.id} className={`flex flex-col transition-colors ${isExpanded ? 'bg-primary-50/20 dark:bg-primary-900/10' : ''}`}>
+                        {/* 이용자 행 (클릭 가능) */}
+                        <button
+                          onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
+                          className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-primary-50/50 dark:hover:bg-primary-900/10 transition-colors text-left ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}
+                        >
                           {/* 아이콘 */}
-                          <div className="w-8 h-8 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-lg relative">
-                            {ben ? getBeneficiaryEmoji(ben.id, ben.gender) : <User className="w-4 h-4 text-surface-400 dark:text-surface-500" />}
+                          <div className="w-10 h-10 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative">
+                            {ben ? getBeneficiaryEmoji(ben.id, ben.gender) : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
                             {isCompleted && (
-                              <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full">
-                                <CheckCircle className="w-3.5 h-3.5 text-green-500" />
+                              <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full border-2 border-white dark:border-surface-900">
+                                <CheckCircle className="w-4 h-4 text-green-500" />
                               </div>
                             )}
                           </div>
+                          
                           {/* 이름 + 장애유형 */}
-                          <div className="flex-1 min-w-0 flex items-baseline gap-2">
-                            <span className={`font-semibold text-sm truncate ${isCompleted ? 'text-surface-600 dark:text-surface-300' : 'text-surface-900 dark:text-surface-50'}`}>
-                              {ben?.name || '알수없음'}
-                            </span>
-                            {ben?.disabilityType && (
-                              <span className="text-xs text-surface-400 dark:text-surface-500 shrink-0">
-                                {ben.disabilityType}장애
+                          <div className="flex-1 min-w-0 flex flex-col">
+                            <div className="flex items-baseline gap-2">
+                              <span className={`font-bold text-base truncate ${isCompleted ? 'text-surface-600 dark:text-surface-300' : 'text-surface-900 dark:text-surface-50'}`}>
+                                {ben?.name || '알수없음'}
                               </span>
+                              {ben?.disabilityType && (
+                                <span className="text-xs text-surface-400 dark:text-surface-500 shrink-0">
+                                  {ben.disabilityType}장애
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xs text-surface-500 mt-0.5">
+                              {isCompleted ? '오늘 기록 완료됨' : '아직 기록이 없습니다'}
+                            </span>
+                          </div>
+                          
+                          {/* 확장 아이콘 */}
+                          <div className="shrink-0 text-surface-400 dark:text-surface-500">
+                            {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                          </div>
+                        </button>
+
+                        {/* 확장된 상세 패널 */}
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-1 border-t border-surface-100 dark:border-surface-700/50 bg-white/50 dark:bg-surface-900/50">
+                            {/* 기록 버튼 */}
+                            <button
+                              onClick={() => handleOpenMatchingModal(m)}
+                              className={`w-full py-3 px-4 rounded-xl font-bold mb-4 mt-3 flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-[0.98] ${
+                                isReadOnly
+                                  ? 'text-amber-700 bg-amber-100 hover:bg-amber-200 dark:text-amber-300 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-700'
+                                  : isCompleted 
+                                  ? 'text-primary-700 bg-primary-100 hover:bg-primary-200 dark:text-primary-300 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800' 
+                                  : 'text-white bg-primary-500 hover:bg-primary-600 shadow-primary-500/30'
+                              }`}
+                            >
+                              {isReadOnly && <Lock className="w-4 h-4" />}
+                              {!isReadOnly && isCompleted && <CheckCircle className="w-4 h-4" />}
+                              {isReadOnly ? '기록 확인하기' : isCompleted ? '작성된 기록 수정/이어쓰기' : '📝 오늘 활동 기록 남기기'}
+                            </button>
+
+                            {/* 이용자의 배정된 일정 */}
+                            <h4 className="text-sm font-bold mb-3 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
+                              <Clock className="w-4 h-4 text-surface-400" />
+                              이용자 배정 일정
+                            </h4>
+                            
+                            {userPlans.length === 0 ? (
+                              <div className="text-center py-3 text-surface-400 dark:text-surface-500 text-sm">
+                                배정된 일정이 없습니다.
+                              </div>
+                            ) : (
+                              <div className="flex flex-col">
+                                {userPlans.map((plan, idx) => {
+                                  const defaultTime = getTimeSlotDefault(plan.timeSlot);
+                                  const startT = plan.startTime || defaultTime.start;
+                                  const endT = plan.endTime || defaultTime.end;
+                                  
+                                  let isCurrentSlot = false;
+                                  if (isTodayDate && startT && endT) {
+                                    const [startHour, startMin] = startT.split(':').map(Number);
+                                    const [endHour, endMin] = endT.split(':').map(Number);
+                                    if (!isNaN(startHour) && !isNaN(endHour)) {
+                                      const startTotalMinutes = startHour * 60 + (startMin || 0);
+                                      const endTotalMinutes = endHour * 60 + (endMin || 0);
+                                      isCurrentSlot = currentMinutes >= startTotalMinutes && currentMinutes < endTotalMinutes;
+                                    }
+                                  }
+
+                                  return (
+                                    <div key={plan.id} className="flex items-stretch gap-3 group">
+                                      {/* 타임라인 세로선 */}
+                                      <div className="flex flex-col items-center shrink-0 w-4">
+                                        <div className={`w-2.5 h-2.5 rounded-full mt-2.5 shrink-0 border-2 ${
+                                          isCurrentSlot
+                                            ? 'bg-primary-500 border-primary-400'
+                                            : 'bg-surface-200 dark:bg-surface-600 border-surface-300 dark:border-surface-500'
+                                        }`} />
+                                        {idx < userPlans.length - 1 && (
+                                          <div className="w-px flex-1 bg-surface-200 dark:bg-surface-700 my-0.5" />
+                                        )}
+                                      </div>
+
+                                      {/* 내용 */}
+                                      <div className={`flex-1 flex items-start justify-between gap-2 py-2 pb-3 ${
+                                        isCurrentSlot ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
+                                      }`}>
+                                        <div className="flex flex-col min-w-0">
+                                          <span className={`text-sm font-semibold truncate ${
+                                            isCurrentSlot ? 'text-primary-600 dark:text-primary-400' : 'text-surface-800 dark:text-surface-100'
+                                          }`}>
+                                            {plan.program || plan.activityType || '프로그램 미정'}
+                                          </span>
+                                          {plan.timeSlot && (
+                                            <span className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">{plan.timeSlot}</span>
+                                          )}
+                                        </div>
+                                        <div className={`text-xs font-mono shrink-0 px-2 py-0.5 rounded-full mt-0.5 ${
+                                          isCurrentSlot
+                                            ? 'text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 font-semibold'
+                                            : 'text-surface-400 dark:text-surface-500 bg-surface-100 dark:bg-surface-800'
+                                        }`}>
+                                          {startT ? `${startT}–${endT}` : '시간 미정'}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             )}
                           </div>
-                          {/* 기록 버튼 */}
-                          <button
-                            onClick={() => handleOpenMatchingModal(m)}
-                            className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 ${
-                              isReadOnly
-                                ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 dark:hover:bg-amber-900/30'
-                                : isCompleted 
-                                ? 'text-surface-600 dark:text-surface-300 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700' 
-                                : 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50'
-                            }`}
-                          >
-                            {isReadOnly && <Lock className="w-3.5 h-3.5" />}
-                            {isReadOnly ? '기록 확인' : isCompleted ? '수정/이어쓰기' : '기록 남기기'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Record Modal */}
       {activeModal && (

@@ -4,10 +4,12 @@ import { format } from 'date-fns';
 import { getActivityPlansByMonth } from '../lib/firestore/activityPlans';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getClassMatchings } from '../lib/firestore/classMatchings';
+import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { Beneficiary } from '../types/beneficiary';
 import type { ClassMatching } from '../types/classMatching';
 import type { ActivityRecord } from '../types/activityRecord';
+import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getMonthlyMyActivityRecords } from '../lib/firestore/activityRecords';
 import { fetchPublicHolidays } from '../lib/holidayApi';
 
@@ -20,6 +22,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
   const [myGroups, setMyGroups] = useState<string[]>([]);
   const [todayRecords, setTodayRecords] = useState<ActivityRecord[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
+  const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
 
   const targetDateStr = format(targetDate, 'yyyy-MM-dd');
 
@@ -36,13 +39,16 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const yearMonthStr = targetDateStr.substring(0, 7);
       
       const targetYear = targetDate.getFullYear();
-      const [allPlans, benList, matchings, myRecords, holidayMap] = await Promise.all([
+      const [allPlans, benList, matchings, myRecords, holidayMap, templateList] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonthStr),
         getBeneficiaries(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonthStr),
         getMonthlyMyActivityRecords(userData.organizationId, userId, yearMonthStr),
-        fetchPublicHolidays(targetYear)
+        fetchPublicHolidays(targetYear),
+        getDailyPlanTemplates(userData.organizationId),
       ]);
+
+      setTemplates(templateList);
 
       setHolidays(holidayMap);
 
@@ -55,31 +61,20 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       setBeneficiaries(benMap);
 
       // 직원이 담당하는 반(group) 목록 추출
-      // 데이터 로드 순서에 따른 오류(일부 찌꺼기 데이터가 먼저 읽히는 문제)를 방지하기 위해,
-      // 해당 반에서 가장 많이 지정된(다수결) staffId를 그 반의 대표 담당자로 판단합니다.
-      const groupStaffCountMap: Record<string, Record<string, number>> = {};
+      // staffIds 배열(복수 담당인력)을 우선 확인하고, 없으면 staffId 단일값으로 폴백
+      // 반의 이용자 중 한 명이라도 해당 직원이 staffIds에 포함되어 있으면 그 반의 담당자로 판단
+      const myGroupSet = new Set<string>();
       matchings.forEach(m => {
-        if (m.group && m.staffId) {
-          if (!groupStaffCountMap[m.group]) groupStaffCountMap[m.group] = {};
-          groupStaffCountMap[m.group][m.staffId] = (groupStaffCountMap[m.group][m.staffId] || 0) + 1;
+        if (!m.group) return;
+        // staffIds 배열 우선
+        const ids: string[] = (m.staffIds && m.staffIds.length > 0)
+          ? m.staffIds
+          : (m.staffId ? [m.staffId] : []);
+        if (ids.includes(userId)) {
+          myGroupSet.add(m.group);
         }
       });
-
-      const groupStaffMap: Record<string, string> = {};
-      Object.keys(groupStaffCountMap).forEach(group => {
-        const counts = groupStaffCountMap[group];
-        let maxCount = 0;
-        let repStaffId = '';
-        Object.keys(counts).forEach(staffId => {
-          if (counts[staffId] > maxCount) {
-            maxCount = counts[staffId];
-            repStaffId = staffId;
-          }
-        });
-        groupStaffMap[group] = repStaffId;
-      });
-
-      const myGroups = Object.keys(groupStaffMap).filter(g => groupStaffMap[g] === userId);
+      const myGroups = Array.from(myGroupSet);
 
       // 활동 계획 필터링: 내가 직접 담당자(staffUid)로 지정되었거나, 내가 담당하는 반(group)의 일정인 경우
       const todayPlans = allPlans.filter(p => 
@@ -136,5 +131,5 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
     fetchData();
   }, [fetchData]);
 
-  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, refresh: fetchData, fetchedDateStr: targetDateStr };
+  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, refresh: fetchData, fetchedDateStr: targetDateStr };
 }

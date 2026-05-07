@@ -26,7 +26,7 @@ interface NavItem {
 const navItems: NavItem[] = [
     {
         to: '/employee/today',
-        label: '오늘',
+        label: '하루활동',
         icon: (
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Z" />
@@ -87,7 +87,9 @@ export default function EmployeeLayout() {
     }, [userData?.organizationId]);
 
     return (
-        <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col">
+        <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center">
+            <div className="relative w-full max-w-[480px] min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col shadow-2xl shadow-black/20 dark:shadow-black/60">
+
             {/* 상단 바 */}
             <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 px-4 h-14 flex items-center justify-between safe-top">
                 <div className="flex items-center gap-3">
@@ -154,9 +156,9 @@ export default function EmployeeLayout() {
                 </ErrorBoundary>
             </main>
 
-            {/* 하단 탭 바 (모바일 최적화) */}
-            <nav className="fixed bottom-0 left-0 right-0 bg-white/85 dark:bg-surface-900/85 backdrop-blur-xl border-t border-surface-200/50 dark:border-surface-700/50 z-30 safe-bottom" aria-label="직원 메뉴">
-                <div className="flex items-center justify-between h-[68px] max-w-lg mx-auto px-4 relative">
+            {/* 하단 탭 바 (모바일 최적화) — 부모 컬럼 기준 sticky */}
+            <nav className="sticky bottom-0 bg-white/85 dark:bg-surface-900/85 backdrop-blur-xl border-t border-surface-200/50 dark:border-surface-700/50 z-30 safe-bottom" aria-label="직원 메뉴">
+                <div className="flex items-center justify-between h-[68px] px-4 relative">
                     {navItems.map((item, idx) => {
                         const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
                             if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -214,6 +216,7 @@ export default function EmployeeLayout() {
                     })}
                 </div>
             </nav>
+            </div>
         </div>
     );
 }

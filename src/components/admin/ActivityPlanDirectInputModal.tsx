@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { X, Edit2, Loader2, Save, Trash2, Plus } from 'lucide-react';
-import { TimeSlot, TIME_SLOTS, ActivityPlan } from '../../types/activityPlan';
+import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
+import { TimeSlot, ActivityPlan } from '../../types/activityPlan';
 import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
+import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import type { Beneficiary } from '../../types/beneficiary';
+import type { ClassMatching } from '../../types/classMatching';
 import toast from 'react-hot-toast';
 
 interface InputRow {
   id: string;
   date: string;
   group: string;
+  templateName?: string;
   timeSlot: TimeSlot | '';
   program: string;
 }
@@ -27,16 +31,13 @@ interface ActivityPlanDirectInputModalProps {
   currentMonth: Date;
   defaultExcludeWeekends?: boolean;
   defaultExcludeHolidays?: boolean;
-  dailyPlanTemplate?: {
-    id: string;
-    name: string;
-    startTime: string;
-    endTime: string;
-  }[];
+  allTemplates: DailyPlanTemplate[];
+  beneficiaries: Beneficiary[];
+  classMatchings: ClassMatching[];
 }
 
 export default function ActivityPlanDirectInputModal({
-  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, dailyPlanTemplate
+  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -97,11 +98,6 @@ export default function ActivityPlanDirectInputModal({
     const days = eachDayOfInterval({ start, end });
     const newRows: InputRow[] = [];
     
-    // 필수 시간대 (하루 계획틀이 있으면 해당 항목, 없으면 기존 TIME_SLOTS의 일부)
-    const REQUIRED_SLOTS: TimeSlot[] = dailyPlanTemplate && dailyPlanTemplate.length > 0
-      ? dailyPlanTemplate.map(t => t.name)
-      : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
-
     // 반 → 날짜 → 시간대 순으로 행 생성
     const validDays = days.filter(day => {
       const dateStr = format(day, 'yyyy-MM-dd');
@@ -111,21 +107,60 @@ export default function ActivityPlanDirectInputModal({
     });
 
     selectedGroups.forEach(group => {
-      validDays.forEach(day => {
-        const dateStr = format(day, 'yyyy-MM-dd');
-        REQUIRED_SLOTS.forEach(slot => {
-          const existingPlan = existingPlans.find(
-            p => p.date === dateStr && p.group === group && p.timeSlot === slot
-          );
-          newRows.push({
-            id: Math.random().toString(36).substring(2, 9),
-            date: dateStr,
-            group,
-            timeSlot: slot,
-            program: existingPlan?.program || ''
+      // 해당 반에 배정된 이용자들
+      const groupMembers = classMatchings.filter(m => m.group === group);
+      // 이용자들이 사용 중인 계획틀 ID들 수집 (중복 제거)
+      const usedTemplateIds = Array.from(new Set(
+        groupMembers
+          .map(m => beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId)
+          .filter(Boolean)
+      )) as string[];
+
+      // 사용하는 계획틀 정보 가져오기
+      const templatesToUse = usedTemplateIds.length > 0 
+        ? usedTemplateIds.map(id => allTemplates.find(t => t.id === id)).filter(Boolean) as DailyPlanTemplate[]
+        : [];
+
+      if (templatesToUse.length === 0) {
+        // 계획틀 지정이 없는 경우 기본 슬롯 사용
+        const defaultSlots = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+        validDays.forEach(day => {
+          const dateStr = format(day, 'yyyy-MM-dd');
+          defaultSlots.forEach(slot => {
+            const existingPlan = existingPlans.find(
+              p => p.date === dateStr && p.group === group && p.timeSlot === slot
+            );
+            newRows.push({
+              id: Math.random().toString(36).substring(2, 9),
+              date: dateStr,
+              group,
+              templateName: '기본(미지정)',
+              timeSlot: slot as TimeSlot,
+              program: existingPlan?.program || ''
+            });
           });
         });
-      });
+      } else {
+        // 배정된 모든 템플릿에 대해: 템플릿 -> 날짜 -> 슬롯 순으로 생성 (같은 템플릿이 한 덩어리로 보이도록)
+        templatesToUse.forEach(tmpl => {
+          validDays.forEach(day => {
+            const dateStr = format(day, 'yyyy-MM-dd');
+            tmpl.slots.forEach(slot => {
+              const existingPlan = existingPlans.find(
+                p => p.date === dateStr && p.group === group && p.timeSlot === slot.name
+              );
+              newRows.push({
+                id: Math.random().toString(36).substring(2, 9),
+                date: dateStr,
+                group,
+                templateName: tmpl.label,
+                timeSlot: slot.name as TimeSlot,
+                program: existingPlan?.program || ''
+              });
+            });
+          });
+        });
+      }
     });
 
     if (newRows.length === 0) {
@@ -138,17 +173,6 @@ export default function ActivityPlanDirectInputModal({
     toast.success(`${newRows.length}개의 입력 행이 생성되었습니다.`);
   };
 
-  const handleAddRow = () => {
-    pushHistory(rows);
-    setRows([...rows, {
-      id: Math.random().toString(36).substring(2, 9),
-      date: format(new Date(), 'yyyy-MM-dd'),
-      group: allGroups[0] || '',
-      timeSlot: '오전',
-      program: ''
-    }]);
-  };
-
   const handleRemoveRow = (id: string) => {
     pushHistory(rows);
     setRows(rows.filter(r => r.id !== id));
@@ -158,61 +182,37 @@ export default function ActivityPlanDirectInputModal({
     setRows(rows.map(r => r.id === id ? { ...r, [field]: value } : r));
   };
 
-  const handlePaste = (e: React.ClipboardEvent) => {
+  const handleProgramPaste = (e: React.ClipboardEvent, rowIndex: number) => {
     const text = e.clipboardData.getData('text');
     if (!text) return;
 
-    const clipRows = text.split(/\r?\n/).map(r => r.split('\t'));
-    
-    // 엑셀에서 복사 시 마지막에 생성되는 빈 줄 제거
-    if (clipRows.length > 0 && clipRows[clipRows.length - 1].length === 1 && clipRows[clipRows.length - 1][0] === '') {
+    const clipRows = text.split(/\r?\n/);
+    if (clipRows.length > 0 && clipRows[clipRows.length - 1] === '') {
       clipRows.pop();
     }
 
     if (clipRows.length === 0) return;
-    // 단일 셀 붙여넣기는 브라우저 기본 동작(텍스트 삽입)에 위임
-    if (clipRows.length === 1 && clipRows[0].length === 1) return;
+    // 1줄 복사 등은 기본 동작에 위임
+    if (clipRows.length === 1 && clipRows[0].split('\t').length === 1) return;
 
     e.preventDefault();
     pushHistory(rows);
-    // React 불변성 유지를 위해 각 행 객체를 새로 복사
-    const newRows = rows.map(r => ({ ...r }));
+    
+    const newRows = [...rows];
     let addedCount = 0;
 
     clipRows.forEach((clipRow, i) => {
-      const targetIndex = activeRowIndex + i;
-      while (targetIndex >= newRows.length) {
-        newRows.push({
-          id: Math.random().toString(36).substring(2, 9),
-          date: format(new Date(), 'yyyy-MM-dd'),
-          group: allGroups[0] || '',
-          timeSlot: '오전',
-          program: ''
-        });
+      const targetIndex = rowIndex + i;
+      if (targetIndex < newRows.length) {
+        const val = clipRow.split('\t')[0].trim();
+        newRows[targetIndex] = { ...newRows[targetIndex], program: val };
+        addedCount++;
       }
-
-      // 0: 날짜, 1: 반, 2: 시간대, 3: 프로그램명
-      clipRow.forEach((cellValue, j) => {
-        if (cellValue === undefined) return;
-        const val = cellValue.trim();
-        const targetCol = activeColIndex + j;
-
-        if (targetCol === 0 && val) {
-          newRows[targetIndex].date = val;
-        } else if (targetCol === 1 && val) {
-          newRows[targetIndex].group = val;
-        } else if (targetCol === 2 && val) {
-          newRows[targetIndex].timeSlot = val as TimeSlot;
-        } else if (targetCol === 3) {
-          newRows[targetIndex].program = val;
-        }
-      });
-      addedCount++;
     });
 
     setRows(newRows);
     if (addedCount > 0) {
-      toast.success(`${addedCount}개 행을 붙여넣었습니다.`);
+      toast.success(`${addedCount}개 행의 프로그램명을 붙여넣었습니다.`);
     }
   };
 
@@ -326,13 +326,14 @@ export default function ActivityPlanDirectInputModal({
 
           {/* Data Grid */}
           <div className="flex-1 overflow-auto rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 relative">
-            <table className="w-full text-sm text-left relative" onPaste={handlePaste}>
+            <table className="w-full text-sm text-left relative">
               <thead className="sticky top-0 z-10 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 font-semibold border-b border-surface-200 dark:border-surface-700 shadow-sm">
                 <tr>
                   <th className="px-4 py-3 w-12 text-center">No</th>
-                  <th className="px-4 py-3 w-48">날짜</th>
-                  <th className="px-4 py-3 w-32">반</th>
-                  <th className="px-4 py-3 w-32">시간대</th>
+                  <th className="px-4 py-3 w-40">날짜</th>
+                  <th className="px-4 py-3 w-20">반</th>
+                  <th className="px-4 py-3 w-32">계획틀</th>
+                  <th className="px-4 py-3 w-28">시간대</th>
                   <th className="px-4 py-3">프로그램명</th>
                   <th className="px-4 py-3 w-16 text-center">삭제</th>
                 </tr>
@@ -340,9 +341,8 @@ export default function ActivityPlanDirectInputModal({
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-surface-500 dark:text-surface-400">
+                    <td colSpan={7} className="px-4 py-12 text-center text-surface-500 dark:text-surface-400">
                       상단의 [입력 행 자동 생성] 버튼을 클릭하여 입력 칸을 만들어주세요.<br/>
-                      또는 엑셀 내용을 붙여넣거나 [행 추가] 버튼으로 직접 추가할 수 있습니다.<br/>
                       <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
                     </td>
                   </tr>
@@ -363,42 +363,23 @@ export default function ActivityPlanDirectInputModal({
                         >
                           <td className="px-4 py-2 text-center text-surface-400">{index + 1}</td>
                           <td className="px-4 py-2">
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="date"
-                                value={row.date}
-                                onChange={e => handleChange(row.id, 'date', e.target.value)}
-                                onFocus={() => setActiveColIndex(0)}
-                                className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                              />
-                              {row.date && (
-                                <span className="text-xs text-surface-500 font-medium shrink-0 w-8">
-                                  ({format(new Date(row.date), 'E', { locale: ko })})
-                                </span>
-                              )}
+                            <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
+                              {row.date}
+                              <span className="text-xs text-surface-500">
+                                ({format(new Date(row.date), 'E', { locale: ko })})
+                              </span>
                             </div>
                           </td>
-                          <td className="px-4 py-2">
-                            <select
-                              value={row.group}
-                              onChange={e => handleChange(row.id, 'group', e.target.value)}
-                              onFocus={() => setActiveColIndex(1)}
-                              className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                            >
-                              <option value="" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">선택</option>
-                              {allGroups.map(g => <option key={g} value={g} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{g}</option>)}
-                            </select>
+                          <td className="px-4 py-2 font-medium text-surface-900 dark:text-surface-100">
+                            {row.group}반
                           </td>
-                          <td className="px-4 py-2">
-                            <select
-                              value={row.timeSlot}
-                              onChange={e => handleChange(row.id, 'timeSlot', e.target.value)}
-                              onFocus={() => setActiveColIndex(2)}
-                              className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                            >
-                              <option value="" className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">선택</option>
-                              {(dailyPlanTemplate && dailyPlanTemplate.length > 0 ? dailyPlanTemplate.map(t => t.name) : TIME_SLOTS).map(s => <option key={s} value={s} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{s}</option>)}
-                            </select>
+                          <td className="px-4 py-2 text-surface-600 dark:text-surface-300 text-xs">
+                            <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">
+                              {row.templateName || '기본형'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 font-medium text-surface-900 dark:text-surface-100">
+                            {row.timeSlot}
                           </td>
                           <td className="px-4 py-2">
                             <input
@@ -406,6 +387,7 @@ export default function ActivityPlanDirectInputModal({
                               value={row.program}
                               onChange={e => handleChange(row.id, 'program', e.target.value)}
                               onFocus={() => setActiveColIndex(3)}
+                              onPaste={(e) => handleProgramPaste(e, index)}
                               placeholder="프로그램명 입력"
                               className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                               list="program-suggestions"
@@ -430,17 +412,6 @@ export default function ActivityPlanDirectInputModal({
               {programs.map(p => <option key={p} value={p} />)}
             </datalist>
           </div>
-
-          <div className="flex justify-start">
-            <button
-              onClick={handleAddRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              행 추가
-            </button>
-          </div>
-
         </div>
 
         {/* Footer */}
