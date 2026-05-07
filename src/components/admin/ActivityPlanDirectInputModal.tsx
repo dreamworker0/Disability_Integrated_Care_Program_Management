@@ -47,8 +47,6 @@ export default function ActivityPlanDirectInputModal({
 
   const [rows, setRows] = useState<InputRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeRowIndex, setActiveRowIndex] = useState<number>(0);
-  const [activeColIndex, setActiveColIndex] = useState<number>(0);
   const [, setPastRows] = useState<InputRow[][]>([]);
 
   const pushHistory = (currentRows: InputRow[]) => {
@@ -359,7 +357,6 @@ export default function ActivityPlanDirectInputModal({
                         <tr 
                           key={row.id} 
                           className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
-                          onFocus={() => setActiveRowIndex(index)}
                         >
                           <td className="px-4 py-2 text-center text-surface-400">{index + 1}</td>
                           <td className="px-4 py-2">
@@ -386,7 +383,6 @@ export default function ActivityPlanDirectInputModal({
                               type="text"
                               value={row.program}
                               onChange={e => handleChange(row.id, 'program', e.target.value)}
-                              onFocus={() => setActiveColIndex(3)}
                               onPaste={(e) => handleProgramPaste(e, index)}
                               placeholder="프로그램명 입력"
                               className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
