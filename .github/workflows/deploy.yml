@@ -30,6 +30,9 @@ jobs:
       - name: Create .env files
         run: |
           echo "${{ secrets.ENV_FILE }}" > .env
+          echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> .env
+          echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> .env
+          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
           cp .env functions/.env
 
       - name: Build

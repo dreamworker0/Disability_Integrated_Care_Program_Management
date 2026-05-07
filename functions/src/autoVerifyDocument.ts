@@ -11,7 +11,7 @@ import * as nodemailer from "nodemailer";
 import { sendApprovalAlimtalk } from "./sendAlimtalk";
 
 const geminiApiKey = defineString("GEMINI_API_KEY");
-const tmapApiKey = defineString("TMAP_API_KEY");
+const tmapApiKey = { value: () => "" };
 
 /**
  * 사업자번호 중간 2자리 + 키워드 기반 비영리 판별 보조 함수
