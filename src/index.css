@@ -74,6 +74,10 @@
     @apply btn text-surface-600 hover:bg-surface-100 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-surface-100;
   }
 
+  .btn-outline {
+    @apply btn border border-surface-300 text-surface-700 hover:bg-surface-100 hover:border-surface-400 focus:ring-surface-400 dark:border-surface-600 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:border-surface-500;
+  }
+
   /* Soft 버튼 — 다크 모드 자동 적용 */
   .btn-soft-primary {
     @apply btn bg-primary-50 text-primary-600 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50;
@@ -130,7 +134,7 @@
   }
 
   :is(.dark) input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(1) brightness(1.5) grayscale(1) !important;
+    filter: brightness(0) invert(1) !important;
     opacity: 0.9 !important;
   }
 

@@ -47,7 +47,7 @@ function ChartHipass({ hipassRatio, hipassTopOrgs }: Props) {
                     </h2>
                     <div className="flex items-center justify-center gap-8">
                         <div className="relative">
-                            <ResponsiveContainer width={180} height={180}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <PieChart>
                                     <Pie
                                         data={donutData}
@@ -98,7 +98,7 @@ function ChartHipass({ hipassRatio, hipassTopOrgs }: Props) {
                         🏆 하이패스 사용 기관 TOP 5
                     </h2>
                     {hipassTopOrgs.length > 0 ? (
-                        <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                        <ResponsiveContainer minWidth={1} minHeight={1}>
                             <BarChart data={hipassTopOrgs} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} horizontal={false} />
                                 <XAxis type="number" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false}

@@ -42,7 +42,7 @@ function ChartCalendarSync({ calendarSyncRatio, calendarTopOrgs, calendarSyncOrg
                     </h2>
                     <div className="flex items-center justify-center gap-8">
                         <div className="relative">
-                            <ResponsiveContainer width={180} height={180}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <PieChart>
                                     <Pie
                                         data={donutData}

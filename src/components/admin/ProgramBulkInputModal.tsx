@@ -58,7 +58,7 @@ export default function ProgramBulkInputModal({
 
   const createNewRow = (): ProgramInputRow => ({
     id: Math.random().toString(36).substring(2, 9),
-    mainCategory: '직접제공_내부',
+    mainCategory: '내부',
     midCategory: '',
     subCategory: '',
     isActive: true,
@@ -156,6 +156,23 @@ export default function ProgramBulkInputModal({
 
     if (validRows.length === 0) {
       toast.error('저장할 데이터가 없습니다. 소분류는 필수입니다.');
+      return;
+    }
+
+    // 자체 중복(폼 내 중복) 검사
+    const subCategories = validRows.map(r => r.subCategory);
+    const uniqueSubCategories = new Set(subCategories);
+    if (subCategories.length !== uniqueSubCategories.size) {
+      toast.error('입력된 데이터 중 소분류가 중복되는 항목이 있습니다.');
+      return;
+    }
+
+    // 기존 데이터와 중복 검사
+    const isDuplicateWithExisting = validRows.some(row => 
+      existingPrograms.some(ep => ep.subCategory === row.subCategory && ep.id !== row.originalId)
+    );
+    if (isDuplicateWithExisting) {
+      toast.error('기존에 이미 등록된 소분류와 중복되는 항목이 있습니다.');
       return;
     }
 

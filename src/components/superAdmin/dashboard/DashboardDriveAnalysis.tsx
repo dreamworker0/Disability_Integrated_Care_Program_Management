@@ -35,7 +35,7 @@ function DashboardDriveAnalysis({
                         </h2>
                         <p className="text-xs text-surface-400 dark:text-surface-500 mb-4">최근 30일 출발 시간 기준</p>
                         <div>
-                            <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <BarChart data={hourlyStats} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} vertical={false} />
                                     <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false}
@@ -62,7 +62,7 @@ function DashboardDriveAnalysis({
                         </h2>
                         <p className="text-xs text-surface-400 dark:text-surface-500 mb-4">월별 누적 승인 기관 수</p>
                         <div>
-                            <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <AreaChart data={monthlyGrowth} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                     <defs>
                                         <linearGradient id="colorGrowth" x1="0" y1="0" x2="0" y2="1">
@@ -106,7 +106,7 @@ function DashboardDriveAnalysis({
                     {dailyAvgDuration.length > 0 && (
                         <div>
                             <h3 className="text-sm font-medium text-surface-600 dark:text-surface-300 mb-2">📅 일별 평균 주행시간</h3>
-                            <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <AreaChart data={dailyAvgDuration} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                     <defs>
                                         <linearGradient id="colorAvgDur" x1="0" y1="0" x2="0" y2="1">
@@ -130,7 +130,7 @@ function DashboardDriveAnalysis({
                     {hourlyAvgDuration.length > 0 && (
                         <div>
                             <h3 className="text-sm font-medium text-surface-600 dark:text-surface-300 mb-2">⏰ 시간대별 평균 주행시간</h3>
-                            <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1}>
                                 <BarChart data={hourlyAvgDuration} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} vertical={false} />
                                     <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false}
@@ -154,7 +154,7 @@ function DashboardDriveAnalysis({
                 {orgAvgDuration.length > 0 && (
                     <div className="mt-6">
                         <h3 className="text-sm font-medium text-surface-600 dark:text-surface-300 mb-2">🏢 기관별 평균 주행시간 (운행 10건 이상, 상위 15개)</h3>
-                        <ResponsiveContainer width="100%" height={Math.max(200, orgAvgDuration.length * 32)} minWidth={1}>
+                        <ResponsiveContainer minWidth={1} minHeight={1}>
                             <BarChart data={orgAvgDuration} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} horizontal={false} />
                                 <XAxis type="number" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false}

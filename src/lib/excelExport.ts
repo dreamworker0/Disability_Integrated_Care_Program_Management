@@ -346,9 +346,10 @@ export async function downloadProgramsExcel(
 
     // 안내 시트 추가 (대분류 가능 값 안내)
     const guideRows = [
-        { '안내': '※ 대분류(mainCategory) 가능 값은 아래 세 가지입니다.' },
+        { '안내': '※ 대분류(mainCategory) 가능 값은 아래 네 가지입니다.' },
         { '안내': '직접제공_내부' },
         { '안내': '직접제공_외부' },
+        { '안내': '협력업체' },
         { '안내': '기타' },
         { '안내': '' },
         { '안내': '※ 활성여부는 Y 또는 N 으로 입력하세요. (미입력 시 Y 처리)' },
@@ -376,7 +377,9 @@ export async function downloadActivityPlanTemplateExcel(
         endDate,
         excludeWeekends = false,
         excludeHolidays = false,
-        holidays = {}
+        holidays = {},
+        timeSlots = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'],
+        existingPlans = []
     }: { 
         onError?: (msg: string) => void; 
         groups?: string[]; 
@@ -386,6 +389,8 @@ export async function downloadActivityPlanTemplateExcel(
         excludeWeekends?: boolean;
         excludeHolidays?: boolean;
         holidays?: Record<string, string>;
+        timeSlots?: string[];
+        existingPlans?: { date: string; group: string; timeSlot: string; program?: string; [key: string]: unknown }[];
     } = {},
 ) {
     try {
@@ -399,7 +404,6 @@ export async function downloadActivityPlanTemplateExcel(
         ws.addRow(['날짜', '배정반', '오전/오후', '프로그램']);
 
         // 예시 또는 자동 데이터 추가
-        const timeSlots = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
         const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
 
         if (startDate && endDate) {
@@ -426,7 +430,12 @@ export async function downloadActivityPlanTemplateExcel(
                         
                         // 시간대 순회
                         for (const slot of timeSlots) {
-                            ws.addRow([dateString, group, slot, '']);
+                            // 기존 일정 찾기
+                            const existingPlan = existingPlans.find(
+                                (p) => p.date === dateYMD && p.group === group && p.timeSlot === slot
+                            );
+                            const programName = existingPlan ? existingPlan.program || '' : '';
+                            ws.addRow([dateString, group, slot, programName]);
                         }
                     }
                     currentDate.setDate(currentDate.getDate() + 1);

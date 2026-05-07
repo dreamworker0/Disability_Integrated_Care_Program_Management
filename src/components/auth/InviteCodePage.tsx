@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../lib/auth';
-import { auth } from '../../lib/firebase';
+import { auth, firebaseFunctions } from '../../lib/firebase';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
 
 export default function InviteCodePage() {
@@ -49,8 +49,7 @@ export default function InviteCodePage() {
         setError('');
 
         try {
-            const functions = getFunctions(undefined, 'asia-northeast3');
-            const joinOrg = httpsCallable(functions, 'joinOrganization');
+            const joinOrg = httpsCallable(firebaseFunctions, 'joinOrganization');
             await joinOrg({ code: inviteCode.toUpperCase() });
 
             // Custom Claims 갱신을 위해 토큰 강제 리프레시

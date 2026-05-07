@@ -4,11 +4,11 @@ import { auth, googleProvider } from './firebase';
 
 /**
  * Google 로그인.
- *
- * - 프로덕션: signInWithRedirect 사용 (안정적인 리다이렉트 플로우)
- * - 개발 환경(localhost): signInWithPopup 사용
- *   → signInWithRedirect는 authDomain(vehicle-drive-log.web.app)과 localhost 간
- *     cross-origin storage 문제로 인증 상태가 유실됨
+ * 
+ * - 환경에 관계없이 signInWithPopup 사용.
+ * - signInWithRedirect는 최근 브라우저 보안 정책(서드파티 쿠키 차단 등)으로 인해
+ *   로그인 창이 뜨지 않고 튕기는 현상이 잦아 팝업 방식으로 통일합니다.
+ * - firebase.json에 COOP: same-origin-allow-popups 설정이 있으므로 팝업 차단 문제가 해결됩니다.
  */
 export const signInWithGoogle = async () => {
     try {

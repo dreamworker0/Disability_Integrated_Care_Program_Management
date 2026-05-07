@@ -3,11 +3,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization, updateOrganization } from '../../lib/firestore';
 import { getClassMatchings, saveClassMatchings, deleteClassMatching } from '../../lib/firestore/classMatchings';
+import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User } from '../../types/user';
 import type { Organization } from '../../types/organization';
 import type { ClassMatching } from '../../types/classMatching';
-import { Users, Search, Loader2, Plus, Trash2, Save, Calendar as CalendarIcon } from 'lucide-react';
+import { Users, Search, Loader2, Plus, Trash2, Save, Calendar as CalendarIcon, Settings } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SearchableSelect from '../common/SearchableSelect';
 
@@ -61,7 +62,9 @@ export default function ClassMatchingManager() {
       setBeneficiaries(benData);
       setStaffs(staffData.filter(s => s.role !== 'superAdmin' && s.status !== 'disabled') as User[]);
       if (orgData) {
-        setGroups((orgData as Organization).beneficiaryGroups || []);
+        const org = orgData as Organization;
+        const currentGroups = getGroupsForYearMonth(org, yearMonth);
+        setGroups(currentGroups);
       }
       
       // 활성 상태 + 등록일자가 선택 월 이하인 당사자만 포함
@@ -143,7 +146,35 @@ export default function ClassMatchingManager() {
     setSavingGroups(true);
     try {
       const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
-      await updateOrganization(userData.organizationId, { beneficiaryGroups: newGroups });
+      const orgData = await getOrganization(userData.organizationId) as Organization;
+      const history = orgData?.groupHistory || [];
+      const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
+      const newHistory = [...history];
+
+      // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
+      if (history.length === 0 && orgData?.beneficiaryGroups) {
+        const [y, m] = yearMonth.split('-');
+        let prevY = parseInt(y);
+        let prevM = parseInt(m) - 1;
+        if (prevM === 0) { prevY -= 1; prevM = 12; }
+        const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
+        
+        newHistory.push({ yearMonth: prevYearMonth, groups: orgData.beneficiaryGroups });
+      }
+
+      if (existingIdx >= 0) {
+        newHistory[existingIdx] = { yearMonth, groups: newGroups };
+      } else {
+        newHistory.push({ yearMonth, groups: newGroups });
+      }
+      
+      // 내림차순 정렬 (최신 월이 먼저 오도록)
+      newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
+
+      await updateOrganization(userData.organizationId, { 
+        beneficiaryGroups: newGroups, // 하위 호환성 유지
+        groupHistory: newHistory
+      });
       setGroups(newGroups);
       setIsGroupManagerOpen(false);
       toast.success('반 목록이 저장되었습니다.');
@@ -262,10 +293,11 @@ export default function ClassMatchingManager() {
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
           <button onClick={handleOpenGroupManager} className="btn btn-outline w-full sm:w-auto shadow-sm">
+            <Settings className="w-4 h-4 mr-2" />
             반 관리
           </button>
           <button onClick={handleSaveAll} disabled={saving} className="btn btn-primary w-full sm:w-auto shadow-sm">
-            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+            {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
             저장
           </button>
         </div>
@@ -398,6 +430,10 @@ export default function ClassMatchingManager() {
             <div className="p-6 border-b border-surface-100 dark:border-surface-800">
               <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
               <p className="text-sm text-surface-500 mt-1">당사자(이용자)를 분류할 매칭반 목록을 관리합니다. (예: 햇살반, 늘품반 등)</p>
+              <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm rounded-lg border border-blue-100 dark:border-blue-800/30 flex items-start gap-2">
+                <CalendarIcon className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>선택한 <strong>{selectedYear}년 {selectedMonth}월</strong>부터 적용되는 반 목록입니다.<br/>기관의 상황에 따라 월별로 다르게 관리할 수 있습니다.</span>
+              </div>
             </div>
             
             <div className="p-6 overflow-y-auto">

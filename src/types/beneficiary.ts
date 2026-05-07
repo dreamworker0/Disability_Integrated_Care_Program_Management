@@ -12,6 +12,7 @@ export interface Beneficiary {
   registrationDate?: string; // 이용자 등록일자 'YYYY-MM-DD' (없으면 제한 없음)
   isActive: boolean;
   assignedStaffUids?: string[]; // 담당 직원(활동지원사) UID 목록
+  dailyPlanTemplateId?: string; // 연결된 하루 계획틀 ID
   createdAt: string;
   updatedAt: string;
 }

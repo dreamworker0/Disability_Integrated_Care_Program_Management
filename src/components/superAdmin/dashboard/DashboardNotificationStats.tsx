@@ -57,7 +57,7 @@ function DashboardNotificationStats({ notifSummary, dailyNotifStats, notifTypeSt
             {dailyNotifStats.length > 0 && (
                 <div className="mb-6">
                     <h3 className="text-sm font-medium text-surface-600 dark:text-surface-300 mb-2">📊 일별 알림 추이 (최근 30일)</h3>
-                    <ResponsiveContainer width="100%" height={220} minWidth={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <AreaChart data={dailyNotifStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                             <defs>
                                 <linearGradient id="colorNotifSent" x1="0" y1="0" x2="0" y2="1">

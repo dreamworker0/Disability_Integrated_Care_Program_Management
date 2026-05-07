@@ -3,6 +3,13 @@ import { timestampSchema } from './common';
 
 export const orgStatusSchema = z.enum(['pending', 'approved', 'rejected', 'deleted']);
 
+export const dailyPlanTemplateItemSchema = z.object({
+    id: z.string().catch(''),
+    name: z.string().catch(''),
+    startTime: z.string().catch(''),
+    endTime: z.string().catch(''),
+});
+
 export const organizationSchema = z.object({
     id: z.string().catch(''),
     name: z.string().catch(''),
@@ -38,7 +45,14 @@ export const organizationSchema = z.object({
     firstEmployeeRegisteredAt: timestampSchema.optional().catch(undefined),
     timeToFirstEmployeeDays: z.number().optional().catch(undefined),
     beneficiaryGroups: z.array(z.string()).optional().catch(undefined),
+    groupHistory: z.array(z.object({
+        yearMonth: z.string().catch(''),
+        groups: z.array(z.string()).catch([]),
+    })).optional().catch(undefined),
     departments: z.array(z.string()).optional().catch(undefined),
+    excludeWeekends: z.boolean().optional().catch(undefined),
+    excludeHolidays: z.boolean().optional().catch(undefined),
+    dailyPlanTemplate: z.array(dailyPlanTemplateItemSchema).optional().catch(undefined),
 });
 
 export type OrganizationSchemaType = z.infer<typeof organizationSchema>;

@@ -23,7 +23,16 @@ export interface Organization extends FirestoreDoc {
     uniqueNumber?: string;
     uniqueNumberImageUrl?: string;
     beneficiaryGroups?: string[];
+    groupHistory?: { yearMonth: string; groups: string[] }[];
     departments?: string[];
+    excludeWeekends?: boolean;
+    excludeHolidays?: boolean;
+    dailyPlanTemplate?: {
+        id: string;
+        name: string;
+        startTime: string;
+        endTime: string;
+    }[];
     aiVerified?: boolean;
     aiVerifyDetail?: {
         documentType?: string;

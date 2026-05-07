@@ -1,14 +1,13 @@
 ---
-description: 최신 내용 갱신, 커밋 및 장애인활동지원앱 프로덕션 빌드 및 배포
+description: 문서 갱신 및 GitHub Actions를 통한 프로덕션 배포 파이프라인 트리거
 ---
 
-> 📋 **배포 전 체크리스트**: 실행 전에 [agents.md §4 배포 시](../agents.md) 항목을 모두 확인한다.
+> 📋 **배포 전 체크리스트**: 실행 전에 작업했던 내역과 에러가 없는지 최종 확인한다.
+> 💡 **현재 배포 방식**: 이 프로젝트는 GitHub Actions를 통해 CI/CD가 구축되어 있습니다. `main` 브랜치에 코드를 푸시하면 자동으로 빌드 및 Firebase 배포(Hosting, Functions, Rules)가 진행됩니다.
 
 // turbo-all
 
-> ⚠️ **반드시 Node 22 LTS를 사용해야 합니다.** Node 24에서는 Rollup 스택 오버플로우가 발생합니다.
-
-### --- [STEP 0: 프리-배포 문서화 과정] ---
+### --- [STEP 1: 프리-배포 문서화 과정] ---
 
 1. Update Documentations 
    - **지시사항**: 에이전트는 본격적인 배포를 시작하기 전, 다음 항목들을 갱신해야 합니다.
@@ -16,49 +15,32 @@ description: 최신 내용 갱신, 커밋 및 장애인활동지원앱 프로덕
      - **개발/프로젝트 문서**: `구현계획서.md`, `README.md` (가장 마지막 수정 이후의 개선사항 요약 반영)
    - 작업 내용을 모두 갱신한 후 다음 단계로 넘어갑니다.
 
-2. Commit Changes
-   - **지시사항**: 위 문서 갱신이 완료되면 모든 변경점을 스테이징하고 커밋합니다. (커밋 메시지가 필요할 경우 "chore: 배포 전 문서 갱신 및 릴리즈 준비" 사용을 권장)
+### --- [STEP 2: 로컬 빌드 검증 (선택적 안정성 검사)] ---
+
+2. 로컬 빌드 검증 (사전 에러 체크)
+   - **지시사항**: GitHub Actions에서 빌드 실패를 방지하기 위해 로컬에서 린트 및 빌드를 빠르게 검증합니다.
 ```
-git add . ; git commit -m "chore: 배포 전 문서 및 환경 갱신 완료"
+npm run lint ; npm run build
+```
+Working directory: `.`
+⚠️ 위 과정에서 에러가 발생하면 배포를 중단하고 에러를 먼저 해결해야 합니다.
+
+### --- [STEP 3: 커밋 및 GitHub 푸시 (CI/CD 트리거)] ---
+
+3. 커밋 생성
+   - **지시사항**: 위 문서 갱신이 완료되면 모든 변경점을 스테이징하고 커밋합니다. (커밋 메시지가 필요할 경우 "chore: 배포 전 문서 갱신 및 프로덕션 릴리즈" 사용을 권장)
+```
+git add . ; git commit -m "chore: 배포 전 문서 갱신 및 프로덕션 릴리즈"
 ```
 Working directory: `.`
 
-### --- [STEP 1: 프로덕션 빌드 및 배포] ---
-
-3. Activate fnm + Switch to Node 22 LTS:
+4. 원격 저장소 푸시 (배포 트리거)
+   - **지시사항**: 코드를 푸시하여 GitHub Actions 워크플로우를 트리거합니다.
 ```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22
-```
-Working directory: `.`
-
-4. Verify Node version (반드시 v22.x 확인):
-```
-node --version
+git push origin main
 ```
 Working directory: `.`
 
-> [!IMPORTANT]
-> 프로덕션 빌드 시 Sentry 소스맵을 원활히 업로드하려면 환경변수(또는 `.env.local`)에 `SENTRY_AUTH_TOKEN`이 설정되어 있어야 합니다. (필요 시 확인)
-
-5. Build for production:
-```
-npm run build
-```
-Working directory: `.`
-
-6. Deploy Rules + Hosting:
-```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22; firebase deploy --only "firestore,storage,hosting"
-```
-Working directory: `.`
-⚠️ exit code 1로 실패하면 최대 2회 재시도한다.
-
-7. Deploy Functions:
-```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22; firebase deploy --only functions
-```
-Working directory: `.`
-⚠️ exit code 1로 실패하면 최대 2회 재시도한다.
-💡 `functions/` 디렉터리에 변경이 없으면 이 단계를 **건너뛴다**.
-   - 판단 기준: `src/`, `public/`, 타입 정의 등 프론트엔드 코드만 변경된 경우 → 스킵
-   - `functions/src/` 안의 파일이 변경된 경우 → 반드시 실행
+> [!NOTE]
+> 푸시가 완료되면 GitHub Repository의 Actions 탭에서 배포 진행 상황을 확인할 수 있습니다.
+> Cloud Functions나 Hosting 등 모든 서비스가 자동으로 빌드되어 배포됩니다.

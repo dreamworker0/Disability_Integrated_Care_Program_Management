@@ -3,7 +3,7 @@ import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence } 
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 
 // === App Check 디버그 토큰 (반드시 initializeApp 이전에 선언해야 함) ===
@@ -14,12 +14,12 @@ if (import.meta.env.DEV) {
     if (debugToken) {
         // @ts-expect-error Firebase App Check 디버그 토큰 글로벌 설정 (공식 지원 방식)
         self.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken;
-        console.info('[AppCheck] 디버그 토큰 설정 완료:', debugToken);
+        // console.info('[AppCheck] 디버그 토큰 설정 완료:', debugToken);
     } else {
         // 토큰 미설정 시 Firebase SDK가 자동으로 UUID 생성 후 콘솔에 출력
         // @ts-expect-error FIREBASE_APPCHECK_DEBUG_TOKEN is implicitly typed
         self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-        console.info('[AppCheck] 자동 디버그 토큰 모드 — 콘솔에 출력된 토큰을 Firebase Console에 등록하세요.');
+        // console.info('[AppCheck] 자동 디버그 토큰 모드 — 콘솔에 출력된 토큰을 Firebase Console에 등록하세요.');
     }
 }
 
@@ -48,29 +48,29 @@ function initAnalyticsLazy() {
 // App Check를 지연 로딩할 경우 Firestore WebChannel이 프로바이더를 영원히 기다리는 현상이 발생하므로 즉시 초기화
 if (typeof window !== 'undefined') {
     if (import.meta.env.DEV) {
-        const siteKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || 'debug-mode-placeholder';
+        const siteKey = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY || 'debug-mode-placeholder';
         try {
             initializeAppCheck(app, {
-                provider: new ReCaptchaEnterpriseProvider(siteKey),
+                provider: new ReCaptchaV3Provider(siteKey),
                 isTokenAutoRefreshEnabled: true,
             });
-            console.info('[AppCheck] 개발 환경 — 디버그 토큰 모드로 동기적 초기화 완료');
+            // console.info('[AppCheck] 개발 환경 — 디버그 토큰 모드로 동기적 초기화 완료');
         } catch (err) {
             console.warn('[AppCheck] 초기화 실패:', err);
         }
     } else {
-        const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY;
+        const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY;
         if (recaptchaSiteKey) {
             try {
                 initializeAppCheck(app, {
-                    provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+                    provider: new ReCaptchaV3Provider(recaptchaSiteKey),
                     isTokenAutoRefreshEnabled: true,
                 });
             } catch (err) {
                 console.warn('[AppCheck] 초기화 실패:', err);
             }
         } else {
-            console.warn('[AppCheck] VITE_RECAPTCHA_ENTERPRISE_SITE_KEY 미설정 — App Check 비활성화');
+            console.warn('[AppCheck] VITE_RECAPTCHA_V3_SITE_KEY 미설정 — App Check 비활성화');
         }
     }
 }

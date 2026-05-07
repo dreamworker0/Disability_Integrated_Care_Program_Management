@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp
+  query, where, orderBy, serverTimestamp, Timestamp, deleteField
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
@@ -27,6 +27,7 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
     registrationDate: data.registrationDate as string | undefined,
     isActive: (data.isActive as boolean) ?? true,
     assignedStaffUids: (data.assignedStaffUids as string[]) || [],
+    dailyPlanTemplateId: data.dailyPlanTemplateId as string | undefined,
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };
@@ -64,10 +65,17 @@ export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): 
 }
 
 export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFormData>): Promise<void> {
-  // Firestore는 undefined 값을 허용하지 않으므로 제거
-  const cleanData = Object.fromEntries(
-    Object.entries(data).filter(([, v]) => v !== undefined)
-  );
+  // undefined 값 제거, 빈 문자열(미지정) 필드는 Firestore 필드 삭제
+  const cleanData: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (v === undefined) continue;
+    // dailyPlanTemplateId가 빈 문자열이면 필드 삭제
+    if (k === 'dailyPlanTemplateId' && v === '') {
+      cleanData[k] = deleteField();
+    } else {
+      cleanData[k] = v;
+    }
+  }
   await updateDoc(doc(db, COL, id), {
     ...cleanData,
     updatedAt: serverTimestamp(),

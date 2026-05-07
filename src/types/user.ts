@@ -18,6 +18,7 @@ export interface User extends FirestoreDoc {
     phone?: string;
     position?: string;
     department?: string;
+    providerId?: string;
     welcomeDismissed?: boolean;
     createdAt?: TimestampField;
     disabledAt?: TimestampField;

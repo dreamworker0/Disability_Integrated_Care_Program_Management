@@ -74,7 +74,7 @@ export default function TrendCharts({
             <div className="glass-card p-5">
                 <SectionTitle icon="📈" title="월별 운행 추이" />
                 {monthlyTrend.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={280} minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <LineChart data={monthlyTrend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                             <XAxis dataKey="label" tick={{ fontSize: 12 }} />
@@ -95,7 +95,7 @@ export default function TrendCharts({
             <div className="glass-card p-5">
                 <SectionTitle icon="👤" title="직원별 운행 비교 (최근 3개월)" />
                 {recentDrivers.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={Math.max(200, recentDrivers.length * 40)} minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <BarChart data={recentDrivers} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
                             <XAxis type="number" tick={{ fontSize: 11 }} />
@@ -116,7 +116,7 @@ export default function TrendCharts({
             <div className="glass-card p-5">
                 <SectionTitle icon="🚗" title="차량 가동률 (최근 3개월)" />
                 {vehicleUtilization.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={Math.max(180, vehicleUtilization.length * 45)} minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <BarChart data={vehicleUtilization} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
                             <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
@@ -139,7 +139,7 @@ export default function TrendCharts({
             {costTrend.some(c => c.totalCost > 0) && (
                 <div className="glass-card p-5">
                     <SectionTitle icon="💰" title="월별 비용 추이 (주유비 + 하이패스)" />
-                    <ResponsiveContainer width="100%" height={280} minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
                         <BarChart data={costTrend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                             <XAxis dataKey="label" tick={{ fontSize: 12 }} />

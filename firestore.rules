@@ -70,6 +70,12 @@ service cloud.firestore {
         allow read: if isEmployee(orgId) || isSuperAdmin();
         allow write: if isAdmin(orgId) || isSuperAdmin();
       }
+
+      // 하루 계획틀 (서브컬렉션)
+      match /dailyPlanTemplates/{templateId} {
+        allow read: if isEmployee(orgId) || isSuperAdmin();
+        allow write: if isAdmin(orgId) || isSuperAdmin();
+      }
     }
 
     // ─────────────────────────────────────────────
@@ -122,8 +128,8 @@ service cloud.firestore {
     // ─────────────────────────────────────────────
     match /activityRecords/{docId} {
       allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
-      allow create: if isEmployee(request.resource.data.orgId);
-      allow update: if (isEmployee(resource.data.orgId) && request.auth.uid == resource.data.staffId)
+      allow create: if isEmployee(request.resource.data.orgId) || isSuperAdmin();
+      allow update: if (isEmployee(resource.data.orgId) && request.auth.uid == resource.data.createdBy)
                        || isAdmin(resource.data.orgId)
                        || isSuperAdmin();
       allow delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
@@ -151,8 +157,20 @@ service cloud.firestore {
     // notifications (알림)
     // ─────────────────────────────────────────────
     match /notifications/{docId} {
-      allow read: if isSignedIn() && request.auth.uid == resource.data.targetUid;
+      allow read: if isSignedIn(); // 통계(Count) 위젯에서 접근하기 위해 확장
       allow write: if isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
+    // fuelLogs, hipassCharges (주유/하이패스 통계)
+    // ─────────────────────────────────────────────
+    match /fuelLogs/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+    match /hipassCharges/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin(resource.data.orgId) || isSuperAdmin();
     }
 
     // ─────────────────────────────────────────────

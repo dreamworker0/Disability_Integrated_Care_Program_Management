@@ -1,15 +1,145 @@
-/**
- * LogManager — 관리자용 활동기록 통합 관리 페이지 (장애인주간활동 도메인)
- * TODO: 활동기록 조회, 바우처 관리 탭 구현 예정
- */
+import { useState, useEffect } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
+import { getVoucherPaymentsByMonth } from '../../lib/firestore/voucherPayments';
+import type { ActivityRecord } from '../../types/activityRecord';
+import type { VoucherPayment } from '../../types/voucherPayment';
+
 export default function LogManager() {
+    const { userData } = useAuth();
+    const [activeTab, setActiveTab] = useState<'activity' | 'voucher'>('activity');
+    const [yearMonth, setYearMonth] = useState(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+    
+    const [activities, setActivities] = useState<ActivityRecord[]>([]);
+    const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (!userData?.organizationId) return;
+        const fetchData = async () => {
+            setLoading(true);
+            try {
+                if (activeTab === 'activity') {
+                    const data = await getActivityRecordsByMonth(userData.organizationId as string, yearMonth);
+                    setActivities(data);
+                } else {
+                    const data = await getVoucherPaymentsByMonth(userData.organizationId as string, yearMonth);
+                    setVouchers(data);
+                }
+            } catch (error) {
+                console.error('데이터 조회 오류:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchData();
+    }, [userData?.organizationId, activeTab, yearMonth]);
+
     return (
-        <div className="max-w-4xl mx-auto animate-fade-in">
+        <div className="max-w-6xl mx-auto animate-fade-in">
             <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-6">기록 관리</h1>
-            <div className="glass-card p-10 text-center">
-                <div className="text-5xl mb-4">📋</div>
-                <p className="text-surface-600 dark:text-surface-400 font-medium">활동기록 관리 기능 준비 중</p>
-                <p className="text-sm text-surface-400 mt-2">활동기록, 바우처 결제 내역 통합 조회가 여기에 표시됩니다.</p>
+            
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative mb-6">
+                <div className="flex p-1 bg-surface-100 dark:bg-surface-800 rounded-lg w-full sm:w-auto">
+                    <button
+                        onClick={() => setActiveTab('activity')}
+                        className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'activity' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+                    >
+                        활동기록 조회
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('voucher')}
+                        className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'voucher' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+                    >
+                        바우처 결제내역
+                    </button>
+                </div>
+                
+                <input 
+                    type="month" 
+                    value={yearMonth}
+                    onChange={(e) => setYearMonth(e.target.value)}
+                    className="input max-w-[200px]"
+                />
+            </div>
+
+            <div className="glass-card overflow-hidden">
+                <div className="overflow-x-auto">
+                    {loading ? (
+                        <div className="p-10 text-center text-surface-500">데이터를 불러오는 중입니다...</div>
+                    ) : activeTab === 'activity' ? (
+                        activities.length > 0 ? (
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
+                                    <tr>
+                                        <th className="px-4 py-3">이용자</th>
+                                        <th className="px-4 py-3">날짜/시간</th>
+                                        <th className="px-4 py-3">프로그램</th>
+                                        <th className="px-4 py-3">제공인력</th>
+                                        <th className="px-4 py-3 min-w-[200px]">제공내용</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
+                                    {activities.map(record => (
+                                        <tr key={record.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
+                                            <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{record.beneficiaryName}</td>
+                                            <td className="px-4 py-3">
+                                                <div>{record.date}</div>
+                                                <div className="text-xs text-surface-500">{record.startTime} ~ {record.endTime}</div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full text-xs">
+                                                    {record.programCategory}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3">{record.substituteStaffName || '담당자'}</td>
+                                            <td className="px-4 py-3 truncate max-w-xs" title={record.supportContent}>{record.supportContent || '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        ) : (
+                            <div className="p-10 text-center text-surface-500">해당 월의 활동기록이 없습니다.</div>
+                        )
+                    ) : (
+                        vouchers.length > 0 ? (
+                            <table className="w-full text-sm text-left">
+                                <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
+                                    <tr>
+                                        <th className="px-4 py-3">승인일시</th>
+                                        <th className="px-4 py-3">결제유형</th>
+                                        <th className="px-4 py-3">이용자</th>
+                                        <th className="px-4 py-3">제공인력</th>
+                                        <th className="px-4 py-3 text-right">결제금액</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
+                                    {vouchers.map(v => (
+                                        <tr key={v.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
+                                            <td className="px-4 py-3">
+                                                <div>{v.approvedAt.split(' ')[0]}</div>
+                                                <div className="text-xs text-surface-500">{v.approvedAt.split(' ')[1] || ''}</div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <span className="bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 px-2 py-0.5 rounded-full text-xs">
+                                                    {v.paymentType}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{v.beneficiaryName}</td>
+                                            <td className="px-4 py-3">{v.staffName}</td>
+                                            <td className="px-4 py-3 text-right font-medium">{v.amount.toLocaleString()}원</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        ) : (
+                            <div className="p-10 text-center text-surface-500">해당 월의 바우처 결제내역이 없습니다.</div>
+                        )
+                    )}
+                </div>
             </div>
         </div>
     );

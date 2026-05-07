@@ -305,8 +305,19 @@ export default function BeneficiaryBulkInputModal({
                         <input
                           type="date"
                           value={row.birthDate}
-                          onChange={e => handleChange(row.id, 'birthDate', e.target.value)}
+                          onChange={e => {
+                            let val = e.target.value;
+                            if (val) {
+                              const parts = val.split('-');
+                              if (parts[0].length > 4) {
+                                parts[0] = parts[0].slice(0, 4);
+                                val = parts.join('-');
+                              }
+                            }
+                            handleChange(row.id, 'birthDate', val);
+                          }}
                           onFocus={() => setActiveColIndex(1)}
+                          max={new Date().toISOString().split('T')[0]}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                         />
                       </td>
