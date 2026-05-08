@@ -149,10 +149,10 @@ function LogManager() {
 }
 
 
-export default function LogManagerWrapped(props: Parameters<typeof LogManager>[0]) {
+export default function LogManagerWrapped() {
   return (
     <ErrorBoundary>
-      <LogManager {...props} />
+      <LogManager />
     </ErrorBoundary>
   );
 }

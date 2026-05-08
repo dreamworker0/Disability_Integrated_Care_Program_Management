@@ -348,10 +348,10 @@ function ClassMatchingManager() {
   );
 }
 
-export default function ClassMatchingManagerWrapped(props: Parameters<typeof ClassMatchingManager>[0]) {
+export default function ClassMatchingManagerWrapped() {
   return (
     <ErrorBoundary>
-      <ClassMatchingManager {...props} />
+      <ClassMatchingManager />
     </ErrorBoundary>
   );
 }

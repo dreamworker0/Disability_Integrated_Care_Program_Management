@@ -140,10 +140,10 @@ function ActivityRecordManager() {
 }
 
 
-export default function ActivityRecordManagerWrapped(props: Parameters<typeof ActivityRecordManager>[0]) {
+export default function ActivityRecordManagerWrapped() {
   return (
     <ErrorBoundary>
-      <ActivityRecordManager {...props} />
+      <ActivityRecordManager />
     </ErrorBoundary>
   );
 }
