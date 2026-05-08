@@ -4,6 +4,7 @@ import { AlertCircle, X, Save, Loader2 } from 'lucide-react';
 import { addProgram } from '../../../lib/firestore/programs';
 import { PROGRAM_MAIN_CATEGORIES, type ProgramMainCategory } from '../../../types/program';
 import toast from 'react-hot-toast';
+import { logger } from '../../../lib/logger';
 
 interface ActivityPlanNewProgramModalProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export default function ActivityPlanNewProgramModal({
       setPendingNewPrograms([]);
       setSubmitCallback(null);
     } catch (error) {
-      console.error(error);
+      { logger.error(error); toast.error('오류가 발생했습니다.'); };
       toast.error('프로그램 분류 추가 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);

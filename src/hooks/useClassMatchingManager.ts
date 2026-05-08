@@ -1,0 +1,255 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from './useAuth';
+import { getBeneficiaries } from '../lib/firestore/beneficiaries';
+import { getOrganizationMembers, getOrganization, updateOrganization } from '../lib/firestore';
+import { getClassMatchings, saveClassMatchings, deleteClassMatching } from '../lib/firestore/classMatchings';
+import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { getGroupsForYearMonth } from '../lib/groupHistory';
+import type { Beneficiary } from '../types/beneficiary';
+import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
+import type { User } from '../types/user';
+import type { Organization } from '../types/organization';
+import type { ClassMatching } from '../types/classMatching';
+import toast from 'react-hot-toast';
+import { logger } from '../lib/logger';
+
+export function useClassMatchingManager() {
+  const { userData } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
+  const [staffs, setStaffs] = useState<User[]>([]);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [matchings, setMatchings] = useState<ClassMatching[]>([]);
+  const [savedMatchings, setSavedMatchings] = useState<ClassMatching[]>([]); // 저장된 스냅샷
+  const [deletedMatchingIds, setDeletedMatchingIds] = useState<string[]>([]);
+
+  const today = new Date();
+  const [selectedYear, setSelectedYear] = useState(today.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(today.getMonth() + 1);
+  const yearMonth = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+
+  // Group Manager
+  const [isGroupManagerOpen, setIsGroupManagerOpen] = useState(false);
+  const [localGroups, setLocalGroups] = useState<string[]>([]);
+
+  // 미배정 영역 이용자 검색
+  const [unassignedSearch, setUnassignedSearch] = useState('');
+
+  // 당사자 수정 모달
+  const [editingBeneficiary, setEditingBeneficiary] = useState<Beneficiary | null>(null);
+  const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
+
+  // 반별 일정 입력 패널
+  const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
+  const todayStr = new Date().toISOString().split('T')[0];
+  const [planDate, setPlanDate] = useState<string>(todayStr);
+
+  const fetchData = async () => {
+    if (!userData?.organizationId) return;
+    setLoading(true);
+    try {
+      const [y, m] = yearMonth.split('-');
+      let prevY = parseInt(y);
+      let prevM = parseInt(m) - 1;
+      if (prevM === 0) { prevY -= 1; prevM = 12; }
+      const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
+
+      const [benData, staffData, orgData, matchingData, prevMatchingData] = await Promise.all([
+        getBeneficiaries(userData.organizationId),
+        getOrganizationMembers(userData.organizationId),
+        getOrganization(userData.organizationId),
+        getClassMatchings(userData.organizationId, yearMonth),
+        getClassMatchings(userData.organizationId, prevYearMonth),
+      ]);
+
+      setBeneficiaries(benData);
+      setStaffs(staffData.filter(s => s.role !== 'superAdmin' && s.status !== 'disabled') as User[]);
+      if (orgData) {
+        setGroups(getGroupsForYearMonth(orgData as Organization, yearMonth));
+      }
+      const tmplData = await getDailyPlanTemplates(userData.organizationId);
+      setTemplates(tmplData);
+
+      const activeBeneficiaries = benData.filter(b => {
+        if (!b.isActive) return false;
+        if (!b.registrationDate) return true;
+        return b.registrationDate.substring(0, 7) <= yearMonth;
+      });
+
+      const allMatchings = activeBeneficiaries.map(ben => {
+        const existing = matchingData.find(m => m.beneficiaryId === ben.id);
+        if (existing) return existing;
+        const prev = prevMatchingData.find(m => m.beneficiaryId === ben.id);
+        if (prev) return { ...prev, id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, yearMonth, createdAt: new Date().toISOString().split('T')[0] } as ClassMatching;
+        return { id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, organizationId: userData.organizationId, yearMonth, group: '', beneficiaryId: ben.id, staffId: '', reasonForReducedHours: '', authorName: userData.name || userData.email || '', createdAt: new Date().toISOString().split('T')[0] } as ClassMatching;
+      });
+
+      const inactiveMatchings = matchingData.filter(m => {
+        if (activeBeneficiaries.some(b => b.id === m.beneficiaryId)) return false;
+        const ben = benData.find(b => b.id === m.beneficiaryId);
+        if (ben && ben.registrationDate && ben.registrationDate.substring(0, 7) > yearMonth) return false;
+        return true;
+      });
+
+      const finalMatchings = [...allMatchings, ...inactiveMatchings];
+      setMatchings(finalMatchings);
+      setSavedMatchings(JSON.parse(JSON.stringify(finalMatchings))); // 깊은 복사 스냅샷
+      setDeletedMatchingIds([]);
+    } catch (error) {
+      logger.error('Error in ClassMatching fetchData', error);
+      toast.error('데이터를 불러오는데 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchData(); }, [userData?.organizationId, yearMonth]);
+
+  const handleSaveGroups = async () => {
+    if (!userData?.organizationId) return;
+
+    try {
+      const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
+      const orgData = await getOrganization(userData.organizationId) as Organization;
+      const history = orgData?.groupHistory || [];
+      const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
+      const newHistory = [...history];
+      
+      // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
+      if (history.length === 0 && orgData?.beneficiaryGroups) {
+        const [y, m] = yearMonth.split('-');
+        let prevY = parseInt(y);
+        let prevM = parseInt(m) - 1;
+        if (prevM === 0) { prevY -= 1; prevM = 12; }
+        const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
+        
+        newHistory.push({ yearMonth: prevYearMonth, groups: orgData.beneficiaryGroups });
+      }
+
+      if (existingIdx >= 0) {
+        newHistory[existingIdx] = { yearMonth, groups: newGroups };
+      } else {
+        newHistory.push({ yearMonth, groups: newGroups });
+      }
+
+      // 내림차순 정렬
+      newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
+
+      await updateOrganization(userData.organizationId, { 
+        beneficiaryGroups: newGroups,
+        groupHistory: newHistory
+      });
+      
+      setGroups(newGroups);
+      setIsGroupManagerOpen(false);
+      toast.success('반 목록이 저장되었습니다.');
+    } catch { toast.error('저장에 실패했습니다.'); }
+  };
+
+  const handleSaveAll = async () => {
+    if (!userData?.organizationId) return;
+    setSaving(true);
+    try {
+      for (const delId of deletedMatchingIds) await deleteClassMatching(delId);
+      const toSave = matchings.map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
+      await saveClassMatchings(userData.organizationId, toSave);
+      toast.success('저장되었습니다.');
+      fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
+    } catch { toast.error('저장에 실패했습니다.'); }
+    finally { setSaving(false); }
+  };
+
+  const getGroupStaffIds = (group: string): string[] => {
+    const m = matchings.find(m2 => m2.group === group);
+    if (!m) return [];
+    if (m.staffIds && m.staffIds.length > 0) return m.staffIds;
+    if (m.staffId) return [m.staffId];
+    return [];
+  };
+
+  // 이용자를 특정 반에 배정
+  const assignToGroup = (beneficiaryId: string, group: string) => {
+    const staffIds = getGroupStaffIds(group);
+    const staffId = staffIds[0] || '';
+    setMatchings(prev => prev.map(m => m.beneficiaryId === beneficiaryId ? { ...m, group, staffIds, staffId } : m));
+  };
+
+  // 이용자를 반에서 제거 (미배정으로)
+  const removeFromGroup = (beneficiaryId: string) => {
+    setMatchings(prev => prev.map(m => m.beneficiaryId === beneficiaryId ? { ...m, group: '', staffId: '', staffIds: [] } : m));
+  };
+
+  // 반의 담당 인력(복수) 변경
+  const setGroupStaffs = (group: string, newStaffIds: string[]) => {
+    const staffId = newStaffIds[0] || '';
+    setMatchings(prev => prev.map(m => m.group === group ? { ...m, staffIds: newStaffIds, staffId } : m));
+  };
+
+  const getBeneficiaryName = (id: string) => beneficiaries.find(b => b.id === id)?.name || id;
+
+  const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
+  const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
+
+  const unassigned = matchings.filter(m => !m.group);
+  const filteredUnassigned = unassigned.filter(m => getBeneficiaryName(m.beneficiaryId).includes(unassignedSearch));
+
+  // 현재 상태와 저장된 스냅샷 비교 → 미저장 변경 감지
+  const isDirty = (() => {
+    if (deletedMatchingIds.length > 0) return true;
+    if (matchings.length !== savedMatchings.length) return true;
+    const toKey = (m: ClassMatching) => JSON.stringify({
+      id: m.id.startsWith('temp-') ? '__new__' : m.id,
+      beneficiaryId: m.beneficiaryId,
+      group: m.group,
+      staffId: m.staffId,
+      staffIds: [...(m.staffIds ?? [])].sort(),
+    });
+    const currentKeys = new Set(matchings.map(toKey));
+    const savedKeys = new Set(savedMatchings.map(toKey));
+    if (currentKeys.size !== savedKeys.size) return true;
+    for (const k of currentKeys) if (!savedKeys.has(k)) return true;
+    return false;
+  })();
+
+  return {
+    userData,
+    loading,
+    saving,
+    beneficiaries,
+    setBeneficiaries,
+    staffs,
+    groups,
+    matchings,
+    selectedYear,
+    selectedMonth,
+    yearMonth,
+    isGroupManagerOpen,
+    setIsGroupManagerOpen,
+    localGroups,
+    setLocalGroups,
+    unassignedSearch,
+    setUnassignedSearch,
+    editingBeneficiary,
+    setEditingBeneficiary,
+    templates,
+    selectedGroupForPlan,
+    setSelectedGroupForPlan,
+    planDate,
+    setPlanDate,
+    handleSaveGroups,
+    handleSaveAll,
+    getGroupStaffIds,
+    assignToGroup,
+    removeFromGroup,
+    setGroupStaffs,
+    getBeneficiaryName,
+    prevMonth,
+    nextMonth,
+    unassigned,
+    filteredUnassigned,
+    isDirty,
+  };
+}

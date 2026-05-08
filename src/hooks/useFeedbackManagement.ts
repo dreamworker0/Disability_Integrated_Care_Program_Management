@@ -3,6 +3,8 @@ import { getAllFeedbacks, updateFeedback, deleteFeedback, getOrganization } from
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { Feedback } from '../types';
 import { useToast } from './useToast';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 function getTime(fb: Feedback) {
     const t = fb.createdAt;
@@ -49,10 +51,10 @@ export default function useFeedbackManagement() {
                     if (isMounted) {
                         setOrgNames(prev => ({ ...prev, ... Object.fromEntries(entries) }));
                     }
-                }).catch(err => console.error('조직명 일괄 불러오기 실패:', err));
+                }).catch(err => { logger.error('조직명 일괄 불러오기 실패:', err); toast.error('조직명 일괄 불러오기 실패:'); });
             }
         }).catch(err => {
-            console.error(err);
+            { logger.error(err); toast.error('오류가 발생했습니다.'); };
             if (isMounted) setLoading(false);
         });
 
@@ -68,7 +70,7 @@ export default function useFeedbackManagement() {
                 prev.map(f => f.id === fb.id ? { ...f, status: newStatus } : f)
             );
         } catch (err) {
-            console.error('상태 변경 실패:', err);
+            { logger.error('상태 변경 실패:', err); toast.error('상태 변경 실패:'); };
         }
     }, []);
 
@@ -79,7 +81,7 @@ export default function useFeedbackManagement() {
             await deleteFeedback(deleteTarget.id);
             setFeedbacks(prev => prev.filter(f => f.id !== deleteTarget.id));
         } catch (err) {
-            console.error('삭제 실패:', err);
+            { logger.error('삭제 실패:', err); toast.error('삭제 실패:'); };
         } finally {
             setDeleting(false);
             setDeleteTarget(null);
@@ -148,7 +150,7 @@ export default function useFeedbackManagement() {
             setCopiedEmail(email);
             setTimeout(() => setCopiedEmail(null), 1500);
         } catch (err) {
-            console.error('클립보드 복사 실패:', err);
+            { logger.error('클립보드 복사 실패:', err); toast.error('클립보드 복사 실패:'); };
         }
     }, []);
 
@@ -159,7 +161,7 @@ export default function useFeedbackManagement() {
             setCopiedMessage(fbId);
             setTimeout(() => setCopiedMessage(null), 1500);
         } catch (err) {
-            console.error('본문 복사 실패:', err);
+            { logger.error('본문 복사 실패:', err); toast.error('본문 복사 실패:'); };
         }
     }, []);
 
@@ -185,7 +187,7 @@ export default function useFeedbackManagement() {
                 throw new Error('응답 실패');
             }
         } catch (err) {
-            console.error('AI 초안 재생성 실패:', err);
+            { logger.error('AI 초안 재생성 실패:', err); toast.error('AI 초안 재생성 실패:'); };
             showToast('초안을 새로 생성하지 못했습니다. 콘솔 로그를 확인해주세요.', 'error');
         } finally {
             setRegeneratingDraftId(null);
@@ -209,7 +211,7 @@ export default function useFeedbackManagement() {
             );
             showToast('답변이 성공적으로 발송되었습니다.', 'success');
         } catch (err) {
-            console.error('답변 발송 실패:', err);
+            { logger.error('답변 발송 실패:', err); toast.error('답변 발송 실패:'); };
             setReplyError('답변 발송에 실패했습니다. 다시 시도해주세요.');
         } finally {
             setSendingReply(null);

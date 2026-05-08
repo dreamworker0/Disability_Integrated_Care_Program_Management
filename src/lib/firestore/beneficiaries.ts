@@ -6,6 +6,8 @@ import { db } from '../firebase';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/beneficiary';
 import { localCache } from '../localCache';
+import { toast } from 'react-hot-toast';
+import { logger } from '../logger';
 
 const COL = 'beneficiaries';
 
@@ -37,7 +39,8 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
 
   const parsed = BeneficiarySchema.safeParse(rawData);
   if (!parsed.success) {
-    console.error(`[Zod Validation Error] Beneficiary ID: ${id}`, parsed.error.format());
+    logger.error(`[Zod Validation Error] Beneficiary ID: ${id}`, parsed.error.format());
+    toast.error(`[Zod Validation Error] Beneficiary ID: ${id}`);
     return rawData as Beneficiary;
   }
   return parsed.data;

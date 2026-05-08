@@ -5,6 +5,8 @@ import type { Program, ProgramFormData } from '../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../types/program';
 import { useConfirmStore } from '../store/useConfirmStore';
 import { useToastStore } from '../store/useToastStore';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 export function useProgramManager() {
   const { userData } = useAuth();
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -21,7 +23,7 @@ export function useProgramManager() {
       setLoading(true);
       setPrograms(await getPrograms(userData.organizationId));
     } catch (err) {
-      console.error('fetchData error:', err);
+      { logger.error('fetchData error:', err); toast.error('fetchData error:'); };
       showToast('데이터를 불러오는데 실패했습니다.', 'error');
     } finally {
       setLoading(false);
@@ -58,7 +60,7 @@ export function useProgramManager() {
       onSuccess();
       fetchData();
     } catch (err) {
-      console.error('handleSave error:', err);
+      { logger.error('handleSave error:', err); toast.error('handleSave error:'); };
       showToast('저장에 실패했습니다.', 'error');
     } finally {
       setSaving(false);
@@ -79,7 +81,7 @@ export function useProgramManager() {
       if (onSuccess) onSuccess();
       fetchData();
     } catch (err) {
-      console.error('handleDelete error:', err);
+      { logger.error('handleDelete error:', err); toast.error('handleDelete error:'); };
       showToast('삭제에 실패했습니다.', 'error');
     }
   };
@@ -104,7 +106,7 @@ export function useProgramManager() {
       if (onSuccess) onSuccess();
       fetchData();
     } catch (err) {
-      console.error('handleDeleteAll error:', err);
+      { logger.error('handleDeleteAll error:', err); toast.error('handleDeleteAll error:'); };
       showToast('전체 삭제에 실패했습니다.', 'error');
       setLoading(false);
     }
@@ -115,7 +117,7 @@ export function useProgramManager() {
       await updateProgram(p.id, { isActive: !p.isActive });
       setPrograms(prev => prev.map(x => x.id === p.id ? { ...x, isActive: !p.isActive } : x));
     } catch (err) {
-      console.error('handleToggleActive error:', err);
+      { logger.error('handleToggleActive error:', err); toast.error('handleToggleActive error:'); };
       showToast('상태 변경에 실패했습니다.', 'error');
     }
   };
@@ -125,7 +127,7 @@ export function useProgramManager() {
       const { downloadProgramsExcel } = await import('../lib/excel/programs');
       await downloadProgramsExcel(programs, '프로그램_분류표');
     } catch (err) {
-      console.error('handleExcelDownload error:', err);
+      { logger.error('handleExcelDownload error:', err); toast.error('handleExcelDownload error:'); };
       showToast('엑셀 다운로드에 실패했습니다.', 'error');
     }
   };
@@ -170,7 +172,7 @@ export function useProgramManager() {
       if (onSuccess) onSuccess();
       fetchData();
     } catch (err) {
-      console.error('handleExcelUpload error:', err);
+      { logger.error('handleExcelUpload error:', err); toast.error('handleExcelUpload error:'); };
       showToast('엑셀 파일 처리 중 오류가 발생했습니다.', 'error');
     } finally {
       setUploading(false);

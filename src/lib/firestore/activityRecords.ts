@@ -45,7 +45,8 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
 
   const parsed = ActivityRecordSchema.safeParse(rawData);
   if (!parsed.success) {
-    console.error(`[Zod Validation Error] ActivityRecord ID: ${id}`, parsed.error.format());
+    logger.error(`[Zod Validation Error] ActivityRecord ID: ${id}`, parsed.error.format());
+    toast.error(`[Zod Validation Error] ActivityRecord ID: ${id}`);
     return rawData as ActivityRecord; // 오류 시 기존 방식으로 반환하여 앱 붕괴 방지
   }
   return parsed.data as ActivityRecord;
@@ -124,6 +125,8 @@ export async function getActivityRecordsByBeneficiary(
 }
 
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
+import { toast } from 'react-hot-toast';
+import { logger } from '../logger';
 
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData

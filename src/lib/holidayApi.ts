@@ -8,6 +8,8 @@
 import { db } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { getAuthHeaders } from './authFetch';
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 
 const API_KEY = import.meta.env.VITE_HOLIDAY_API_KEY;
 
@@ -60,7 +62,7 @@ export const fetchPublicHolidays = async (year: number) => {
         });
 
         if (!res.ok) {
-            console.error('공휴일 API 응답 오류:', res.status);
+            { logger.error('공휴일 API 응답 오류:', res.status); toast.error('공휴일 API 응답 오류:'); };
             return map;
         }
 
@@ -83,7 +85,7 @@ export const fetchPublicHolidays = async (year: number) => {
         // 메모리 캐시 저장
         cache[year] = map;
     } catch (err) {
-        console.error('공휴일 API 호출 실패:', err);
+        { logger.error('공휴일 API 호출 실패:', err); toast.error('공휴일 API 호출 실패:'); };
     }
 
     return map;

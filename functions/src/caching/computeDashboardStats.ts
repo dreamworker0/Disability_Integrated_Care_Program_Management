@@ -643,8 +643,7 @@ export async function computeAllDashboardStats(): Promise<void> {
 
     const allStats = buildStats(null);
     
-    // Batch Commits (Chunk size 400)
-    const writeChunks: {docRef: any, data: any}[] = [];
+    const writeChunks: {docRef: FirebaseFirestore.DocumentReference, data: FirebaseFirestore.DocumentData}[] = [];
     writeChunks.push({ docRef: db.doc("system/dashboardStats"), data: allStats.dashboardStats });
     writeChunks.push({ docRef: db.doc("system/dashboardTimeSeries"), data: allStats.dashboardTimeSeries });
     writeChunks.push({ docRef: db.doc("system/dashboardOrgRankings"), data: allStats.dashboardOrgRankings });

@@ -1,6 +1,8 @@
 import { collection, getDocs, query, where, getCountFromServer, Timestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import type { NotificationSetters } from './types';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 const NOTIF_TYPE_LABELS_LOCAL: Record<string, string> = {
     admin_notice: '관리자 공지', notice: '공지사항',
@@ -91,6 +93,6 @@ export async function loadNotificationStats(
                 .sort((a, b) => b.count - a.count)
         );
     } catch (err) {
-        console.error('알림 통계 로드 실패:', err);
+        { logger.error('알림 통계 로드 실패:', err); toast.error('알림 통계 로드 실패:'); };
     }
 }

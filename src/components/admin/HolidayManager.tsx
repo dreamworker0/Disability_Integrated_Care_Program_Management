@@ -3,6 +3,7 @@
  * Settings에서 추출, 월별 그리드 디자인
  */
 import React, { useState } from 'react';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 interface HolidayForm {
     date: string;
@@ -39,7 +40,7 @@ interface Props {
     onDeleteHoliday: (id: string) => void;
 }
 
-export default function HolidayManager({
+function HolidayManager({
     holidayYear,
     setHolidayYear,
     holidayForm,
@@ -200,4 +201,13 @@ export default function HolidayManager({
             </div>
         </div>
     );
+}
+
+
+export default function HolidayManagerWrapped(props: Parameters<typeof HolidayManager>[0]) {
+  return (
+    <ErrorBoundary>
+      <HolidayManager {...props} />
+    </ErrorBoundary>
+  );
 }

@@ -5,6 +5,8 @@ import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore
 import { VoucherRow, parseAmount, parseUsedHours, parseDateString, detectYearMonth, getRowYearMonth, formatYearMonth } from '../../../hooks/useVoucherUpload';
 
 import type { User } from '../../../types/user';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../../lib/logger';
 
 interface VoucherUploadModalProps {
     orgId: string;
@@ -105,7 +107,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
             }, 1500);
 
         } catch (err) {
-            console.error('[VoucherUpload] 저장 실패:', err);
+            { logger.error('[VoucherUpload] 저장 실패:', err); toast.error('[VoucherUpload] 저장 실패:'); };
             setErrorMsg('저장 중 오류가 발생했습니다. 개발자 콘솔(F12)을 확인해주세요.');
         } finally {
             setUploading(false);

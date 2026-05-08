@@ -5,6 +5,7 @@ import { X, FileSpreadsheet, Upload, Download, Loader2 } from 'lucide-react';
 import { uploadExcelActivityPlansBatch } from '../../../lib/firestore/activityPlans';
 import type { ActivityPlanFormData, ActivityPlan, TimeSlot } from '../../../types/activityPlan';
 import toast from 'react-hot-toast';
+import { logger } from '../../../lib/logger';
 
 interface ActivityPlanBulkUploadModalProps {
   isOpen: boolean;
@@ -85,7 +86,7 @@ export default function ActivityPlanBulkUploadModal({
       if (fileInputRef.current) fileInputRef.current.value = '';
       onSuccess();
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
     } finally {
       setLoading(false);

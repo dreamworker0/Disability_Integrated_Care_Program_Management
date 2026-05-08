@@ -13,6 +13,8 @@ import { db } from '../lib/firebase';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled';
 export interface UnifiedMember {
@@ -72,7 +74,7 @@ export default function useEmployeeManager() {
             );
             setOrganization(org as Organization | null);
         } catch (err) {
-            console.error('데이터 로드 실패:', err);
+            { logger.error('데이터 로드 실패:', err); toast.error('데이터 로드 실패:'); };
             captureError(err, { context: 'useEmployeeManager.fetchData', orgId });
         } finally {
             setLoading(false);

@@ -4,6 +4,8 @@ import { getMessagingInstance } from '../lib/firebase';
 import { updateUser } from '../lib/firestore';
 import { useAuth } from './useAuth';
 import { useToast } from './useToast';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
@@ -66,7 +68,7 @@ export default function useNotification() {
                 console.warn('FCM 토큰 요청 실패: 서비스워커 등록 타임아웃 (브라우저 환경 제약)');
                 showToast('이 브라우저 환경에서는 푸시 알림 설정이 지연되거나 지원되지 않을 수 있습니다.', 'warning');
             } else {
-                console.error('FCM 토큰 요청 실패:', err);
+                { logger.error('FCM 토큰 요청 실패:', err); toast.error('FCM 토큰 요청 실패:'); };
                 showToast('알림 설정 중 오류가 발생했습니다.', 'error');
             }
             return null;
@@ -93,7 +95,7 @@ export default function useNotification() {
                 if (errorMessage.includes('failed-service-worker-registration')) {
                     console.warn('FCM 토큰 자동 갱신 실패: 서비스워커 등록 타임아웃');
                 } else {
-                    console.error('FCM 토큰 자동 갱신 실패:', err);
+                    { logger.error('FCM 토큰 자동 갱신 실패:', err); toast.error('FCM 토큰 자동 갱신 실패:'); };
                 }
             }
         })();

@@ -20,7 +20,12 @@ import type { ClassMatching } from '../types/classMatching';
 import type { Organization } from '../types/organization';
 import type { VoucherPayment } from '../types/voucherPayment';
 import type { ExcelMonthlyActivityRecordData, ExcelMonthlyActivityRecordRow } from '../lib/excel/activityRecord';
+import { userSchema } from '../schemas/user';
+import { organizationSchema } from '../schemas/organization';
+import { VoucherPaymentSchema } from '../types/voucherPayment';
+import { fromFirestore } from '../schemas/common';
 import toast from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 export const DEFAULT_TEMPLATE = [
   { name: '오전송영', startTime: '09:00', endTime: '09:30' },
@@ -85,12 +90,12 @@ export function useMonthlyActivityReport(organizationId?: string) {
         setBeneficiaries(benData.filter(b => b.isActive));
         setClassMatchings(matchData);
         setPrograms(progData);
-        setEmployees(empData as unknown as AppUser[]);
+        setEmployees(empData.map(d => fromFirestore(d, userSchema) as AppUser));
         setHolidays(holidayData);
-        setOrganization(orgData as unknown as Organization);
-        setVouchers(vSnap.docs.map(d => ({ id: d.id, ...d.data() } as unknown as VoucherPayment)));
+        setOrganization(orgData ? fromFirestore(orgData, organizationSchema) as Organization : null);
+        setVouchers(vSnap.docs.map(d => fromFirestore(d, VoucherPaymentSchema) as VoucherPayment));
       } catch (error) {
-        console.error('Error fetching data:', error);
+        { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
         toast.error('데이터를 불러오지 못했습니다.');
       } finally {
         setLoading(false);
@@ -567,7 +572,7 @@ export function useMonthlyActivityReport(organizationId?: string) {
         onError: (msg) => toast.error(msg)
       });
     } catch (error) {
-      console.error('Excel download error:', error);
+      { logger.error('Excel download error:', error); toast.error('Excel download error:'); };
       toast.error('엑셀 파일 생성 중 오류가 발생했습니다.');
     }
   };

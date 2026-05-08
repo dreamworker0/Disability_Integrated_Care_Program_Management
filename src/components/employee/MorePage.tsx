@@ -13,6 +13,8 @@ import { useConfirm } from '../../hooks/useConfirm';
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 export default function MorePage() {
     const { user, userData } = useAuth();
@@ -116,7 +118,7 @@ export default function MorePage() {
                     try {
                         await leaveOrganization(user!.uid);
                     } catch (err) {
-                        console.error('leaveOrganization 실패:', err);
+                        { logger.error('leaveOrganization 실패:', err); toast.error('leaveOrganization 실패:'); };
                         showToast('기관 나가기에 실패했습니다.', 'error');
                     }
                 }} className="w-full flex items-center gap-3 p-4 hover:bg-orange-50 dark:hover:bg-orange-900/30 transition-colors text-left">

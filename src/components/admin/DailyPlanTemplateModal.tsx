@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Save, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { logger } from '../../lib/logger';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 export interface DailyPlanTemplateItem {
   id: string;
@@ -19,7 +21,7 @@ interface DailyPlanTemplateModalProps {
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
-export default function DailyPlanTemplateModal({ isOpen, onClose, templates, onSave }: DailyPlanTemplateModalProps) {
+function DailyPlanTemplateModal({ isOpen, onClose, templates, onSave }: DailyPlanTemplateModalProps) {
   const [localTemplates, setLocalTemplates] = useState<DailyPlanTemplateItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -105,7 +107,7 @@ export default function DailyPlanTemplateModal({ isOpen, onClose, templates, onS
       toast.success('하루 계획틀이 저장되었습니다.');
       onClose();
     } catch (error) {
-      console.error(error);
+      { logger.error(error); toast.error('오류가 발생했습니다.'); };
       toast.error('저장에 실패했습니다.');
     } finally {
       setIsSaving(false);
@@ -245,5 +247,14 @@ export default function DailyPlanTemplateModal({ isOpen, onClose, templates, onS
         </div>
       </div>
     </div>
+  );
+}
+
+
+export default function DailyPlanTemplateModalWrapped(props: Parameters<typeof DailyPlanTemplateModal>[0]) {
+  return (
+    <ErrorBoundary>
+      <DailyPlanTemplateModal {...props} />
+    </ErrorBoundary>
   );
 }

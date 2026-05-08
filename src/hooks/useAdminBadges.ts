@@ -6,6 +6,8 @@ import { useState, useEffect } from 'react';
 import { collection, query, where, getCountFromServer } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from './useAuth';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 interface AdminBadges {
   beneficiaryCount: number | null;
@@ -33,7 +35,7 @@ export default function useAdminBadges(): AdminBadges {
           setEmployeeCount(eSnap.data().count);
         }
       } catch (err) {
-        console.error('Failed to fetch admin badges:', err);
+        { logger.error('Failed to fetch admin badges:', err); toast.error('Failed to fetch admin badges:'); };
       }
     };
 

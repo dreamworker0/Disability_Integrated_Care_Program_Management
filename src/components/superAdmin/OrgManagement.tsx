@@ -11,6 +11,8 @@ import { useConfirm } from '../../hooks/useConfirm';
 import OrgCard from './OrgCard';
 import DeletedOrgCard from './DeletedOrgCard';
 import type { Organization } from '../../types';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 interface OrgMember {
     id: string;
@@ -53,7 +55,7 @@ export default function OrgManagement() {
             setDeletedOrgs(deleted as Organization[]);
             setMemberCountMap(counts);
         } catch (err) {
-            console.error('기관 목록 로드 실패:', err);
+            { logger.error('기관 목록 로드 실패:', err); toast.error('기관 목록 로드 실패:'); };
         } finally {
             setLoading(false);
         }
@@ -67,7 +69,7 @@ export default function OrgManagement() {
             const members = await getOrganizationMembers(orgId);
             setMembersMap(prev => ({ ...prev, [orgId]: members as OrgMember[] }));
         } catch (err) {
-            console.error('멤버 로드 실패:', err);
+            { logger.error('멤버 로드 실패:', err); toast.error('멤버 로드 실패:'); };
         } finally {
             setLoadingMembers(prev => ({ ...prev, [orgId]: false }));
         }
@@ -95,7 +97,7 @@ export default function OrgManagement() {
             showToast('기관이 삭제되었습니다. 30일 내 복구 가능합니다.', 'success');
             await fetchOrganizations();
         } catch (err) {
-            console.error('삭제 실패:', err);
+            { logger.error('삭제 실패:', err); toast.error('삭제 실패:'); };
             showToast('삭제에 실패했습니다.', 'error');
         }
     }, [confirm, showToast]);
@@ -107,7 +109,7 @@ export default function OrgManagement() {
             showToast('기관이 복구되었습니다.', 'success');
             await fetchOrganizations();
         } catch (err) {
-            console.error('복구 실패:', err);
+            { logger.error('복구 실패:', err); toast.error('복구 실패:'); };
             showToast('복구에 실패했습니다.', 'error');
         }
     };
@@ -121,7 +123,7 @@ export default function OrgManagement() {
             showToast('기관이 영구 삭제되었습니다.', 'success');
             await fetchOrganizations();
         } catch (err) {
-            console.error('영구 삭제 실패:', err);
+            { logger.error('영구 삭제 실패:', err); toast.error('영구 삭제 실패:'); };
             showToast('영구 삭제에 실패했습니다.', 'error');
         } finally {
             setDeletingOrgId(null);
@@ -143,7 +145,7 @@ export default function OrgManagement() {
                 )
             }));
         } catch (err) {
-            console.error('역할 변경 실패:', err);
+            { logger.error('역할 변경 실패:', err); toast.error('역할 변경 실패:'); };
             showToast('역할 변경에 실패했습니다.', 'error');
         } finally {
             setChangingRole(null);
@@ -160,7 +162,7 @@ export default function OrgManagement() {
             }));
             showToast('직원이 제거되었습니다.', 'success');
         } catch (err) {
-            console.error('직원 제거 실패:', err);
+            { logger.error('직원 제거 실패:', err); toast.error('직원 제거 실패:'); };
             showToast('직원 제거에 실패했습니다.', 'error');
         }
     }, [confirm, showToast]);
@@ -173,7 +175,7 @@ export default function OrgManagement() {
             ));
             showToast('기관 정보가 수정되었습니다.', 'success');
         } catch (err) {
-            console.error('기관 정보 수정 실패:', err);
+            { logger.error('기관 정보 수정 실패:', err); toast.error('기관 정보 수정 실패:'); };
             showToast('기관 정보 수정에 실패했습니다.', 'error');
             throw err;
         }
@@ -192,7 +194,7 @@ export default function OrgManagement() {
             }));
             showToast(`${data.name || email} 계정이 복원되었습니다.`, 'success');
         } catch (err: unknown) {
-            console.error('계정 복원 실패:', err);
+            { logger.error('계정 복원 실패:', err); toast.error('계정 복원 실패:'); };
             const msg = (err as Error)?.message || '계정 복원에 실패했습니다.';
             showToast(msg, 'error');
             throw err;

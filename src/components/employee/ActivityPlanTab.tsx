@@ -15,6 +15,7 @@ import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../../types/a
 import type { Beneficiary } from '../../types/beneficiary';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import toast from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 export default function ActivityPlanTab() {
   const { userData } = useAuth();
@@ -63,7 +64,7 @@ export default function ActivityPlanTab() {
       });
       setHolidays(holidayMap);
     } catch (error) {
-      console.error('Error fetching plans:', error);
+      { logger.error('Error fetching plans:', error); toast.error('Error fetching plans:'); };
       toast.error('월간 계획을 불러오지 못했습니다.');
     } finally {
       setLoading(false);
@@ -78,7 +79,7 @@ export default function ActivityPlanTab() {
       // 일단 전체 활성 사용자 보여주되, 배정된 사람을 상단에 올리는 방식도 가능. 여기서는 활성 사용자만 필터링.
       setBeneficiaries(data.filter(b => b.isActive));
     } catch (error) {
-      console.error('Error fetching beneficiaries:', error);
+      { logger.error('Error fetching beneficiaries:', error); toast.error('Error fetching beneficiaries:'); };
     }
   };
 
@@ -152,7 +153,7 @@ export default function ActivityPlanTab() {
         toast.success('일정이 삭제되었습니다.');
         fetchPlans();
       } catch (err) {
-        console.error(err);
+        { logger.error(err); toast.error('오류가 발생했습니다.'); };
         toast.error('삭제에 실패했습니다.');
       }
     }
@@ -192,7 +193,7 @@ export default function ActivityPlanTab() {
       setIsModalOpen(false);
       fetchPlans();
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('일정 저장에 실패했습니다.');
     }
   };

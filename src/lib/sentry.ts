@@ -1,4 +1,6 @@
 import * as Sentry from '@sentry/react';
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -145,7 +147,7 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
     if (SENTRY_DSN) {
         Sentry.captureException(error, { extra: context });
     }
-    console.error(error);
+    { logger.error(error); toast.error('오류가 발생했습니다.'); };
 }
 
 /**

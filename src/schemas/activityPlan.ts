@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TIME_SLOTS, TimeSlot } from '../lib/constants';
 
 export const ActivityPlanSchema = z.object({
   id: z.string().catch(''),
@@ -47,5 +48,5 @@ export const ActivityPlanFormDataSchema = ActivityPlanSchema.omit({
 
 export type ActivityPlanFormData = z.infer<typeof ActivityPlanFormDataSchema>;
 
-export const TIME_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영', '기타'] as const;
-export type TimeSlot = string;
+export { TIME_SLOTS };
+export type { TimeSlot };

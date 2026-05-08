@@ -4,6 +4,8 @@ import type { Program, ProgramFormData } from '../../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { addProgram, updateProgram } from '../../lib/firestore/programs';
 import toast from 'react-hot-toast';
+import { logger } from '../../lib/logger';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 interface ProgramInputRow {
   id: string;           // 로컬 식별용
@@ -22,7 +24,7 @@ interface ProgramBulkInputModalProps {
   onSuccess: () => void;
 }
 
-export default function ProgramBulkInputModal({
+function ProgramBulkInputModal({
   isOpen,
   onClose,
   existingPrograms,
@@ -199,7 +201,7 @@ export default function ProgramBulkInputModal({
       onSuccess();
       onClose();
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
@@ -361,5 +363,14 @@ export default function ProgramBulkInputModal({
         </div>
       </div>
     </div>
+  );
+}
+
+
+export default function ProgramBulkInputModalWrapped(props: Parameters<typeof ProgramBulkInputModal>[0]) {
+  return (
+    <ErrorBoundary>
+      <ProgramBulkInputModal {...props} />
+    </ErrorBoundary>
   );
 }

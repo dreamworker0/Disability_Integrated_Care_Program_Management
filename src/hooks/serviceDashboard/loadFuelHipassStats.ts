@@ -1,6 +1,8 @@
 import { collection, getDocs, query, where, getAggregateFromServer, sum, count } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import type { FuelHipassSetters } from './types';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 /**
  * 주유/하이패스 통계 로드 (서버 집계 + 기간 필터 최적화)
@@ -94,6 +96,6 @@ export async function loadFuelHipassStats(
         });
         setDailyHipassAmount(Object.entries(hipassDailyMap).map(([date, amount]) => ({ date, amount })));
     } catch (err) {
-        console.error('주유/하이패스 통계 로드 실패:', err);
+        { logger.error('주유/하이패스 통계 로드 실패:', err); toast.error('주유/하이패스 통계 로드 실패:'); };
     }
 }

@@ -52,7 +52,8 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityPlan {
 
   const parsed = ActivityPlanSchema.safeParse(rawData);
   if (!parsed.success) {
-    console.error(`[Zod Validation Error] ActivityPlan ID: ${id}`, parsed.error.format());
+    logger.error(`[Zod Validation Error] ActivityPlan ID: ${id}`, parsed.error.format());
+    toast.error(`[Zod Validation Error] ActivityPlan ID: ${id}`);
     return rawData as ActivityPlan; // 오류 시 기존 방식으로 반환
   }
   return parsed.data as ActivityPlan;
@@ -100,6 +101,8 @@ export async function deleteActivityPlan(id: string): Promise<void> {
 }
 
 import { writeBatch } from 'firebase/firestore';
+import { toast } from 'react-hot-toast';
+import { logger } from '../logger';
 
 /** 특정 날짜 + 특정 반의 활동계획 조회 */
 export async function getActivityPlansByDateAndGroup(

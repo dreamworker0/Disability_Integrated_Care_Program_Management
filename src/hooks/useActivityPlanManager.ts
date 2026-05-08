@@ -1,0 +1,408 @@
+import { useState, useEffect } from 'react';
+import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, parseISO, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
+import { useAuth } from './useAuth';
+import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch } from '../lib/firestore/activityPlans';
+import { getBeneficiaries } from '../lib/firestore/beneficiaries';
+import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { getClassMatchings } from '../lib/firestore/classMatchings';
+import { getOrganizationMembers } from '../lib/firestore/users';
+import { getCustomHolidays } from '../lib/firestore';
+import { getOrganization } from '../lib/firestore/organizations';
+import { getPrograms } from '../lib/firestore/programs';
+import { fetchPublicHolidays } from '../lib/holidayApi';
+import { getGroupsForYearMonth } from '../lib/groupHistory';
+import { useConfirmStore } from '../store/useConfirmStore';
+import toast from 'react-hot-toast';
+
+import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../types/activityPlan';
+import type { Beneficiary } from '../types/beneficiary';
+import type { User as AppUser } from '../types/user';
+import type { Organization } from '../types/organization';
+import type { Program } from '../types/program';
+import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
+import type { ClassMatching } from '../types/classMatching';
+import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
+import { logger } from '../lib/logger';
+
+export function useActivityPlanManager() {
+  const { userData } = useAuth();
+  const confirm = useConfirmStore(state => state.confirm);
+
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [plans, setPlans] = useState<ActivityPlan[]>([]);
+  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
+  const [allGroups, setAllGroups] = useState<string[]>([]);
+  const [employees, setEmployees] = useState<AppUser[]>([]);
+  const [programs, setPrograms] = useState<string[]>([]);
+  const [programObjects, setProgramObjects] = useState<Program[]>([]);
+  const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
+  const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [holidays, setHolidays] = useState<Record<string, string>>({});
+  const [orgSettings, setOrgSettings] = useState<{
+    excludeWeekends: boolean;
+    excludeHolidays: boolean;
+    dailyPlanTemplate?: DailyPlanTemplateItem[];
+  }>({ excludeWeekends: true, excludeHolidays: true });
+
+  const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
+  const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
+
+  const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
+  const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
+
+  // Modal states
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [planType, setPlanType] = useState<'1:1' | 'group'>('1:1');
+  const [formData, setFormData] = useState<Partial<ActivityPlanFormData>>({
+    date: format(new Date(), 'yyyy-MM-dd'),
+    activityType: '신체활동지원',
+    startTime: '09:00',
+    endTime: '12:00',
+    beneficiaryId: '',
+    staffUid: '',
+    group: '',
+    program: '',
+    timeSlot: '오전',
+  });
+
+  // Group Modal states
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+  const [isGroupEditing, setIsGroupEditing] = useState(false);
+  const [selectedGroupModal, setSelectedGroupModal] = useState<{date: Date, group: string} | null>(null);
+  const [groupFormData, setGroupFormData] = useState<Record<string, Record<string, string>>>({});
+  
+  // Bulk states
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isDirectInputModalOpen, setIsDirectInputModalOpen] = useState(false);
+
+  // New Programs Modal states
+  const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
+  const [pendingNewPrograms, setPendingNewPrograms] = useState<{ subCategory: string, mainCategory: string, midCategory: string }[]>([]);
+  const [submitCallback, setSubmitCallback] = useState<(() => Promise<void>) | null>(null);
+
+  const toggleFilter = (id: string) => {
+    if (id === 'all') {
+      setFilterTypes(['all']);
+    } else {
+      let newFilters = filterTypes.filter(f => f !== 'all');
+      if (newFilters.includes(id)) {
+        newFilters = newFilters.filter(f => f !== id);
+      } else {
+        newFilters.push(id);
+      }
+      if (newFilters.length === 0) newFilters = ['all'];
+      setFilterTypes(newFilters);
+    }
+  };
+
+  const fetchData = async () => {
+    if (!userData?.organizationId) return;
+    try {
+      setLoading(true);
+      const yearMonth = format(currentMonth, 'yyyy-MM');
+      const planData = await getActivityPlansByMonth(userData.organizationId, yearMonth);
+      setPlans(planData);
+      
+      const benData = await getBeneficiaries(userData.organizationId);
+      setBeneficiaries(benData.filter((b: { isActive?: boolean; [key: string]: unknown }) => b.isActive));
+
+      const orgData = await getOrganization(userData.organizationId) as Organization;
+      const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
+      setAllGroups(currentGroups);
+      setOrgSettings({
+        excludeWeekends: orgData?.excludeWeekends ?? true,
+        excludeHolidays: orgData?.excludeHolidays ?? true,
+        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      });
+
+      const [tmplData, matchingData] = await Promise.all([
+        getDailyPlanTemplates(userData.organizationId),
+        getClassMatchings(userData.organizationId, yearMonth),
+      ]);
+      setDailyPlanTemplatesData(tmplData);
+      setClassMatchings(matchingData);
+
+      const empData = await getOrganizationMembers(userData.organizationId);
+      setEmployees((empData as unknown as AppUser[]).filter(e => !e.disabledAt));
+
+      const year = currentMonth.getFullYear();
+      const [publicHolidays, customHolidays, programsData] = await Promise.all([
+        fetchPublicHolidays(year),
+        getCustomHolidays(userData.organizationId),
+        getPrograms(userData.organizationId)
+      ]);
+      
+      const holidayMap: Record<string, string> = { ...publicHolidays };
+      (customHolidays as unknown as { date: string; name: string }[]).forEach(h => { holidayMap[h.date] = h.name; });
+      setHolidays(holidayMap);
+
+      setProgramObjects(programsData.filter((p: { isActive?: boolean; [key: string]: unknown }) => p.isActive));
+      const progNames = Array.from(new Set(programsData.filter((p: { isActive?: boolean; subCategory?: string; [key: string]: unknown }) => p.isActive).map((p: { subCategory: string; [key: string]: unknown }) => p.subCategory)));
+      setPrograms(progNames);
+    } catch (error) {
+      { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
+      toast.error('데이터를 불러오지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentMonth, userData?.organizationId]);
+
+  const handlePrevMonth = () => {
+    if (viewType === 'month') setCurrentMonth(subMonths(currentMonth, 1));
+    else if (viewType === 'week') setCurrentMonth(subWeeks(currentMonth, 1));
+    else setCurrentMonth(subDays(currentMonth, 1));
+  };
+
+  const handleNextMonth = () => {
+    if (viewType === 'month') setCurrentMonth(addMonths(currentMonth, 1));
+    else if (viewType === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
+    else setCurrentMonth(addDays(currentMonth, 1));
+  };
+
+  const getDisplayDays = () => {
+    let startDay, endDay;
+    if (viewType === 'month') {
+      startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
+      endDay = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
+    } else if (viewType === 'week') {
+      startDay = startOfWeek(currentMonth, { weekStartsOn: 0 });
+      endDay = endOfWeek(currentMonth, { weekStartsOn: 0 });
+    } else {
+      startDay = currentMonth;
+      endDay = currentMonth;
+    }
+    
+    const days = eachDayOfInterval({ start: startDay, end: endDay });
+    return days.filter(day => {
+      if (orgSettings.excludeWeekends) {
+        const dayOfWeek = day.getDay();
+        return dayOfWeek !== 0 && dayOfWeek !== 6;
+      }
+      return true;
+    });
+  };
+
+  const getPlansForDay = (date: Date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    return plans.filter(p => p.date === dateStr);
+  };
+
+  const getStaffName = (uid?: string) => {
+    if (!uid) return '직원 미지정';
+    const emp = employees.find(e => (e.id || e.uid) === uid);
+    return emp ? emp.name : '알수없음';
+  };
+
+  const checkAndSubmit = (plansToCheck: ActivityPlanFormData[], executeSubmit: () => Promise<void>) => {
+    if (!userData?.organizationId) return;
+    const usedPrograms = Array.from(new Set(plansToCheck.map(p => p.program).filter(Boolean))) as string[];
+    const newProgNames = usedPrograms.filter(p => !programs.includes(p));
+
+    if (newProgNames.length > 0) {
+      setPendingNewPrograms(newProgNames.map(p => ({ subCategory: p, mainCategory: '기타', midCategory: '' })));
+      setSubmitCallback(() => executeSubmit);
+      setNewProgramModalOpen(true);
+    } else {
+      executeSubmit();
+    }
+  };
+
+  const handleGroupClick = (e: React.MouseEvent, date: Date, group: string) => {
+    e.stopPropagation();
+    const dateStr = format(date, 'yyyy-MM-dd');
+    const dayPlans = plans.filter(p => p.date === dateStr && p.group === group);
+    const initData: Record<string, Record<string, string>> = {};
+    const groupMembers = classMatchings.filter(m => m.group === group);
+    const usedTemplateIds = new Set<string>();
+    
+    groupMembers.forEach(m => {
+      const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
+      if (ben?.dailyPlanTemplateId) usedTemplateIds.add(ben.dailyPlanTemplateId);
+    });
+
+    if (usedTemplateIds.size === 0) {
+      const fallbackKey = '__legacy__';
+      initData[fallbackKey] = {};
+      REQUIRED_SLOTS.forEach(slot => {
+        const p = dayPlans.find(x => x.timeSlot === slot && !x.beneficiaryId);
+        initData[fallbackKey][slot] = p?.program || '';
+      });
+    } else {
+      usedTemplateIds.forEach(tmplId => {
+        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+        if (!tmpl) return;
+        initData[tmplId] = {};
+        tmpl.slots.forEach(slot => {
+          const members = groupMembers.filter(m => {
+            const b = beneficiaries.find(b => b.id === m.beneficiaryId);
+            return b?.dailyPlanTemplateId === tmplId;
+          });
+          const firstBenId = members[0]?.beneficiaryId;
+          let p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
+          if (!p) p = dayPlans.find(x => x.timeSlot === slot.name && !x.beneficiaryId);
+          initData[tmplId][slot.name] = p?.program || '';
+        });
+      });
+    }
+
+    setSelectedGroupModal({ date, group });
+    setGroupFormData(initData);
+    setIsModalOpen(false);
+    setIsGroupModalOpen(true);
+    setIsGroupEditing(false);
+  };
+
+  const handleGroupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedGroupModal || !userData?.organizationId || !userData?.id) return;
+    const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
+    const group = selectedGroupModal.group;
+    const newPlans: ActivityPlanFormData[] = [];
+    const groupMembers = classMatchings.filter(m => m.group === group);
+
+    Object.entries(groupFormData).forEach(([tmplId, slotMap]) => {
+      if (tmplId === '__legacy__') {
+        Object.entries(slotMap).forEach(([slot, program]) => {
+          if (program.trim()) newPlans.push({ date: dateStr, group, timeSlot: slot as TimeSlot, program: program.trim() });
+        });
+      } else {
+        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+        if (!tmpl) return;
+        const members = groupMembers.filter(m => {
+          const b = beneficiaries.find(b => b.id === m.beneficiaryId);
+          return b?.dailyPlanTemplateId === tmplId;
+        });
+        members.forEach(m => {
+          tmpl.slots.forEach(slot => {
+            const program = slotMap[slot.name];
+            if (program && program.trim()) {
+              newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });
+            }
+          });
+        });
+      }
+    });
+
+    const exec = async () => {
+      try {
+        await replaceGroupActivityPlansBatch(userData.organizationId!, dateStr, group, newPlans, userData.id!);
+        toast.success(group + '반 일정이 저장되었습니다.');
+        setIsGroupEditing(false);
+        fetchData();
+      } catch (err) {
+        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        toast.error('일정 저장에 실패했습니다.');
+      }
+    };
+    checkAndSubmit(newPlans, exec);
+  };
+
+  const handleEditPlan = (e: React.MouseEvent, plan: ActivityPlan) => {
+    e.stopPropagation();
+    setSelectedDate(parseISO(plan.date));
+    setEditingId(plan.id);
+    setPlanType(plan.group ? 'group' : '1:1');
+    setFormData({
+      date: plan.date,
+      activityType: plan.activityType || '신체활동지원',
+      startTime: plan.startTime || '09:00',
+      endTime: plan.endTime || '12:00',
+      beneficiaryId: plan.beneficiaryId || '',
+      staffUid: plan.staffUid || '',
+      group: plan.group || '',
+      program: plan.program || '',
+      timeSlot: plan.timeSlot || '오전',
+    });
+    setIsGroupModalOpen(false);
+    setIsModalOpen(true);
+  };
+
+  const handleDeletePlan = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    const ok = await confirm({
+      title: '일정 삭제',
+      message: '이 일정을 삭제하시겠습니까?',
+      confirmText: '삭제',
+      confirmColor: 'danger',
+    });
+    if (ok) {
+      try {
+        await deleteActivityPlan(id);
+        toast.success('일정이 삭제되었습니다.');
+        fetchData();
+      } catch (err) {
+        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        toast.error('삭제에 실패했습니다.');
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userData?.organizationId || !userData?.id) return;
+    if (!formData.beneficiaryId) {
+      toast.error('당사자를 선택해주세요.');
+      return;
+    }
+    if (!formData.staffUid) {
+      toast.error('담당 직원을 선택해주세요.');
+      return;
+    }
+
+    try {
+      const planData = { ...formData } as ActivityPlanFormData;
+      if (planType === '1:1') {
+        delete planData.group; delete planData.program; delete planData.timeSlot;
+      } else {
+        delete planData.startTime; delete planData.endTime; delete planData.activityType;
+      }
+
+      const exec = async () => {
+        if (editingId) {
+          await updateActivityPlan(editingId, planData);
+          toast.success('일정이 수정되었습니다.');
+        } else {
+          await addActivityPlan(userData.organizationId!, userData.id!, planData);
+          toast.success('일정이 등록되었습니다.');
+        }
+        setIsModalOpen(false);
+        fetchData();
+      };
+
+      if (planType === 'group' && planData.program) {
+        checkAndSubmit([planData], exec);
+      } else {
+        await exec();
+      }
+    } catch (err) {
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
+      toast.error('일정 저장에 실패했습니다.');
+    }
+  };
+
+  return {
+    userData,
+    currentMonth, setCurrentMonth,
+    plans, beneficiaries, allGroups, employees, programs, programObjects,
+    dailyPlanTemplatesData, classMatchings, loading, holidays, orgSettings,
+    filterTypes, toggleFilter, viewType, setViewType,
+    isModalOpen, setIsModalOpen, selectedDate, setSelectedDate,
+    editingId, setEditingId, planType, setPlanType, formData, setFormData,
+    isGroupModalOpen, setIsGroupModalOpen, isGroupEditing, setIsGroupEditing,
+    selectedGroupModal, setSelectedGroupModal, groupFormData, setGroupFormData,
+    isBulkModalOpen, setIsBulkModalOpen, isDirectInputModalOpen, setIsDirectInputModalOpen,
+    newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
+    submitCallback, setSubmitCallback,
+    fetchData, handlePrevMonth, handleNextMonth, getDisplayDays, getPlansForDay, getStaffName,
+    handleGroupClick, handleGroupSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
+    REQUIRED_SLOTS
+  };
+}

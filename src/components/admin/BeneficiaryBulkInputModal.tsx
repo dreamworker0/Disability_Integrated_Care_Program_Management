@@ -3,6 +3,8 @@ import { X, Save, Trash2, Plus, Loader2, Info } from 'lucide-react';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { updateBeneficiary, addBeneficiary } from '../../lib/firestore/beneficiaries';
 import toast from 'react-hot-toast';
+import { logger } from '../../lib/logger';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 interface BeneficiaryInputRow {
   id: string; // 로컬 식별용
@@ -27,7 +29,7 @@ interface BeneficiaryBulkInputModalProps {
   onSuccess: () => void;
 }
 
-export default function BeneficiaryBulkInputModal({
+function BeneficiaryBulkInputModal({
   isOpen,
   onClose,
   existingBeneficiaries,
@@ -224,7 +226,7 @@ export default function BeneficiaryBulkInputModal({
       onSuccess();
       onClose();
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
@@ -423,5 +425,14 @@ export default function BeneficiaryBulkInputModal({
         </div>
       </div>
     </div>
+  );
+}
+
+
+export default function BeneficiaryBulkInputModalWrapped(props: Parameters<typeof BeneficiaryBulkInputModal>[0]) {
+  return (
+    <ErrorBoundary>
+      <BeneficiaryBulkInputModal {...props} />
+    </ErrorBoundary>
   );
 }

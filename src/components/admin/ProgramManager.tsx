@@ -4,6 +4,7 @@ import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { Plus, Edit2, Trash2, Loader2, Download, Upload, FileSpreadsheet, X, TableProperties, Search } from 'lucide-react';
 import ProgramBulkInputModal from './ProgramBulkInputModal';
 import { useProgramManager } from '../../hooks/useProgramManager';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 const EMPTY_FORM: ProgramFormData = {
   mainCategory: '내부',
@@ -12,7 +13,7 @@ const EMPTY_FORM: ProgramFormData = {
   isActive: true,
 };
 
-export default function ProgramManager() {
+function ProgramManager() {
   const {
     programs,
     loading,
@@ -496,5 +497,14 @@ export default function ProgramManager() {
         onSuccess={fetchData}
       />
     </div>
+  );
+}
+
+
+export default function ProgramManagerWrapped(props: Parameters<typeof ProgramManager>[0]) {
+  return (
+    <ErrorBoundary>
+      <ProgramManager {...props} />
+    </ErrorBoundary>
   );
 }
