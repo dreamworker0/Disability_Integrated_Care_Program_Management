@@ -4,19 +4,22 @@ import { format } from 'date-fns';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
+import type { ActivityRecord } from '../../../types/activityRecord';
+import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import type { Beneficiary } from '../../../types/beneficiary';
 
 interface BeneficiaryListProps {
   matchingsByGroup: Record<string, ClassMatching[]>;
-  beneficiaries: Record<string, { id: string; name: string; gender?: string; disabilityType?: string; dailyPlanTemplateId?: string; [key: string]: unknown }>;
-  todayRecords: { id: string; beneficiaryId: string; createdBy?: string; createdAt?: string; startTime?: string; endTime?: string; supportContent?: string; [key: string]: unknown }[];
+  beneficiaries: Record<string, Beneficiary>;
+  todayRecords: ActivityRecord[];
   expandedBenId: string | null;
   setExpandedBenId: React.Dispatch<React.SetStateAction<string | null>>;
   currentUserId: string | undefined;
-  templates: { id: string; slots: { name: string; [key: string]: unknown }[]; [key: string]: unknown }[];
+  templates: DailyPlanTemplate[];
   filteredPlans: ActivityPlan[];
   isReadOnly: boolean;
   handleOpenMatchingModal: (match: ClassMatching) => void;
-  handleOpenEditModal: (record: { id: string; beneficiaryId: string; createdBy?: string; createdAt?: string; startTime?: string; endTime?: string; supportContent?: string; [key: string]: unknown }) => void;
+  handleOpenEditModal: (record: ActivityRecord) => void;
   setRecordToDelete: React.Dispatch<React.SetStateAction<string | null>>;
   employees: Record<string, string>;
   isTodayDate: boolean;
@@ -95,7 +98,7 @@ export default function BeneficiaryList({
                 const benData = beneficiaries[m.beneficiaryId];
                 const tplId = benData?.dailyPlanTemplateId;
                 const tpl = tplId ? templates.find(t => t.id === tplId) : null;
-                const allowedSlotNames = tpl ? new Set(tpl.slots.map((s: { name: string; [key: string]: unknown }) => s.name)) : null;
+                const allowedSlotNames = tpl ? new Set(tpl.slots.map(s => s.name)) : null;
 
                 const personalPlans = filteredPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
                 const coveredSlots = new Set(personalPlans.map(p => p.timeSlot ?? ''));
@@ -124,7 +127,7 @@ export default function BeneficiaryList({
                         onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
                         className="w-10 h-10 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-700 transition-all"
                       >
-                        {ben ? getBeneficiaryEmoji(ben.id, ben.gender) : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
+                        {ben ? getBeneficiaryEmoji(ben.id, ben.gender || '') : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
                         {isCompleted && (
                           <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full border-2 border-white dark:border-surface-900">
                             <CheckCircle className="w-4 h-4 text-green-500" />
@@ -222,7 +225,7 @@ export default function BeneficiaryList({
                                         {isMyRecord ? (
                                           <span className="text-primary-500 font-semibold">나</span>
                                         ) : (
-                                          <span>{employees[rec.createdBy] || '타 직원'}</span>
+                                          <span>{rec.createdBy ? employees[rec.createdBy] : '타 직원'}</span>
                                         )}
                                         {recTime && <> · {recTime} 작성</>}
                                       </span>

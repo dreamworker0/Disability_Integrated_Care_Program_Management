@@ -145,8 +145,8 @@ export default function TrendCharts({
                             <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                             <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${(v / 10000).toFixed(0)}만`} />
                             <Tooltip
-                                formatter={(value: number, name: string) => [
-                                    `${Number(value).toLocaleString()}원`,
+                                formatter={(value, name) => [
+                                    `${Number(value || 0).toLocaleString()}원`,
                                     name === 'fuelCost' ? '주유비' : '하이패스',
                                 ]}
                             />

@@ -4,9 +4,11 @@ import { db } from '../../../lib/firebase';
 import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore';
 import { VoucherRow, parseAmount, parseUsedHours, parseDateString, detectYearMonth, getRowYearMonth, formatYearMonth } from '../../../hooks/useVoucherUpload';
 
+import type { User } from '../../../types/user';
+
 interface VoucherUploadModalProps {
     orgId: string;
-    userData: Record<string, unknown>;
+    userData: User | null;
     monthOptions: string[];
     onUploadSuccess: (targetYearMonth: string) => void;
     onClose: () => void;
