@@ -3,6 +3,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useThemeStore } from '../../store/useThemeStore';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 const AnalyticsChart = lazy(() => import('./AnalyticsChart'));
 
@@ -69,7 +71,7 @@ export default function AnalyticsDashboard() {
             });
 
         } catch (error) {
-            console.error('통계 로드 실패:', error);
+            { logger.error('통계 로드 실패:', error); toast.error('통계 로드 실패:'); };
         } finally {
             setLoading(false);
         }

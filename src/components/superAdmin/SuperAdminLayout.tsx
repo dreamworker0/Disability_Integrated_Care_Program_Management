@@ -12,6 +12,8 @@ import { useTheme } from '../../hooks/useTheme';
 
 
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 const OrgApplicationList = lazyWithRetry(() => import('./OrgApplicationList'));
 const OrgManagement = lazyWithRetry(() => import('./OrgManagement'));
@@ -84,7 +86,7 @@ export default function SuperAdminLayout() {
                     if (isMounted) setActiveOrgCount(approvedCount);
                 }
             } catch(e) {
-                console.error("SuperAdmin 뱃지 카운트 조회 에러:", e);
+                { logger.error("SuperAdmin 뱃지 카운트 조회 에러:", e); toast.error("SuperAdmin 뱃지 카운트 조회 에러:"); };
             }
         };
 

@@ -1,3 +1,5 @@
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 /**
  * IndexedDB & Service Worker 기반 오프라인-퍼스트 싱크 제어 모듈
  * 
@@ -69,7 +71,7 @@ export const queueOfflineAction = async (type: OfflineAction['type'], payload: u
             }
         }
     } catch (e) {
-        console.error('[OfflineSync] 오프라인 액션 큐 저장 실패:', e);
+        { logger.error('[OfflineSync] 오프라인 액션 큐 저장 실패:', e); toast.error('[OfflineSync] 오프라인 액션 큐 저장 실패:'); };
     }
 };
 

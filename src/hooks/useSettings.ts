@@ -12,6 +12,8 @@ import { formatDateKr } from '../lib/dateUtils';
 import { formatPhoneNumber } from './useOrgApplication';
 import type { Organization } from '../types/organization';
 import type { CustomHoliday } from '../types/holiday';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 interface SettingsForm {
     name: string;
@@ -86,7 +88,7 @@ export default function useSettings() {
                 }
                 setCustomHolidays(holidays as CustomHoliday[]);
             } catch (err) {
-                console.error('기관 정보 로드 실패:', err);
+                { logger.error('기관 정보 로드 실패:', err); toast.error('기관 정보 로드 실패:'); };
             } finally {
                 setLoading(false);
             }
@@ -101,7 +103,7 @@ export default function useSettings() {
                 const map = await fetchPublicHolidays(holidayYear);
                 if (!cancelled) setPublicHolidays(groupHolidaysByMonth(map));
             } catch (err) {
-                console.error('공휴일 로드 실패:', err);
+                { logger.error('공휴일 로드 실패:', err); toast.error('공휴일 로드 실패:'); };
             }
         };
         loadHolidays();
@@ -138,7 +140,7 @@ export default function useSettings() {
             showToast('저장되었습니다.', 'success');
             setTimeout(() => setSuccess(false), 3000);
         } catch (err) {
-            console.error('저장 실패:', err);
+            { logger.error('저장 실패:', err); toast.error('저장 실패:'); };
             showToast('저장에 실패했습니다.', 'error');
         } finally {
             setSaving(false);
@@ -158,7 +160,7 @@ export default function useSettings() {
             const newCode = await regenerateInviteCode(orgId);
             setOrg(prev => prev ? ({ ...prev, inviteCode: newCode }) : null);
         } catch (err) {
-            console.error('코드 재발급 실패:', err);
+            { logger.error('코드 재발급 실패:', err); toast.error('코드 재발급 실패:'); };
         }
     };
 
@@ -174,7 +176,7 @@ export default function useSettings() {
             setCustomHolidays(prev => [...prev, { id, date: holidayForm.date, name: holidayForm.name.trim() }]);
             setHolidayForm({ date: '', name: '' });
         } catch (err) {
-            console.error('휴일 추가 실패:', err);
+            { logger.error('휴일 추가 실패:', err); toast.error('휴일 추가 실패:'); };
             showToast('휴일 추가에 실패했습니다.', 'error');
         } finally {
             setAddingHoliday(false);
@@ -188,7 +190,7 @@ export default function useSettings() {
             await deleteCustomHoliday(orgId, holidayId);
             setCustomHolidays(prev => prev.filter(h => h.id !== holidayId));
         } catch (err) {
-            console.error('휴일 삭제 실패:', err);
+            { logger.error('휴일 삭제 실패:', err); toast.error('휴일 삭제 실패:'); };
             showToast('휴일 삭제에 실패했습니다.', 'error');
         }
     };

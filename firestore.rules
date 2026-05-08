@@ -157,7 +157,7 @@ service cloud.firestore {
     // notifications (알림)
     // ─────────────────────────────────────────────
     match /notifications/{docId} {
-      allow read: if isSignedIn(); // 통계(Count) 위젯에서 접근하기 위해 확장
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
       allow write: if isSuperAdmin();
     }
 
@@ -165,12 +165,14 @@ service cloud.firestore {
     // fuelLogs, hipassCharges (주유/하이패스 통계)
     // ─────────────────────────────────────────────
     match /fuelLogs/{docId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin(resource.data.orgId) || isSuperAdmin();
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
     }
     match /hipassCharges/{docId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin(resource.data.orgId) || isSuperAdmin();
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
     }
 
     // ─────────────────────────────────────────────

@@ -15,6 +15,8 @@ import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 export default function AdminDashboard() {
     const { userData } = useAuth();
@@ -71,7 +73,7 @@ export default function AdminDashboard() {
                 await new Promise(r => setTimeout(r, delayMs));
                 return loadData(retryCount + 1);
             }
-            console.error('대시보드 로드 실패:', err);
+            { logger.error('대시보드 로드 실패:', err); toast.error('대시보드 로드 실패:'); };
 
             if (isPermError && retryCount >= 2 && !showOnboarding) {
                 setShowOnboarding(true);

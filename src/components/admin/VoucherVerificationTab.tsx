@@ -11,6 +11,9 @@ import { getOrganization } from '../../lib/firestore/organizations';
 import { fetchPublicHolidays } from '../../lib/holidayApi';
 import { format, isWeekend, parse, differenceInMinutes, eachDayOfInterval, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { Search, ClipboardCheck } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 interface VoucherPayment {
     id: string;
@@ -64,7 +67,7 @@ function getYearMonth() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export default function VoucherVerificationTab() {
+function VoucherVerificationTab() {
     const { userData } = useAuth();
     const orgId = userData?.organizationId || '';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
@@ -333,7 +336,7 @@ export default function VoucherVerificationTab() {
             setRows(resultList);
             
         } catch (error) {
-            console.error('검증 데이터 로드 실패:', error);
+            { logger.error('검증 데이터 로드 실패:', error); toast.error('검증 데이터 로드 실패:'); };
         } finally {
             setLoading(false);
         }
@@ -515,3 +518,12 @@ export default function VoucherVerificationTab() {
     );
 }
 
+
+
+export default function VoucherVerificationTabWrapped(props: Parameters<typeof VoucherVerificationTab>[0]) {
+  return (
+    <ErrorBoundary>
+      <VoucherVerificationTab {...props} />
+    </ErrorBoundary>
+  );
+}

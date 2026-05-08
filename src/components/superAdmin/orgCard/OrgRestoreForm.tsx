@@ -2,6 +2,8 @@
  * OrgRestoreForm — 삭제된 계정 복원 섹션
  */
 import { memo, useState } from 'react';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../../lib/logger';
 
 interface Props {
     orgId: string;
@@ -70,7 +72,7 @@ export default memo(function OrgRestoreForm({ orgId, onRestoreUser }: Props) {
                             setForm({ email: '', name: '' });
                             setShowRestore(false);
                         } catch (err) {
-                            console.error('계정 복원 중 에러:', err);
+                            { logger.error('계정 복원 중 에러:', err); toast.error('계정 복원 중 에러:'); };
                         } finally {
                             setRestoring(false);
                         }

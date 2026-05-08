@@ -13,8 +13,9 @@ import HolidayManager from './HolidayManager';
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
+import ErrorBoundary from '../common/ErrorBoundary';
 
-export default function Settings() {
+function Settings() {
     const { user } = useAuth();
     const {
         org, orgId, loading, saving, success,
@@ -419,4 +420,13 @@ export default function Settings() {
 
         </div>
     );
+}
+
+
+export default function SettingsWrapped(props: Parameters<typeof Settings>[0]) {
+  return (
+    <ErrorBoundary>
+      <Settings {...props} />
+    </ErrorBoundary>
+  );
 }

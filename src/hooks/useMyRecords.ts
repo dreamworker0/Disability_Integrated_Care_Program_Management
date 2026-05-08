@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { getMonthlyMyActivityRecords } from '../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../types/activityRecord';
 import toast from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 export function useMyRecords() {
   const { userData } = useAuth();
@@ -31,7 +32,7 @@ export function useMyRecords() {
         setThisMonthRecords(thisMonth);
         setLastMonthRecords(lastMonth);
       } catch (err) {
-        console.error('내 활동 기록 불러오기 실패:', err);
+        { logger.error('내 활동 기록 불러오기 실패:', err); toast.error('내 활동 기록 불러오기 실패:'); };
         toast.error('활동 기록을 불러오는데 실패했습니다.');
       } finally {
         setIsLoading(false);

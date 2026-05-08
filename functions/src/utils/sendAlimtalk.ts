@@ -5,6 +5,8 @@
  * Node.js의 \n은 확실히 LF(0x0A)이므로 CRLF 문제가 발생하지 않습니다.
  */
 
+import { fetchWithRetry } from "./fetchWithRetry";
+
 interface AlimtalkResult {
     success: boolean;
     code?: number;
@@ -63,16 +65,24 @@ export async function sendApprovalAlimtalk(
     };
 
     try {
-        const response = await fetch(proxyUrl, {
+        const response = await fetchWithRetry(proxyUrl, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 "X-API-Token": proxyToken,
             },
             body: JSON.stringify({ aligo_params: aligoParams }),
+            timeoutMs: 8000, // 넉넉하게 8초 타임아웃
+            retries: 3,      // 최대 3번 재시도
+            baseDelayMs: 1000 // 1초 -> 2초 -> 4초
         });
 
-        const result = await response.json() as Record<string, unknown>;
+        const rawResult = await response.json() as Record<string, unknown>;
+        const result: AlimtalkResult = {
+            success: Boolean(rawResult.success),
+            code: typeof rawResult.code === 'number' ? rawResult.code : undefined,
+            message: typeof rawResult.message === 'string' ? rawResult.message : undefined,
+        };
         console.log(`[Alimtalk] 프록시 응답: ${JSON.stringify(result)}`);
 
         if (result.success) {
@@ -81,7 +91,7 @@ export async function sendApprovalAlimtalk(
             console.error(`[Alimtalk] ❌ 알림톡 발송 실패: code=${result.code}, message=${result.message}`);
         }
 
-        return result as unknown as AlimtalkResult;
+        return result;
     } catch (err: unknown) {
         console.error("[Alimtalk] ❌ 프록시 호출 중 예외:", (err as Error).message);
         return { success: false, message: (err as Error).message };
@@ -134,16 +144,24 @@ export async function sendReminderAlimtalk(
     };
 
     try {
-        const response = await fetch(proxyUrl, {
+        const response = await fetchWithRetry(proxyUrl, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 "X-API-Token": proxyToken,
             },
             body: JSON.stringify({ aligo_params: aligoParams }),
+            timeoutMs: 8000,
+            retries: 3,
+            baseDelayMs: 1000
         });
 
-        const result = await response.json() as Record<string, unknown>;
+        const rawResult = await response.json() as Record<string, unknown>;
+        const result: AlimtalkResult = {
+            success: Boolean(rawResult.success),
+            code: typeof rawResult.code === 'number' ? rawResult.code : undefined,
+            message: typeof rawResult.message === 'string' ? rawResult.message : undefined,
+        };
         console.log(`[Alimtalk] 리마인드 프록시 응답: ${JSON.stringify(result)}`);
 
         if (result.success) {
@@ -152,7 +170,7 @@ export async function sendReminderAlimtalk(
             console.error(`[Alimtalk] ❌ 리마인드 발송 실패: code=${result.code}, message=${result.message}`);
         }
 
-        return result as unknown as AlimtalkResult;
+        return result;
     } catch (err: unknown) {
         console.error("[Alimtalk] ❌ 리마인드 프록시 호출 중 예외:", (err as Error).message);
         return { success: false, message: (err as Error).message };

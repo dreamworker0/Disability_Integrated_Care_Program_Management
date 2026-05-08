@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { PROGRAM_MAIN_CATEGORIES, ProgramMainCategory } from '../lib/constants';
 
-/** 대분류 enum */
-export const PROGRAM_MAIN_CATEGORIES = ['내부', '외부', '협력', '송영', '기타'] as const;
-export type ProgramMainCategory = (typeof PROGRAM_MAIN_CATEGORIES)[number];
+export { PROGRAM_MAIN_CATEGORIES };
+export type { ProgramMainCategory };
 
 export const ProgramSchema = z.object({
   id: z.string().catch(''),

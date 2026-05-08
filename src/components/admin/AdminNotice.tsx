@@ -7,6 +7,8 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 export default function AdminNotice() {
     const { userData } = useAuth();
@@ -43,7 +45,7 @@ export default function AdminNotice() {
             setMessage('');
             setIsOpen(false);
         } catch (err) {
-            console.error('공지 전송 실패:', err);
+            { logger.error('공지 전송 실패:', err); toast.error('공지 전송 실패:'); };
             showToast('공지 전송에 실패했습니다.', 'error');
         } finally {
             setSending(false);

@@ -8,6 +8,8 @@ import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
 import toast from 'react-hot-toast';
+import { logger } from '../../lib/logger';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 interface InputRow {
   id: string;
@@ -36,7 +38,7 @@ interface ActivityPlanDirectInputModalProps {
   classMatchings: ClassMatching[];
 }
 
-export default function ActivityPlanDirectInputModal({
+function ActivityPlanDirectInputModal({
   isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
@@ -237,7 +239,7 @@ export default function ActivityPlanDirectInputModal({
       onSuccess();
       onClose();
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('일괄 저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
@@ -425,5 +427,14 @@ export default function ActivityPlanDirectInputModal({
         </div>
       </div>
     </div>
+  );
+}
+
+
+export default function ActivityPlanDirectInputModalWrapped(props: Parameters<typeof ActivityPlanDirectInputModal>[0]) {
+  return (
+    <ErrorBoundary>
+      <ActivityPlanDirectInputModal {...props} />
+    </ErrorBoundary>
   );
 }

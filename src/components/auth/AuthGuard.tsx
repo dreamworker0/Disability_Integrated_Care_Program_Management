@@ -5,6 +5,8 @@ import { SA_TEST_ROLE_KEY } from '../../App';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { logout } from '../../lib/auth';
+import { toast } from 'react-hot-toast';
+import { logger } from '../../lib/logger';
 
 /** 비활성화/기관 삭제 등 차단 상태 공통 화면 */
 export function BlockedScreen({ emoji, title, description, uid }: {
@@ -22,7 +24,7 @@ export function BlockedScreen({ emoji, title, description, uid }: {
         disabledAt: null,
       });
     } catch (err) {
-      console.error('기관 이동 실패:', err);
+      { logger.error('기관 이동 실패:', err); toast.error('기관 이동 실패:'); };
     }
   };
   return (

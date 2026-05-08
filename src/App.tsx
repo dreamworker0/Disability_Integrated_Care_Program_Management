@@ -60,6 +60,8 @@ const legalRoutes = [
 ];
 
 import { mountOfflineQueueProcessor } from './lib/offlineSyncProcessor';
+import { toast } from 'react-hot-toast';
+import { logger } from './lib/logger';
 
 export default function App() {
   const theme = useThemeStore(state => state.theme);
@@ -161,7 +163,7 @@ function AppContent() {
     if (isThemeFirstSynced.current || !userData.theme) {
       if (userData.theme !== theme) {
         updateUser(user.uid, { theme }).catch(err => {
-          console.error('테마 설정 DB 동기화 실패:', err);
+          { logger.error('테마 설정 DB 동기화 실패:', err); toast.error('테마 설정 DB 동기화 실패:'); };
         });
         // 테마가 없던 사용자가 처음 설정한 경우에도 이후엔 동기화된 것으로 간주
         if (!isThemeFirstSynced.current) isThemeFirstSynced.current = true;

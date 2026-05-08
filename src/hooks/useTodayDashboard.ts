@@ -13,6 +13,8 @@ import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
 import { fetchPublicHolidays } from '../lib/holidayApi';
 import { getOrganizationMembers } from '../lib/firestore/users';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 export function useTodayDashboard(targetDate: Date = new Date()) {
   const { userData } = useAuth();
@@ -161,7 +163,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       setMyGroups(myGroups);
 
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
     } finally {
       setIsLoading(false);
     }

@@ -5,6 +5,8 @@ import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 
 // === App Check 디버그 토큰 (반드시 initializeApp 이전에 선언해야 함) ===
 // DEV 환경에서 VITE_APPCHECK_DEBUG_TOKEN이 설정되어 있으면 해당 UUID를 디버그 토큰으로 사용.
@@ -154,7 +156,7 @@ async function attemptCacheRecovery() {
             sessionStorage.removeItem('firestore_recovered');
         }
     } catch (err) {
-        console.error('[Firestore] 캐시 자동 복구 실패:', err);
+        { logger.error('[Firestore] 캐시 자동 복구 실패:', err); toast.error('[Firestore] 캐시 자동 복구 실패:'); };
     } finally {
         isRecoveringCache = false;
     }

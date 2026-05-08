@@ -5,6 +5,8 @@
  * 프론트엔드에서 EmailJS 키를 노출하지 않는다.
  */
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 
 /**
  * 기관 승인 이메일 발송 (Cloud Function 호출)
@@ -29,7 +31,7 @@ export const sendApprovalEmail = async (recipientEmail: string, orgName: string,
 
         return true;
     } catch (err) {
-        console.error('❌ 승인 이메일 발송 실패:', err);
+        { logger.error('❌ 승인 이메일 발송 실패:', err); toast.error('❌ 승인 이메일 발송 실패:'); };
         throw err;
     }
 };

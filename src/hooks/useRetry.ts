@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from './useToast';
 import { captureError } from '../lib/sentry';
+import { toast } from 'react-hot-toast';
+import { logger } from '../lib/logger';
 
 interface RetryRunOptions {
     errorMessage?: string;
@@ -76,7 +78,7 @@ export default function useRetry({ maxRetries = 2, retryLabel = '재시도' } = 
             if (isTimeoutOrDuplicate) {
                 console.warn(`[useRetry:${key}] ${err.message}`);
             } else {
-                console.error(`[useRetry:${key}]`, err);
+                { logger.error(`[useRetry:${key}]`, err); toast.error(`[useRetry:${key}]`); };
                 captureError(err, { key, retryCount: retryCountRef.current.get(key) || 0, context: 'useRetry' });
             }
 

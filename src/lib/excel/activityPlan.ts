@@ -1,3 +1,5 @@
+import { toast } from 'react-hot-toast';
+import { logger } from '../logger';
 export async function downloadActivityPlanTemplateExcel(
     filename = '활동계획_업로드양식',
     { 
@@ -133,7 +135,7 @@ export async function downloadActivityPlanTemplateExcel(
         const buffer = await wb.xlsx.writeBuffer();
         saveAs(new Blob([buffer]), `${filename}.xlsx`);
     } catch (err) {
-        console.error('엑셀 생성 오류:', err);
+        { logger.error('엑셀 생성 오류:', err); toast.error('엑셀 생성 오류:'); };
         if (onError) onError('엑셀 양식 생성 중 오류가 발생했습니다.');
     }
 }

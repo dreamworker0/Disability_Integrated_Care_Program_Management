@@ -1,5 +1,7 @@
 import { getOfflineActions, removeOfflineAction, updateRetryStatus, purgeStaleActions } from './offlineSync';
 import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from './firestore/activityRecords';
+import { toast } from 'react-hot-toast';
+import { logger } from './logger';
 
 // 동시 실행 방지 lock
 let _processing = false;
@@ -42,7 +44,8 @@ export const processOfflineQueue = async (): Promise<number> => {
         for (const action of actions) {
             try {
                 if (action.retryCount >= 10) {
-                    console.error(`[OfflineSync] 재시도 횟수 초과로 액션 폐기: ${action.id} / 최근 에러: ${action.errorMessage}`);
+                    logger.error(`[OfflineSync] 재시도 횟수 초과로 액션 폐기: ${action.id} / 최근 에러: ${action.errorMessage}`);
+                    toast.error(`[OfflineSync] 재시도 횟수 초과로 액션 폐기: ${action.id}`);
                     await removeOfflineAction(action.id);
                     continue;
                 }
@@ -76,12 +79,14 @@ export const processOfflineQueue = async (): Promise<number> => {
                 await new Promise(resolve => setTimeout(resolve, 200));
 
             } catch (err: unknown) {
-                console.error(`[OfflineSync] 액션 처리 실패: ${action.id}`, err);
+                logger.error(`[OfflineSync] 액션 처리 실패: ${action.id}`, err);
+                toast.error(`[OfflineSync] 액션 처리 실패: ${action.id}`);
                 const errObj = err as Record<string, unknown>;
                 const errorMessage = String(errObj?.message || err);
                 
                 if (isFatalError(err)) {
-                    console.error(`[OfflineSync] 치명적 에러 발생, 액션 즉시 폐기: ${action.id}`);
+                    logger.error(`[OfflineSync] 치명적 에러 발생, 액션 즉시 폐기: ${action.id}`);
+                    toast.error(`[OfflineSync] 치명적 에러 발생`);
                     await removeOfflineAction(action.id);
                 } else {
                     await updateRetryStatus(action.id, errorMessage);
@@ -89,7 +94,8 @@ export const processOfflineQueue = async (): Promise<number> => {
             }
         }
     } catch (e) {
-        console.error('[OfflineSyncProcessor] 큐 처리 중 오류:', e);
+        logger.error('[OfflineSyncProcessor] 큐 처리 중 오류:', e);
+        toast.error('[OfflineSyncProcessor] 큐 처리 중 오류:');
     } finally {
         _processing = false;
     }

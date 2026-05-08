@@ -7,8 +7,9 @@ import EmployeePreRegisterModal from './Employee/EmployeePreRegisterModal';
 import DepartmentManagerModal from './Employee/DepartmentManagerModal';
 import EmployeeDetailPanel from './Employee/EmployeeDetailPanel';
 import EmployeeList from './Employee/EmployeeList';
+import ErrorBoundary from '../common/ErrorBoundary';
 
-export default function EmployeeManager() {
+function EmployeeManager() {
     const {
         organization, loading,
         showAddForm, setShowAddForm,
@@ -179,4 +180,13 @@ export default function EmployeeManager() {
             />
         </div>
     );
+}
+
+
+export default function EmployeeManagerWrapped(props: Parameters<typeof EmployeeManager>[0]) {
+  return (
+    <ErrorBoundary>
+      <EmployeeManager {...props} />
+    </ErrorBoundary>
+  );
 }

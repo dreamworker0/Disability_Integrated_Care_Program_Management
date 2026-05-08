@@ -5,6 +5,8 @@ import {
 import { db } from '../firebase';
 import type { Program, ProgramFormData } from '../../types/program';
 import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
+import { toast } from 'react-hot-toast';
+import { logger } from '../logger';
 
 const COL = 'programs';
 
@@ -26,7 +28,8 @@ function fromDoc(id: string, data: Record<string, unknown>): Program {
   };
   const parsed = ProgramSchema.safeParse(rawData);
   if (!parsed.success) {
-    console.error(`[Zod Validation Error] Program ID: ${id}`, parsed.error.format());
+    logger.error(`[Zod Validation Error] Program ID: ${id}`, parsed.error.format());
+    toast.error(`[Zod Validation Error] Program ID: ${id}`);
     return rawData as Program;
   }
   return parsed.data;

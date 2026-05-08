@@ -5,6 +5,7 @@ import { updateBeneficiary } from '../../../lib/firestore/beneficiaries';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { Beneficiary, BeneficiaryFormData } from '../../../types/beneficiary';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import { logger } from '../../../lib/logger';
 
 export default function BeneficiaryEditModal({
   beneficiary,
@@ -46,7 +47,7 @@ export default function BeneficiaryEditModal({
       toast.success(`${formData.name} 정보가 수정되었습니다.`);
       onSaved(updated);
     } catch (err) {
-      console.error(err);
+      { logger.error(err); toast.error('오류가 발생했습니다.'); };
       toast.error('저장에 실패했습니다.');
     } finally {
       setSaving(false);
