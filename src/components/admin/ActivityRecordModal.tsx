@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Plus, FileText, UserPlus, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { getPrograms } from '../../lib/firestore/programs';
-import { addActivityRecord, updateActivityRecord } from '../../lib/firestore/activityRecords';
+import { addActivityRecord, updateActivityRecord, confirmActivityRecord, unconfirmActivityRecord } from '../../lib/firestore/activityRecords';
 import type { ActivityPlan, TimeSlot } from '../../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -22,10 +22,11 @@ const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2'
 interface PendingReviewBannerProps {
   pendingRecords: ActivityRecord[];
   employees: AppUser[];
+  onToggleConfirm?: (recordId: string, currentStatus: string) => Promise<void>;
 }
 
-function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerProps) {
-  const [expanded, setExpanded] = useState(false);
+function PendingReviewBanner({ pendingRecords, employees, onToggleConfirm }: PendingReviewBannerProps) {
+  const [expanded, setExpanded] = useState(true); // 기본적으로 열어두어 답답함 해소
 
   const getStaffName = (createdBy: string) => {
     const emp = employees.find(e => e.id === createdBy || e.uid === createdBy);
@@ -33,59 +34,69 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
   };
 
   return (
-    <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700/50 overflow-hidden">
+    <div className="w-full">
       {/* 배너 헤더 */}
-      <div className="p-3 flex items-start gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-            <span>📋</span> 직원이 새로 올린 기록
-          </p>
-          <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-            {pendingRecords.length}건의 미확인 기록이 있습니다.
-          </p>
-        </div>
+      <div className="flex justify-between items-center w-full gap-2 mb-2">
+        <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2 whitespace-nowrap">
+          <FileText className="w-5 h-5 text-primary-500 shrink-0" />
+          <span>직원 기록</span>
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 ml-1">
+            미확인 {pendingRecords.filter(r => r.status === 'pending_review').length}건
+          </span>
+        </h2>
         <button
           onClick={() => setExpanded(prev => !prev)}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-800/40 hover:bg-amber-200 dark:hover:bg-amber-800/70 transition-colors border border-amber-200 dark:border-amber-700/50 shrink-0"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-primary-700 bg-primary-50 border border-primary-200 hover:bg-primary-100 hover:border-primary-300 dark:text-primary-300 dark:bg-primary-900/30 dark:border-primary-800/50 dark:hover:bg-primary-900/50 transition-all shadow-sm shrink-0"
         >
-          내용 보기
+          {expanded ? '내용 숨기기' : '내용 보기'}
           <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
       {/* 상세 내용 (토글) */}
       {expanded && (
-        <div className="border-t border-amber-200 dark:border-amber-700/50 divide-y divide-amber-200/60 dark:divide-amber-700/30 animate-fade-in">
+        <div className="mt-3 divide-y divide-surface-100 dark:divide-surface-800 animate-fade-in border-t border-surface-100 dark:border-surface-800">
           {pendingRecords.map((r, idx) => (
-            <div key={r.id || idx} className="px-4 py-3 space-y-2.5 bg-amber-50/60 dark:bg-amber-900/10">
+            <div key={r.id || idx} className="py-4 space-y-3">
               {/* 제출자 & 시간대 */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                <span className="text-sm font-bold text-surface-800 dark:text-surface-200 flex items-center gap-1">
                   👤 {getStaffName(r.createdBy)}
                   {r.timeSlot && (
-                    <span className="ml-1.5 px-2 py-0.5 bg-amber-200 dark:bg-amber-800/50 rounded text-amber-900 dark:text-amber-200 font-semibold">
+                    <span className="ml-1.5 px-2 py-0.5 bg-surface-100 dark:bg-surface-800 rounded text-surface-700 dark:text-surface-300 font-semibold text-xs">
                       {r.timeSlot}
                     </span>
                   )}
                 </span>
-                <span className="text-xs text-amber-600 dark:text-amber-400">
-                  {r.createdAt ? new Date(r.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-surface-500 dark:text-surface-400">
+                    {r.createdAt ? new Date(r.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
+                  </span>
+                  <label className="flex items-center gap-1.5 cursor-pointer text-sm font-semibold text-surface-600 hover:text-primary-600 transition-colors bg-surface-100 dark:bg-surface-800 px-2 py-1.5 rounded-md border border-surface-200 dark:border-surface-700">
+                    <input 
+                      type="checkbox" 
+                      className="w-4 h-4 rounded border-surface-300 text-primary-500 focus:ring-primary-500/30"
+                      checked={r.status === 'completed'}
+                      onChange={() => r.id && onToggleConfirm?.(r.id, r.status || 'pending_review')}
+                    />
+                    확인
+                  </label>
+                </div>
               </div>
 
               {/* 등원 / 하원 시간 (신구형 필드 통합 표시) */}
               {(r.arrivalTime || r.departureTime || r.startTime || r.endTime) && (
-                <div className="flex gap-4">
+                <div className="flex gap-6">
                   {(r.arrivalTime || r.startTime) && (
                     <div>
-                      <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🚌 등원</span>
-                      <span className="text-sm font-bold text-amber-900 dark:text-amber-100">{r.arrivalTime || r.startTime}</span>
+                      <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">🚌 등원</span>
+                      <span className="text-sm font-bold text-surface-900 dark:text-surface-100">{r.arrivalTime || r.startTime}</span>
                     </div>
                   )}
                   {(r.departureTime || r.endTime) && (
                     <div>
-                      <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🏠 하원</span>
-                      <span className="text-sm font-bold text-amber-900 dark:text-amber-100">{r.departureTime || r.endTime}</span>
+                      <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">🏠 하원</span>
+                      <span className="text-sm font-bold text-surface-900 dark:text-surface-100">{r.departureTime || r.endTime}</span>
                     </div>
                   )}
                 </div>
@@ -94,8 +105,8 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
               {/* 활동 내용 및 관찰 기록 (supportContent — 직원이 실제 입력하는 메인 텍스트) */}
               {r.supportContent && (
                 <div>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">📝 활동 내용 및 관찰 기록</span>
-                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                  <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-1">📝 활동 내용 및 관찰 기록</span>
+                  <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed bg-surface-50/50 dark:bg-surface-800/30 rounded-lg p-3">
                     {r.supportContent}
                   </p>
                 </div>
@@ -104,8 +115,8 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
               {/* activityContent (구형/추가 필드) */}
               {r.activityContent && (
                 <div>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">📋 활동 내용(추가)</span>
-                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                  <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-1">📋 활동 내용(추가)</span>
+                  <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed bg-surface-50/50 dark:bg-surface-800/30 rounded-lg p-3">
                     {r.activityContent}
                   </p>
                 </div>
@@ -114,8 +125,8 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
               {/* 관찰 기록 */}
               {r.observationNote && (
                 <div>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🔍 관찰 기록</span>
-                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                  <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-1">🔍 관찰 기록</span>
+                  <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed bg-surface-50/50 dark:bg-surface-800/30 rounded-lg p-3">
                     {r.observationNote}
                   </p>
                 </div>
@@ -124,8 +135,8 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
               {/* 특이사항 메모 */}
               {r.activityNote && (
                 <div>
-                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">💬 메모</span>
-                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed">
+                  <span className="text-xs text-surface-500 dark:text-surface-400 font-semibold block mb-1">💬 메모</span>
+                  <p className="text-sm text-surface-800 dark:text-surface-200 whitespace-pre-wrap leading-relaxed bg-surface-50/50 dark:bg-surface-800/30 rounded-lg p-3">
                     {r.activityNote}
                   </p>
                 </div>
@@ -133,7 +144,7 @@ function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerP
 
               {/* 기록 내용이 전혀 없을 때 */}
               {!r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime && !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
-                <p className="text-xs text-amber-500 dark:text-amber-400 italic">기록된 내용이 없습니다.</p>
+                <p className="text-xs text-surface-400 dark:text-surface-500 italic">기록된 내용이 없습니다.</p>
               )}
             </div>
           ))}
@@ -177,6 +188,30 @@ export default function ActivityRecordModal({
   const [programs, setPrograms] = useState<Program[]>([]);
   const [editingSlot, setEditingSlot] = useState<string | null>(null);
   const [isRecordEditing, setIsRecordEditing] = useState(false);
+  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
+
+  const handleToggleConfirm = async (recordId: string, currentStatus: string) => {
+    try {
+      if (currentStatus === 'completed') {
+        await unconfirmActivityRecord(recordId);
+        setConfirmedIds(prev => {
+          const next = new Set(prev);
+          next.delete(recordId);
+          return next;
+        });
+        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'pending_review' } : r));
+        toast.success('확인이 취소되었습니다.');
+      } else {
+        await confirmActivityRecord(recordId);
+        setConfirmedIds(prev => new Set(prev).add(recordId));
+        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'completed' } : r));
+        toast.success('확인 처리되었습니다.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('상태 변경에 실패했습니다.');
+    }
+  };
 
   const handleSlotDelete = async (slot: string, record: ActivityRecord | undefined) => {
     try {
@@ -238,6 +273,7 @@ export default function ActivityRecordModal({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsRecordEditing(false);
       setEditingSlot(null);
+      setConfirmedIds(new Set());
     }
   }, [isOpen, selectedDate, selectedClient]);
 
@@ -515,6 +551,26 @@ export default function ActivityRecordModal({
   return (
     <div className="glass-card p-4 sm:p-5 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg flex flex-col max-h-[calc(100vh-8rem)]">
       <div className="flex flex-col gap-3 mb-4 shrink-0">
+        {/* pending_review 기록 확인 배너 */}
+        {(() => {
+          const pendingRecords = records.filter(
+            r => r.date === selectedDate && r.beneficiaryId === selectedClient && 
+                 (r.status === 'pending_review' || (r.status === 'completed' && r.id && confirmedIds.has(r.id)))
+          );
+          if (pendingRecords.length === 0) return null;
+
+          return (
+            <>
+              <PendingReviewBanner
+                pendingRecords={pendingRecords}
+                employees={employees}
+                onToggleConfirm={handleToggleConfirm}
+              />
+              <div className="h-1.5 bg-surface-200 dark:bg-surface-700 w-full mt-2 mb-2 rounded-full" />
+            </>
+          );
+        })()}
+
         {/* 상단 1열: 제목 및 액션 버튼 */}
         <div className="flex justify-between items-center w-full gap-2">
           <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2 whitespace-nowrap">
@@ -598,20 +654,6 @@ export default function ActivityRecordModal({
       </div>
       
       <div className="flex-1 overflow-y-auto pr-1 space-y-4">
-        {/* pending_review 기록 확인 배너 */}
-        {(() => {
-          const pendingRecords = records.filter(
-            r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status === 'pending_review'
-          );
-          if (pendingRecords.length === 0) return null;
-
-          return (
-            <PendingReviewBanner
-              pendingRecords={pendingRecords}
-              employees={employees}
-            />
-          );
-        })()}
         {!isRecordEditing ? (
 
           <div className="space-y-2 animate-fade-in">
