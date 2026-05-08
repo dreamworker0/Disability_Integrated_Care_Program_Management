@@ -149,6 +149,14 @@ export async function confirmActivityRecord(id: string): Promise<void> {
   });
 }
 
+/** 관리자가 직원 등록 기록의 확인을 취소 처리 (completed → pending_review) */
+export async function unconfirmActivityRecord(id: string): Promise<void> {
+  await updateDoc(doc(db, COL, id), {
+    status: 'pending_review',
+    updatedAt: serverTimestamp(),
+  });
+}
+
 
 /** 오늘 등록된 활동기록 건수 조회 (쿼리 최적화) */
 export async function getTodayActivityCount(orgId: string): Promise<number> {
