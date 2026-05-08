@@ -17,8 +17,8 @@ export const timestampSchema = z.union([
  */
 export function createZodConverter<T extends z.ZodTypeAny>(schema: T): FirestoreDataConverter<z.infer<T> & { id: string }> {
     return {
-        toFirestore(modelObject: WithFieldValue<z.infer<T> & { id: string }> | PartialWithFieldValue<z.infer<T> & { id: string }>, options?: SetOptions): DocumentData {
-            const data = modelObject as any;
+        toFirestore(modelObject: WithFieldValue<z.infer<T> & { id: string }> | PartialWithFieldValue<z.infer<T> & { id: string }>): DocumentData {
+            const data = modelObject as Record<string, unknown>;
             const { id: _id, ...rest } = data;
             return rest;
         },
@@ -38,7 +38,7 @@ export function createZodConverter<T extends z.ZodTypeAny>(schema: T): Firestore
                 });
                 return { ...data, id: snapshot.id } as z.infer<T> & { id: string };
             }
-            return { ...(parsed.data as any), id: snapshot.id } as z.infer<T> & { id: string };
+            return { ...(parsed.data as Record<string, unknown>), id: snapshot.id } as z.infer<T> & { id: string };
         }
     };
 }

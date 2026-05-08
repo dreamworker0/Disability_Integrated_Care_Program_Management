@@ -37,7 +37,6 @@ export default function ServiceDashboard() {
         calendarSyncRatio,
         calendarTopOrgs,
         calendarSyncOrgCount,
-        hourlyStats,
         notifSummary,
         dailyNotifStats,
         notifTypeStats,

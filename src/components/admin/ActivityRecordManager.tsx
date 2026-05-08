@@ -192,7 +192,7 @@ export default function ActivityRecordManager() {
     else setCurrentMonth(addDays(currentMonth, 1));
   };
 
-  const getDisplayDays = () => {
+  const displayDays = useMemo(() => {
     let startDay, endDay;
     if (viewType === 'month') {
       startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
@@ -213,9 +213,7 @@ export default function ActivityRecordManager() {
       }
       return true;
     });
-  };
-
-  const displayDays = useMemo(() => getDisplayDays(), [currentMonth, viewType, orgSettings.excludeWeekends]);
+  }, [currentMonth, viewType, orgSettings.excludeWeekends]);
 
   const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
   const gridColsClass = orgSettings.excludeWeekends ? 'grid-cols-5' : 'grid-cols-7';

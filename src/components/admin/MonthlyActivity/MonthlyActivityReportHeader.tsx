@@ -42,18 +42,14 @@ export default function MonthlyActivityReportHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    setSelectedIndex(-1);
-  }, [filteredClients]);
+  const [prevSelectedClient, setPrevSelectedClient] = useState(selectedClient);
 
-  useEffect(() => {
+  if (selectedClient !== prevSelectedClient) {
+    setPrevSelectedClient(selectedClient);
     const client = activeClients.find(b => b.id === selectedClient);
-    if (client) {
-      setSearchTerm(client.name);
-    } else {
-      setSearchTerm('');
-    }
-  }, [selectedClient, activeClients]);
+    setSearchTerm(client ? client.name : '');
+    setSelectedIndex(-1);
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdown && e.key === 'ArrowDown') {

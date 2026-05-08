@@ -20,7 +20,6 @@ import "./sentry";
 // OCR Functions
 export { ocrDashboard } from "./ocrDashboard";
 export { ocrDocument } from "./ocrDocument";
-export { autoVerifyDocument } from "./autoVerifyDocument";
 
 // Holiday Proxy
 export { holidayProxy } from "./holidayProxy";
@@ -221,8 +220,6 @@ export { sendInactiveOrgAlimtalkScheduled } from "./sendInactiveOrgAlimtalkSched
 // 사용자 권한 변경 탐지 (보안 알림)
 export { notifyRoleChange } from "./notifyRoleChange";
 
-// 디스코드 정기 리포트 및 미활성 알림 스케줄러
-export { scheduledDiscordBriefing } from "./discordScheduler";
 
 // 익명 로그인 대체용 기관 신청 API
 export { submitOrgApplication } from "./submitOrgApplication";

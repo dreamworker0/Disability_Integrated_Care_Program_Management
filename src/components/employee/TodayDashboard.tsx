@@ -85,7 +85,7 @@ export default function TodayDashboard() {
     });
   };
 
-  const handleOpenEditModal = (record: any) => {
+  const handleOpenEditModal = (record: { id: string; beneficiaryId: string; startTime?: string; endTime?: string; programCategory?: string; bodyTemp?: string; supportContent?: string; specialNote?: string; }) => {
     setActiveModal({
       mode: 'edit',
       source: 'matching',

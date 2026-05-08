@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { getBeneficiaries, updateBeneficiary } from '../../lib/firestore/beneficiaries';
+import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization, updateOrganization } from '../../lib/firestore';
 import { getClassMatchings, saveClassMatchings, deleteClassMatching } from '../../lib/firestore/classMatchings';
 import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
-import { getActivityPlansByDateAndGroup, replaceGroupActivityPlansBatch } from '../../lib/firestore/activityPlans';
+
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { DailyPlanTemplateSlot } from '../../types/dailyPlanTemplate';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
@@ -42,7 +42,7 @@ export default function ClassMatchingManager() {
   // Group Manager
   const [isGroupManagerOpen, setIsGroupManagerOpen] = useState(false);
   const [localGroups, setLocalGroups] = useState<string[]>([]);
-  const [savingGroups, setSavingGroups] = useState(false);
+
 
   // 미배정 영역 이용자 검색
   const [unassignedSearch, setUnassignedSearch] = useState('');
@@ -120,7 +120,7 @@ export default function ClassMatchingManager() {
 
   const handleSaveGroups = async () => {
     if (!userData?.organizationId) return;
-    setSavingGroups(true);
+
     try {
       const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
       const orgData = await getOrganization(userData.organizationId) as Organization;
@@ -157,7 +157,6 @@ export default function ClassMatchingManager() {
       setIsGroupManagerOpen(false);
       toast.success('반 목록이 저장되었습니다.');
     } catch { toast.error('저장에 실패했습니다.'); }
-    finally { setSavingGroups(false); }
   };
 
   const handleSaveAll = async () => {

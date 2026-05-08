@@ -29,7 +29,7 @@ export default function VoucherUploadTab() {
         allTimeStats,
         totalBeneficiariesCount,
         uniqueBeneficiaryNames,
-        uploading,
+
         deleting,
         executeDeleteMonth,
         fetchSaved

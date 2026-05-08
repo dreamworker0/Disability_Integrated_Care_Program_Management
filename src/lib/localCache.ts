@@ -4,7 +4,7 @@ type CacheItem<T> = {
 };
 
 class LocalMemoryCache {
-  private cache: Map<string, CacheItem<any>> = new Map();
+  private cache: Map<string, CacheItem<unknown>> = new Map();
 
   /**
    * 캐시된 데이터를 가져오거나 갱신합니다.
