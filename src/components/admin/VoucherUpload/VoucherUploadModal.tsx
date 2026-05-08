@@ -6,7 +6,7 @@ import { VoucherRow, parseAmount, parseUsedHours, parseDateString, detectYearMon
 
 interface VoucherUploadModalProps {
     orgId: string;
-    userData: any;
+    userData: Record<string, unknown>;
     monthOptions: string[];
     onUploadSuccess: (targetYearMonth: string) => void;
     onClose: () => void;

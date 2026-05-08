@@ -4,12 +4,27 @@ import { ZoomIn, ZoomOut, Download, Printer, X } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
 
+interface ReportRow {
+  hasIssue?: boolean;
+  dayStr?: string;
+  dayOfWeek?: string;
+  provider?: string;
+  planText?: string;
+  recordText?: string;
+  noteText?: string;
+  dailyInternal: number;
+  dailyExternal: number;
+  dailyNetwork: number;
+  dailyTransport: number;
+  dailyTotal: number;
+}
+
 interface Props {
-  selectedClient: string;
+
   client: Beneficiary;
   assignedStaff?: AppUser;
   currentMonth: Date;
-  reportData: any; // rows, totalPlannedTime, etc.
+  reportData: { rows: ReportRow[]; totalPlannedTime?: number; totalActualTime?: number; [key: string]: unknown }; // rows, totalPlannedTime, etc.
   handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
   handleExcelDownload: () => void;
   onClose: () => void;
@@ -18,7 +33,7 @@ interface Props {
 }
 
 export default function MonthlyActivityPrintView({
-  selectedClient,
+
   client,
   assignedStaff,
   currentMonth,
@@ -203,7 +218,7 @@ export default function MonthlyActivityPrintView({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r: any, i: number) => {
+                  {rows.map((r: ReportRow, i: number) => {
                     return (
                     <tr key={i} className={`min-h-[28px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
                       <td className="border border-black py-1 align-middle">{r.dayStr}</td>

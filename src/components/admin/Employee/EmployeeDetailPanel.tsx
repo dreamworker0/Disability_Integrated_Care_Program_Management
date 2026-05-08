@@ -7,13 +7,13 @@ interface EmployeeDetailPanelProps {
     selfUid: string | undefined;
     editingId: string | null;
     setEditingId: (id: string | null) => void;
-    editForm: any;
-    setEditForm: (form: any) => void;
+    editForm: Record<string, unknown>;
+    setEditForm: (form: Record<string, unknown>) => void;
     onSave: (id: string) => void;
     onClose: () => void;
     organization: Organization | null;
     onOpenDeptModal: () => void;
-    onEditClick: (emp: any) => void;
+    onEditClick: (emp: Record<string, unknown>) => void;
 }
 
 export default function EmployeeDetailPanel({

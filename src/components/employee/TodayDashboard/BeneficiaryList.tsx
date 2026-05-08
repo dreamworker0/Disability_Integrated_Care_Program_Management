@@ -7,16 +7,16 @@ import type { ClassMatching } from '../../../types/classMatching';
 
 interface BeneficiaryListProps {
   matchingsByGroup: Record<string, ClassMatching[]>;
-  beneficiaries: Record<string, any>;
-  todayRecords: any[];
+  beneficiaries: Record<string, { id: string; name: string; gender?: string; disabilityType?: string; dailyPlanTemplateId?: string; [key: string]: unknown }>;
+  todayRecords: { id: string; beneficiaryId: string; createdBy?: string; createdAt?: string; startTime?: string; endTime?: string; supportContent?: string; [key: string]: unknown }[];
   expandedBenId: string | null;
   setExpandedBenId: React.Dispatch<React.SetStateAction<string | null>>;
   currentUserId: string | undefined;
-  templates: any[];
+  templates: { id: string; slots: { name: string; [key: string]: unknown }[]; [key: string]: unknown }[];
   filteredPlans: ActivityPlan[];
   isReadOnly: boolean;
   handleOpenMatchingModal: (match: ClassMatching) => void;
-  handleOpenEditModal: (record: any) => void;
+  handleOpenEditModal: (record: { id: string; beneficiaryId: string; createdBy?: string; createdAt?: string; startTime?: string; endTime?: string; supportContent?: string; [key: string]: unknown }) => void;
   setRecordToDelete: React.Dispatch<React.SetStateAction<string | null>>;
   employees: Record<string, string>;
   isTodayDate: boolean;
@@ -95,7 +95,7 @@ export default function BeneficiaryList({
                 const benData = beneficiaries[m.beneficiaryId];
                 const tplId = benData?.dailyPlanTemplateId;
                 const tpl = tplId ? templates.find(t => t.id === tplId) : null;
-                const allowedSlotNames = tpl ? new Set(tpl.slots.map((s: any) => s.name)) : null;
+                const allowedSlotNames = tpl ? new Set(tpl.slots.map((s: { name: string; [key: string]: unknown }) => s.name)) : null;
 
                 const personalPlans = filteredPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
                 const coveredSlots = new Set(personalPlans.map(p => p.timeSlot ?? ''));

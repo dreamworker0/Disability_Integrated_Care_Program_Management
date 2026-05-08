@@ -49,9 +49,7 @@ export default function VoucherSearchFilter({
         return uniqueBeneficiaryNames.filter(name => name.includes(searchName.trim()));
     }, [searchName, uniqueBeneficiaryNames]);
 
-    useEffect(() => {
-        setSelectedIndex(-1);
-    }, [autocompleteOptions]);
+
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (!showAutocomplete && e.key === 'ArrowDown') {
@@ -120,6 +118,7 @@ export default function VoucherSearchFilter({
                             onChange={e => {
                                 setSearchName(e.target.value);
                                 setShowAutocomplete(true);
+                                setSelectedIndex(-1);
                             }}
                             onFocus={() => setShowAutocomplete(true)}
                             onKeyDown={handleKeyDown}

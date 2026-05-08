@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, differenceInMinutes, parse, isWeekend, parseISO } from 'date-fns';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, differenceInMinutes, parse, isWeekend } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -43,7 +43,7 @@ export const calculateDurationHours = (start: string, end: string) => {
   }
 };
 
-export function useMonthlyActivityReport(organizationId?: string, userId?: string) {
+export function useMonthlyActivityReport(organizationId?: string) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedClient, setSelectedClient] = useState('');
   
@@ -61,42 +61,42 @@ export function useMonthlyActivityReport(organizationId?: string, userId?: strin
   const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const fetchData = async () => {
-    if (!organizationId) return;
-    try {
-      setLoading(true);
-      const yearMonth = format(currentMonth, 'yyyy-MM');
-      
-      const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, vSnap] = await Promise.all([
-        getActivityPlansByMonth(organizationId, yearMonth),
-        getActivityRecordsByMonth(organizationId, yearMonth),
-        getBeneficiaries(organizationId),
-        getClassMatchings(organizationId, yearMonth),
-        getPrograms(organizationId),
-        getOrganizationMembers(organizationId),
-        fetchPublicHolidays(currentMonth.getFullYear()),
-        getOrganization(organizationId),
-        getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', organizationId), where('yearMonth', '==', yearMonth)))
-      ]);
-      
-      setPlans(planData);
-      setRecords(recordData);
-      setBeneficiaries(benData.filter(b => b.isActive));
-      setClassMatchings(matchData);
-      setPrograms(progData);
-      setEmployees(empData as unknown as AppUser[]);
-      setHolidays(holidayData);
-      setOrganization(orgData as unknown as Organization);
-      setVouchers(vSnap.docs.map(d => ({ id: d.id, ...d.data() } as unknown as VoucherPayment)));
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      toast.error('데이터를 불러오지 못했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchData = async () => {
+      if (!organizationId) return;
+      try {
+        setLoading(true);
+        const yearMonth = format(currentMonth, 'yyyy-MM');
+        
+        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, vSnap] = await Promise.all([
+          getActivityPlansByMonth(organizationId, yearMonth),
+          getActivityRecordsByMonth(organizationId, yearMonth),
+          getBeneficiaries(organizationId),
+          getClassMatchings(organizationId, yearMonth),
+          getPrograms(organizationId),
+          getOrganizationMembers(organizationId),
+          fetchPublicHolidays(currentMonth.getFullYear()),
+          getOrganization(organizationId),
+          getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', organizationId), where('yearMonth', '==', yearMonth)))
+        ]);
+        
+        setPlans(planData);
+        setRecords(recordData);
+        setBeneficiaries(benData.filter(b => b.isActive));
+        setClassMatchings(matchData);
+        setPrograms(progData);
+        setEmployees(empData as unknown as AppUser[]);
+        setHolidays(holidayData);
+        setOrganization(orgData as unknown as Organization);
+        setVouchers(vSnap.docs.map(d => ({ id: d.id, ...d.data() } as unknown as VoucherPayment)));
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        toast.error('데이터를 불러오지 못했습니다.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchData();
   }, [currentMonth, organizationId]);
 
@@ -104,8 +104,10 @@ export function useMonthlyActivityReport(organizationId?: string, userId?: strin
   const handleNextMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1));
 
   // 반별 매칭된 이용자 목록
-  const matchedBeneficiaryIds = new Set(classMatchings.filter(m => m.group).map(m => m.beneficiaryId));
-  const activeClients = useMemo(() => beneficiaries.filter(b => matchedBeneficiaryIds.has(b.id)), [beneficiaries, matchedBeneficiaryIds]);
+  const activeClients = useMemo(() => {
+    const matchedBeneficiaryIds = new Set(classMatchings.filter(m => m.group).map(m => m.beneficiaryId));
+    return beneficiaries.filter(b => matchedBeneficiaryIds.has(b.id));
+  }, [beneficiaries, classMatchings]);
 
   const client = beneficiaries.find(b => b.id === selectedClient);
   const matching = classMatchings.find(m => m.beneficiaryId === selectedClient);

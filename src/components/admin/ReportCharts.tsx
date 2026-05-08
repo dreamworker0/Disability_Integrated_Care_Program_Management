@@ -102,7 +102,7 @@ export default function ReportCharts({
                             <YAxis dataKey="name" type="category" width={70} tick={{ fontSize: 11, fill: '#64748b' }} />
                             <Tooltip content={<CountTooltip />} />
                             <Bar dataKey="count" name="지원횟수" fill="#93c5fd" radius={[0, 4, 4, 0]} barSize={14} />
-                            <Legend formatter={(v) => '지원횟수'} wrapperStyle={{ fontSize: '11px' }} />
+                            <Legend formatter={() => '지원횟수'} wrapperStyle={{ fontSize: '11px' }} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
@@ -191,7 +191,7 @@ export default function ReportCharts({
                                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />
                                 <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
                                 <Tooltip content={<TrendTooltip />} />
-                                <Legend formatter={(v) => '활동 건수'} />
+                                <Legend formatter={() => '활동 건수'} />
                                 <Line type="monotone" dataKey="count" name="count" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3, fill: '#3b82f6' }} activeDot={{ r: 5 }} />
                             </LineChart>
                         </ResponsiveContainer>

@@ -7,9 +7,10 @@ let _processing = false;
 // 재시도 불가능한 에러 키워드 (예시)
 const FATAL_ERROR_KEYWORDS = ['permission-denied', 'unauthenticated', 'invalid-argument'];
 
-const isFatalError = (err: any): boolean => {
+const isFatalError = (err: unknown): boolean => {
     if (!err) return false;
-    const msg = (err.message || err.code || String(err)).toLowerCase();
+    const errObj = err as Record<string, unknown>;
+    const msg = String(errObj.message || errObj.code || err).toLowerCase();
     return FATAL_ERROR_KEYWORDS.some(keyword => msg.includes(keyword));
 };
 
@@ -74,9 +75,10 @@ export const processOfflineQueue = async (): Promise<number> => {
                 // 서버 트래픽 폭주 방지를 위해 액션 간 200ms 대기
                 await new Promise(resolve => setTimeout(resolve, 200));
 
-            } catch (err: any) {
+            } catch (err: unknown) {
                 console.error(`[OfflineSync] 액션 처리 실패: ${action.id}`, err);
-                const errorMessage = err?.message || String(err);
+                const errObj = err as Record<string, unknown>;
+                const errorMessage = String(errObj?.message || err);
                 
                 if (isFatalError(err)) {
                     console.error(`[OfflineSync] 치명적 에러 발생, 액션 즉시 폐기: ${action.id}`);

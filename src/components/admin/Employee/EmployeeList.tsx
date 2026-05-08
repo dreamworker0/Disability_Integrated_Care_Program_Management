@@ -3,7 +3,7 @@ import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { User, UserRole } from '../../../types/user';
 
 interface EmployeeListProps {
-    stats: any;
+    stats: Record<string, number>;
     searchQuery: string;
     setSearchQuery: (q: string) => void;
     filteredUnifiedList: UnifiedMember[];
