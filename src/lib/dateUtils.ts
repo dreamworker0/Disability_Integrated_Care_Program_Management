@@ -34,7 +34,7 @@ export function toLocalMonthStr(date?: Date) {
 
 /**
  * Firestore Timestamp → 'M월 D일 (요일)' 형식
- * VehicleHistory, MyRecords 등에서 사용
+ * ActivityHistory, MyRecords 등에서 사용
  */
 export function formatTimestamp(ts: TimestampLike) {
     if (!ts || typeof ts !== 'object' || !('toDate' in ts) || typeof ts.toDate !== 'function') return '-';
@@ -57,7 +57,7 @@ export function formatTimestampShort(ts: TimestampLike) {
 
 /**
  * Firestore Timestamp → 'HH:MM' 형식
- * VehicleHistory, MyRecords 등에서 사용
+ * ActivityHistory, MyRecords 등에서 사용
  */
 export function formatTimestampTime(ts: TimestampLike) {
     if (!ts || typeof ts !== 'object' || !('toDate' in ts) || typeof ts.toDate !== 'function') return '';

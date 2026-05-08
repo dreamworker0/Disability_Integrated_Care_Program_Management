@@ -4,6 +4,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
+import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/beneficiary';
+import { localCache } from '../localCache';
 
 const COL = 'beneficiaries';
 
@@ -14,7 +16,7 @@ function toDate(v: Timestamp | string | undefined): string {
 }
 
 function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
-  return {
+  const rawData = {
     id,
     orgId: data.orgId as string,
     name: data.name as string,
@@ -32,16 +34,26 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };
+
+  const parsed = BeneficiarySchema.safeParse(rawData);
+  if (!parsed.success) {
+    console.error(`[Zod Validation Error] Beneficiary ID: ${id}`, parsed.error.format());
+    return rawData as Beneficiary;
+  }
+  return parsed.data;
 }
 
 export async function getBeneficiaries(orgId: string): Promise<Beneficiary[]> {
-  const q = query(
-    collection(db, COL),
-    where('orgId', '==', orgId),
-    orderBy('name')
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map(d => fromDoc(d.id, d.data()));
+  const cacheKey = `${COL}_${orgId}`;
+  return localCache.getOrFetch(cacheKey, async () => {
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      orderBy('name')
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
+  }, 60000); // 1분 캐시
 }
 
 export async function getBeneficiary(id: string): Promise<Beneficiary | null> {
@@ -51,9 +63,10 @@ export async function getBeneficiary(id: string): Promise<Beneficiary | null> {
 }
 
 export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): Promise<string> {
+  const parsedData = BeneficiaryFormDataSchema.parse(data);
   // Firestore는 undefined 값을 허용하지 않으므로 제거
   const cleanData = Object.fromEntries(
-    Object.entries(data).filter(([, v]) => v !== undefined)
+    Object.entries(parsedData).filter(([, v]) => v !== undefined)
   );
   const ref = await addDoc(collection(db, COL), {
     ...cleanData,
@@ -62,13 +75,15 @@ export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): 
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`${COL}_${orgId}`);
   return ref.id;
 }
 
 export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFormData>): Promise<void> {
+  const parsedData = BeneficiaryFormDataSchema.partial().parse(data);
   // undefined 값 제거, 빈 문자열(미지정) 필드는 Firestore 필드 삭제
   const cleanData: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(data)) {
+  for (const [k, v] of Object.entries(parsedData)) {
     if (v === undefined) {
       // emoji가 undefined면 Firestore 필드 삭제 (초기화)
       if (k === 'emoji') cleanData[k] = deleteField();
@@ -85,8 +100,10 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
     ...cleanData,
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`${COL}_`);
 }
 
 export async function deleteBeneficiary(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+  localCache.invalidatePrefix(`${COL}_`);
 }

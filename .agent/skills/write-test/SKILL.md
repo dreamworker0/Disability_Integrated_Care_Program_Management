@@ -205,7 +205,7 @@ import { test, expect } from '@playwright/test';
 test('랜딩 페이지가 정상 로드된다', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('h1')).toBeVisible();
-    await expect(page).toHaveTitle(/차량운행일지/);
+    await expect(page).toHaveTitle(/장애인활동지원/);
 });
 ```
 

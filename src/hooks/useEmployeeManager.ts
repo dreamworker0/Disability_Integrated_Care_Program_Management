@@ -14,6 +14,16 @@ import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
 
+export type MemberStatus = 'active' | 'pending' | 'disabled';
+export interface UnifiedMember {
+    id: string;
+    name: string;
+    email: string;
+    role?: string;
+    memberStatus: MemberStatus;
+    original: User;
+}
+
 export default function useEmployeeManager() {
     const { userData } = useAuth();
     const { showToast } = useToast();
@@ -242,16 +252,6 @@ export default function useEmployeeManager() {
     const regularEmployees = employees.filter(e => e.role === 'employee');
 
     // ── 통합 목록: 활성 + 가입대기 + 비활성 ──
-    type MemberStatus = 'active' | 'pending' | 'disabled';
-    interface UnifiedMember {
-        id: string;
-        name: string;
-        email: string;
-        role?: string;
-        memberStatus: MemberStatus;
-        original: User; // 원본 데이터 참조 (가입대기는 사용하지 않음)
-    }
-
     const unifiedList: UnifiedMember[] = [
         // 1) 활성 직원 — 관리자 먼저, 이름순
         ...employees.map(emp => ({

@@ -346,7 +346,7 @@ export default function ActivityPlanTab() {
                 <select 
                   required 
                   className="input w-full bg-white dark:bg-surface-900"
-                  value={formData.beneficiaryId}
+                  value={formData.beneficiaryId || ''}
                   onChange={e => setFormData({...formData, beneficiaryId: e.target.value})}
                 >
                   <option value="" disabled>당사자를 선택하세요</option>
@@ -368,7 +368,7 @@ export default function ActivityPlanTab() {
                         type="time" 
                         required 
                         className="input w-full"
-                        value={formData.startTime}
+                        value={formData.startTime || ''}
                         onChange={e => setFormData({...formData, startTime: e.target.value})}
                       />
                     </div>
@@ -381,7 +381,7 @@ export default function ActivityPlanTab() {
                         type="time" 
                         required 
                         className="input w-full"
-                        value={formData.endTime}
+                        value={formData.endTime || ''}
                         onChange={e => setFormData({...formData, endTime: e.target.value})}
                       />
                     </div>
@@ -395,7 +395,7 @@ export default function ActivityPlanTab() {
                     <select 
                       required 
                       className="input w-full"
-                      value={formData.activityType}
+                      value={formData.activityType || ''}
                       onChange={e => setFormData({...formData, activityType: e.target.value})}
                     >
                       <option value="신체활동지원">신체활동지원 (목욕, 세면, 식사 등)</option>
@@ -415,7 +415,7 @@ export default function ActivityPlanTab() {
                     <select 
                       required 
                       className="input w-full bg-white dark:bg-surface-900"
-                      value={formData.timeSlot}
+                      value={formData.timeSlot || ''}
                       onChange={e => setFormData({...formData, timeSlot: e.target.value as TimeSlot})}
                     >
                       {TIME_SLOTS.map(slot => (
@@ -434,7 +434,7 @@ export default function ActivityPlanTab() {
                       required 
                       placeholder="예: A, 하늘, 햇살 등"
                       className="input w-full"
-                      value={formData.group}
+                      value={formData.group || ''}
                       onChange={e => setFormData({...formData, group: e.target.value})}
                     />
                   </div>
@@ -449,7 +449,7 @@ export default function ActivityPlanTab() {
                       required 
                       placeholder="예: 미술교실, 딸기따기체험 등"
                       className="input w-full"
-                      value={formData.program}
+                      value={formData.program || ''}
                       onChange={e => setFormData({...formData, program: e.target.value})}
                     />
                   </div>

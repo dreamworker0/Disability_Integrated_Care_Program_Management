@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Program, ProgramFormData } from '../../types/program';
+import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
 
 const COL = 'programs';
 
@@ -14,7 +15,7 @@ function toDate(v: Timestamp | string | undefined): string {
 }
 
 function fromDoc(id: string, data: Record<string, unknown>): Program {
-  return {
+  const rawData = {
     id,
     orgId: data.orgId as string,
     subCategory: data.subCategory as string,
@@ -23,6 +24,12 @@ function fromDoc(id: string, data: Record<string, unknown>): Program {
     isActive: (data.isActive as boolean) ?? true,
     createdAt: toDate(data.createdAt as Timestamp),
   };
+  const parsed = ProgramSchema.safeParse(rawData);
+  if (!parsed.success) {
+    console.error(`[Zod Validation Error] Program ID: ${id}`, parsed.error.format());
+    return rawData as Program;
+  }
+  return parsed.data;
 }
 
 export async function getPrograms(orgId: string): Promise<Program[]> {
@@ -41,8 +48,9 @@ export async function getPrograms(orgId: string): Promise<Program[]> {
 }
 
 export async function addProgram(orgId: string, data: ProgramFormData): Promise<string> {
+  const parsedData = ProgramFormDataSchema.parse(data);
   const ref = await addDoc(collection(db, COL), {
-    ...data,
+    ...parsedData,
     orgId,
     createdAt: serverTimestamp(),
   });
@@ -50,7 +58,8 @@ export async function addProgram(orgId: string, data: ProgramFormData): Promise<
 }
 
 export async function updateProgram(id: string, data: Partial<ProgramFormData>): Promise<void> {
-  await updateDoc(doc(db, COL, id), data);
+  const parsedData = ProgramFormDataSchema.partial().parse(data);
+  await updateDoc(doc(db, COL, id), parsedData);
 }
 
 export async function deleteProgram(id: string): Promise<void> {
@@ -86,8 +95,9 @@ export async function bulkAddPrograms(
     const batch = writeBatch(db);
     const chunk = toAdd.slice(i, i + BATCH_SIZE);
     chunk.forEach(r => {
+      const parsedData = ProgramFormDataSchema.parse(r);
       const ref = doc(collection(db, COL));
-      batch.set(ref, { ...r, orgId, createdAt: serverTimestamp() });
+      batch.set(ref, { ...parsedData, orgId, createdAt: serverTimestamp() });
     });
     await batch.commit();
   }

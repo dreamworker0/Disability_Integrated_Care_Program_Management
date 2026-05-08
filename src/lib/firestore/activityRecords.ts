@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
+import { ActivityRecordSchema } from '../../types/activityRecord';
 
 const COL = 'activityRecords';
 
@@ -14,7 +15,7 @@ function toDate(v: Timestamp | string | undefined): string {
 }
 
 function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
-  return {
+  const rawData = {
     id,
     orgId: data.orgId as string,
     beneficiaryId: data.beneficiaryId as string,
@@ -41,6 +42,13 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
     updatedAt: toDate(data.updatedAt as Timestamp),
     status: data.status as 'completed' | 'hidden' | 'pending_review' | undefined,
   };
+
+  const parsed = ActivityRecordSchema.safeParse(rawData);
+  if (!parsed.success) {
+    console.error(`[Zod Validation Error] ActivityRecord ID: ${id}`, parsed.error.format());
+    return rawData as ActivityRecord; // 오류 시 기존 방식으로 반환하여 앱 붕괴 방지
+  }
+  return parsed.data as ActivityRecord;
 }
 
 /** 월별 이용자 활동기록 조회 (기관 전체) */
@@ -115,11 +123,14 @@ export async function getActivityRecordsByBeneficiary(
   return snap.docs.map(d => fromDoc(d.id, d.data()));
 }
 
+import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
+
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData
 ): Promise<string> {
+  const parsedData = ActivityRecordFormDataSchema.parse(data);
   const ref = await addDoc(collection(db, COL), {
-    ...data,
+    ...parsedData,
     orgId,
     createdBy: uid,
     createdAt: serverTimestamp(),
@@ -131,8 +142,9 @@ export async function addActivityRecord(
 export async function updateActivityRecord(
   id: string, data: Partial<ActivityRecordFormData>
 ): Promise<void> {
+  const parsedData = ActivityRecordFormDataSchema.partial().parse(data);
   await updateDoc(doc(db, COL, id), {
-    ...data,
+    ...parsedData,
     updatedAt: serverTimestamp(),
   });
 }
@@ -219,5 +231,36 @@ export async function getActivityRecordsByBeneficiariesAndDate(
   );
 
   return results.flat();
+}
+
+/** 대시보드 액션 아이템용: 관리자 확인 대기 중인(pending_review) 기록 조회 */
+export async function getPendingReviewRecords(orgId: string): Promise<ActivityRecord[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('status', '==', 'pending_review'),
+    orderBy('createdAt', 'desc'),
+    limit(50) // 너무 많으면 화면이 길어지므로 50개 제한
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+/** 대시보드 모니터링용: 오늘 생성된/해당되는 활동 기록 전체 조회 */
+export async function getTodayActivities(orgId: string): Promise<ActivityRecord[]> {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const date = String(today.getDate()).padStart(2, '0');
+  const todayStr = `${year}-${month}-${date}`;
+
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '==', todayStr),
+    orderBy('createdAt', 'desc')
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
 }
 

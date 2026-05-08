@@ -5,16 +5,18 @@
  * 쓰기 액션을 IndexedDB에 명시적으로 백업합니다.
  */
 
-const DB_NAME = 'veh-log-offline-sync';
+const DB_NAME = 'activity-record-offline-sync';
 const STORE_NAME = 'action-queue';
 const DB_VERSION = 1;
 
-interface OfflineAction {
+export interface OfflineAction {
     id: string; // 고유 ID (timestamp + random)
-    type: 'ADD_ACTIVITY_RECORD' | 'UPDATE_ACTIVITY_RECORD' | 'DELETE_ACTIVITY_RECORD' | 'CREATE_DRIVELOG' | 'UPDATE_DRIVELOG' | 'CREATE_RESERVATION' | 'UPDATE_RESERVATION' | 'DELETE_RESERVATION' | 'DELETE_DRIVELOG';
+    type: 'ADD_ACTIVITY_RECORD' | 'UPDATE_ACTIVITY_RECORD' | 'DELETE_ACTIVITY_RECORD';
     payload: unknown;
     timestamp: number;
     retryCount: number;
+    lastAttemptTime?: number;
+    errorMessage?: string;
 }
 
 // IndexedDB 초기화
@@ -105,8 +107,8 @@ export const removeOfflineAction = async (id: string) => {
     }
 };
 
-/** 액션 실패 시 카운트 증가 */
-export const incrementRetryCount = async (id: string) => {
+/** 액션 실패 시 카운트 및 에러 메시지 업데이트 */
+export const updateRetryStatus = async (id: string, errorMessage?: string) => {
     if (typeof window === 'undefined') return;
     try {
         const db = await openDB();
@@ -118,6 +120,10 @@ export const incrementRetryCount = async (id: string) => {
                 const action = req.result as OfflineAction;
                 if (action) {
                     action.retryCount += 1;
+                    action.lastAttemptTime = Date.now();
+                    if (errorMessage) {
+                        action.errorMessage = errorMessage;
+                    }
                     const updateReq = store.put(action);
                     updateReq.onsuccess = () => { db.close(); resolve(); };
                     updateReq.onerror = () => { db.close(); reject(); };
@@ -175,18 +181,4 @@ export const purgeStaleActions = async (): Promise<number> => {
     } catch {
         return 0;
     }
-};
-
-/**
- * 호환용 래퍼: offlineQueue.ts의 enqueueLog를 대체
- * submitDriveLog 등에서 사용
- */
-export const enqueueLog = async (
-    data: Record<string, unknown>,
-    action: 'create' | 'update' = 'create',
-    docId?: string,
-): Promise<void> => {
-    const type: OfflineAction['type'] = action === 'update' ? 'UPDATE_DRIVELOG' : 'CREATE_DRIVELOG';
-    const payload = docId ? { ...data, id: docId } : data;
-    await queueOfflineAction(type, payload);
 };

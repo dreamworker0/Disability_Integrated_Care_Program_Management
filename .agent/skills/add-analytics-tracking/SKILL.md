@@ -34,17 +34,17 @@ export const logUserAction = (actionName: string, payload?: any) => {
 }
 ```
 
-## 2. 활용 예시 (예: 차량 예약 버튼)
+## 2. 활용 예시 (예: 활동 기록 제출 버튼)
 ```tsx
 import { logUserAction } from '@/lib/tracking';
 
-function ReserveButton({ vehicleId }) {
+function SubmitRecordButton({ planId, beneficiaryId }) {
   const handleClick = () => {
-    logUserAction('click_reserve_vehicle', { vehicleId });
-    // 본래 수행할 예약 로직 진행
+    logUserAction('submit_activity_record', { planId, beneficiaryId });
+    // 본래 수행할 제출 로직 진행
   };
 
-  return <button onClick={handleClick}>예약하기</button>;
+  return <button onClick={handleClick}>기록 제출하기</button>;
 }
 ```
 

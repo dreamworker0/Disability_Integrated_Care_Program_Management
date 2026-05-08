@@ -107,7 +107,6 @@ export interface OrgData {
     lng: number;
     logs: number;
     users: number;
-    vehicles: number;
     distance: number;
     lastDriveDate: Date | null;
     totalDuration: number;
@@ -155,7 +154,7 @@ export interface FirstEmployeeStatsData {
     total: number;
 }
 
-export type SortKey = 'name' | 'users' | 'vehicles' | 'logs' | 'lastDriveDate';
+export type SortKey = 'name' | 'users' | 'logs' | 'lastDriveDate';
 
 /**
  * recharts Tooltip formatter 헬퍼.

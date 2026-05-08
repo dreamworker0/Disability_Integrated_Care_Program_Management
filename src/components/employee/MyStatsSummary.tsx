@@ -32,7 +32,7 @@ export default function MyStatsSummary({ thisMonthRecords = [], lastMonthRecords
 
     const stats = useMemo(() => {
         const count = thisMonthRecords.length;
-        const totalMinutes = thisMonthRecords.reduce((acc, rec) => acc + getDurationMinutes(rec.startTime, rec.endTime), 0);
+        const totalMinutes = thisMonthRecords.reduce((acc, rec) => acc + getDurationMinutes(rec.startTime ?? undefined, rec.endTime ?? undefined), 0);
         const totalHours = +(totalMinutes / 60).toFixed(1);
         const expectedIncome = Math.floor(totalHours * HOURLY_WAGE);
 
@@ -43,7 +43,7 @@ export default function MyStatsSummary({ thisMonthRecords = [], lastMonthRecords
 
         // 전월 대비
         const prevCount = lastMonthRecords.length;
-        const prevMinutes = lastMonthRecords.reduce((acc, rec) => acc + getDurationMinutes(rec.startTime, rec.endTime), 0);
+        const prevMinutes = lastMonthRecords.reduce((acc, rec) => acc + getDurationMinutes(rec.startTime ?? undefined, rec.endTime ?? undefined), 0);
         
         const countChange = prevCount > 0 ? Math.round(((count - prevCount) / prevCount) * 100) : (count > 0 ? 100 : 0);
         const timeChange = prevMinutes > 0 ? Math.round(((totalMinutes - prevMinutes) / prevMinutes) * 100) : (totalMinutes > 0 ? 100 : 0);

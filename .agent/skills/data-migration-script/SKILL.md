@@ -18,7 +18,7 @@ Firestore 컬렉션의 스키마 필드가 변경되었거나, 기존 레거시 
 > 프로덕션 DB를 다룰 때는 항상 1~2개 도큐먼트로 먼저 테스트하고 전체 배치를 실행하세요.
 
 ```javascript
-// scripts/migrate-legacy-logs.js
+// scripts/migrate-legacy-activity-plans.js
 const admin = require("firebase-admin");
 const serviceAccount = require("./service-account.json");
 
@@ -35,7 +35,7 @@ async function migrate() {
   let totalProcessed = 0;
 
   while(hasNextPage) {
-    let query = db.collection('driveLogs').limit(BATCH_SIZE);
+    let query = db.collection('activityPlans').limit(BATCH_SIZE);
     if (lastVisible) query = query.startAfter(lastVisible);
     
     const snapshot = await query.get();
@@ -47,9 +47,9 @@ async function migrate() {
     const batch = db.batch();
     snapshot.docs.forEach((doc) => {
       const data = doc.data();
-      // 변환 규칙 적용
-      if (!data.newField) {
-        batch.update(doc.ref, { newField: "default_value" });
+      // 변환 규칙 적용: 예) 프로그램 카테고리가 없는 경우 기본값 할당
+      if (!data.programCategory) {
+        batch.update(doc.ref, { programCategory: "기타" });
       }
     });
 

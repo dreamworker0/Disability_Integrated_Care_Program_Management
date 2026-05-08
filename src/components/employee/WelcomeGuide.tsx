@@ -23,22 +23,22 @@ export default function WelcomeGuide({ onDismiss }: WelcomeGuideProps) {
                 <div className="flex items-start gap-3">
                     <span className="w-7 h-7 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-sm flex-shrink-0">📅</span>
                     <div>
-                        <p className="font-medium text-surface-800 dark:text-surface-200">예약</p>
-                        <p className="text-xs text-surface-400">달력에서 차량과 시간을 선택하세요</p>
+                        <p className="font-medium text-surface-800 dark:text-surface-200">일정 확인</p>
+                        <p className="text-xs text-surface-400">배정된 이용자와 방문 시간을 확인하세요</p>
                     </div>
                 </div>
                 <div className="flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-accent-100 dark:bg-accent-900/30 flex items-center justify-center text-sm flex-shrink-0">🚗</span>
+                    <span className="w-7 h-7 rounded-lg bg-accent-100 dark:bg-accent-900/30 flex items-center justify-center text-sm flex-shrink-0">🏃</span>
                     <div>
-                        <p className="font-medium text-surface-800 dark:text-surface-200">운행 시작</p>
-                        <p className="text-xs text-surface-400">예약 카드에서 '운행 시작'을 눌러주세요</p>
+                        <p className="font-medium text-surface-800 dark:text-surface-200">활동 시작</p>
+                        <p className="text-xs text-surface-400">일정 카드에서 '활동 시작'을 눌러주세요</p>
                     </div>
                 </div>
                 <div className="flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-sm flex-shrink-0">📸</span>
+                    <span className="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-sm flex-shrink-0">📝</span>
                     <div>
-                        <p className="font-medium text-surface-800 dark:text-surface-200">일지 작성</p>
-                        <p className="text-xs text-surface-400">도착 후 계기판을 촬영하면 주행거리가 자동 입력됩니다</p>
+                        <p className="font-medium text-surface-800 dark:text-surface-200">기록 작성</p>
+                        <p className="text-xs text-surface-400">서비스 종료 후 제공 내용과 특이사항을 기록하세요</p>
                     </div>
                 </div>
             </div>

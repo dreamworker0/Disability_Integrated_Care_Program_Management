@@ -5,8 +5,6 @@ import type { Program, ProgramFormData } from '../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../types/program';
 import { useConfirmStore } from '../store/useConfirmStore';
 import { useToastStore } from '../store/useToastStore';
-import { downloadProgramsExcel } from '../lib/excelExport';
-
 export function useProgramManager() {
   const { userData } = useAuth();
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -124,6 +122,7 @@ export function useProgramManager() {
 
   const handleExcelDownload = async () => {
     try {
+      const { downloadProgramsExcel } = await import('../lib/excel/programs');
       await downloadProgramsExcel(programs, '프로그램_분류표');
     } catch (err) {
       console.error('handleExcelDownload error:', err);

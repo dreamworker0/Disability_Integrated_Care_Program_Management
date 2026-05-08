@@ -1,0 +1,208 @@
+import React, { useState, useEffect } from 'react';
+import { X, Loader2, Save } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { getActivityPlansByDateAndGroup, replaceGroupActivityPlansBatch } from '../../../lib/firestore/activityPlans';
+import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
+import type { ActivityPlan } from '../../../types/activityPlan';
+import type { Beneficiary } from '../../../types/beneficiary';
+import type { ClassMatching } from '../../../types/classMatching';
+import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/dailyPlanTemplate';
+
+export default function GroupActivityPlanPanel({
+  group,
+  date,
+  onDateChange,
+  groupMembers,
+  beneficiaries,
+  templates,
+  orgId,
+  uid,
+  onClose,
+}: {
+  group: string;
+  date: string;
+  onDateChange: (d: string) => void;
+  groupMembers: ClassMatching[];
+  beneficiaries: Beneficiary[];
+  templates: DailyPlanTemplate[];
+  orgId: string;
+  uid: string;
+  onClose: () => void;
+}) {
+  const [programs, setPrograms] = useState<Record<string, Record<string, string>>>({});
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!orgId || !date || !group) return;
+    setLoading(true);
+    getActivityPlansByDateAndGroup(orgId, date, group)
+      .then((existing: ActivityPlan[]) => {
+        const map: Record<string, Record<string, string>> = {};
+        existing.forEach(plan => {
+          if (plan.beneficiaryId && plan.timeSlot) {
+            if (!map[plan.beneficiaryId]) map[plan.beneficiaryId] = {};
+            map[plan.beneficiaryId][plan.timeSlot] = plan.program || '';
+          }
+        });
+        setPrograms(map);
+      })
+      .catch(() => toast.error('기존 일정을 불러오지 못했습니다.'))
+      .finally(() => setLoading(false));
+  }, [orgId, date, group]);
+
+  const handleChange = (beneficiaryId: string, slotName: string, value: string) => {
+    setPrograms(prev => ({
+      ...prev,
+      [beneficiaryId]: { ...(prev[beneficiaryId] || {}), [slotName]: value },
+    }));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const plans: Parameters<typeof replaceGroupActivityPlansBatch>[3] = [];
+      groupMembers.forEach(m => {
+        const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
+        if (!ben) return;
+        const tmpl = templates.find(t => t.id === ben.dailyPlanTemplateId);
+        if (!tmpl) return;
+        tmpl.slots.forEach((slot: DailyPlanTemplateSlot) => {
+          const prog = programs[ben.id]?.[slot.name] || '';
+          if (prog) {
+            plans.push({
+              date,
+              group,
+              beneficiaryId: ben.id,
+              timeSlot: slot.name,
+              program: prog,
+              status: 'planned' as const,
+            });
+          }
+        });
+      });
+      await replaceGroupActivityPlansBatch(orgId, date, group, plans, uid);
+      toast.success('일정이 저장되었습니다.');
+    } catch {
+      toast.error('저장에 실패했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const membersWithTemplate = groupMembers.filter(m =>
+    !!beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId
+  );
+  const membersWithoutTemplate = groupMembers.filter(m =>
+    !beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId
+  );
+
+  return (
+    <div className="card overflow-hidden flex flex-col lg:sticky lg:top-4 max-h-[calc(100vh-6rem)] animate-fade-in">
+      {/* 헤더 */}
+      <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-700 flex items-center justify-between bg-primary-50 dark:bg-primary-900/20 shrink-0">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-primary-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
+            {group.charAt(0)}
+          </div>
+          <div>
+            <h3 className="font-bold text-surface-900 dark:text-surface-50 text-sm">{group} 일정 입력</h3>
+            <p className="text-xs text-surface-400 mt-0.5">이용자별 계획틀에 프로그램을 입력하세요</p>
+          </div>
+        </div>
+        <button
+          onClick={onClose}
+          className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* 날짜 선택 */}
+      <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-700 shrink-0">
+        <label className="text-xs font-medium text-surface-600 dark:text-surface-400 mb-1 block">날짜 선택</label>
+        <input
+          type="date"
+          className="input w-full py-1.5 text-sm"
+          value={date}
+          onChange={e => onDateChange(e.target.value)}
+        />
+      </div>
+
+      {/* 이용자별 슬롯 입력 */}
+      <div className="overflow-y-auto flex-1 p-3 space-y-3">
+        {loading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-primary-500" />
+          </div>
+        ) : groupMembers.length === 0 ? (
+          <p className="text-center text-sm text-surface-400 py-8">배정된 이용자가 없습니다.</p>
+        ) : (
+          <>
+            {membersWithTemplate.map(m => {
+              const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
+              if (!ben) return null;
+              const tmpl = templates.find(t => t.id === ben.dailyPlanTemplateId);
+              if (!tmpl) return null;
+              const emoji = getBeneficiaryEmoji(ben.id, ben.gender);
+              return (
+                <div key={ben.id} className="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 overflow-hidden">
+                  <div className="px-3 py-2 bg-white dark:bg-surface-800 border-b border-surface-100 dark:border-surface-700 flex items-center gap-2">
+                    <span className="text-base leading-none">{emoji}</span>
+                    <span className="font-semibold text-sm text-surface-800 dark:text-surface-100">{ben.name}</span>
+                    <span className="text-xs text-surface-400 bg-surface-100 dark:bg-surface-700 px-1.5 py-0.5 rounded-full ml-auto">{tmpl.label}</span>
+                  </div>
+                  <div className="divide-y divide-surface-100 dark:divide-surface-700">
+                    {tmpl.slots.map((slot: DailyPlanTemplateSlot) => (
+                      <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
+                        <div className="min-w-[72px]">
+                          <span className="text-xs font-medium text-surface-600 dark:text-surface-300">{slot.name}</span>
+                          <p className="text-[10px] text-surface-400">{slot.startTime}–{slot.endTime}</p>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="프로그램명"
+                          className="input flex-1 py-1 text-xs"
+                          value={programs[ben.id]?.[slot.name] || ''}
+                          onChange={e => handleChange(ben.id, slot.name, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+
+            {membersWithoutTemplate.length > 0 && (
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/20 p-3">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400 mb-1.5">⚠️ 하루 계획틀 미지정 이용자</p>
+                <div className="flex flex-wrap gap-1">
+                  {membersWithoutTemplate.map(m => {
+                    const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
+                    return (
+                      <span key={m.id} className="text-xs bg-white dark:bg-surface-800 border border-amber-200 dark:border-amber-700 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full">
+                        {ben?.name || m.beneficiaryId}
+                      </span>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-amber-500 mt-1.5">이용자 관리에서 계획틀 지정 후 입력 가능합니다.</p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* 푸터 */}
+      <div className="px-4 py-3 border-t border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 flex gap-2 shrink-0">
+        <button onClick={onClose} className="btn btn-outline flex-1 py-1.5 text-sm" disabled={saving}>
+          취소
+        </button>
+        <button onClick={handleSave} className="btn btn-primary flex-1 py-1.5 text-sm" disabled={saving || loading}>
+          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
+          저장
+        </button>
+      </div>
+    </div>
+  );
+}

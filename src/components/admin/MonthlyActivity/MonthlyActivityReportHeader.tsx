@@ -1,0 +1,162 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { format, parseISO } from 'date-fns';
+import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import type { Beneficiary } from '../../../types/beneficiary';
+
+interface Props {
+  currentMonth: Date;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  setCurrentMonth: (date: Date) => void;
+  activeClients: Beneficiary[];
+  selectedClient: string;
+  setSelectedClient: (id: string) => void;
+}
+
+export default function MonthlyActivityReportHeader({
+  currentMonth,
+  onPrevMonth,
+  onNextMonth,
+  setCurrentMonth,
+  activeClients,
+  selectedClient,
+  setSelectedClient
+}: Props) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const filteredClients = useMemo(() => {
+    if (!searchTerm.trim()) return activeClients;
+    return activeClients.filter(c => c.name.includes(searchTerm.trim()));
+  }, [activeClients, searchTerm]);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    setSelectedIndex(-1);
+  }, [filteredClients]);
+
+  useEffect(() => {
+    const client = activeClients.find(b => b.id === selectedClient);
+    if (client) {
+      setSearchTerm(client.name);
+    } else {
+      setSearchTerm('');
+    }
+  }, [selectedClient, activeClients]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showDropdown && e.key === 'ArrowDown') {
+      setShowDropdown(true);
+      return;
+    }
+    if (!showDropdown) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev < filteredClients.length - 1 ? prev + 1 : prev));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev > 0 ? prev - 1 : -1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (selectedIndex >= 0 && selectedIndex < filteredClients.length) {
+        const client = filteredClients[selectedIndex];
+        setSelectedClient(client.id);
+        setSearchTerm(client.name);
+        setShowDropdown(false);
+        setSelectedIndex(-1);
+      }
+    } else if (e.key === 'Escape') {
+      setShowDropdown(false);
+      setSelectedIndex(-1);
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-6 flex flex-col gap-1 print:hidden">
+        <h1 className="text-2xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
+          <Printer className="w-6 h-6 text-primary-500" />
+          활동 기록지
+        </h1>
+        <p className="text-surface-500 text-sm">월별 활동기록지를 검수하고 출력합니다.</p>
+      </div>
+
+      <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-surface-900 p-4 rounded-xl shadow-sm border border-surface-200 dark:border-surface-800">
+        <div className="flex items-center gap-4 w-full sm:w-auto">
+          <div className="flex items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
+            <button onClick={onPrevMonth} className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
+              <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
+            </button>
+            
+            <input
+              type="month"
+              value={format(currentMonth, 'yyyy-MM')}
+              onChange={(e) => {
+                if (e.target.value) {
+                  setCurrentMonth(parseISO(`${e.target.value}-01`));
+                }
+              }}
+              className="input-field text-lg font-bold text-center w-auto min-w-[160px] px-2 py-1 bg-transparent hover:bg-surface-200 dark:hover:bg-surface-700/50 rounded-xl text-surface-900 dark:text-surface-100 [color-scheme:light] dark:[color-scheme:dark] cursor-pointer transition-colors border-none focus:ring-0"
+            />
+
+            <button onClick={onNextMonth} className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
+              <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
+            </button>
+          </div>
+          
+          <div className="relative w-48" ref={dropdownRef}>
+            <input
+              type="text"
+              placeholder="이용자 선택..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setShowDropdown(true);
+                if (selectedClient) setSelectedClient('');
+              }}
+              onFocus={() => setShowDropdown(true)}
+              onKeyDown={handleKeyDown}
+              className="input-field w-full px-4 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+            {showDropdown && filteredClients.length > 0 && (
+              <div className="absolute z-50 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
+                <ul className="py-1">
+                  {filteredClients.map((c, index) => (
+                    <li 
+                      key={c.id}
+                      onClick={() => {
+                        setSelectedClient(c.id);
+                        setSearchTerm(c.name);
+                        setShowDropdown(false);
+                        setSelectedIndex(-1);
+                      }}
+                      className={`px-4 py-2 cursor-pointer text-sm transition-colors ${
+                        selectedIndex === index 
+                          ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' 
+                          : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
+                      }`}
+                    >
+                      {c.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

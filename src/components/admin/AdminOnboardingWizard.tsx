@@ -1,6 +1,6 @@
 /**
  * AdminOnboardingWizard — 기관 관리자 온보딩 위자드
- * 차량·직원이 없는 첫 접속 시 단계별 설정을 안내합니다.
+ * 이용자·직원이 없는 첫 접속 시 단계별 설정을 안내합니다.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';

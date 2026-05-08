@@ -2,7 +2,7 @@
 
 export interface OrgStat {
     id: string; name: string; address: string; lat: number; lng: number;
-    logs: number; users: number; vehicles: number; distance: number;
+    logs: number; users: number; distance: number;
     lastDriveDate: Date | null; totalDuration: number; durationCount: number;
     [key: string]: unknown;
 }
@@ -18,11 +18,6 @@ export interface CachedDashboardStats {
     totalDistance: number;
     pendingApps: number;
     calendarSyncOrgs: number;
-    calendarSyncVehicles: number;
-    calendarNotSyncVehicles: number;
-    fuelTypeStats: { type: string; label: string; count: number; color: string }[];
-    vehicleTypeStats: { type: string; label: string; count: number; color: string }[];
-    vehicleModelStats: { model: string; count: number }[];
     hipassRatio: { withHipass: number; withoutHipass: number };
     hipassTopOrgs: { name: string; count: number }[];
     calendarSyncRatio: { sync: number; notSync: number };
@@ -71,7 +66,7 @@ export interface CachedDashboardTimeSeries {
 
 export interface CachedOrgStat {
     id: string; name: string; address: string; lat: number; lng: number;
-    logs: number; users: number; vehicles: number; distance: number;
+    logs: number; users: number; distance: number;
     lastDriveDate: string | null; totalDuration: number; durationCount: number;
 }
 
