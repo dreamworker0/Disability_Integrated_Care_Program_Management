@@ -8,7 +8,7 @@ import { Plus, Edit2, Trash2, User as UserIcon, Search, Loader2, Upload } from '
 import { useConfirmStore } from '../../store/useConfirmStore';
 import toast from 'react-hot-toast';
 import BeneficiaryBulkInputModal from './BeneficiaryBulkInputModal';
-import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
+import { getBeneficiaryEmoji, FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
 
 
 export default function BeneficiaryManager() {
@@ -35,6 +35,7 @@ export default function BeneficiaryManager() {
     allottedHours: 132,
     disabilityType: '지적',
     group: '',
+    emoji: undefined,
     note: '',
     registrationDate: today,
     isActive: true,
@@ -76,6 +77,7 @@ export default function BeneficiaryManager() {
       allottedHours: b.allottedHours,
       disabilityType: b.disabilityType,
       group: b.group || '',
+      emoji: b.emoji || undefined,
       note: b.note || '',
       registrationDate: b.registrationDate || today,
       isActive: b.isActive,
@@ -95,6 +97,7 @@ export default function BeneficiaryManager() {
       allottedHours: 132,
       disabilityType: '지적',
       group: '',
+      emoji: undefined,
       note: '',
       registrationDate: today,
       isActive: true,
@@ -166,8 +169,52 @@ export default function BeneficiaryManager() {
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // 현재 편집 중인 당사자를 제외한 다른 사람들이 직접 선택한 이모티콘 수집
+  const usedEmojis = new Set(
+    beneficiaries
+      .filter(b => b.id !== editingId && b.emoji)
+      .map(b => b.emoji as string)
+  );
+  const emojiPool = (formData.gender === '여' ? FEMALE_EMOJIS : MALE_EMOJIS)
+    .filter(em => !usedEmojis.has(em));
+
   const renderFormFields = () => (
     <div className="space-y-4">
+      {/* 이모티콘 선택 */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">이모티콘</label>
+          {formData.emoji && (
+            <button
+              type="button"
+              onClick={() => setFormData({ ...formData, emoji: undefined })}
+              className="text-xs text-surface-400 hover:text-primary-500 transition-colors"
+            >
+              자동 배정으로 초기화
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-8 gap-1 p-2 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-surface-200 dark:border-surface-700 max-h-36 overflow-y-auto">
+          {emojiPool.map((em) => (
+            <button
+              key={em}
+              type="button"
+              onClick={() => setFormData({ ...formData, emoji: em })}
+              className={`text-xl p-1 rounded-lg transition-all hover:bg-primary-100 dark:hover:bg-primary-900/30 ${
+                formData.emoji === em
+                  ? 'bg-primary-100 dark:bg-primary-900/40 ring-2 ring-primary-500 scale-110'
+                  : ''
+              }`}
+              title={em}
+            >
+              {em}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-surface-400">
+          현재: {formData.emoji ?? '자동 배정 (ID 기반)'}
+        </p>
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
           <label className="text-xs font-medium text-surface-700 dark:text-surface-300">이름 *</label>
@@ -323,7 +370,7 @@ export default function BeneficiaryManager() {
                 >
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full ${!b.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'} flex items-center justify-center text-xl flex-shrink-0`}>
-                      {getBeneficiaryEmoji(b.id, b.gender)}
+                      {getBeneficiaryEmoji(b.id, b.gender, b.emoji)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -390,7 +437,7 @@ export default function BeneficiaryManager() {
 
                   <div className="flex flex-col items-center text-center mb-8">
                       <div className={`w-24 h-24 rounded-full flex items-center justify-center text-5xl mb-4 ${!selectedB.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'}`}>
-                          {getBeneficiaryEmoji(selectedB.id, selectedB.gender)}
+                          {getBeneficiaryEmoji(selectedB.id, selectedB.gender, selectedB.emoji)}
                       </div>
                       
                       {editingId === selectedB.id ? (

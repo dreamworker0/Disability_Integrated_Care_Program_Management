@@ -10,8 +10,9 @@ import type { Beneficiary } from '../types/beneficiary';
 import type { ClassMatching } from '../types/classMatching';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
-import { getMonthlyMyActivityRecords } from '../lib/firestore/activityRecords';
+import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
 import { fetchPublicHolidays } from '../lib/holidayApi';
+import { getOrganizationMembers } from '../lib/firestore/users';
 
 export function useTodayDashboard(targetDate: Date = new Date()) {
   const { userData } = useAuth();
@@ -23,6 +24,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
   const [todayRecords, setTodayRecords] = useState<ActivityRecord[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
+  const [employees, setEmployees] = useState<Record<string, string>>({});
 
   const targetDateStr = format(targetDate, 'yyyy-MM-dd');
 
@@ -39,20 +41,58 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const yearMonthStr = targetDateStr.substring(0, 7);
       
       const targetYear = targetDate.getFullYear();
-      const [allPlans, benList, matchings, myRecords, holidayMap, templateList] = await Promise.all([
+      const [allPlans, benList, matchings, holidayMap, templateList, members] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonthStr),
         getBeneficiaries(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonthStr),
-        getMonthlyMyActivityRecords(userData.organizationId, userId, yearMonthStr),
         fetchPublicHolidays(targetYear),
         getDailyPlanTemplates(userData.organizationId),
+        getOrganizationMembers(userData.organizationId),
       ]);
 
       setTemplates(templateList);
-
       setHolidays(holidayMap);
 
-      setTodayRecords(myRecords.filter(r => r.date === todayStr));
+      const empMap: Record<string, string> = {};
+      members.forEach(m => {
+        empMap[m.uid || m.id || ''] = m.name;
+      });
+      setEmployees(empMap);
+
+      // 내가 담당하는 반에 속한 이용자 ID 목록 추출 (먼저 계산)
+      const myGroupSetEarly = new Set<string>();
+      matchings.forEach(m => {
+        if (!m.group) return;
+        const ids: string[] = (m.staffIds && m.staffIds.length > 0)
+          ? m.staffIds
+          : (m.staffId ? [m.staffId] : []);
+        if (ids.includes(userId)) myGroupSetEarly.add(m.group);
+      });
+      const myGroupsEarly = Array.from(myGroupSetEarly);
+      const myBeneficiaryIds = matchings
+        .filter(m => m.group && myGroupsEarly.includes(m.group))
+        .map(m => m.beneficiaryId)
+        .filter((id, idx, arr) => arr.indexOf(id) === idx); // 중복 제거
+
+      // 같은 반 이용자 전체 기록 조회 (날짜 기준)
+      // 인덱스 빌드 중(failed-precondition)이면 빈 배열로 폴백
+      let groupRecords: Awaited<ReturnType<typeof getActivityRecordsByBeneficiariesAndDate>> = [];
+      try {
+        groupRecords = await getActivityRecordsByBeneficiariesAndDate(
+          userData.organizationId,
+          myBeneficiaryIds,
+          todayStr
+        );
+      } catch (indexErr: unknown) {
+        const msg = indexErr instanceof Error ? indexErr.message : String(indexErr);
+        if (msg.includes('currently building') || msg.includes('requires an index')) {
+          // 인덱스 빌드 중 — 조용히 무시하고 빈 배열 유지
+          console.info('[useTodayDashboard] 인덱스 빌드 중 — 활동 기록 조회 스킵 (잠시 후 자동 해결)');
+        } else {
+          throw indexErr; // 다른 에러는 그대로 던짐
+        }
+      }
+      setTodayRecords(groupRecords);
 
       const benMap = benList.reduce((acc, b) => {
         acc[b.id] = b;
@@ -131,5 +171,5 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
     fetchData();
   }, [fetchData]);
 
-  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, refresh: fetchData, fetchedDateStr: targetDateStr };
+  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, refresh: fetchData, fetchedDateStr: targetDateStr };
 }

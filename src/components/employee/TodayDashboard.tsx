@@ -3,18 +3,20 @@ import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Clock, User, CheckCircle, X, Users, ChevronLeft, ChevronRight, Calendar, Lock, ChevronDown, ChevronUp } from 'lucide-react';
+import { Clock, User, CheckCircle, X, Users, ChevronLeft, ChevronRight, Calendar, Lock, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ClassMatching } from '../../types/classMatching';
-import { addActivityRecord, updateActivityRecord } from '../../lib/firestore/activityRecords';
+import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../../lib/firestore/activityRecords';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
+import ConfirmModal from '../../components/common/ConfirmModal';
 
 type ModalState = {
+  mode: 'create' | 'edit';  // 새 기록 추가 or 기존 기록 수정
   source: 'plan' | 'matching';
   beneficiaryId: string;
   planId?: string;
-  recordId?: string;
+  recordId?: string;        // 수정 시 기존 기록 ID
   defaultStartTime: string;
   defaultEndTime: string;
   defaultActivityType: string;
@@ -40,7 +42,7 @@ export default function TodayDashboard() {
   const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const calendarRef = useRef<HTMLDivElement>(null);
-  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
+  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
   const { userData } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -102,24 +104,46 @@ export default function TodayDashboard() {
     activityType: '신체활동지원',
   });
 
-  const handleOpenMatchingModal = (match: ClassMatching) => {
-    const existingRecord = todayRecords?.find(r => r.beneficiaryId === match.beneficiaryId);
+  const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
 
+  const handleOpenMatchingModal = (match: ClassMatching) => {
+    // 새 기록 추가 (항상 새 문서 생성)
     setActiveModal({
+      mode: 'create',
       source: 'matching',
       beneficiaryId: match.beneficiaryId,
-      recordId: existingRecord?.id,
-      defaultStartTime: '09:00',
-      defaultEndTime: '18:00',
+      defaultStartTime: '',
+      defaultEndTime: '',
       defaultActivityType: '신체활동지원'
     });
     setRecordData({
-      bodyTemp: existingRecord?.bodyTemp || '36.5',
-      supportContent: existingRecord?.supportContent || '',
-      notes: existingRecord?.specialNote || '',
-      startTime: existingRecord?.startTime || '09:00',
-      endTime: existingRecord?.endTime || '18:00',
-      activityType: existingRecord?.programCategory || '신체활동지원',
+      bodyTemp: '36.5',
+      supportContent: '',
+      notes: '',
+      startTime: '',
+      endTime: '',
+      activityType: '신체활동지원',
+    });
+  };
+
+  const handleOpenEditModal = (record: import('../../types/activityRecord').ActivityRecord) => {
+    // 기존 기록 수정
+    setActiveModal({
+      mode: 'edit',
+      source: 'matching',
+      beneficiaryId: record.beneficiaryId,
+      recordId: record.id,
+      defaultStartTime: record.startTime || '',
+      defaultEndTime: record.endTime || '',
+      defaultActivityType: record.programCategory || '신체활동지원',
+    });
+    setRecordData({
+      bodyTemp: record.bodyTemp || '36.5',
+      supportContent: record.supportContent || '',
+      notes: record.specialNote || '',
+      startTime: record.startTime || '',
+      endTime: record.endTime || '',
+      activityType: record.programCategory || '신체활동지원',
     });
   };
 
@@ -142,20 +166,38 @@ export default function TodayDashboard() {
         bodyTemp: recordData.bodyTemp,
         specialNote: recordData.notes,
         paymentApproved: false,
-        paymentModified: false
+        paymentModified: false,
+        // 새 기록은 관리자 검토 대기 상태로 저장
+        ...(activeModal.mode === 'create' && { status: 'pending_review' as const }),
       };
 
-      if (activeModal.recordId) {
+      if (activeModal.mode === 'edit' && activeModal.recordId) {
+        // 기존 기록 수정
         await updateActivityRecord(activeModal.recordId, recordPayload);
+        toast.success('활동 일지가 수정되었습니다.');
       } else {
+        // 새 기록 추가 (날짜마다 복수 건 가능)
         await addActivityRecord(userData.organizationId, userData.id, recordPayload);
+        toast.success('활동 일지가 등록되었습니다.');
       }
       
       refresh();
-      toast.success('활동 일지가 저장되었습니다.');
       setActiveModal(null);
     } catch {
       toast.error('일지 저장에 실패했습니다.');
+    }
+  };
+
+  const handleDeleteRecord = async () => {
+    if (!recordToDelete) return;
+    try {
+      await deleteActivityRecord(recordToDelete);
+      toast.success('활동 일지가 삭제되었습니다.');
+      refresh();
+    } catch {
+      toast.error('일지 삭제에 실패했습니다.');
+    } finally {
+      setRecordToDelete(null);
     }
   };
 
@@ -384,46 +426,69 @@ export default function TodayDashboard() {
                 <div className="divide-y divide-surface-100 dark:divide-surface-700/50">
                   {matchings.map(m => {
                     const ben = beneficiaries[m.beneficiaryId];
-                    const existingRecord = todayRecords?.find(r => r.beneficiaryId === m.beneficiaryId);
-                    const isCompleted = !!existingRecord;
+                    // 이 이용자의 오늘 기록 목록 (같은 반 모든 직원 기록)
+                    const benRecords = (todayRecords ?? []).filter(r => r.beneficiaryId === m.beneficiaryId);
+                    const isCompleted = benRecords.length > 0;  // 한 건이라도 있으면 완료
                     const isExpanded = expandedBenId === m.beneficiaryId;
+                    const currentUserId = userData?.uid || userData?.id;
 
                     // 해당 이용자의 일정 필터링:
-                    // 1) beneficiaryId가 일치하는 개인 일정
-                    // 2) 반 공통 일정 중, 이용자의 dailyPlanTemplateId에 해당하는 슬롯만 포함
-                    //    (미지정이면 반 공통 일정 전체 포함)
+                    // 1) 개인 일정 (beneficiaryId === 본인)
+                    // 2) 반 공통 일정 (beneficiaryId 없음)은 개인 일정이 없는 슬롯만 보완
+                    //    → 이전 방식(공통 저장)과 새 방식(이용자별 저장) 혼재 시 중복 방지
                     const benData = beneficiaries[m.beneficiaryId];
                     const tplId = benData?.dailyPlanTemplateId;
                     const tpl = tplId ? templates.find(t => t.id === tplId) : null;
                     const allowedSlotNames = tpl ? new Set(tpl.slots.map(s => s.name)) : null;
 
-                    const userPlans = filteredPlans.filter(p => {
-                      if (p.beneficiaryId === m.beneficiaryId) return true;
+                    // 개인 일정: 이 이용자 고유 plan
+                    const personalPlans = filteredPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
+                    // 개인 일정이 커버하는 슬롯 목록
+                    const coveredSlots = new Set(personalPlans.map(p => p.timeSlot ?? ''));
+                    // 반 공통 일정: beneficiaryId 없고, 같은 반이며, 개인 일정에 없는 슬롯만 보완
+                    const groupCommonPlans = filteredPlans.filter(p => {
+                      if (p.beneficiaryId) return false; // 다른 이용자 개인 일정 제외
                       if (p.group !== groupName) return false;
-                      // 반 공통 일정: 이용자 템플릿 슬롯 기반 필터링
-                      if (allowedSlotNames === null) return true; // 템플릿 미지정 → 모두 표시
+                      if (coveredSlots.has(p.timeSlot ?? '')) return false; // 개인 일정이 있으면 제외
+                      // 템플릿 슬롯 필터 적용
+                      if (allowedSlotNames === null) return true;
                       return allowedSlotNames.has(p.timeSlot ?? '');
+                    });
+
+                    const rawUserPlans = [...personalPlans, ...groupCommonPlans];
+                    // timeSlot 기준 중복 제거 (DB에 같은 슬롯이 중복 저장된 경우 방어)
+                    const seenSlots = new Set<string>();
+                    const userPlans = rawUserPlans.filter(p => {
+                      const key = p.timeSlot ?? p.id;
+                      if (seenSlots.has(key)) return false;
+                      seenSlots.add(key);
+                      return true;
                     });
 
                     return (
                       <div key={m.id} className={`flex flex-col transition-colors ${isExpanded ? 'bg-primary-50/20 dark:bg-primary-900/10' : ''}`}>
-                        {/* 이용자 행 (클릭 가능) */}
-                        <button
-                          onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
-                          className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-primary-50/50 dark:hover:bg-primary-900/10 transition-colors text-left ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}
+                        {/* 이용자 행 */}
+                        <div
+                          className={`flex items-center gap-3 px-4 py-3 transition-colors ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}
                         >
-                          {/* 아이콘 */}
-                          <div className="w-10 h-10 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative">
+                          {/* 아이콘 (클릭 시 아코디언 토글) */}
+                          <button
+                            onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
+                            className="w-10 h-10 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-700 transition-all"
+                          >
                             {ben ? getBeneficiaryEmoji(ben.id, ben.gender) : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
                             {isCompleted && (
                               <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full border-2 border-white dark:border-surface-900">
                                 <CheckCircle className="w-4 h-4 text-green-500" />
                               </div>
                             )}
-                          </div>
+                          </button>
                           
-                          {/* 이름 + 장애유형 */}
-                          <div className="flex-1 min-w-0 flex flex-col">
+                          {/* 이름 + 장애유형 (클릭 시 아코디언 토글) */}
+                          <button
+                            onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
+                            className="flex-1 min-w-0 flex flex-col text-left hover:opacity-80 transition-opacity"
+                          >
                             <div className="flex items-baseline gap-2">
                               <span className={`font-bold text-base truncate ${isCompleted ? 'text-surface-600 dark:text-surface-300' : 'text-surface-900 dark:text-surface-50'}`}>
                                 {ben?.name || '알수없음'}
@@ -434,105 +499,194 @@ export default function TodayDashboard() {
                                 </span>
                               )}
                             </div>
-                            <span className="text-xs text-surface-500 mt-0.5">
-                              {isCompleted ? '오늘 기록 완료됨' : '아직 기록이 없습니다'}
+                            <span className="text-xs text-surface-500 mt-0.5 flex items-center gap-1">
+                              {isExpanded
+                                ? <><ChevronUp className="w-3 h-3" />일정 접기</>
+                                : <><ChevronDown className="w-3 h-3" />{isCompleted ? '오늘 기록 완료됨' : '일정 보기'}</>
+                              }
                             </span>
-                          </div>
+                          </button>
                           
-                          {/* 확장 아이콘 */}
-                          <div className="shrink-0 text-surface-400 dark:text-surface-500">
-                            {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                          </div>
-                        </button>
-
-                        {/* 확장된 상세 패널 */}
-                        {isExpanded && (
-                          <div className="px-4 pb-4 pt-1 border-t border-surface-100 dark:border-surface-700/50 bg-white/50 dark:bg-surface-900/50">
-                            {/* 기록 버튼 */}
+                          {/* 오른쪽: 기록 추가 버튼 (항상 노출, 읽기전용 제외) */}
+                          {!isReadOnly ? (
                             <button
                               onClick={() => handleOpenMatchingModal(m)}
-                              className={`w-full py-3 px-4 rounded-xl font-bold mb-4 mt-3 flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-[0.98] ${
-                                isReadOnly
-                                  ? 'text-amber-700 bg-amber-100 hover:bg-amber-200 dark:text-amber-300 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-700'
-                                  : isCompleted 
-                                  ? 'text-primary-700 bg-primary-100 hover:bg-primary-200 dark:text-primary-300 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800' 
-                                  : 'text-white bg-primary-500 hover:bg-primary-600 shadow-primary-500/30'
+                              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                                isCompleted
+                                  ? 'text-primary-700 bg-primary-100 hover:bg-primary-200 dark:text-primary-300 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800'
+                                  : 'text-white bg-primary-500 hover:bg-primary-600 shadow-sm shadow-primary-500/30'
                               }`}
                             >
-                              {isReadOnly && <Lock className="w-4 h-4" />}
-                              {!isReadOnly && isCompleted && <CheckCircle className="w-4 h-4" />}
-                              {isReadOnly ? '기록 확인하기' : isCompleted ? '작성된 기록 수정/이어쓰기' : '📝 오늘 활동 기록 남기기'}
+                              <Plus className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">기록 추가</span>
+                              <span className="sm:hidden">추가</span>
                             </button>
+                          ) : (
+                            <div className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                              <Lock className="w-3 h-3" />
+                              <span className="hidden sm:inline">읽기전용</span>
+                            </div>
+                          )}
+                        </div>
 
-                            {/* 이용자의 배정된 일정 */}
-                            <h4 className="text-sm font-bold mb-3 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
-                              <Clock className="w-4 h-4 text-surface-400" />
-                              이용자 배정 일정
-                            </h4>
-                            
-                            {userPlans.length === 0 ? (
-                              <div className="text-center py-3 text-surface-400 dark:text-surface-500 text-sm">
-                                배정된 일정이 없습니다.
-                              </div>
-                            ) : (
-                              <div className="flex flex-col">
-                                {userPlans.map((plan, idx) => {
-                                  const defaultTime = getTimeSlotDefault(plan.timeSlot);
-                                  const startT = plan.startTime || defaultTime.start;
-                                  const endT = plan.endTime || defaultTime.end;
-                                  
-                                  let isCurrentSlot = false;
-                                  if (isTodayDate && startT && endT) {
-                                    const [startHour, startMin] = startT.split(':').map(Number);
-                                    const [endHour, endMin] = endT.split(':').map(Number);
-                                    if (!isNaN(startHour) && !isNaN(endHour)) {
-                                      const startTotalMinutes = startHour * 60 + (startMin || 0);
-                                      const endTotalMinutes = endHour * 60 + (endMin || 0);
-                                      isCurrentSlot = currentMinutes >= startTotalMinutes && currentMinutes < endTotalMinutes;
-                                    }
-                                  }
+                        {/* 확장된 상세 패널 (배정 일정 + 오늘 활동 기록 목록) */}
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-6 border-t border-surface-100 dark:border-surface-700/50 bg-white/50 dark:bg-surface-900/50 space-y-4">
+                            {/* 오늘의 활동 기록 목록 */}
+                            <div>
+                              <h4 className="text-sm font-bold mb-2 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
+                                <span>📋</span>
+                                오늘의 활동 기록
+                                <span className="ml-auto text-xs font-normal text-surface-400 dark:text-surface-500">
+                                  {benRecords.length}건
+                                </span>
+                              </h4>
 
-                                  return (
-                                    <div key={plan.id} className="flex items-stretch gap-3 group">
-                                      {/* 타임라인 세로선 */}
-                                      <div className="flex flex-col items-center shrink-0 w-4">
-                                        <div className={`w-2.5 h-2.5 rounded-full mt-2.5 shrink-0 border-2 ${
-                                          isCurrentSlot
-                                            ? 'bg-primary-500 border-primary-400'
-                                            : 'bg-surface-200 dark:bg-surface-600 border-surface-300 dark:border-surface-500'
-                                        }`} />
-                                        {idx < userPlans.length - 1 && (
-                                          <div className="w-px flex-1 bg-surface-200 dark:bg-surface-700 my-0.5" />
-                                        )}
-                                      </div>
-
-                                      {/* 내용 */}
-                                      <div className={`flex-1 flex items-start justify-between gap-2 py-2 pb-3 ${
-                                        isCurrentSlot ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
-                                      }`}>
-                                        <div className="flex flex-col min-w-0">
-                                          <span className={`text-sm font-semibold truncate ${
-                                            isCurrentSlot ? 'text-primary-600 dark:text-primary-400' : 'text-surface-800 dark:text-surface-100'
-                                          }`}>
-                                            {plan.program || plan.activityType || '프로그램 미정'}
+                              {benRecords.length === 0 ? (
+                                <div className="text-center py-4 text-surface-400 dark:text-surface-500 text-sm border border-dashed border-surface-200 dark:border-surface-700 rounded-xl">
+                                  아직 기록이 없습니다.
+                                </div>
+                              ) : (
+                                <div className="flex flex-col gap-2">
+                                  {benRecords.map(rec => {
+                                    const isMyRecord = rec.createdBy === currentUserId;
+                                    const recTime = rec.createdAt
+                                      ? format(new Date(rec.createdAt), 'HH:mm')
+                                      : '';
+                                    return (
+                                      <div
+                                        key={rec.id}
+                                        className={`rounded-xl border p-3 flex flex-col gap-1.5 ${
+                                          isMyRecord
+                                            ? 'border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-900/10'
+                                            : 'border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50'
+                                        }`}
+                                      >
+                                        {/* 상단: 시간 정보 + 작성자 + 수정 버튼 */}
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          {(rec.startTime || rec.endTime) && (
+                                            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
+                                              🚌 {rec.startTime && rec.endTime 
+                                                ? `등원 ${rec.startTime} ~ 하원 ${rec.endTime}`
+                                                : rec.startTime 
+                                                  ? `등원 ${rec.startTime}`
+                                                  : `하원 ${rec.endTime}`}
+                                            </span>
+                                          )}
+                                          <span className="text-xs text-surface-400 dark:text-surface-500 ml-auto flex items-center gap-1">
+                                            {isMyRecord ? (
+                                              <span className="text-primary-500 font-semibold">나</span>
+                                            ) : (
+                                              <span>{employees[rec.createdBy] || '타 직원'}</span>
+                                            )}
+                                            {recTime && <> · {recTime} 작성</>}
                                           </span>
-                                          {plan.timeSlot && (
-                                            <span className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">{plan.timeSlot}</span>
+                                          {/* 수정/삭제 버튼: 내 기록일 때만 가능 */}
+                                          {!isReadOnly && isMyRecord && (
+                                            <div className="flex items-center gap-1">
+                                              <button
+                                                onClick={() => handleOpenEditModal(rec)}
+                                                className="shrink-0 p-1 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                                                title="내 기록 수정"
+                                              >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                              </button>
+                                              <button
+                                                onClick={() => setRecordToDelete(rec.id)}
+                                                className="shrink-0 p-1 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                                title="내 기록 삭제"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
                                           )}
                                         </div>
-                                        <div className={`text-xs font-mono shrink-0 px-2 py-0.5 rounded-full mt-0.5 ${
-                                          isCurrentSlot
-                                            ? 'text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 font-semibold'
-                                            : 'text-surface-400 dark:text-surface-500 bg-surface-100 dark:bg-surface-800'
+                                        {/* 활동 내용 */}
+                                        {rec.supportContent && (
+                                          <p className="text-sm text-surface-700 dark:text-surface-200 leading-relaxed whitespace-pre-wrap">
+                                            {rec.supportContent}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 이용자의 배정된 일정 */}
+                            <div className="pt-6 mt-2 border-t border-surface-200 dark:border-surface-700/60">
+                              <h4 className="text-sm font-bold mb-4 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
+                                <Clock className="w-4 h-4 text-surface-400" />
+                                이용자 배정 일정
+                              </h4>
+                            
+                              <div className="bg-surface-50/70 dark:bg-surface-800/30 rounded-xl p-4 border border-surface-100 dark:border-surface-700/50">
+                                {userPlans.length === 0 ? (
+                                  <div className="text-center py-3 text-surface-400 dark:text-surface-500 text-sm">
+                                  배정된 일정이 없습니다.
+                                </div>
+                              ) : (
+                                <div className="flex flex-col">
+                                  {userPlans.map((plan, idx) => {
+                                    const defaultTime = getTimeSlotDefault(plan.timeSlot);
+                                    const startT = plan.startTime || defaultTime.start;
+                                    const endT = plan.endTime || defaultTime.end;
+                                    
+                                    let isCurrentSlot = false;
+                                    if (isTodayDate && startT && endT) {
+                                      const [startHour, startMin] = startT.split(':').map(Number);
+                                      const [endHour, endMin] = endT.split(':').map(Number);
+                                      if (!isNaN(startHour) && !isNaN(endHour)) {
+                                        const startTotalMinutes = startHour * 60 + (startMin || 0);
+                                        const endTotalMinutes = endHour * 60 + (endMin || 0);
+                                        isCurrentSlot = currentMinutes >= startTotalMinutes && currentMinutes < endTotalMinutes;
+                                      }
+                                    }
+
+                                    return (
+                                      <div key={plan.id} className="flex items-stretch gap-3 group">
+                                        {/* 타임라인 세로선 */}
+                                        <div className="flex flex-col items-center shrink-0 w-4">
+                                          <div className={`w-2.5 h-2.5 rounded-full mt-2.5 shrink-0 border-2 ${
+                                            isCurrentSlot
+                                              ? 'bg-primary-500 border-primary-400'
+                                              : 'bg-surface-200 dark:bg-surface-600 border-surface-300 dark:border-surface-500'
+                                          }`} />
+                                          {idx < userPlans.length - 1 && (
+                                            <div className="w-px flex-1 bg-surface-200 dark:bg-surface-700 my-0.5" />
+                                          )}
+                                        </div>
+
+                                        {/* 내용 */}
+                                        <div className={`flex-1 flex items-start justify-between gap-2 py-2 pb-3 ${
+                                          isCurrentSlot ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
                                         }`}>
-                                          {startT ? `${startT}–${endT}` : '시간 미정'}
+                                          <div className="flex flex-col min-w-0">
+                                            <span className={`text-sm font-semibold truncate ${
+                                              isCurrentSlot ? 'text-primary-600 dark:text-primary-400' : 'text-surface-800 dark:text-surface-100'
+                                            }`}>
+                                              {plan.program || plan.activityType || '프로그램 미정'}
+                                            </span>
+                                            {plan.timeSlot && (
+                                              <span className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">{plan.timeSlot}</span>
+                                            )}
+                                          </div>
+                                          <div className={`text-xs font-mono shrink-0 px-2 py-0.5 rounded-full mt-0.5 ${
+                                            isCurrentSlot
+                                              ? 'text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 font-semibold'
+                                              : 'text-surface-400 dark:text-surface-500 bg-surface-100 dark:bg-surface-800'
+                                          }`}>
+                                            {startT ? `${startT}–${endT}` : '시간 미정'}
+                                          </div>
                                         </div>
                                       </div>
-                                    </div>
-                                  );
-                                })}
+                                    );
+                                  })}
+                                </div>
+                              )}
                               </div>
-                            )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -548,11 +702,11 @@ export default function TodayDashboard() {
       {/* Record Modal */}
       {activeModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
-          <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
+          <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
             <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30">
               <div>
                 <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50">
-                  {isReadOnly ? '활동 일지 확인' : '활동 일지 작성'}
+                  {isReadOnly ? '활동 일지 확인' : activeModal.mode === 'edit' ? '활동 일지 수정' : '활동 일지 작성'}
                 </h3>
                 <p className="text-sm text-surface-500 dark:text-surface-400 mt-0.5">
                   {beneficiaries[activeModal.beneficiaryId]?.name || '미지정'} 당사자
@@ -564,28 +718,67 @@ export default function TodayDashboard() {
             </div>
             
             <form id="record-form" onSubmit={handleSaveRecord} className="flex flex-col h-full">
-              <div className="p-5 flex-1 flex flex-col space-y-2 min-h-[400px]">
+              <div className="p-5 flex-1 flex flex-col gap-4 overflow-y-auto">
                 {isReadOnly && (
-                  <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl text-sm text-amber-700 dark:text-amber-400 mb-2">
+                  <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl text-sm text-amber-700 dark:text-amber-400">
                     <Lock className="w-4 h-4 shrink-0" />
                     <span>7일 이전 기록은 수정할 수 없습니다.</span>
                   </div>
                 )}
-                <label className="text-sm font-semibold text-surface-700 dark:text-surface-300">
-                  활동 내용 및 관찰 기록{!isReadOnly && ' *'}
-                </label>
-                <textarea 
-                  required={!isReadOnly}
-                  readOnly={isReadOnly}
-                  className={`input w-full flex-1 min-h-[300px] resize-none leading-relaxed p-4 text-base ${
-                    isReadOnly
-                      ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
-                      : 'bg-surface-50 dark:bg-surface-800/50'
-                  }`}
-                  value={recordData.supportContent}
-                  onChange={e => !isReadOnly && setRecordData({...recordData, supportContent: e.target.value})}
-                  placeholder={isReadOnly ? '(기록 없음)' : '당일 활동에 대한 자유로운 의견, 제공한 서비스, 당사자의 건강 및 심리상태 등 다양한 정보를 장문으로 편하게 남겨주세요.'}
-                />
+
+                {/* 등원 / 하원 시간 */}
+                <div className="flex gap-3">
+                  <div className="flex-1">
+                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🚌 등원 시간
+                    </label>
+                    <input
+                      type="time"
+                      disabled={isReadOnly}
+                      className={`input w-full ${
+                        isReadOnly
+                          ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                          : ''
+                      }`}
+                      value={recordData.startTime}
+                      onChange={e => !isReadOnly && setRecordData({ ...recordData, startTime: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🏠 하원 시간
+                    </label>
+                    <input
+                      type="time"
+                      disabled={isReadOnly}
+                      className={`input w-full ${
+                        isReadOnly
+                          ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                          : ''
+                      }`}
+                      value={recordData.endTime}
+                      onChange={e => !isReadOnly && setRecordData({ ...recordData, endTime: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* 활동 내용 및 관찰 기록 */}
+                <div className="flex flex-col flex-1 min-h-[200px]">
+                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                    활동 내용 및 관찰 기록
+                  </label>
+                  <textarea
+                    readOnly={isReadOnly}
+                    className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
+                      isReadOnly
+                        ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
+                        : 'bg-surface-50 dark:bg-surface-800/50'
+                    }`}
+                    value={recordData.supportContent}
+                    onChange={e => !isReadOnly && setRecordData({ ...recordData, supportContent: e.target.value })}
+                    placeholder={isReadOnly ? '(기록 없음)' : '당일 활동에 대한 자유로운 의견, 제공한 서비스, 당사자의 건강 및 심리상태 등 다양한 정보를 편하게 남겨주세요.'}
+                  />
+                </div>
               </div>
 
               <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 safe-area-pb">
@@ -594,7 +787,7 @@ export default function TodayDashboard() {
                 </button>
                 {!isReadOnly && (
                   <button type="submit" className="btn btn-primary flex-1 sm:flex-none">
-                    일지 등록 완료
+                    {activeModal.mode === 'edit' ? '수정 저장' : '일지 등록 완료'}
                   </button>
                 )}
               </div>
@@ -602,6 +795,18 @@ export default function TodayDashboard() {
           </div>
         </div>
       )}
+
+      {/* 커스텀 삭제 확인 모달 */}
+      <ConfirmModal
+        open={recordToDelete !== null}
+        title="활동 기록 삭제"
+        message="정말 이 활동 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        confirmText="삭제"
+        cancelText="취소"
+        confirmColor="danger"
+        onConfirm={handleDeleteRecord}
+        onCancel={() => setRecordToDelete(null)}
+      />
     </div>
   );
 }

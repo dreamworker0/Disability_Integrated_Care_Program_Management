@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit
+  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit, onSnapshot
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -30,12 +30,16 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
     specialNote: data.specialNote as string | undefined,
     substituteStaffId: data.substituteStaffId as string | undefined,
     substituteStaffName: data.substituteStaffName as string | undefined,
+    arrivalTime: data.arrivalTime as string | undefined,
+    departureTime: data.departureTime as string | undefined,
+    activityContent: data.activityContent as string | undefined,
+    observationNote: data.observationNote as string | undefined,
     paymentApproved: (data.paymentApproved as boolean) ?? false,
     paymentModified: (data.paymentModified as boolean) ?? false,
     createdBy: data.createdBy as string,
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
-    status: data.status as 'completed' | 'hidden' | undefined,
+    status: data.status as 'completed' | 'hidden' | 'pending_review' | undefined,
   };
 }
 
@@ -53,6 +57,28 @@ export async function getActivityRecordsByMonth(orgId: string, yearMonth: string
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+/** 월별 활동기록 실시간 리스너 — 직원 기록이 올라오면 즉시 관리자 화면에 반영 */
+export function subscribeActivityRecordsByMonth(
+  orgId: string,
+  yearMonth: string,
+  onUpdate: (records: ActivityRecord[]) => void
+): () => void {
+  const startDate = `${yearMonth}-01`;
+  const endDate = `${yearMonth}-31`;
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '>=', startDate),
+    where('date', '<=', endDate),
+    orderBy('date'),
+    orderBy('beneficiaryName')
+  );
+  const unsubscribe = onSnapshot(q, snap => {
+    onUpdate(snap.docs.map(d => fromDoc(d.id, d.data())));
+  });
+  return unsubscribe;
 }
 
 /** 특정 직원의 월별 활동기록 조회 (내 일지) */
@@ -115,6 +141,15 @@ export async function deleteActivityRecord(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
 }
 
+/** 관리자가 직원 등록 기록을 확인 완료 처리 (pending_review → completed) */
+export async function confirmActivityRecord(id: string): Promise<void> {
+  await updateDoc(doc(db, COL, id), {
+    status: 'completed',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+
 /** 오늘 등록된 활동기록 건수 조회 (쿼리 최적화) */
 export async function getTodayActivityCount(orgId: string): Promise<number> {
   const today = new Date();
@@ -143,5 +178,38 @@ export async function getRecentActivityRecords(orgId: string, limitCount = 5): P
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+/**
+ * 특정 날짜에 대한 이용자 목록의 활동기록 전체 조회 (반 공유용)
+ * Firestore 'in' 쿼리는 최대 10개 제한이므로 청크 분할 처리
+ */
+export async function getActivityRecordsByBeneficiariesAndDate(
+  orgId: string,
+  beneficiaryIds: string[],
+  dateStr: string
+): Promise<ActivityRecord[]> {
+  if (beneficiaryIds.length === 0) return [];
+
+  const CHUNK_SIZE = 10;
+  const chunks: string[][] = [];
+  for (let i = 0; i < beneficiaryIds.length; i += CHUNK_SIZE) {
+    chunks.push(beneficiaryIds.slice(i, i + CHUNK_SIZE));
+  }
+
+  const results = await Promise.all(
+    chunks.map(chunk => {
+      const q = query(
+        collection(db, COL),
+        where('orgId', '==', orgId),
+        where('beneficiaryId', 'in', chunk),
+        where('date', '==', dateStr),
+        orderBy('createdAt', 'asc')
+      );
+      return getDocs(q).then(snap => snap.docs.map(d => fromDoc(d.id, d.data())));
+    })
+  );
+
+  return results.flat();
 }
 

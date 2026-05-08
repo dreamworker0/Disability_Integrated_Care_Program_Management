@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { X, Edit2, CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Plus, FileText, UserPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Edit2, CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Plus, FileText, UserPlus, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { getPrograms } from '../../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord } from '../../lib/firestore/activityRecords';
 import type { ActivityPlan, TimeSlot } from '../../types/activityPlan';
@@ -15,6 +15,133 @@ import toast from 'react-hot-toast';
 
 const PROGRAM_CATEGORIES = ['내부', '외부', '결석', '송영', '귀가', '기타'];
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+
+// ──────────────────────────────────────────────
+// PendingReviewBanner: 직원이 올린 pending_review 기록 내용 확인 배너
+// ──────────────────────────────────────────────
+interface PendingReviewBannerProps {
+  pendingRecords: ActivityRecord[];
+  employees: AppUser[];
+}
+
+function PendingReviewBanner({ pendingRecords, employees }: PendingReviewBannerProps) {
+  const [expanded, setExpanded] = useState(false);
+
+  const getStaffName = (createdBy: string) => {
+    const emp = employees.find(e => e.id === createdBy || e.uid === createdBy);
+    return emp?.name || '직원';
+  };
+
+  return (
+    <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700/50 overflow-hidden">
+      {/* 배너 헤더 */}
+      <div className="p-3 flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+            <span>📋</span> 직원이 새로 올린 기록
+          </p>
+          <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+            {pendingRecords.length}건의 미확인 기록이 있습니다.
+          </p>
+        </div>
+        <button
+          onClick={() => setExpanded(prev => !prev)}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-800/40 hover:bg-amber-200 dark:hover:bg-amber-800/70 transition-colors border border-amber-200 dark:border-amber-700/50 shrink-0"
+        >
+          내용 보기
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      {/* 상세 내용 (토글) */}
+      {expanded && (
+        <div className="border-t border-amber-200 dark:border-amber-700/50 divide-y divide-amber-200/60 dark:divide-amber-700/30 animate-fade-in">
+          {pendingRecords.map((r, idx) => (
+            <div key={r.id || idx} className="px-4 py-3 space-y-2.5 bg-amber-50/60 dark:bg-amber-900/10">
+              {/* 제출자 & 시간대 */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                  👤 {getStaffName(r.createdBy)}
+                  {r.timeSlot && (
+                    <span className="ml-1.5 px-2 py-0.5 bg-amber-200 dark:bg-amber-800/50 rounded text-amber-900 dark:text-amber-200 font-semibold">
+                      {r.timeSlot}
+                    </span>
+                  )}
+                </span>
+                <span className="text-xs text-amber-600 dark:text-amber-400">
+                  {r.createdAt ? new Date(r.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
+                </span>
+              </div>
+
+              {/* 등원 / 하원 시간 (신구형 필드 통합 표시) */}
+              {(r.arrivalTime || r.departureTime || r.startTime || r.endTime) && (
+                <div className="flex gap-4">
+                  {(r.arrivalTime || r.startTime) && (
+                    <div>
+                      <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🚌 등원</span>
+                      <span className="text-sm font-bold text-amber-900 dark:text-amber-100">{r.arrivalTime || r.startTime}</span>
+                    </div>
+                  )}
+                  {(r.departureTime || r.endTime) && (
+                    <div>
+                      <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🏠 하원</span>
+                      <span className="text-sm font-bold text-amber-900 dark:text-amber-100">{r.departureTime || r.endTime}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 활동 내용 및 관찰 기록 (supportContent — 직원이 실제 입력하는 메인 텍스트) */}
+              {r.supportContent && (
+                <div>
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">📝 활동 내용 및 관찰 기록</span>
+                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                    {r.supportContent}
+                  </p>
+                </div>
+              )}
+
+              {/* activityContent (구형/추가 필드) */}
+              {r.activityContent && (
+                <div>
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">📋 활동 내용(추가)</span>
+                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                    {r.activityContent}
+                  </p>
+                </div>
+              )}
+
+              {/* 관찰 기록 */}
+              {r.observationNote && (
+                <div>
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">🔍 관찰 기록</span>
+                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed bg-white/50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mt-1">
+                    {r.observationNote}
+                  </p>
+                </div>
+              )}
+
+              {/* 특이사항 메모 */}
+              {r.activityNote && (
+                <div>
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">💬 메모</span>
+                  <p className="text-sm text-amber-900 dark:text-amber-100 whitespace-pre-wrap leading-relaxed">
+                    {r.activityNote}
+                  </p>
+                </div>
+              )}
+
+              {/* 기록 내용이 전혀 없을 때 */}
+              {!r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime && !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
+                <p className="text-xs text-amber-500 dark:text-amber-400 italic">기록된 내용이 없습니다.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface ActivityRecordModalProps {
   isOpen: boolean;
@@ -471,7 +598,22 @@ export default function ActivityRecordModal({
       </div>
       
       <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+        {/* pending_review 기록 확인 배너 */}
+        {(() => {
+          const pendingRecords = records.filter(
+            r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status === 'pending_review'
+          );
+          if (pendingRecords.length === 0) return null;
+
+          return (
+            <PendingReviewBanner
+              pendingRecords={pendingRecords}
+              employees={employees}
+            />
+          );
+        })()}
         {!isRecordEditing ? (
+
           <div className="space-y-2 animate-fade-in">
             {dynamicSlots.map(slot => {
               if (hiddenSlots.includes(slot)) return null;
@@ -557,9 +699,43 @@ export default function ActivityRecordModal({
               const hasNote = displayNote && displayNote.trim().length > 0;
               const hasSubstitute = !!displaySubstituteName;
               
-              if (hasNote || hasSubstitute) {
+              if (hasNote || hasSubstitute || dailyNoteRecord?.arrivalTime || dailyNoteRecord?.departureTime || dailyNoteRecord?.activityContent || dailyNoteRecord?.observationNote) {
                 return (
                   <div className="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700 space-y-5">
+                    {/* 일일 전체 정보 표시 섹션 */}
+                    <div className="bg-surface-50 dark:bg-surface-800/50 rounded-xl p-4 space-y-4">
+                      
+                      {/* 등원/하원 시간 */}
+                      {(dailyNoteRecord?.arrivalTime || dailyNoteRecord?.departureTime) && (
+                        <div className="flex gap-4">
+                          <div className="flex-1">
+                            <h4 className="text-xs font-bold text-surface-500 mb-1">등원 시간</h4>
+                            <div className="text-sm font-medium text-surface-900 dark:text-surface-100">{dailyNoteRecord.arrivalTime || '-'}</div>
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="text-xs font-bold text-surface-500 mb-1">하원 시간</h4>
+                            <div className="text-sm font-medium text-surface-900 dark:text-surface-100">{dailyNoteRecord.departureTime || '-'}</div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 활동 내용 */}
+                      {dailyNoteRecord?.activityContent && (
+                        <div>
+                          <h4 className="text-xs font-bold text-surface-500 mb-1">활동 내용</h4>
+                          <div className="text-sm text-surface-900 dark:text-surface-100 whitespace-pre-wrap">{dailyNoteRecord.activityContent}</div>
+                        </div>
+                      )}
+
+                      {/* 관찰 기록 */}
+                      {dailyNoteRecord?.observationNote && (
+                        <div>
+                          <h4 className="text-xs font-bold text-surface-500 mb-1">관찰 기록</h4>
+                          <div className="text-sm text-surface-900 dark:text-surface-100 whitespace-pre-wrap">{dailyNoteRecord.observationNote}</div>
+                        </div>
+                      )}
+                    </div>
+
                     {hasNote && (
                       <div>
                         <h4 className="text-sm font-bold text-amber-800 dark:text-amber-400 mb-2 flex items-center gap-1.5">
@@ -746,6 +922,75 @@ export default function ActivityRecordModal({
             );
           })()}
           
+          {/* 하루 전체 정보(등원/하원/활동내용/관찰기록) 입력 섹션 */}
+          <div className="card bg-indigo-50 dark:bg-indigo-900/10 shadow-sm border border-indigo-200 dark:border-indigo-800/30 rounded-xl overflow-hidden mt-6 mb-3">
+            <div className="bg-indigo-100/50 dark:bg-indigo-900/20 border-b border-indigo-200 dark:border-indigo-800/30 px-3 py-2.5">
+              <h3 className="font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+                <Edit2 className="w-4 h-4" /> 하루 전체 활동 정보
+              </h3>
+              <p className="text-xs text-indigo-600 dark:text-indigo-400/80 mt-1">
+                등/하원 시간, 오늘의 전체적인 활동 내용 및 관찰 기록을 입력해주세요.
+              </p>
+            </div>
+            <div className="p-3 space-y-4">
+              {(() => {
+                const dailyNoteRecord = records.find(r => r.date === selectedDate && r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
+                const dailyNotePlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient);
+                
+                return (
+                  <>
+                    <div className="flex gap-3">
+                      <div className="flex-1">
+                        <label className="text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1 block">등원 시간</label>
+                        <input
+                          type="time"
+                          className="input w-full text-sm py-1.5 px-2 bg-white dark:bg-surface-900 border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-500"
+                          value={dailyNoteRecord?.arrivalTime || ''}
+                          onChange={(e) => handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'arrivalTime', e.target.value)}
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1 block">하원 시간</label>
+                        <input
+                          type="time"
+                          className="input w-full text-sm py-1.5 px-2 bg-white dark:bg-surface-900 border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-500"
+                          value={dailyNoteRecord?.departureTime || ''}
+                          onChange={(e) => handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'departureTime', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1 block">활동 내용</label>
+                      <textarea
+                        className="input w-full resize-y min-h-[60px] text-sm leading-relaxed bg-white dark:bg-surface-900 border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-500"
+                        placeholder="하루 동안 진행한 주요 활동 내용을 요약해주세요."
+                        defaultValue={dailyNoteRecord?.activityContent || ''}
+                        onBlur={(e) => {
+                          if (e.target.value !== (dailyNoteRecord?.activityContent || '')) {
+                            handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'activityContent', e.target.value);
+                          }
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1 block">관찰 기록</label>
+                      <textarea
+                        className="input w-full resize-y min-h-[60px] text-sm leading-relaxed bg-white dark:bg-surface-900 border-indigo-200 dark:border-indigo-800/50 focus:border-indigo-500"
+                        placeholder="이용자의 컨디션, 행동 변화 등 관찰 내용을 기록해주세요."
+                        defaultValue={dailyNoteRecord?.observationNote || ''}
+                        onBlur={(e) => {
+                          if (e.target.value !== (dailyNoteRecord?.observationNote || '')) {
+                            handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'observationNote', e.target.value);
+                          }
+                        }}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+
           {/* 일일 종합 특이사항 (결석/조퇴 등) 섹션 */}
           <div className="card bg-amber-50 dark:bg-amber-900/10 shadow-sm border border-amber-200 dark:border-amber-800/30 rounded-xl overflow-hidden mt-6 mb-3">
             <div className="bg-amber-100/50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800/30 px-3 py-2.5">

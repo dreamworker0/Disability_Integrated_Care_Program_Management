@@ -23,6 +23,7 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
     allottedHours: data.allottedHours as 132 | 176,
     disabilityType: data.disabilityType as string,
     group: data.group as string | undefined,
+    emoji: data.emoji as string | undefined,
     note: data.note as string | undefined,
     registrationDate: data.registrationDate as string | undefined,
     isActive: (data.isActive as boolean) ?? true,
@@ -68,7 +69,11 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
   // undefined 값 제거, 빈 문자열(미지정) 필드는 Firestore 필드 삭제
   const cleanData: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(data)) {
-    if (v === undefined) continue;
+    if (v === undefined) {
+      // emoji가 undefined면 Firestore 필드 삭제 (초기화)
+      if (k === 'emoji') cleanData[k] = deleteField();
+      continue;
+    }
     // dailyPlanTemplateId가 빈 문자열이면 필드 삭제
     if (k === 'dailyPlanTemplateId' && v === '') {
       cleanData[k] = deleteField();

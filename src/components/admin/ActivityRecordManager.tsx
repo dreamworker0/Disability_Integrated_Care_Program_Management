@@ -8,7 +8,7 @@ import { format, addMonths, subMonths, startOfMonth, endOfMonth,
 import { ko } from 'date-fns/locale';
 import { FileSpreadsheet, ChevronLeft, ChevronRight, UserPlus, FileText, Calendar as CalendarIcon, X } from 'lucide-react';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
-import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
+import { subscribeActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getOrganizationMembers } from '../../lib/firestore/users';
 import { getOrganization } from '../../lib/firestore/organizations';
@@ -55,6 +55,9 @@ export default function ActivityRecordManager() {
   const [loading, setLoading] = useState(false);
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
+
+  // pending_review 기록 총 건수 (탭 뱃지용)
+  const pendingReviewCount = records.filter(r => r.status === 'pending_review').length;
   const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
 
   const toggleFilter = (id: string) => {
@@ -90,11 +93,11 @@ export default function ActivityRecordManager() {
     try {
       setLoading(true);
       const yearMonth = format(currentMonth, 'yyyy-MM');
-      const [planData, recordData, voucherData] = await Promise.all([
+      const [planData, voucherData] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonth),
-        getActivityRecordsByMonth(userData.organizationId, yearMonth),
         getVoucherPaymentsByMonth(userData.organizationId, yearMonth)
       ]);
+      // 활동기록은 실시간 리스너가 별도로 처리함 (subscribeActivityRecordsByMonth)
       
       const benData = await getBeneficiaries(userData.organizationId);
       setBeneficiaries(benData.filter(b => b.isActive));
@@ -130,7 +133,7 @@ export default function ActivityRecordManager() {
       });
 
       setPlans(planData);
-      setRecords(recordData);
+      // records는 실시간 리스너가 별도로 관리
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('데이터를 불러오지 못했습니다.');
@@ -142,6 +145,21 @@ export default function ActivityRecordManager() {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentMonth, userData?.organizationId]);
+
+  // 활동기록 실시간 리스너 — 직원이 핵드폰으로 기록 저장 시 즉시 반영
+  useEffect(() => {
+    if (!userData?.organizationId) return;
+    const yearMonth = format(currentMonth, 'yyyy-MM');
+    const unsubscribe = subscribeActivityRecordsByMonth(
+      userData.organizationId,
+      yearMonth,
+      (updatedRecords) => {
+        setRecords(updatedRecords);
+      }
+    );
+    // 컴포넌트 언마운트 또는 월 변경 시 연결 해제
+    return () => unsubscribe();
   }, [currentMonth, userData?.organizationId]);
 
   useEffect(() => {
@@ -304,23 +322,30 @@ export default function ActivityRecordManager() {
               <div className="flex items-center gap-2 shrink-0">
                 {[
                   { id: 'all', label: '전체' },
-                  { id: 'completed', label: '기록변경', color: 'bg-emerald-500' },
+                  { id: 'pending_review', label: '미확인', color: 'bg-amber-400' },
+                  { id: 'completed', label: '기록반영', color: 'bg-emerald-500' },
                   { id: 'unrecorded', label: '계획대로', color: 'bg-surface-400' },
                 ].map(f => (
                   <button
                     key={f.id}
                     onClick={() => toggleFilter(f.id)}
-                    className={`whitespace-nowrap px-3 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                    className={`whitespace-nowrap px-3 py-1.5 rounded-full text-sm font-medium transition-colors border flex items-center gap-1.5 ${
                       filterTypes.includes(f.id)
                         ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:border-primary-500 dark:text-primary-300 shadow-sm' 
                         : 'border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400'
                     }`}
                   >
                     {f.id !== 'all' && (
-                      <span className={`inline-block w-2 h-2 rounded-full mr-2 ${f.color}`}></span>
+                      <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${f.color}`}></span>
                     )}
                     {f.label}
+                    {f.id === 'pending_review' && pendingReviewCount > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                        {pendingReviewCount}
+                      </span>
+                    )}
                   </button>
+
                 ))}
                 {focusUserId && (
                   <button
@@ -423,20 +448,22 @@ export default function ActivityRecordManager() {
             const dayClientsData = activeClients.map(ben => {
               const { completedCount, totalWithPlan } = getCompletionCount(ben.id, dayPlans, dayRecords);
               const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
+              const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'pending_review');
               
               const isChanged = completedCount > 0;
               const isUnrecorded = !isChanged && totalWithPlan > 0;
               
-              return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded };
-            }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded }) => {
+              return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview };
+            }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview }) => {
               // 계획도 없고 수동 기록도 없으면 달력에서 제외
               if (totalWithPlan === 0 && !hasPersonalRecord) return false;
 
               if (!filterTypes.includes('all')) {
                 const matchesCompleted = isChanged && filterTypes.includes('completed');
                 const matchesUnrecorded = isUnrecorded && filterTypes.includes('unrecorded');
+                const matchesPending = hasPendingReview && filterTypes.includes('pending_review');
                 
-                if (!matchesCompleted && !matchesUnrecorded) {
+                if (!matchesCompleted && !matchesUnrecorded && !matchesPending) {
                   return false;
                 }
               }
@@ -483,9 +510,11 @@ export default function ActivityRecordManager() {
 
                 {/* 이용자 배지 표시 */}
                 <div className="flex flex-wrap gap-1">
-                  {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan }) => {
+                  {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview }) => {
                     let bgColor = '';
-                    if (isChanged) {
+                    if (hasPendingReview) {
+                      bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
+                    } else if (isChanged) {
                       bgColor = 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
                     } else {
                       bgColor = 'bg-surface-100 text-surface-600 border-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700';
@@ -498,11 +527,14 @@ export default function ActivityRecordManager() {
                         key={ben.id}
                         onClick={(e) => { e.stopPropagation(); openModal(dateStr, ben.id); }}
                         className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
-                        title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}`}
+                        title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음' : ''}`}
                       >
                         <div className="flex items-center gap-0.5 whitespace-nowrap">
                           {ben.name}
-                          {hasNote && <FileText className="w-2.5 h-2.5" />}
+                          {hasPendingReview && (
+                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ml-0.5 shrink-0" title="미확인 기록 있음" />
+                          )}
+                          {!hasPendingReview && hasNote && <FileText className="w-2.5 h-2.5" />}
                         </div>
                       </button>
                     );
