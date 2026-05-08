@@ -5,6 +5,12 @@ import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
 
+export interface StaffPopoverInfo {
+  anchor: { top: number; left: number };
+  dateStr: string;
+  clientId: string;
+}
+
 interface ActivityCalendarCellProps {
   day: Date;
   isCurrentMonth: boolean;
@@ -21,6 +27,7 @@ interface ActivityCalendarCellProps {
   getUserGroup: (clientId: string) => string | undefined;
   openModal: (dateStr: string, clientId: string) => void;
   handleCellClick: (e: React.MouseEvent<HTMLDivElement>, dateStr: string) => void;
+  onStaffRecordClick?: (info: StaffPopoverInfo) => void;
 }
 
 function ActivityCalendarCell({
@@ -38,7 +45,8 @@ function ActivityCalendarCell({
   dynamicSlots,
   getUserGroup,
   openModal,
-  handleCellClick
+  handleCellClick,
+  onStaffRecordClick,
 }: ActivityCalendarCellProps) {
   const dayClientsData = useMemo(() => {
     return activeClients.map(ben => {
@@ -62,11 +70,15 @@ function ActivityCalendarCell({
 
       const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
       const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'pending_review');
+      // 직원이 제출한 기록이 있으면 (completed 포함) 팝오버 표시
+      const hasStaffRecord = dayRecords.some(
+        r => r.beneficiaryId === ben.id && r.status !== 'hidden' && (!r.timeSlot || r.status === 'pending_review')
+      );
       
       const isChanged = completedCount > 0;
       const isUnrecorded = !isChanged && totalWithPlan > 0;
       
-      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview };
+      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview, hasStaffRecord };
     }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview }) => {
       // 계획도 없고 수동 기록도 없으면 달력에서 제외
       if (totalWithPlan === 0 && !hasPersonalRecord) return false;
@@ -121,7 +133,7 @@ function ActivityCalendarCell({
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview }) => {
+        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasStaffRecord }) => {
           let bgColor = '';
           if (hasPendingReview) {
             bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
@@ -136,9 +148,25 @@ function ActivityCalendarCell({
           return (
             <button
               key={ben.id}
-              onClick={(e) => { e.stopPropagation(); openModal(dateStr, ben.id); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (hasStaffRecord && onStaffRecordClick) {
+                  // 직원 기록 있음 → 팝오버 (completed어도 표시)
+                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                  onStaffRecordClick({
+                    anchor: {
+                      top: rect.bottom + window.scrollY + 6,
+                      left: rect.left + window.scrollX,
+                    },
+                    dateStr,
+                    clientId: ben.id,
+                  });
+                } else {
+                  openModal(dateStr, ben.id);
+                }
+              }}
               className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
-              title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음' : ''}`}
+              title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음 (클릭하여 직원 기록 보기)' : ''}`}
             >
               <div className="flex items-center gap-0.5 whitespace-nowrap">
                 {ben.name}
