@@ -24,8 +24,11 @@ import type { VoucherPayment } from '../../types/voucherPayment';
 import toast from 'react-hot-toast';
 import ActivityRecordModal from './ActivityRecordModal';
 import ActivityCalendarCell from './ActivityCalendarCell';
+import type { StaffPopoverInfo } from './ActivityCalendarCell';
+import { StaffRecordPopover } from './ActivityRecord/StaffRecordPopover';
 import { useMonthlyActivityRecords } from '../../hooks/firestore/useActivityRecords';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
+import { confirmActivityRecord, unconfirmActivityRecord } from '../../lib/firestore/activityRecords';
 
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
@@ -91,6 +94,11 @@ export default function ActivityRecordManager() {
   const [popoverAnchor, setPopoverAnchor] = useState<{ top: number; left: number } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const popoverRef = useRef<HTMLDivElement>(null);
+
+  // 직원 기록 팝오버
+  const [staffPopover, setStaffPopover] = useState<StaffPopoverInfo | null>(null);
+  // 달력 콘테이너 ref (팝오버 우측 경계 제한용)
+  const calendarContainerRef = useRef<HTMLDivElement>(null);
 
   const fetchData = async () => {
     if (!userData?.organizationId) return;
@@ -266,6 +274,38 @@ export default function ActivityRecordManager() {
     setIsModalOpen(true);
   };
 
+  // 직원 기록 태그 클릭: 팝오버 열기 + 우측 패널도 해당 이용자로 업데이트
+  const handleStaffRecordClick = (info: StaffPopoverInfo) => {
+    // 달력 콘테이너 우측 경계 계산
+    let maxRight: number | undefined;
+    if (calendarContainerRef.current) {
+      maxRight = calendarContainerRef.current.getBoundingClientRect().right;
+    }
+    setStaffPopover(maxRight !== undefined ? { ...info, maxRight } as StaffPopoverInfo & { maxRight: number } : info);
+    // 우측 패널도 해당 이용자로 업데이트
+    setSelectedDate(info.dateStr);
+    setSelectedClient(info.clientId);
+    setPopoverDate(null);
+    setIsModalOpen(true);
+  };
+
+  const handlePopoverToggleConfirm = async (recordId: string, currentStatus: string) => {
+    try {
+      if (currentStatus === 'completed') {
+        await unconfirmActivityRecord(recordId);
+        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'pending_review' } : r));
+        toast.success('확인이 취소되었습니다.');
+      } else {
+        await confirmActivityRecord(recordId);
+        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'completed' } : r));
+        toast.success('확인 처리되었습니다.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('상태 변경에 실패했습니다.');
+    }
+  };
+
   // 빈 셀 클릭 → 팝오버 표시 (이미 기록 있는 이용자 제외한 나머지 선택)
   const handleCellClick = (e: React.MouseEvent<HTMLDivElement>, dateStr: string) => {
     // 버튼 클릭이면 무시 (이미 openModal 처리됨)
@@ -391,7 +431,7 @@ export default function ActivityRecordManager() {
             </div>
           </div>
 
-        <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl min-w-0">
+        <div ref={calendarContainerRef} className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl min-w-0">
         {/* Calendar Header */}
         {viewType !== 'day' ? (
           <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
@@ -440,6 +480,7 @@ export default function ActivityRecordManager() {
                 getUserGroup={getUserGroup}
                 openModal={openModal}
                 handleCellClick={handleCellClick}
+                onStaffRecordClick={handleStaffRecordClick}
               />
             );
           })}
@@ -521,6 +562,31 @@ export default function ActivityRecordManager() {
           voucherPayments={voucherPayments}
         />
       </div>
+
+      {/* 직원 기록 팝오버 (구글 캘린더 스타일) */}
+      {staffPopover && (() => {
+        const popClient = beneficiaries.find(b => b.id === staffPopover.clientId);
+        // pending_review 이거나 timeSlot 없는(직원 직접 기록) 데이터만 팝오버에 표시
+        const staffRecordsForPopover = records.filter(
+          r =>
+            r.date === staffPopover.dateStr &&
+            r.beneficiaryId === staffPopover.clientId &&
+            r.status !== 'hidden' &&
+            (r.status === 'pending_review' || !r.timeSlot)
+        );
+        return (
+          <StaffRecordPopover
+            anchor={staffPopover.anchor}
+            clientName={popClient?.name || ''}
+            date={staffPopover.dateStr}
+            records={staffRecordsForPopover}
+            employees={employees}
+            onClose={() => setStaffPopover(null)}
+            onToggleConfirm={handlePopoverToggleConfirm}
+            maxRight={(staffPopover as StaffPopoverInfo & { maxRight?: number }).maxRight}
+          />
+        );
+      })()}
     </div>
   </div>
   );

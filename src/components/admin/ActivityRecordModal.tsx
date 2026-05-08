@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Plus, FileText, UserPlus, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { getPrograms } from '../../lib/firestore/programs';
-import { addActivityRecord, updateActivityRecord, confirmActivityRecord, unconfirmActivityRecord } from '../../lib/firestore/activityRecords';
+import { addActivityRecord, updateActivityRecord } from '../../lib/firestore/activityRecords';
 import type { ActivityPlan, TimeSlot } from '../../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -17,7 +17,6 @@ import ErrorBoundary from '../common/ErrorBoundary';
 const PROGRAM_CATEGORIES = ['내부', '외부', '결석', '송영', '귀가', '기타'];
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
-import { PendingReviewBanner } from './ActivityRecord/PendingReviewBanner';
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
 interface ActivityRecordModalProps {
@@ -54,37 +53,6 @@ export default function ActivityRecordModal({
   const [programs, setPrograms] = useState<Program[]>([]);
   const [editingSlot, setEditingSlot] = useState<string | null>(null);
   const [isRecordEditing, setIsRecordEditing] = useState(false);
-  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
-
-  const staffRecords = useMemo(() => {
-    return records.filter(
-      r => r.date === selectedDate && r.beneficiaryId === selectedClient &&
-           (r.status === 'pending_review' || !r.timeSlot || confirmedIds.has(r.id!))
-    );
-  }, [records, selectedDate, selectedClient, confirmedIds]);
-
-  const handleToggleConfirm = async (recordId: string, currentStatus: string) => {
-    try {
-      if (currentStatus === 'completed') {
-        await unconfirmActivityRecord(recordId);
-        setConfirmedIds(prev => {
-          const next = new Set(prev);
-          next.delete(recordId);
-          return next;
-        });
-        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'pending_review' } : r));
-        toast.success('확인이 취소되었습니다.');
-      } else {
-        await confirmActivityRecord(recordId);
-        setConfirmedIds(prev => new Set(prev).add(recordId));
-        setRecords(prev => prev.map(r => r.id === recordId ? { ...r, status: 'completed' } : r));
-        toast.success('확인 처리되었습니다.');
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error('상태 변경에 실패했습니다.');
-    }
-  };
 
   const handleSlotDelete = async (slot: string, record: ActivityRecord | undefined) => {
     try {
@@ -159,7 +127,6 @@ export default function ActivityRecordModal({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsRecordEditing(false);
       setEditingSlot(null);
-      setConfirmedIds(new Set());
     }
   }, [isOpen, selectedDate, selectedClient]);
 
@@ -455,21 +422,10 @@ export default function ActivityRecordModal({
         >
           <X className="w-5 h-5" />
         </button>
-        {/* 직원 기록 영역 (활동 기록 정보 위에 별도 항목으로 배치) */}
-        {staffRecords.length > 0 && (
-          <div className="shrink-0 mb-4 pb-4 border-b border-surface-200 dark:border-surface-700/50 pr-8 sm:pr-10">
-            <PendingReviewBanner
-              pendingRecords={staffRecords}
-              employees={employees}
-              onToggleConfirm={handleToggleConfirm}
-            />
-          </div>
-        )}
-
-        {/* 상단 고정 헤더: 제목 및 날짜/바우처 정보 */}
+        {/* 상단 고정 헤더: 제목 및 날짜/바우청 정보 */}
         <div className="flex flex-col gap-3 mb-4 shrink-0">
           {/* 상단 1열: 제목 및 액션 버튼 */}
-          <div className={`flex justify-between items-center w-full gap-2 ${staffRecords.length === 0 ? 'pr-10 sm:pr-12' : ''}`}>
+          <div className={`flex justify-between items-center w-full gap-2 pr-10 sm:pr-12`}>
             <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2 whitespace-nowrap">
               <Edit2 className="w-5 h-5 text-primary-500 shrink-0" />
               <span>활동 기록 정보</span>
