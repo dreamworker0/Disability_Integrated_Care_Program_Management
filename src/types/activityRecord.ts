@@ -15,12 +15,16 @@ export interface ActivityRecord {
   specialNote?: string;     // 특이사항
   substituteStaffId?: string;
   substituteStaffName?: string;
+  arrivalTime?: string;       // 등원 시간 'HH:mm' (하루 기준, 송영과 독립)
+  departureTime?: string;     // 하원 시간 'HH:mm' (하루 기준, 송영과 독립)
+  activityContent?: string;   // 하루 전체 활동 내용 요약
+  observationNote?: string;   // 이용자 관찰 기록
   paymentApproved: boolean; // 결제승인 여부
   paymentModified: boolean; // 결제수정(소급) 여부
   createdBy: string;
   createdAt: string;
   updatedAt: string;
-  status?: 'completed' | 'hidden'; // 상태 (기록 완료 또는 숨김 처리)
+  status?: 'completed' | 'hidden' | 'pending_review'; // 상태 (기록 완료, 숨김 처리, 또는 직원 등록 후 관리자 검토 대기)
 }
 
 export type ActivityRecordFormData = Omit<
