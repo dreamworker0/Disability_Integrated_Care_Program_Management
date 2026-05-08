@@ -2,8 +2,8 @@
  * holidayProxy — 공공데이터 포털 공휴일 API 프록시
  */
 import { defineString } from "firebase-functions/params";
-import { createAuthenticatedProxy } from "./createAuthenticatedProxy";
-import { log } from "./helpers";
+import { createAuthenticatedProxy } from "../utils/createAuthenticatedProxy";
+import { log } from "../utils/helpers";
 
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
 

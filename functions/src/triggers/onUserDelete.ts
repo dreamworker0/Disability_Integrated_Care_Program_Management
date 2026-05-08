@@ -1,6 +1,6 @@
 import * as functions from 'firebase-functions/v1';
 import { getFirestore } from 'firebase-admin/firestore';
-import { log } from './helpers';
+import { log } from '../utils/helpers';
 
 export const onUserDelete = functions
     .region('asia-northeast3')

@@ -1,7 +1,7 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getFirestore } from "firebase-admin/firestore";
-import { sendReminderAlimtalk } from "./sendAlimtalk";
-import { sendDiscordAlert } from "./discord";
+import { sendReminderAlimtalk } from "../utils/sendAlimtalk";
+import { sendDiscordAlert } from "../utils/discord";
 
 export const sendInactiveOrgAlimtalkScheduled = onSchedule(
     {

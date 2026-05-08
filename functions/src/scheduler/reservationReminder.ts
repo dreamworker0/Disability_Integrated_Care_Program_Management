@@ -1,5 +1,5 @@
 import { getFirestore } from "firebase-admin/firestore";
-import { sendPushToUser, createInAppNotification } from "./sendNotification";
+import { sendPushToUser, createInAppNotification } from "../utils/sendNotification";
 
 const db = getFirestore();
 

@@ -6,7 +6,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { log } from "./helpers";
+import { log } from "../utils/helpers";
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
 

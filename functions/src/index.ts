@@ -1,6 +1,8 @@
 import { initializeApp } from "firebase-admin/app";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { getFirestore } from "firebase-admin/firestore";
 
 // 시스템 전역 옵션 - 유휴 리소스 절감 및 불필요한 과금 방지
 setGlobalOptions({ 
@@ -15,45 +17,51 @@ setGlobalOptions({
 initializeApp();
 
 // Sentry 에러 모니터링 초기화 (initializeApp 이후에 로드)
-import "./sentry";
+import "./utils/sentry";
 
-// OCR Functions
-export { ocrDashboard } from "./ocrDashboard";
-export { ocrDocument } from "./ocrDocument";
+// =======================
+// 1. API (Callable / HTTP)
+// =======================
+export { ocrDashboard } from "./api/ocrDashboard";
+export { ocrDocument } from "./api/ocrDocument";
+export { holidayProxy } from "./api/holidayProxy";
+export { tmapProxy } from "./api/tmapProxy";
+export { disableUser } from "./api/disableUser";
+export { restoreUser } from "./api/restoreUser";
+export { joinOrganization } from "./api/joinOrganization";
+export { createReservationSafe } from "./api/createReservationSafe";
+export { askAI } from "./api/askAI";
+export { submitOrgApplication } from "./api/submitOrgApplication";
+export { submitPublicFeedback } from "./api/submitPublicFeedback";
+export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
+export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
+// webhook 이름이 모듈과 다를 수 있지만 우선 내보냄. 기존 index.ts에는 없었음 (주석 처리됨)
 
-// Holiday Proxy
-export { holidayProxy } from "./holidayProxy";
+// =======================
+// 2. Triggers (Firestore / Auth)
+// =======================
+export { onReservationCreated, onReservationUpdated, onReservationDeleted } from "./triggers/reservationTriggers";
+export { setCustomClaims } from "./triggers/setCustomClaims";
+export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
+export { onUserDelete } from "./triggers/onUserDelete";
+export { notifyRoleChange } from "./triggers/notifyRoleChange";
 
-// Holiday Sync Scheduler (오전 6시마다 실행)
-export { syncHolidaysScheduled } from "./syncHolidays";
+// =======================
+// 3. Scheduler
+// =======================
+export { syncHolidaysScheduled } from "./scheduler/syncHolidays";
+export { backupFirestore } from "./scheduler/backupFirestore";
+export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
+export { archiveDriveLogs } from "./scheduler/archiveDriveLogs";
+export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
+export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
+export { syncCalendarToApp } from "./scheduler/calendarSchedule";
 
-// Tmap Proxy (프로덕션 CORS 해결)
-export { tmapProxy } from "./tmapProxy";
+// scheduler 폴더로 이동한 또 다른 파일들
+// verifyMileageConsistency
+// updateDriveLogStats
 
-// 데이터 백업 & 자동 퍼지 & 아카이빙
-export { backupFirestore } from "./backupFirestore";
-export { autoPurgeOrgs } from "./autoPurgeOrgs";
-export { archiveDriveLogs } from "./archiveDriveLogs";
-export { cleanupCertificateImages } from "./cleanupCertificateImages";
-
-// Admin Notice
-export { sendAdminNotice } from "./sendAdminNotice";
-
-// 예약 생성 (중복 방지 — Firestore Transaction)
-export { createReservationSafe } from "./createReservationSafe";
-
-// 기관 신청 이메일 알림
-export { notifyNewApplication } from "./notifyNewApplication";
-
-// 기관 승인 이메일 발송 (서버사이드)
-export { sendApprovalEmail } from "./sendApprovalEmail";
-
-// 수동 승인 시 알림톡 발송
-export { sendManualApprovalAlimtalk } from "./sendManualApprovalAlimtalk";
-
-// Reservation Reminder (예약 알림 + 미작성 알림)
-import { checkReservationReminders } from "./reservationReminder";
-
+import { checkReservationReminders } from "./scheduler/reservationReminder";
 export const reservationReminder = onSchedule(
     {
         schedule: "every 15 minutes",
@@ -65,27 +73,58 @@ export const reservationReminder = onSchedule(
     }
 );
 
+// =======================
+// 4. Utils (알림 및 공통 헬퍼)
+// =======================
+export { sendAdminNotice } from "./utils/sendAdminNotice";
+export { sendApprovalEmail } from "./utils/sendApprovalEmail";
+export { sendManualApprovalAlimtalk } from "./utils/sendManualApprovalAlimtalk";
+export { notifyNewApplication } from "./utils/notifyNewApplication";
+export { sendFeedbackReply } from "./utils/sendFeedbackReply";
+// 기존에 export하던 cleanupDuplicateLogs (scripts에 있음)
+// export { cleanupDuplicateLogs } from "./scripts/cleanupDuplicateLogs";
 
+// 미활성 기관 일괄 알림톡 발송
+import { sendReminderAlimtalk } from "./utils/sendAlimtalk";
 
-// 예약 트리거 (Google Calendar 연동 + 푸시 알림)
-export { onReservationCreated, onReservationUpdated, onReservationDeleted } from "./reservationTriggers";
+export const sendBulkReminder = onCall(
+    { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true },
+    async (request) => {
+        if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
+        if (request.auth.token.role !== "superAdmin") throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
+        
+        const db = getFirestore();
+        const orgsSnap = await db.collection("organizations").where("status", "==", "approved").get();
+        const results: { orgName: string; phone: string; success: boolean; message?: string }[] = [];
+        let sentCount = 0; let failCount = 0; let noPhoneCount = 0;
 
-// Google Calendar -> App 역동기화 (10분마다)
-export { syncCalendarToApp } from "./calendarSchedule";
+        for (const orgDoc of orgsSnap.docs) {
+            const org = orgDoc.data();
+            const membersSnap = await db.collection("users").where("organizationId", "==", orgDoc.id).limit(1).get();
+            if (!membersSnap.empty) continue;
 
-// (Google Calendar Push Webhook 기능은 도메인 인증 문제로 보류됨)
+            const phone = org.applicantPhone || org.phone;
+            if (!phone) { noPhoneCount++; results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" }); continue; }
 
-// 운행일지 중복 정리 (관리자용)
-export { cleanupDuplicateLogs } from "./cleanupDuplicateLogs";
+            const name = org.applicantName || org.name;
+            const inviteCode = org.inviteCode || "";
+            if (!inviteCode) { results.push({ orgName: org.name, phone, success: false, message: "초대코드 없음" }); failCount++; continue; }
 
-// 대시보드 성능 고도화를 위한 운행일지 집계 통계 캐싱
+            const result = await sendReminderAlimtalk(phone, name, org.name, inviteCode);
+            if (result.success) sentCount++; else failCount++;
+            results.push({ orgName: org.name, phone, success: result.success, message: result.message });
+        }
+        console.log(`[BulkReminder] 완료: 성공 ${sentCount}, 실패 ${failCount}, 번호없음 ${noPhoneCount}`);
+        return { sentCount, failCount, noPhoneCount, results };
+    }
+);
+
+// =======================
+// 5. Caching
+// =======================
 export { updateAggregatedStats } from "./caching/updateAggregatedStats";
-// 집계 통계 일괄 재계산 (마이그레이션/보정용)
 export { recalculateAggregatedStats } from "./caching/recalculateAggregatedStats";
-
-// SuperAdmin 대시보드 통계 캐싱 (1시간 주기 배치)
 import { computeAllDashboardStats } from "./caching/computeDashboardStats";
-
 export const computeDashboardStats = onSchedule(
     {
         schedule: "every 1 hours",
@@ -98,137 +137,11 @@ export const computeDashboardStats = onSchedule(
         await computeAllDashboardStats();
     }
 );
-
-// SuperAdmin 대시보드 통계 수동 갱신
 export { refreshDashboardStats } from "./caching/refreshDashboardStats";
 
-// 직원 삭제 (Auth 비활성화 + Firestore 삭제)
-export { disableUser } from "./disableUser";
-
-// 계정 복원 (Auth 재활성화 + Firestore 재생성)
-export { restoreUser } from "./restoreUser";
-
-// Custom Claims 자동 동기화 (users 문서 변경 → Auth Claims 설정)
-export { setCustomClaims } from "./setCustomClaims";
-
-// 초대 코드로 기관 가입 (신규 사용자 Custom Claims 미보유 대응)
-export { joinOrganization } from "./joinOrganization";
-
-// 첫 직원 등록 시점 추적
-export { trackFirstEmployee } from "./trackFirstEmployee";
-
-// 기존 기관 좌표 마이그레이션 (일회성)
-export { backfillOrgCoords } from "./backfillOrgCoords";
-
-// 피드백 AI 답변 초안 생성 (의견 등록 시 자동 실행)
-export { generateFeedbackDraft } from "./generateFeedbackDraft";
-
-// 피드백 AI 답변 수동 재생성 (관리자 호출)
-export { regenerateFeedbackDraft } from "./regenerateFeedbackDraft";
-
-// 피드백 답변 발송 (슈퍼관리자 → 사용자 알림)
-export { sendFeedbackReply } from "./sendFeedbackReply";
-
-// AI에게 물어보기 (FAQ 기반 Gemini 답변)
-export { askAI } from "./askAI";
-
-
-
-// 미활성 기관 일괄 알림톡 발송
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getFirestore } from "firebase-admin/firestore";
-import { sendReminderAlimtalk } from "./sendAlimtalk";
-
-export const sendBulkReminder = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true },
-    async (request) => {
-        // 인증 확인
-        if (!request.auth) {
-            throw new HttpsError("unauthenticated", "인증이 필요합니다.");
-        }
-        // superAdmin 권한 확인
-        if (request.auth.token.role !== "superAdmin") {
-            throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
-        }
-
-        const db = getFirestore();
-
-        // 승인된 기관 조회
-        const orgsSnap = await db.collection("organizations")
-            .where("status", "==", "approved")
-            .get();
-
-        const results: { orgName: string; phone: string; success: boolean; message?: string }[] = [];
-        let sentCount = 0;
-        let failCount = 0;
-        let noPhoneCount = 0;
-
-        for (const orgDoc of orgsSnap.docs) {
-            const org = orgDoc.data();
-
-            // 직원 수 확인 (0명 = 미활성)
-            const membersSnap = await db.collection("users")
-                .where("organizationId", "==", orgDoc.id)
-                .limit(1)
-                .get();
-
-            if (!membersSnap.empty) continue; // 직원이 있으면 건너뛰기
-
-            // 전화번호 확인
-            const phone = org.applicantPhone || org.phone;
-            if (!phone) {
-                noPhoneCount++;
-                results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" });
-                continue;
-            }
-
-            // 알림톡 발송
-            const name = org.applicantName || org.name;
-            const inviteCode = org.inviteCode || "";
-
-            if (!inviteCode) {
-                results.push({ orgName: org.name, phone, success: false, message: "초대코드 없음" });
-                failCount++;
-                continue;
-            }
-
-            const result = await sendReminderAlimtalk(phone, name, org.name, inviteCode);
-
-            if (result.success) {
-                sentCount++;
-            } else {
-                failCount++;
-            }
-
-            results.push({
-                orgName: org.name,
-                phone,
-                success: result.success,
-                message: result.message,
-            });
-        }
-
-        console.log(`[BulkReminder] 완료: 성공 ${sentCount}, 실패 ${failCount}, 번호없음 ${noPhoneCount}`);
-
-        return { sentCount, failCount, noPhoneCount, results };
-    }
-);
-
-// 미활성 기관 발송 스케줄러 (매주 월~금 14시 점검, 주 1회 발송)
-export { sendInactiveOrgAlimtalkScheduled } from "./sendInactiveOrgAlimtalkScheduled";
-
-// 사용자 권한 변경 탐지 (보안 알림)
-export { notifyRoleChange } from "./notifyRoleChange";
-
-
-// 익명 로그인 대체용 기관 신청 API
-export { submitOrgApplication } from "./submitOrgApplication";
-
-// 랜딩 페이지 비번/기관 미로그인 유저의 문의 접수용 API
-export { submitPublicFeedback } from "./submitPublicFeedback";
-
-// 차량 누적 주행거리 오차 검증 스케줄러 (매월 1일 실행)
-export { verifyMileageConsistency } from "./scheduler/verifyMileageConsistency";
-
-// 회원 탈퇴 시 개인정보 익명화 트리거
-export { onUserDelete } from "./onUserDelete";
+// =======================
+// 6. Scripts (일회성 & 수동 마이그레이션)
+// =======================
+export { backfillOrgCoords } from "./scripts/backfillOrgCoords";
+export { cleanupDuplicateLogs } from "./scripts/cleanupDuplicateLogs";
+export { warmupOcrFunction as warmupOcr } from "./scripts/warmupOcr";
