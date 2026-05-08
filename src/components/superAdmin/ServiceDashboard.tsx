@@ -10,7 +10,6 @@ import {
 const DashboardFunnelChart = lazy(() => import('./dashboard/DashboardFunnelChart'));
 const DashboardChartSection = lazy(() => import('./dashboard/DashboardChartSection'));
 const ChartFirstEmployee = lazy(() => import('./dashboard/ChartFirstEmployee'));
-const DashboardDriveAnalysis = lazy(() => import('./dashboard/DashboardDriveAnalysis'));
 const DashboardNotificationStats = lazy(() => import('./dashboard/DashboardNotificationStats'));
 
 type TabType = 'overview' | 'analysis' | 'experience';
@@ -35,35 +34,10 @@ export default function ServiceDashboard() {
         firstEmployeeStats,
         firstEmployeeDist,
         firstEmployeeTrend,
-        inputMethodStats,
-        quickDriveStats,
-        quickDriveRatio,
-        recommendationStats,
-        recommendationRatio,
-        reservationTypeStats,
-        reservationTypeRatio,
-        favoriteUserRatio,
-        favoriteLogRatio,
-        favoriteStats,
-        orgSizeDistribution,
-        fuelTypeStats,
-        vehicleTypeStats,
-        vehicleModelStats,
-        hipassRatio,
         calendarSyncRatio,
         calendarTopOrgs,
         calendarSyncOrgCount,
-        hipassTopOrgs,
-        fuelStats,
-        hipassStats,
-        dailyFuelCost,
-        dailyHipassAmount,
-        heatmapData,
         hourlyStats,
-        monthlyGrowth,
-        dailyAvgDuration,
-        hourlyAvgDuration,
-        orgAvgDuration,
         notifSummary,
         dailyNotifStats,
         notifTypeStats,
@@ -214,38 +188,9 @@ export default function ServiceDashboard() {
                             firstEmployeeStats={firstEmployeeStats}
                             firstEmployeeDist={firstEmployeeDist}
                             firstEmployeeTrend={firstEmployeeTrend}
-                            inputMethodStats={inputMethodStats}
-                            quickDriveStats={quickDriveStats}
-                            quickDriveRatio={quickDriveRatio}
-                            recommendationStats={recommendationStats}
-                            recommendationRatio={recommendationRatio}
-                            reservationTypeStats={reservationTypeStats}
-                            reservationTypeRatio={reservationTypeRatio}
-                            favoriteStats={favoriteStats}
-                            favoriteRatio={favoriteLogRatio}
-                            favoriteUserRatio={favoriteUserRatio}
-                            orgSizeDistribution={orgSizeDistribution}
-                            fuelTypeStats={fuelTypeStats}
-                            vehicleTypeStats={vehicleTypeStats}
-                            vehicleModelStats={vehicleModelStats}
-                            hipassRatio={hipassRatio}
                             calendarSyncRatio={calendarSyncRatio}
                             calendarTopOrgs={calendarTopOrgs}
                             calendarSyncOrgs={calendarSyncOrgCount}
-                            hipassTopOrgs={hipassTopOrgs}
-                            fuelStats={fuelStats}
-                            hipassStats={hipassStats}
-                            dailyFuelCost={dailyFuelCost}
-                            dailyHipassAmount={dailyHipassAmount}
-                        />
-
-                        <DashboardDriveAnalysis
-                            heatmapData={heatmapData}
-                            hourlyStats={hourlyStats}
-                            monthlyGrowth={monthlyGrowth}
-                            dailyAvgDuration={dailyAvgDuration}
-                            hourlyAvgDuration={hourlyAvgDuration}
-                            orgAvgDuration={orgAvgDuration}
                         />
                     </Suspense>
                 </div>

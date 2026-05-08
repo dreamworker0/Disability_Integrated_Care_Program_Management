@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, type ReactNode } from 'react';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import ConfirmModal from './components/common/ConfirmModal';
 import { useConfirmStore } from './store/useConfirmStore';
 import { useThemeStore } from './store/useThemeStore';
@@ -116,7 +117,7 @@ export default function App() {
   const handleCancel = useConfirmStore(state => state.handleCancel);
 
   return (
-    <>
+    <ErrorBoundary>
       <AppContent />
       <ConfirmModal
         open={open}
@@ -128,7 +129,7 @@ export default function App() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
-    </>
+    </ErrorBoundary>
   );
 }
 

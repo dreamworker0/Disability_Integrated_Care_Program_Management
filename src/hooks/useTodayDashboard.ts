@@ -40,7 +40,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const todayStr = targetDateStr;
       const yearMonthStr = targetDateStr.substring(0, 7);
       
-      const targetYear = targetDate.getFullYear();
+      const targetYear = parseInt(targetDateStr.substring(0, 4), 10);
       const [allPlans, benList, matchings, holidayMap, templateList, members] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonthStr),
         getBeneficiaries(userData.organizationId),
@@ -165,7 +165,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
     } finally {
       setIsLoading(false);
     }
-  }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr, targetDate]);
+  }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr]);
 
   useEffect(() => {
     fetchData();

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, 
@@ -8,8 +8,6 @@ import { format, addMonths, subMonths, startOfMonth, endOfMonth,
 import { ko } from 'date-fns/locale';
 import { FileSpreadsheet, ChevronLeft, ChevronRight, UserPlus, FileText, Calendar as CalendarIcon, X } from 'lucide-react';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
-import { subscribeActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
-import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getOrganizationMembers } from '../../lib/firestore/users';
 import { getOrganization } from '../../lib/firestore/organizations';
 import { getCustomHolidays } from '../../lib/firestore';
@@ -25,6 +23,9 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import toast from 'react-hot-toast';
 import ActivityRecordModal from './ActivityRecordModal';
+import ActivityCalendarCell from './ActivityCalendarCell';
+import { useMonthlyActivityRecords } from '../../hooks/firestore/useActivityRecords';
+import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
@@ -45,14 +46,17 @@ export default function ActivityRecordManager() {
     return new Date();
   });
   const [plans, setPlans] = useState<ActivityPlan[]>([]);
-  const [records, setRecords] = useState<ActivityRecord[]>([]);
-  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
   const [voucherPayments, setVoucherPayments] = useState<VoucherPayment[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const yearMonth = format(currentMonth, 'yyyy-MM');
+  const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
+  const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
+  const beneficiaries = rawBeneficiaries.filter(b => b.isActive);
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 
@@ -97,11 +101,7 @@ export default function ActivityRecordManager() {
         getActivityPlansByMonth(userData.organizationId, yearMonth),
         getVoucherPaymentsByMonth(userData.organizationId, yearMonth)
       ]);
-      // 활동기록은 실시간 리스너가 별도로 처리함 (subscribeActivityRecordsByMonth)
       
-      const benData = await getBeneficiaries(userData.organizationId);
-      setBeneficiaries(benData.filter(b => b.isActive));
-
       setVoucherPayments(voucherData);
 
       const matchingData = await getClassMatchings(userData.organizationId, yearMonth);
@@ -145,21 +145,6 @@ export default function ActivityRecordManager() {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentMonth, userData?.organizationId]);
-
-  // 활동기록 실시간 리스너 — 직원이 핵드폰으로 기록 저장 시 즉시 반영
-  useEffect(() => {
-    if (!userData?.organizationId) return;
-    const yearMonth = format(currentMonth, 'yyyy-MM');
-    const unsubscribe = subscribeActivityRecordsByMonth(
-      userData.organizationId,
-      yearMonth,
-      (updatedRecords) => {
-        setRecords(updatedRecords);
-      }
-    );
-    // 컴포넌트 언마운트 또는 월 변경 시 연결 해제
-    return () => unsubscribe();
   }, [currentMonth, userData?.organizationId]);
 
   useEffect(() => {
@@ -230,56 +215,51 @@ export default function ActivityRecordManager() {
     });
   };
 
-  const displayDays = getDisplayDays();
+  const displayDays = useMemo(() => getDisplayDays(), [currentMonth, viewType, orgSettings.excludeWeekends]);
 
   const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
   const gridColsClass = orgSettings.excludeWeekends ? 'grid-cols-5' : 'grid-cols-7';
   const colsCount = orgSettings.excludeWeekends ? 5 : 7;
 
-  const getPlansForDay = (dateStr: string) => plans.filter(p => p.date === dateStr);
-  const getRecordsForDay = (dateStr: string) => records.filter(r => r.date === dateStr);
-
-  // 반별 매칭된 이용자 목록 (메모이즈 없이 단순 계산)
-  const matchedBeneficiaryIds = new Set(classMatchings.filter(m => m.group).map(m => m.beneficiaryId));
-  let activeClients = beneficiaries.filter(b => matchedBeneficiaryIds.has(b.id));
-  
-  if (focusUserId) {
-    activeClients = activeClients.filter(b => b.id === focusUserId);
-  }
-
-  const getUserGroup = (clientId: string) => {
-    return classMatchings.find(m => m.beneficiaryId === clientId)?.group;
-  };
-
-  const dynamicSlots = orgSettings.dailyPlanTemplate?.length 
-    ? orgSettings.dailyPlanTemplate.map(t => t.name) 
-    : REQUIRED_SLOTS;
-
-  const getCompletionCount = (clientId: string, dayPlans: ActivityPlan[], dayRecords: ActivityRecord[]) => {
-    let completedCount = 0;
-    let totalWithPlan = 0;
-    const userGroup = getUserGroup(clientId);
-    
-    dynamicSlots.forEach(slot => {
-      // records에 해당 슬롯 데이터가 있고 삭제(hidden) 상태가 아니라면 
-      const record = dayRecords.find(r => r.timeSlot === slot && r.status !== 'hidden' && r.beneficiaryId === clientId);
-      
-      // 계획(plans)에 해당 슬롯 데이터가 있는지 (hidden 여부는 계획의 원래 성격에 따르거나, 이제는 계획이 지워지지 않음)
-      const personalPlan = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
-      const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === userGroup && !p.clientId);
-
-      // (record가 있거나) 또는 (personalPlan / groupPlan이 있고 record에서 명시적으로 숨김(hidden) 처리하지 않았으면) 카운트
-      const hasHiddenRecord = dayRecords.some(r => r.timeSlot === slot && r.status === 'hidden' && r.beneficiaryId === clientId);
-      if (record || ((personalPlan || groupPlan) && !hasHiddenRecord)) {
-        totalWithPlan++;
-      }
-      if (record?.status === 'completed') {
-        completedCount++;
-      }
+  // 매 렌더링마다 O(N) 필터링하는 대신 O(1) 조회를 위해 Map/Record 구조로 캐싱
+  const plansByDate = useMemo(() => {
+    const map: Record<string, ActivityPlan[]> = {};
+    plans.forEach(p => {
+      if (!map[p.date]) map[p.date] = [];
+      map[p.date].push(p);
     });
+    return map;
+  }, [plans]);
 
-    return { completedCount, totalWithPlan };
-  };
+  const recordsByDate = useMemo(() => {
+    const map: Record<string, ActivityRecord[]> = {};
+    records.forEach(r => {
+      if (!map[r.date]) map[r.date] = [];
+      map[r.date].push(r);
+    });
+    return map;
+  }, [records]);
+
+  // 반별 매칭된 이용자 목록 (useMemo 적용)
+  const activeClients = useMemo(() => {
+    const matchedBeneficiaryIds = new Set(classMatchings.filter(m => m.group).map(m => m.beneficiaryId));
+    let clients = beneficiaries.filter(b => matchedBeneficiaryIds.has(b.id));
+    if (focusUserId) {
+      clients = clients.filter(b => b.id === focusUserId);
+    }
+    return clients;
+  }, [classMatchings, beneficiaries, focusUserId]);
+
+  const getUserGroup = useMemo(() => {
+    const groupMap = new Map(classMatchings.map(m => [m.beneficiaryId, m.group]));
+    return (clientId: string) => groupMap.get(clientId);
+  }, [classMatchings]);
+
+  const dynamicSlots = useMemo(() => {
+    return orgSettings.dailyPlanTemplate?.length 
+      ? orgSettings.dailyPlanTemplate.map(t => t.name) 
+      : REQUIRED_SLOTS;
+  }, [orgSettings.dailyPlanTemplate]);
 
   const openModal = (dateStr: string, clientId: string) => {
     setSelectedDate(dateStr);
@@ -440,114 +420,29 @@ export default function ActivityRecordManager() {
             const isCurrentMonth = isSameMonth(day, currentMonth);
             const isToday = isSameDay(day, new Date());
             const dateStr = format(day, 'yyyy-MM-dd');
-            const dayPlans = getPlansForDay(dateStr);
-            const dayRecords = getRecordsForDay(dateStr);
+            const dayPlans = plansByDate[dateStr] || [];
+            const dayRecords = recordsByDate[dateStr] || [];
             const isHoliday = !!holidays[dateStr];
 
-            // 필터가 적용된 이용자 데이터 및 상태 미리 계산
-            const dayClientsData = activeClients.map(ben => {
-              const { completedCount, totalWithPlan } = getCompletionCount(ben.id, dayPlans, dayRecords);
-              const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
-              const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'pending_review');
-              
-              const isChanged = completedCount > 0;
-              const isUnrecorded = !isChanged && totalWithPlan > 0;
-              
-              return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview };
-            }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview }) => {
-              // 계획도 없고 수동 기록도 없으면 달력에서 제외
-              if (totalWithPlan === 0 && !hasPersonalRecord) return false;
-
-              if (!filterTypes.includes('all')) {
-                const matchesCompleted = isChanged && filterTypes.includes('completed');
-                const matchesUnrecorded = isUnrecorded && filterTypes.includes('unrecorded');
-                const matchesPending = hasPendingReview && filterTypes.includes('pending_review');
-                
-                if (!matchesCompleted && !matchesUnrecorded && !matchesPending) {
-                  return false;
-                }
-              }
-              return true;
-            });
-
             return (
-              <div
+              <ActivityCalendarCell
                 key={day.toString()}
-                onClick={(e) => {
-                  if (!isCurrentMonth) return;
-                  if (orgSettings.excludeHolidays && isHoliday) return;
-                  handleCellClick(e, dateStr);
-                }}
-                className={`
-                  min-h-[100px] p-2 transition-all duration-200 relative group
-                  ${!isCurrentMonth 
-                    ? 'bg-surface-50/50 dark:bg-surface-900/50 opacity-50' 
-                    : orgSettings.excludeHolidays && isHoliday
-                      ? 'bg-white dark:bg-surface-900'
-                      : 'bg-white dark:bg-surface-900 hover:bg-surface-50 dark:hover:bg-surface-800/50 cursor-pointer'}
-                `}
-              >
-                <div className="flex justify-between items-center mb-1.5">
-                  <span className={`
-                    text-sm font-medium w-7 h-7 flex items-center justify-center rounded-full
-                    ${isToday 
-                      ? (isHoliday || day.getDay() === 0 ? 'bg-red-500 text-white shadow-sm' : 'bg-primary-500 text-white shadow-sm')
-                      : isHoliday || day.getDay() === 0 ? 'text-red-500' : 
-                      day.getDay() === 6 ? 'text-blue-500' : 
-                      'text-surface-700 dark:text-surface-300'
-                    }
-                    ${!isCurrentMonth && !isToday ? 'opacity-40' : dayClientsData.length === 0 && !isToday ? 'opacity-60' : ''}
-                  `} title={isHoliday ? holidays[dateStr] : undefined}>
-                    {format(day, 'd')}
-                  </span>
-                  {/* 필터된 이용자 수 표시 */}
-                  {isCurrentMonth && dayClientsData.length > 0 && !(orgSettings.excludeHolidays && isHoliday) && (
-                    <span className="text-[10px] text-surface-400 dark:text-surface-500 font-medium">
-                      {dayClientsData.length}명
-                    </span>
-                  )}
-                </div>
-
-                {/* 이용자 배지 표시 */}
-                <div className="flex flex-wrap gap-1">
-                  {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview }) => {
-                    let bgColor = '';
-                    if (hasPendingReview) {
-                      bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
-                    } else if (isChanged) {
-                      bgColor = 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
-                    } else {
-                      bgColor = 'bg-surface-100 text-surface-600 border-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700';
-                    }
-
-                    const hasNote = dayRecords.some(r => r.beneficiaryId === ben.id && r.activityNote && r.activityNote.trim().length > 0);
-
-                    return (
-                      <button
-                        key={ben.id}
-                        onClick={(e) => { e.stopPropagation(); openModal(dateStr, ben.id); }}
-                        className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
-                        title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음' : ''}`}
-                      >
-                        <div className="flex items-center gap-0.5 whitespace-nowrap">
-                          {ben.name}
-                          {hasPendingReview && (
-                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ml-0.5 shrink-0" title="미확인 기록 있음" />
-                          )}
-                          {!hasPendingReview && hasNote && <FileText className="w-2.5 h-2.5" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 계획조차 없는 날 — 추가 힌트 (단, 공휴일 제외 설정 시 공휴일은 힌트 숨김) */}
-                {isCurrentMonth && dayPlans.length === 0 && dayRecords.length === 0 && !(orgSettings.excludeHolidays && isHoliday) && (
-                  <div className="text-[11px] font-medium text-surface-400 dark:text-surface-500 text-center mt-1 py-1.5 bg-surface-50 dark:bg-surface-800/50 rounded-md border border-surface-200 dark:border-surface-700/50">
-                    활동계획 없음
-                  </div>
-                )}
-              </div>
+                day={day}
+                isCurrentMonth={isCurrentMonth}
+                isToday={isToday}
+                dateStr={dateStr}
+                dayPlans={dayPlans}
+                dayRecords={dayRecords}
+                isHoliday={isHoliday}
+                holidayName={holidays[dateStr]}
+                activeClients={activeClients}
+                filterTypes={filterTypes}
+                orgSettings={orgSettings}
+                dynamicSlots={dynamicSlots}
+                getUserGroup={getUserGroup}
+                openModal={openModal}
+                handleCellClick={handleCellClick}
+              />
             );
           })}
         </div>
@@ -581,7 +476,7 @@ export default function ActivityRecordManager() {
               activeClients
                 .filter(ben => ben.name.toLowerCase().includes(searchTerm.toLowerCase()))
                 .map(ben => {
-                  const dayRecords = getRecordsForDay(popoverDate);
+                  const dayRecords = recordsByDate[popoverDate] || [];
                   const hasRecord = dayRecords.some(r => r.status !== 'hidden');
                   return (
                   <button

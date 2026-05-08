@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { DailyPlanTemplate, DailyPlanTemplateFormData } from '../../types/dailyPlanTemplate';
+import { localCache } from '../localCache';
 
 function subCol(orgId: string) {
   return collection(db, 'organizations', orgId, 'dailyPlanTemplates');
@@ -32,9 +33,12 @@ function fromDoc(id: string, orgId: string, data: Record<string, unknown>): Dail
 
 /** 기관의 모든 하루 계획틀 조회 (생성순 정렬) */
 export async function getDailyPlanTemplates(orgId: string): Promise<DailyPlanTemplate[]> {
-  const q = query(subCol(orgId), orderBy('createdAt', 'asc'));
-  const snap = await getDocs(q);
-  return snap.docs.map(d => fromDoc(d.id, orgId, d.data()));
+  const cacheKey = `dailyPlanTemplates_${orgId}`;
+  return localCache.getOrFetch(cacheKey, async () => {
+    const q = query(subCol(orgId), orderBy('createdAt', 'asc'));
+    const snap = await getDocs(q);
+    return snap.docs.map(d => fromDoc(d.id, orgId, d.data()));
+  }, 60000);
 }
 
 /** 하루 계획틀 추가 */
@@ -47,6 +51,7 @@ export async function addDailyPlanTemplate(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
   return ref.id;
 }
 
@@ -60,6 +65,7 @@ export async function updateDailyPlanTemplate(
     ...data,
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
 }
 
 /** 하루 계획틀 삭제 */
@@ -68,4 +74,5 @@ export async function deleteDailyPlanTemplate(
   templateId: string,
 ): Promise<void> {
   await deleteDoc(doc(subCol(orgId), templateId));
+  localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
 }

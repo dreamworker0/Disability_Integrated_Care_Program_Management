@@ -7,49 +7,27 @@ description: functions/src/ 디렉터리에 새 Cloud Function을 추가하고 i
 
 ## functions/src/ 디렉터리 구조
 
+장애인활동지원앱의 백엔드 로직 처리를 위한 Cloud Functions 구조입니다.
+
 ```
 functions/
 ├── src/
 │   ├── index.ts                     ← 엔트리 (모든 함수를 re-export)
 │   ├── helpers.ts                   ← 공통 유틸 (구조화 로깅, 에러 래퍼)
 │   │
-│   ├── ocrDashboard.ts              ← onCall (계기판 OCR)
-│   ├── ocrDocument.ts               ← 헬퍼 (고유번호증 OCR, autoVerifyDocument에서 호출)
-│   ├── autoVerifyDocument.ts        ← Firestore 트리거 (기관 신청 AI 자동 검증)
-│   ├── createReservationSafe.ts     ← onCall (서버사이드 중복 검증 예약 생성)
-│   ├── sendAdminNotice.ts           ← onCall (관리자 공지 발송)
-│   ├── sendAlimtalk.ts              ← 헬퍼 (카카오 알림톡 발송 — 승인/리마인드)
-│   ├── sendManualApprovalAlimtalk.ts← onCall (수동 승인 알림톡 발송)
+│   ├── createActivityPlanSafe.ts    ← onCall (서버사이드 활동계획 중복 검증 및 생성)
+│   ├── autoVerifyClient.ts          ← Firestore 트리거 (당사자 자동 승인 로직)
+│   ├── sendAdminNotice.ts           ← onCall (기관 공지 발송)
 │   ├── sendNotification.ts          ← 헬퍼 (FCM 푸시 알림)
-│   ├── notifyNewApplication.ts      ← Firestore 트리거 (신규 신청 시 슈퍼관리자 푸시)
-│   │
-│   ├── calendarSync.ts              ← 헬퍼 (Google Calendar 정방향 동기화)
-│   ├── calendarSchedule.ts          ← 스케줄 (Google Calendar 역동기화, 10분 주기)
-│   ├── reservationTriggers.ts       ← Firestore 트리거 (예약 생성/수정/삭제)
-│   ├── reservationReminder.ts       ← 스케줄 로직 (예약 알림, index.ts에서 onSchedule 래핑)
-│   │
-│   ├── holidayProxy.ts              ← HTTP 프록시 함수
-│   ├── tmapProxy.ts                 ← HTTP 프록시 함수
-│   ├── syncHolidays.ts              ← 스케줄 (공휴일 동기화)
-│   ├── warmupOcr.ts                 ← 스케줄 로직 (콜드 스타트 방지)
+│   ├── notifyNewOrganization.ts     ← Firestore 트리거 (신규 기관 신청 시 슈퍼관리자 푸시)
 │   │
 │   ├── backupFirestore.ts           ← 스케줄 (Firestore 백업)
-│   ├── autoPurgeOrgs.ts             ← 스케줄 (삭제 기관 자동 퍼지)
-│   ├── archiveDriveLogs.ts          ← 스케줄 (운행기록 아카이빙)
-│   ├── cleanupDuplicateLogs.ts      ← HTTP (중복 운행기록 정리)
+│   ├── autoPurgeRecords.ts          ← 스케줄 (오래된 활동기록 데이터 정리)
 │   │
 │   ├── disableUser.ts               ← onCall (사용자 비활성화)
-│   ├── restoreUser.ts               ← onCall (사용자 복원)
 │   ├── setCustomClaims.ts           ← Firestore 트리거 (Custom Claims 자동 동기화)
-│   ├── joinOrganization.ts          ← onCall (기관 가입 서버사이드 검증)
-│   ├── rateLimit.ts                 ← 헬퍼 (Cloud Functions 레이트 리밋)
-│   ├── constants.ts                 ← 헬퍼 (Remote Config 레이트 리밋 상수)
-│   ├── createAuthenticatedProxy.ts  ← 헬퍼 (인증 프록시 팩토리)
-│   ├── sentry.ts                    ← 헬퍼 (Sentry 초기화)
-│   ├── cleanupCertificateImages.ts  ← 스케줄 (인증서 이미지 정리)
-│   ├── trackFirstEmployee.ts       ← Firestore 트리거 (첫 직원 가입 추적)
-│   ├── backfillOrgCoords.ts        ← HTTP (기관 좌표 백필)
-│   ├── sendApprovalEmail.ts        ← 헬퍼 (승인 이메일 발송)
+│   ├── joinOrganization.ts          ← onCall (초대 코드로 기관 가입)
+│   ├── sendApprovalEmail.ts        ← 헬퍼 (기관 승인 이메일 발송)
 │   │
 │   └── __tests__/                   ← Cloud Functions 테스트
 ├── package.json                     ← Node 22, firebase-functions v6, TypeScript
@@ -139,7 +117,7 @@ export async function myScheduledLogic(): Promise<void> {
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
 export const onItemCreated = onDocumentCreated(
-    "collectionName/{docId}",
+    "activityPlans/{docId}",
     async (event) => {
         const data = event.data?.data();
         const docId = event.params.docId;

@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useThemeStore } from '../../store/useThemeStore';
+
+const AnalyticsChart = lazy(() => import('./AnalyticsChart'));
 
 function getYearMonth() {
     const d = new Date();
@@ -126,26 +127,9 @@ export default function AnalyticsDashboard() {
 
                     <div className="glass-card p-6 h-96">
                         <h2 className="text-sm font-semibold text-surface-600 dark:text-surface-400 mb-6">결제 vs 기록 비교 차트</h2>
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
-                            <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tw-colors-surface-200)" />
-                                <XAxis dataKey="name" tick={{ fill: 'var(--tw-colors-surface-500)' }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fill: 'var(--tw-colors-surface-500)' }} axisLine={false} tickLine={false} />
-                                <Tooltip
-                                    cursor={{ fill: isDark ? 'var(--tw-colors-surface-700)' : 'var(--tw-colors-surface-100)', opacity: 0.5 }}
-                                    contentStyle={{ 
-                                        borderRadius: '12px', 
-                                        border: isDark ? '1px solid var(--tw-colors-surface-700)' : 'none', 
-                                        boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                                        backgroundColor: isDark ? 'var(--tw-colors-surface-800)' : '#fff',
-                                        color: isDark ? 'var(--tw-colors-surface-100)' : 'inherit'
-                                    }}
-                                />
-                                <Legend wrapperStyle={{ paddingTop: '20px' }} />
-                                <Bar dataKey="결제된 시간 (바우처)" fill="var(--tw-colors-primary-500)" radius={[4, 4, 0, 0]} maxBarSize={60} />
-                                <Bar dataKey="기록된 시간 (일지)" fill="var(--tw-colors-emerald-500)" radius={[4, 4, 0, 0]} maxBarSize={60} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <Suspense fallback={<div className="flex h-full items-center justify-center"><div className="w-8 h-8 spinner" /></div>}>
+                            <AnalyticsChart chartData={chartData} isDark={isDark} />
+                        </Suspense>
                     </div>
                 </>
             )}

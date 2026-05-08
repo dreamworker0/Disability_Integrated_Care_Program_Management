@@ -26,9 +26,9 @@ const db = admin.firestore();
 
 async function seed() {
   const users = ["test1@example.com", "test2@example.com"];
-  // 1. 사용자 셋업
-  // 2. 차량 정보 컬렉션 추가
-  // 3. 운행 일지 50건 주입 로직...
+  // 1. 사용자 및 제공인력 셋업
+  // 2. 당사자(beneficiaries) 정보 컬렉션 추가
+  // 3. 활동기록(activityRecords) 50건 주입 로직...
   console.log("Seeding complete.");
 }
 seed();

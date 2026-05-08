@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { downloadMonthlyActivityRecordExcel, ExcelMonthlyActivityRecordData } from '../../lib/excelExport';
+import { downloadMonthlyActivityRecordExcel, type ExcelMonthlyActivityRecordData } from '../../lib/excel/activityRecord';
 
 // xlsx 라이브러리 mock
 const mockWriteFile = vi.fn();

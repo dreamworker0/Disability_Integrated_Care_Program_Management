@@ -25,8 +25,8 @@ function SectionTitle({ title }: { title: string; icon?: string }) {
     );
 }
 
-/** 거리/횟수 막대차트에서 공통으로 사용하는 툴팁 */
-function DistanceCountTooltip({ active, payload, label }: { active?: boolean; payload?: ChartPayloadEntry[]; label?: string }) {
+/** 카운트 막대차트에서 공통으로 사용하는 툴팁 */
+function CountTooltip({ active, payload, label }: { active?: boolean; payload?: ChartPayloadEntry[]; label?: string }) {
     if (!active || !payload?.length) return null;
     return (
         <div className="bg-white/95 dark:bg-surface-800/95 backdrop-blur-sm rounded-xl shadow-lg border border-surface-100 dark:border-surface-700 px-4 py-3 text-sm">
@@ -34,9 +34,9 @@ function DistanceCountTooltip({ active, payload, label }: { active?: boolean; pa
             {payload.map((p, i) => (
                 <p key={i} className="text-surface-600 dark:text-surface-400">
                     <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ backgroundColor: p.color }} />
-                    {p.dataKey === 'distance' ? '주행거리' : '운행횟수'}:
+                    지원 횟수:
                     <span className="font-semibold text-surface-900 dark:text-surface-100 ml-1">
-                        {p.dataKey === 'distance' ? `${(p.value ?? 0).toLocaleString()} km` : `${p.value ?? 0}건`}
+                        {p.value ?? 0}건
                     </span>
                 </p>
             ))}
@@ -51,7 +51,7 @@ function SimpleCountTooltip({ active, payload, label, suffix = '' }: { active?: 
         <div className="bg-white/95 dark:bg-surface-800/95 backdrop-blur-sm rounded-xl shadow-lg border border-surface-100 dark:border-surface-700 px-4 py-3 text-sm">
             <p className="font-semibold text-surface-700 dark:text-surface-300 mb-1">{label}{suffix}</p>
             <p className="text-surface-600 dark:text-surface-400">
-                {payload[0]?.name === 'count' ? '운행' : '출발'}{' '}
+                {payload[0]?.name === 'count' ? '기록' : '출발'}{' '}
                 <span className="font-semibold text-surface-900 dark:text-surface-100">{payload[0]?.value}건</span>
             </p>
         </div>
@@ -67,9 +67,9 @@ function TrendTooltip({ active, payload, label }: { active?: boolean; payload?: 
             {payload.map((p, i) => (
                 <p key={i} className="text-surface-600 dark:text-surface-400">
                     <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ backgroundColor: p.color }} />
-                    {p.dataKey === 'count' ? '운행 건수' : '주행거리'}:
+                    {p.dataKey === 'count' ? '활동 건수' : '건수'}:
                     <span className="font-semibold text-surface-900 dark:text-surface-100 ml-1">
-                        {p.dataKey === 'count' ? `${p.value ?? 0}건` : `${(p.value ?? 0).toLocaleString()}km`}
+                        {p.value ?? 0}건
                     </span>
                 </p>
             ))}
@@ -78,59 +78,33 @@ function TrendTooltip({ active, payload, label }: { active?: boolean; payload?: 
 }
 
 interface ReportChartsProps {
-    driverData: { name: string; distance: number; count: number }[];
-    vehicleData: { name: string; distance: number; count: number }[];
+    driverData: { name: string; count: number }[];
     purposeData: { name: string; value: number }[];
     dayOfWeekData: { name: string; count: number }[];
     hourlyData: { hour: string; count: number }[];
-    vehicleFuelData: { name: string; amount: number }[];
-    dailyTrendData: { date: string; count: number; distance: number }[];
-    fuelLogStats: { totalCost: number; totalAmount: number; count: number; vehicleData: { name: string; cost: number }[] };
-    hipassChargeStats: { totalAmount: number; count: number; vehicleData: { name: string; amount: number }[] };
-    costTrendData: { date: string; fuel: number; hipass: number; total: number }[];
+    dailyTrendData: { date: string; count: number }[];
 }
 
 export default function ReportCharts({
-    driverData, vehicleData, purposeData,
-    dayOfWeekData, hourlyData, vehicleFuelData, dailyTrendData,
-    fuelLogStats, hipassChargeStats, costTrendData,
+    driverData, purposeData,
+    dayOfWeekData, hourlyData, dailyTrendData,
 }: ReportChartsProps) {
     return (
         <div className="space-y-6">
-            {/* 직원별 + 차량별 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="glass-card p-5">
-                    <SectionTitle icon="👤" title="직원별 현황" />
-                    <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
-                            <BarChart data={driverData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                                <YAxis dataKey="name" type="category" width={70} tick={{ fontSize: 11, fill: '#64748b' }} />
-                                <Tooltip content={<DistanceCountTooltip />} />
-                                <Bar dataKey="distance" name="주행거리" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={14} />
-                                <Bar dataKey="count" name="운행횟수" fill="#93c5fd" radius={[0, 4, 4, 0]} barSize={14} />
-                                <Legend formatter={(v) => v === 'distance' ? '주행거리(km)' : '운행횟수'} wrapperStyle={{ fontSize: '11px' }} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-
-                <div className="glass-card p-5">
-                    <SectionTitle icon="🚗" title="차량별 주행거리" />
-                    <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
-                            <BarChart data={vehicleData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                                <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 11, fill: '#64748b' }} />
-                                <Tooltip content={<DistanceCountTooltip />} />
-                                <Bar dataKey="distance" name="주행거리" fill="#10b981" radius={[0, 4, 4, 0]} barSize={14} />
-                                <Bar dataKey="count" name="운행횟수" fill="#6ee7b7" radius={[0, 4, 4, 0]} barSize={14} />
-                                <Legend formatter={(v) => v === 'distance' ? '주행거리(km)' : '운행횟수'} wrapperStyle={{ fontSize: '11px' }} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
+            {/* 직원별 활동 현황 */}
+            <div className="glass-card p-5">
+                <SectionTitle icon="👤" title="활동지원사별 현황" />
+                <div className="w-full">
+                    <ResponsiveContainer minWidth={1} minHeight={1}>
+                        <BarChart data={driverData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                            <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                            <YAxis dataKey="name" type="category" width={70} tick={{ fontSize: 11, fill: '#64748b' }} />
+                            <Tooltip content={<CountTooltip />} />
+                            <Bar dataKey="count" name="지원횟수" fill="#93c5fd" radius={[0, 4, 4, 0]} barSize={14} />
+                            <Legend formatter={(v) => '지원횟수'} wrapperStyle={{ fontSize: '11px' }} />
+                        </BarChart>
+                    </ResponsiveContainer>
                 </div>
             </div>
 
@@ -160,7 +134,7 @@ export default function ReportCharts({
             {/* 요일별 + 시간대별 */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="glass-card p-5">
-                    <SectionTitle icon="📅" title="요일별 운행 패턴" />
+                    <SectionTitle icon="📅" title="요일별 활동 패턴" />
                     <div className="w-full">
                         <ResponsiveContainer minWidth={1} minHeight={1}>
                             <BarChart data={dayOfWeekData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
@@ -183,7 +157,7 @@ export default function ReportCharts({
                 </div>
 
                 <div className="glass-card p-5">
-                    <SectionTitle icon="🕐" title="시간대별 출발 빈도" />
+                    <SectionTitle icon="🕐" title="시간대별 활동 빈도" />
                     <div className="w-full">
                         <ResponsiveContainer minWidth={1} minHeight={1}>
                             <BarChart data={hourlyData.filter((_, i) => i >= 6 && i <= 22)} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
@@ -206,28 +180,10 @@ export default function ReportCharts({
                 </div>
             </div>
 
-            {/* 차량별 주유/충전비 */}
-            {vehicleFuelData.length > 0 && (
-                <div className="glass-card p-5">
-                    <SectionTitle icon="⛽" title="차량별 주유/충전비" />
-                    <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
-                            <BarChart data={vehicleFuelData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${(v / 10000).toFixed(0)}만`} />
-                                <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 11, fill: '#64748b' }} />
-                                <Tooltip formatter={(value) => [`${(value as number).toLocaleString()}원`, '주유/충전비']} />
-                                <Bar dataKey="amount" fill="#f59e0b" radius={[0, 6, 6, 0]} barSize={20} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            )}
-
             {/* 일별 운행 추이 */}
             {dailyTrendData.length > 1 && (
                 <div className="glass-card p-5">
-                    <SectionTitle icon="📈" title="일별 운행 추이" />
+                    <SectionTitle icon="📈" title="일별 활동 추이" />
                     <div className="w-full">
                         <ResponsiveContainer minWidth={1} minHeight={1}>
                             <LineChart data={dailyTrendData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
@@ -235,82 +191,13 @@ export default function ReportCharts({
                                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />
                                 <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
                                 <Tooltip content={<TrendTooltip />} />
-                                <Legend formatter={(v) => v === 'count' ? '운행 건수' : '주행거리(km)'} />
+                                <Legend formatter={(v) => '활동 건수'} />
                                 <Line type="monotone" dataKey="count" name="count" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3, fill: '#3b82f6' }} activeDot={{ r: 5 }} />
-                                <Line type="monotone" dataKey="distance" name="distance" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3, fill: '#10b981' }} activeDot={{ r: 5 }} />
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
                 </div>
             )}
-
-            {/* 비용 추이 (주유비 vs 하이패스) */}
-            {costTrendData.length > 1 && (
-                <div className="glass-card p-5">
-                    <SectionTitle icon="💰" title="일별 비용 추이 (주유비 vs 하이패스)" />
-                    <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
-                            <AreaChart data={costTrendData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />
-                                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${(v / 10000).toFixed(0)}만`} />
-                                <Tooltip
-                                    formatter={(value, name) => [
-                                        `${(value as number).toLocaleString()}원`,
-                                        name === 'fuel' ? '주유비' : name === 'hipass' ? '하이패스' : '합계'
-                                    ]}
-                                />
-                                <Legend formatter={(v) => v === 'fuel' ? '주유비' : v === 'hipass' ? '하이패스' : '합계'} />
-                                <Area type="monotone" dataKey="fuel" name="fuel" stackId="1" fill="#f59e0b" fillOpacity={0.4} stroke="#f59e0b" strokeWidth={2} />
-                                <Area type="monotone" dataKey="hipass" name="hipass" stackId="1" fill="#8b5cf6" fillOpacity={0.4} stroke="#8b5cf6" strokeWidth={2} />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            )}
-
-            {/* 주유비 + 하이패스 충전 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* 차량별 주유비 */}
-                <div className="glass-card p-5">
-                    <SectionTitle icon="⛽" title="차량별 주유비" />
-                    {fuelLogStats.vehicleData.length > 0 ? (
-                        <div className="w-full">
-                            <ResponsiveContainer minWidth={1} minHeight={1}>
-                                <BarChart data={fuelLogStats.vehicleData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                    <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${(v / 10000).toFixed(0)}만`} />
-                                    <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 11, fill: '#64748b' }} />
-                                    <Tooltip formatter={(value) => [`${(value as number).toLocaleString()}원`, '주유비']} />
-                                    <Bar dataKey="cost" fill="#f59e0b" radius={[0, 6, 6, 0]} barSize={20} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    ) : (
-                        <p className="text-surface-400 text-center py-8">주유 기록이 없습니다</p>
-                    )}
-                </div>
-
-                {/* 차량별 하이패스 충전 */}
-                <div className="glass-card p-5">
-                    <SectionTitle icon="🛣️" title="차량별 하이패스 충전" />
-                    {hipassChargeStats.vehicleData.length > 0 ? (
-                        <div className="w-full">
-                            <ResponsiveContainer minWidth={1} minHeight={1}>
-                                <BarChart data={hipassChargeStats.vehicleData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                    <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => `${(v / 10000).toFixed(0)}만`} />
-                                    <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 11, fill: '#64748b' }} />
-                                    <Tooltip formatter={(value) => [`${(value as number).toLocaleString()}원`, '충전액']} />
-                                    <Bar dataKey="amount" fill="#8b5cf6" radius={[0, 6, 6, 0]} barSize={20} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    ) : (
-                        <p className="text-surface-400 text-center py-8">하이패스 충전 기록이 없습니다</p>
-                    )}
-                </div>
-            </div>
         </div>
     );
 }

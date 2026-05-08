@@ -11,6 +11,7 @@ import { db } from '../firebase';
 import type { User } from '../../types/user';
 import { createZodConverter, userSchema } from '../../schemas';
 import { captureError } from '../sentry';
+import { localCache } from '../localCache';
 
 const userConverter = createZodConverter(userSchema);
 
@@ -42,6 +43,7 @@ export const createUser = async (uid: string, data: Partial<User>) => {
 export const leaveOrganization = async (uid: string) => {
     try {
         await deleteDoc(doc(db, 'users', uid));
+    localCache.invalidatePrefix('organizationMembers_');
     } catch (error) {
         captureError(error, { context: 'leaveOrganization', uid });
         throw error;
@@ -54,6 +56,7 @@ export const updateUser = async (uid: string, data: Partial<User>) => {
     // updateDoc 파라미터로 그대로 사용하되 타입 제한을 Partial<User>로 제한합니다.
     try {
         await updateDoc(doc(db, 'users', uid), data);
+    localCache.invalidatePrefix('organizationMembers_');
     } catch (error) {
         captureError(error, { context: 'updateUser', uid, data });
         throw error;
@@ -63,12 +66,15 @@ export const updateUser = async (uid: string, data: Partial<User>) => {
 // 기관 소속 직원 목록 조회
 export const getOrganizationMembers = async (orgId: string) => {
     try {
-        const q = query(
-            collection(db, 'users').withConverter(userConverter),
-            where('organizationId', '==', orgId)
-        );
-        const snap = await getDocs(q);
-        return snap.docs.map(d => d.data());
+        const cacheKey = `organizationMembers_${orgId}`;
+        return await localCache.getOrFetch(cacheKey, async () => {
+            const q = query(
+                collection(db, 'users').withConverter(userConverter),
+                where('organizationId', '==', orgId)
+            );
+            const snap = await getDocs(q);
+            return snap.docs.map(d => d.data());
+        }, 60000);
     } catch (error) {
         captureError(error, { context: 'getOrganizationMembers', orgId });
         throw error;

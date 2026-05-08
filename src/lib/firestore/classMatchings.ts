@@ -1,17 +1,21 @@
 import { collection, doc, getDocs, query, where, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ClassMatching } from '../../types/classMatching';
+import { localCache } from '../localCache';
 
 const COLLECTION_NAME = 'classMatchings';
 
 export async function getClassMatchings(organizationId: string, yearMonth: string): Promise<ClassMatching[]> {
-  const q = query(
-    collection(db, COLLECTION_NAME),
-    where('organizationId', '==', organizationId),
-    where('yearMonth', '==', yearMonth)
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassMatching));
+  const cacheKey = `${COLLECTION_NAME}_${organizationId}_${yearMonth}`;
+  return localCache.getOrFetch(cacheKey, async () => {
+    const q = query(
+      collection(db, COLLECTION_NAME),
+      where('organizationId', '==', organizationId),
+      where('yearMonth', '==', yearMonth)
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassMatching));
+  }, 60000);
 }
 
 export async function saveClassMatchings(organizationId: string, matchings: ClassMatching[]): Promise<void> {
@@ -31,8 +35,10 @@ export async function saveClassMatchings(organizationId: string, matchings: Clas
   }
 
   await wb.commit();
+  localCache.invalidatePrefix(`${COLLECTION_NAME}_${organizationId}`);
 }
 
 export async function deleteClassMatching(id: string): Promise<void> {
   await deleteDoc(doc(db, COLLECTION_NAME, id));
+  localCache.invalidatePrefix(`${COLLECTION_NAME}_`);
 }

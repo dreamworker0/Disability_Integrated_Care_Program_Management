@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+export const ActivityRecordSchema = z.object({
+  id: z.string().catch(''),
+  orgId: z.string().catch(''),
+  beneficiaryId: z.string().catch(''),
+  beneficiaryName: z.string().catch(''),
+  date: z.string().catch(''),
+  timeSlot: z.string().nullish().catch(null),
+  startTime: z.string().nullish().catch(null), // 'HH:mm'
+  endTime: z.string().nullish().catch(null),   // 'HH:mm'
+  programCategory: z.string().catch(''),
+  activityNote: z.string().nullish().catch(null),
+  supportContent: z.string().catch(''),
+  bodyTemp: z.string().nullish().catch(null),
+  specialNote: z.string().nullish().catch(null),
+  substituteStaffId: z.string().nullish().catch(null),
+  substituteStaffName: z.string().nullish().catch(null),
+  arrivalTime: z.string().nullish().catch(null),
+  departureTime: z.string().nullish().catch(null),
+  activityContent: z.string().nullish().catch(null),
+  observationNote: z.string().nullish().catch(null),
+  paymentApproved: z.boolean().catch(false),
+  paymentModified: z.boolean().catch(false),
+  createdBy: z.string().catch(''),
+  createdAt: z.string().catch(''),
+  updatedAt: z.string().catch(''),
+  status: z.enum(['completed', 'hidden', 'pending_review']).nullish().catch(null),
+});
+
+/** 실제 활동기록 타입 */
+export type ActivityRecord = z.infer<typeof ActivityRecordSchema>;
+
+export const ActivityRecordFormDataSchema = ActivityRecordSchema.omit({
+  id: true,
+  orgId: true,
+  createdBy: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type ActivityRecordFormData = z.infer<typeof ActivityRecordFormDataSchema>;

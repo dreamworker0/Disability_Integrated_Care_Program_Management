@@ -27,8 +27,7 @@ src/components/
 | 컴포넌트 | 역할 |
 |---------|------|
 | `ConfirmModal` | 확인/취소 모달, 텍스트 입력 모달 |
-| `CalendarGrid` | 달력 그리드 UI |
-| `ReservationCalendar` | 예약 달력 (관리자/직원 공용) |
+| `CalendarGrid` | 달력/스케줄 그리드 UI (활동계획 등에서 사용) |
 | `NotificationBell` | 알림 벨 아이콘 + 드롭다운 |
 | `ErrorBoundary` | React 에러 경계 |
 | `OfflineBanner` | 오프라인 상태 안내 배너 |
@@ -81,8 +80,9 @@ export default function NewComponent() {
 ### 5. Firestore 데이터 연동
 
 ```tsx
-// lib/firestore에서 import (컴포넌트에서 직접 Firestore 호출 금지 → agents.md D9)
-import { getVehicles, createDriveLog } from '../../lib/firestore';
+// lib/firestore/에서 도메인별 import (컴포넌트에서 직접 db 참조 금지 → agents.md D9)
+import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
+import { createActivityRecord } from '../../lib/firestore/activityRecords';
 ```
 
 ### 6. 라우트 등록

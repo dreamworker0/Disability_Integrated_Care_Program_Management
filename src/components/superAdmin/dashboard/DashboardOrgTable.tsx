@@ -86,9 +86,6 @@ function DashboardOrgTable({
                                 <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('users')}>
                                     <span className="hidden sm:inline">사용자</span><span className="sm:hidden">👤</span>{sortIndicator('users')}
                                 </th>
-                                <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('vehicles')}>
-                                    <span className="hidden sm:inline">차량</span><span className="sm:hidden">🚗</span>{sortIndicator('vehicles')}
-                                </th>
                                 <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('logs')}>
                                     <span className="hidden sm:inline">운행 횟수</span><span className="sm:hidden">📊</span>{sortIndicator('logs')}
                                 </th>
@@ -101,7 +98,7 @@ function DashboardOrgTable({
                         <tbody>
                             {pagedOrgs.map((org, i) => {
                                 const rank = orgPage * ORG_PAGE_SIZE + i;
-                                const onboarded = org.users > 0 && org.vehicles > 0 && org.logs > 0;
+                                const onboarded = org.users > 0 && org.logs > 0;
                                 return (
                                     <tr key={org.id} className="border-b border-surface-50 hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors">
                                         <td className="py-2.5 px-1.5 sm:px-3">
@@ -111,7 +108,6 @@ function DashboardOrgTable({
                                         </td>
                                         <td className="py-2.5 px-1.5 sm:px-3 font-medium text-surface-800 dark:text-surface-200 max-w-[120px] sm:max-w-none truncate">{org.name}</td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.users}</td>
-                                        <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.vehicles}</td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.logs.toLocaleString()}</td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">
                                             {org.lastDriveDate

@@ -1,12 +1,21 @@
-import { getOfflineActions, removeOfflineAction, incrementRetryCount, purgeStaleActions } from './offlineSync';
+import { getOfflineActions, removeOfflineAction, updateRetryStatus, purgeStaleActions } from './offlineSync';
 import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from './firestore/activityRecords';
 
 // 동시 실행 방지 lock
 let _processing = false;
 
+// 재시도 불가능한 에러 키워드 (예시)
+const FATAL_ERROR_KEYWORDS = ['permission-denied', 'unauthenticated', 'invalid-argument'];
+
+const isFatalError = (err: any): boolean => {
+    if (!err) return false;
+    const msg = (err.message || err.code || String(err)).toLowerCase();
+    return FATAL_ERROR_KEYWORDS.some(keyword => msg.includes(keyword));
+};
+
 /**
  * 오프라인 큐의 모든 액션을 순서대로 처리한 뒤 처리 건수를 반환합니다.
- * (장애인주간활동 도메인용 — 차량 운행 관련 액션 제거됨)
+ * (장애인주간활동 도메인용)
  */
 export const processOfflineQueue = async (): Promise<number> => {
     if (typeof window === 'undefined' || !navigator.onLine) return 0;
@@ -26,12 +35,24 @@ export const processOfflineQueue = async (): Promise<number> => {
 
         console.log(`[OfflineSync] 처리 대기 중인 액션: ${actions.length}건`);
 
+        // timestamp 기준 오름차순 정렬 (먼저 발생한 액션부터 처리)
+        actions.sort((a, b) => a.timestamp - b.timestamp);
+
         for (const action of actions) {
             try {
                 if (action.retryCount >= 10) {
-                    console.error(`[OfflineSync] 재시도 횟수 초과로 액션 포기: ${action.id}`);
+                    console.error(`[OfflineSync] 재시도 횟수 초과로 액션 폐기: ${action.id} / 최근 에러: ${action.errorMessage}`);
                     await removeOfflineAction(action.id);
                     continue;
+                }
+
+                // 지수 백오프 로직: 재시도 횟수에 따라 다음 재시도까지 대기 시간 증가 (최대 1분)
+                if (action.retryCount > 0 && action.lastAttemptTime) {
+                    const backoffMs = Math.min(1000 * Math.pow(2, action.retryCount), 60000);
+                    if (Date.now() < action.lastAttemptTime + backoffMs) {
+                        console.log(`[OfflineSync] 지수 백오프 대기 중 (${backoffMs}ms): ${action.id}`);
+                        continue; // 아직 재시도 쿨다운이 끝나지 않음
+                    }
                 }
 
                 if (action.type === 'ADD_ACTIVITY_RECORD') {
@@ -49,9 +70,20 @@ export const processOfflineQueue = async (): Promise<number> => {
 
                 await removeOfflineAction(action.id);
                 processed++;
-            } catch (err: unknown) {
+
+                // 서버 트래픽 폭주 방지를 위해 액션 간 200ms 대기
+                await new Promise(resolve => setTimeout(resolve, 200));
+
+            } catch (err: any) {
                 console.error(`[OfflineSync] 액션 처리 실패: ${action.id}`, err);
-                await incrementRetryCount(action.id);
+                const errorMessage = err?.message || String(err);
+                
+                if (isFatalError(err)) {
+                    console.error(`[OfflineSync] 치명적 에러 발생, 액션 즉시 폐기: ${action.id}`);
+                    await removeOfflineAction(action.id);
+                } else {
+                    await updateRetryStatus(action.id, errorMessage);
+                }
             }
         }
     } catch (e) {

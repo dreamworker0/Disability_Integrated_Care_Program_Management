@@ -1,7 +1,7 @@
 /**
  * AdminDashboard — 관리자 대시보드 (장애인주간활동 도메인)
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { auth } from '../../lib/firebase';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
@@ -9,82 +9,120 @@ import { getOrganizationMembers, getOrganization } from '../../lib/firestore';
 import { SkeletonStatCard } from '../common/Skeleton';
 import type { Organization } from '../../types/organization';
 import AdminOnboardingWizard from './AdminOnboardingWizard';
-import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
-import { getTodayActivityCount, getRecentActivityRecords } from '../../lib/firestore/activityRecords';
+import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
+import { getPendingReviewRecords, getTodayActivities } from '../../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../../types/activityRecord';
+import type { Beneficiary } from '../../types/beneficiary';
+import ActivityRecordModal from './ActivityRecordModal';
+import ErrorBoundary from '../common/ErrorBoundary';
 
 export default function AdminDashboard() {
     const { userData } = useAuth();
     const [stats, setStats] = useState({
-        beneficiaryCount: 0,
-        employeeCount: 0,
-        todayActivities: 0,
+        todayPresent: 0,
+        pendingCount: 0,
+        voucherWarningCount: 0,
     });
-    const [recentRecords, setRecentRecords] = useState<ActivityRecord[]>([]);
+    
+    const [pendingRecords, setPendingRecords] = useState<ActivityRecord[]>([]);
+    const [todayRecords, setTodayRecords] = useState<ActivityRecord[]>([]);
+    const { beneficiaries, loading: benLoading } = useBeneficiaries(userData?.organizationId || undefined);
     const [loading, setLoading] = useState(true);
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [inviteCode, setInviteCode] = useState('');
+    const [memberCount, setMemberCount] = useState(0);
 
-    useEffect(() => {
+    const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+
+    const loadData = async (retryCount = 0) => {
         if (!userData?.organizationId) return;
         const orgId = userData.organizationId;
+        try {
+            const [members, pending, today] = await Promise.all([
+                getOrganizationMembers(orgId),
+                getPendingReviewRecords(orgId),
+                getTodayActivities(orgId),
+            ]);
 
-        const fetchStats = async (retryCount = 0) => {
-            try {
-                const [beneficiaries, members, todayCount, recent] = await Promise.all([
-                    getBeneficiaries(orgId),
-                    getOrganizationMembers(orgId),
-                    getTodayActivityCount(orgId),
-                    getRecentActivityRecords(orgId, 5),
-                ]);
+            setPendingRecords(pending);
+            setTodayRecords(today);
 
-                setStats({
-                    beneficiaryCount: beneficiaries.length,
-                    employeeCount: members.filter(m => m.role !== 'superAdmin').length,
-                    todayActivities: todayCount,
-                });
-                setRecentRecords(recent);
+            // 출석자 수 산정 (등원 시간이 입력된 고유 이용자 수)
+            const presentBeneficiaryIds = new Set(
+                today.filter(r => r.arrivalTime).map(r => r.beneficiaryId)
+            );
 
-                if (AdminOnboardingWizard.shouldShow(beneficiaries.length, members.length)) {
-                    setShowOnboarding(true);
-                    try {
-                        const org = await getOrganization(orgId);
-                        setInviteCode((org as Organization)?.inviteCode || '');
-                    } catch { /* noop */ }
-                }
-            } catch (err) {
-                const firebaseErr = err as { code?: string; message?: string };
-                const isPermError = firebaseErr.code === 'permission-denied'
-                    || firebaseErr.message?.includes('Missing or insufficient permissions');
+            setStats({
+                todayPresent: presentBeneficiaryIds.size,
+                pendingCount: pending.length,
+                voucherWarningCount: 0, // TODO: 추후 바우처 로직 구현 시 반영
+            });
 
-                if (isPermError && retryCount < 2) {
-                    const delayMs = 1500 * Math.pow(2, retryCount);
-                    console.debug(`대시보드 권한 오류 — 토큰 갱신 후 재시도 (${retryCount + 1}/2, ${delayMs}ms 대기)`);
-                    try { if (auth.currentUser) await refreshTokenSilently(auth.currentUser); } catch { /* noop */ }
-                    await new Promise(r => setTimeout(r, delayMs));
-                    return fetchStats(retryCount + 1);
-                }
-                console.error('대시보드 로드 실패:', err);
+            setMemberCount(members.length);
+        } catch (err) {
+            const firebaseErr = err as { code?: string; message?: string };
+            const isPermError = firebaseErr.code === 'permission-denied'
+                || firebaseErr.message?.includes('Missing or insufficient permissions');
 
-                if (isPermError) {
-                    setShowOnboarding(true);
-                    try {
-                        const org = await getOrganization(orgId);
-                        setInviteCode((org as Organization)?.inviteCode || '');
-                    } catch { /* noop */ }
-                }
-            } finally {
-                setLoading(false);
+            if (isPermError && retryCount < 2) {
+                const delayMs = 1500 * Math.pow(2, retryCount);
+                console.debug(`대시보드 권한 오류 — 토큰 갱신 후 재시도 (${retryCount + 1}/2, ${delayMs}ms 대기)`);
+                try { if (auth.currentUser) await refreshTokenSilently(auth.currentUser); } catch { /* noop */ }
+                await new Promise(r => setTimeout(r, delayMs));
+                return loadData(retryCount + 1);
             }
-        };
-        fetchStats();
+            console.error('대시보드 로드 실패:', err);
+
+            if (isPermError && retryCount >= 2 && !showOnboarding) {
+                setShowOnboarding(true);
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userData?.organizationId]);
 
-    const statCards = [
-        { label: '등록 이용자', value: `${stats.beneficiaryCount}명`, icon: '🧑‍🦽', color: 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400' },
-        { label: '등록 직원', value: `${stats.employeeCount}명`, icon: '👨‍💼', color: 'bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400' },
-        { label: '오늘 활동', value: `${stats.todayActivities}건`, icon: '📋', color: 'bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' },
-    ];
+    useEffect(() => {
+        if (!loading && !benLoading && userData?.organizationId) {
+            if (AdminOnboardingWizard.shouldShow(beneficiaries.length, memberCount)) {
+                setShowOnboarding(true);
+                getOrganization(userData.organizationId).then(org => {
+                    setInviteCode((org as Organization)?.inviteCode || '');
+                }).catch(() => {});
+            }
+        }
+    }, [loading, benLoading, beneficiaries.length, memberCount, userData?.organizationId]);
+
+    // 모달 닫힐 때 데이터 리프레시 (승인 처리 반영)
+    const handleCloseModal = () => {
+        setSelectedRecordId(null);
+        loadData(); 
+    };
+
+    const statCards = useMemo(() => [
+        { label: '오늘 등원 인원', value: `${stats.todayPresent}명 / ${beneficiaries.length}명`, icon: '🏃', color: 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400' },
+        { label: '검토 대기 기록', value: `${stats.pendingCount}건`, icon: '⏳', color: stats.pendingCount > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-surface-50 dark:bg-surface-800 text-surface-500' },
+        { label: '바우처 부족 의심', value: `${stats.voucherWarningCount}명`, icon: '💳', color: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400' },
+    ], [stats.todayPresent, stats.pendingCount, stats.voucherWarningCount, beneficiaries.length]);
+
+    // 특이사항이 있는 오늘 활동 필터링
+    const specialRecords = useMemo(() => 
+        todayRecords.filter(r => r.specialNote || (r.bodyTemp && parseFloat(r.bodyTemp) >= 37.5)), 
+    [todayRecords]);
+    
+    // 결석/미등원 의심 (현재 시간 10시 이후인데 등원 기록이 없는 이용자)
+    const isPast10AM = new Date().getHours() >= 10;
+    const presentIds = useMemo(() => 
+        new Set(todayRecords.filter(r => r.arrivalTime).map(r => r.beneficiaryId)), 
+    [todayRecords]);
+    
+    const absentBeneficiaries = useMemo(() => 
+        beneficiaries.filter(b => !presentIds.has(b.id)), 
+    [beneficiaries, presentIds]);
 
     return (
         <div className="w-full mx-auto animate-fade-in">
@@ -95,54 +133,155 @@ export default function AdminDashboard() {
                 />
             )}
             <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-6">대시보드</h1>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8">
-                {loading
-                    ? Array.from({ length: 3 }).map((_, i) => <SkeletonStatCard key={i} />)
-                    : statCards.map((stat) => (
-                        <div key={stat.label} className="glass-card p-4">
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="min-w-0">
-                                    <p className="text-xs text-surface-500 dark:text-surface-400 mb-1">{stat.label}</p>
-                                    <p className="text-xl font-bold text-surface-900 dark:text-surface-100">{stat.value}</p>
-                                </div>
-                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${stat.color}`}>
-                                    {stat.icon}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-            </div>
-
-            {/* 최근 활동기록 위젯 */}
-            <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-4 mt-8">최근 활동기록</h2>
-            <div className="glass-card overflow-hidden">
-                {recentRecords.length > 0 ? (
-                    <div className="divide-y divide-surface-100 dark:divide-surface-800">
-                        {recentRecords.map(record => (
-                            <div key={record.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors">
-                                <div>
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className="font-semibold text-surface-900 dark:text-surface-100">{record.beneficiaryName}</span>
-                                        <span className="text-xs bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full">
-                                            {record.programCategory}
-                                        </span>
+            
+            {/* 1. Summary Cards */}
+            <ErrorBoundary fallback={<div className="glass-card p-6 text-center text-red-500 dark:text-red-400">통계 요약을 불러오지 못했습니다.</div>}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+                    {loading
+                        ? Array.from({ length: 3 }).map((_, i) => <SkeletonStatCard key={i} />)
+                        : statCards.map((stat) => (
+                            <div key={stat.label} className="glass-card p-4">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-surface-500 dark:text-surface-400 mb-1">{stat.label}</p>
+                                        <p className="text-xl font-bold text-surface-900 dark:text-surface-100">{stat.value}</p>
                                     </div>
-                                    <p className="text-sm text-surface-500 dark:text-surface-400 line-clamp-1">{record.supportContent || '내용 없음'}</p>
-                                </div>
-                                <div className="text-left sm:text-right text-xs text-surface-400">
-                                    <p>{record.date} {record.startTime}~{record.endTime}</p>
-                                    <p className="mt-0.5">작성: {new Date(record.createdAt).toLocaleString('ko-KR')}</p>
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${stat.color}`}>
+                                        {stat.icon}
+                                    </div>
                                 </div>
                             </div>
                         ))}
+                </div>
+            </ErrorBoundary>
+
+            {/* 2. Action Items: 검토 대기 중인 활동 기록 */}
+            <ErrorBoundary fallback={<div className="glass-card p-6 text-center text-red-500 dark:text-red-400">승인 대기 기록을 불러오지 못했습니다.</div>}>
+                <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-4 flex items-center gap-2">
+                    <span>승인 대기 기록</span>
+                    {stats.pendingCount > 0 && (
+                        <span className="bg-amber-100 text-amber-700 text-xs px-2 py-0.5 rounded-full font-medium">
+                            {stats.pendingCount}건 처리 필요
+                        </span>
+                    )}
+                </h2>
+                <div className="glass-card overflow-hidden mb-8">
+                    {pendingRecords.length > 0 ? (
+                        <div className="divide-y divide-surface-100 dark:divide-surface-800 max-h-[300px] overflow-y-auto">
+                            {pendingRecords.map(record => (
+                                <button 
+                                    key={record.id} 
+                                    onClick={() => setSelectedRecordId(record.id)}
+                                    className="w-full text-left p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors"
+                                >
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className="font-semibold text-surface-900 dark:text-surface-100">{record.beneficiaryName}</span>
+                                            <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">검토 대기</span>
+                                            <span className="text-xs bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full">
+                                                {record.programCategory}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm text-surface-500 dark:text-surface-400 line-clamp-1">{record.supportContent || '내용 없음'}</p>
+                                    </div>
+                                    <div className="text-left sm:text-right text-xs text-surface-400">
+                                        <p>{record.date}</p>
+                                        <p className="mt-0.5">작성: {new Date(record.createdAt).toLocaleString('ko-KR')}</p>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="p-8 text-center">
+                            <div className="text-4xl mb-3 text-surface-300">✅</div>
+                            <p className="text-surface-500 dark:text-surface-400 font-medium">모든 기록의 검토가 완료되었습니다.</p>
+                        </div>
+                    )}
+                </div>
+            </ErrorBoundary>
+
+            {/* 3. Monitoring: 출결 및 특이사항 */}
+            <ErrorBoundary fallback={<div className="glass-card p-6 text-center text-red-500 dark:text-red-400">모니터링 정보를 불러오지 못했습니다.</div>}>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* 미등원/결석 의심 */}
+                    <div>
+                        <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-4 flex items-center gap-2">
+                            <span>미등원/결석 알림</span>
+                            <span className="text-xs font-normal text-surface-500">(오늘 기준)</span>
+                        </h2>
+                        <div className="glass-card overflow-hidden">
+                            {isPast10AM && absentBeneficiaries.length > 0 ? (
+                                <div className="divide-y divide-surface-100 dark:divide-surface-800 max-h-[250px] overflow-y-auto">
+                                    {absentBeneficiaries.map(b => (
+                                        <div key={b.id} className="p-3 flex items-center justify-between">
+                                            <span className="font-medium text-surface-900 dark:text-surface-100">{b.name}</span>
+                                            <span className="text-xs text-rose-500 font-medium flex items-center gap-1">
+                                                <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div> 등원 지연
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="p-6 text-center">
+                                    <p className="text-surface-500 dark:text-surface-400 text-sm">
+                                        {!isPast10AM ? "오전 10시 이후부터 미등원 알림이 표시됩니다." : "모든 이용자가 등원했습니다."}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                ) : (
-                    <div className="p-8 text-center">
-                        <div className="text-4xl mb-3">📝</div>
-                        <p className="text-surface-500 dark:text-surface-400 font-medium mb-1">등록된 활동기록이 없습니다.</p>
+
+                    {/* 특이사항 */}
+                    <div>
+                        <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-4 flex items-center gap-2">
+                            <span>오늘의 특이사항</span>
+                            {specialRecords.length > 0 && <span className="bg-rose-100 text-rose-700 text-xs px-2 py-0.5 rounded-full">{specialRecords.length}건</span>}
+                        </h2>
+                        <div className="glass-card overflow-hidden">
+                            {specialRecords.length > 0 ? (
+                                <div className="divide-y divide-surface-100 dark:divide-surface-800 max-h-[250px] overflow-y-auto">
+                                    {specialRecords.map(record => (
+                                        <div key={record.id} className="p-3">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className="font-bold text-surface-900 dark:text-surface-100">{record.beneficiaryName}</span>
+                                                {record.bodyTemp && parseFloat(record.bodyTemp) >= 37.5 && (
+                                                    <span className="text-xs bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-medium">발열({record.bodyTemp}도)</span>
+                                                )}
+                                            </div>
+                                            <p className="text-sm text-surface-600 dark:text-surface-300">{record.specialNote || record.supportContent}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="p-6 text-center">
+                                    <p className="text-surface-500 dark:text-surface-400 text-sm">보고된 특이사항이 없습니다.</p>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                )}
-            </div>
+                </div>
+            </ErrorBoundary>
+
+            {/* 승인 모달 연동 */}
+            {selectedRecordId && (() => {
+                const targetRecord = pendingRecords.find(r => r.id === selectedRecordId) || todayRecords.find(r => r.id === selectedRecordId);
+                return (
+                    <ActivityRecordModal
+                        isOpen={!!selectedRecordId}
+                        onClose={handleCloseModal}
+                        selectedDate={targetRecord?.date || ''}
+                        selectedClient={targetRecord?.beneficiaryId || ''}
+                        clientGroup={''}
+                        plans={[]}
+                        records={todayRecords}
+                        setRecords={setTodayRecords}
+                        beneficiaries={beneficiaries}
+                        employees={[]} // 대시보드에서는 직원 목록 필요시 추가 로드
+                        organizationId={userData?.organizationId || ''}
+                        userId={userData?.uid || ''}
+                    />
+                );
+            })()}
         </div>
     );
 }

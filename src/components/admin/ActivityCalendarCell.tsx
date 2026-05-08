@@ -1,0 +1,164 @@
+import React, { useMemo } from 'react';
+import { format } from 'date-fns';
+import { FileText } from 'lucide-react';
+import type { ActivityPlan } from '../../types/activityPlan';
+import type { ActivityRecord } from '../../types/activityRecord';
+import type { Beneficiary } from '../../types/beneficiary';
+
+interface ActivityCalendarCellProps {
+  day: Date;
+  isCurrentMonth: boolean;
+  isToday: boolean;
+  dateStr: string;
+  dayPlans: ActivityPlan[];
+  dayRecords: ActivityRecord[];
+  isHoliday: boolean;
+  holidayName?: string;
+  activeClients: Beneficiary[];
+  filterTypes: string[];
+  orgSettings: { excludeWeekends: boolean; excludeHolidays: boolean; };
+  dynamicSlots: string[];
+  getUserGroup: (clientId: string) => string | undefined;
+  openModal: (dateStr: string, clientId: string) => void;
+  handleCellClick: (e: React.MouseEvent<HTMLDivElement>, dateStr: string) => void;
+}
+
+function ActivityCalendarCell({
+  day,
+  isCurrentMonth,
+  isToday,
+  dateStr,
+  dayPlans,
+  dayRecords,
+  isHoliday,
+  holidayName,
+  activeClients,
+  filterTypes,
+  orgSettings,
+  dynamicSlots,
+  getUserGroup,
+  openModal,
+  handleCellClick
+}: ActivityCalendarCellProps) {
+  const dayClientsData = useMemo(() => {
+    return activeClients.map(ben => {
+      let completedCount = 0;
+      let totalWithPlan = 0;
+      const userGroup = getUserGroup(ben.id);
+      
+      dynamicSlots.forEach(slot => {
+        const record = dayRecords.find(r => r.timeSlot === slot && r.status !== 'hidden' && r.beneficiaryId === ben.id);
+        const personalPlan = dayPlans.find(p => p.timeSlot === slot && p.clientId === ben.id);
+        const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === userGroup && !p.clientId);
+
+        const hasHiddenRecord = dayRecords.some(r => r.timeSlot === slot && r.status === 'hidden' && r.beneficiaryId === ben.id);
+        if (record || ((personalPlan || groupPlan) && !hasHiddenRecord)) {
+          totalWithPlan++;
+        }
+        if (record?.status === 'completed') {
+          completedCount++;
+        }
+      });
+
+      const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
+      const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'pending_review');
+      
+      const isChanged = completedCount > 0;
+      const isUnrecorded = !isChanged && totalWithPlan > 0;
+      
+      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview };
+    }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview }) => {
+      // 계획도 없고 수동 기록도 없으면 달력에서 제외
+      if (totalWithPlan === 0 && !hasPersonalRecord) return false;
+
+      if (!filterTypes.includes('all')) {
+        const matchesCompleted = isChanged && filterTypes.includes('completed');
+        const matchesUnrecorded = isUnrecorded && filterTypes.includes('unrecorded');
+        const matchesPending = hasPendingReview && filterTypes.includes('pending_review');
+        
+        if (!matchesCompleted && !matchesUnrecorded && !matchesPending) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [activeClients, dayPlans, dayRecords, dynamicSlots, filterTypes, getUserGroup]);
+
+  return (
+    <div
+      onClick={(e) => {
+        if (!isCurrentMonth) return;
+        if (orgSettings.excludeHolidays && isHoliday) return;
+        handleCellClick(e, dateStr);
+      }}
+      className={`
+        min-h-[100px] p-2 transition-all duration-200 relative group
+        ${!isCurrentMonth 
+          ? 'bg-surface-50/50 dark:bg-surface-900/50 opacity-50' 
+          : orgSettings.excludeHolidays && isHoliday
+            ? 'bg-white dark:bg-surface-900'
+            : 'bg-white dark:bg-surface-900 hover:bg-surface-50 dark:hover:bg-surface-800/50 cursor-pointer'}
+      `}
+    >
+      <div className="flex justify-between items-center mb-1.5">
+        <span className={`
+          text-sm font-medium w-7 h-7 flex items-center justify-center rounded-full
+          ${isToday 
+            ? (isHoliday || day.getDay() === 0 ? 'bg-red-500 text-white shadow-sm' : 'bg-primary-500 text-white shadow-sm')
+            : isHoliday || day.getDay() === 0 ? 'text-red-500' : 
+            day.getDay() === 6 ? 'text-blue-500' : 
+            'text-surface-700 dark:text-surface-300'
+          }
+          ${!isCurrentMonth && !isToday ? 'opacity-40' : dayClientsData.length === 0 && !isToday ? 'opacity-60' : ''}
+        `} title={isHoliday ? holidayName : undefined}>
+          {format(day, 'd')}
+        </span>
+        {isCurrentMonth && dayClientsData.length > 0 && !(orgSettings.excludeHolidays && isHoliday) && (
+          <span className="text-[10px] text-surface-400 dark:text-surface-500 font-medium">
+            {dayClientsData.length}명
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1">
+        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview }) => {
+          let bgColor = '';
+          if (hasPendingReview) {
+            bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
+          } else if (isChanged) {
+            bgColor = 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
+          } else {
+            bgColor = 'bg-surface-100 text-surface-600 border-surface-200 dark:bg-surface-800 dark:text-surface-400 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700';
+          }
+
+          const hasNote = dayRecords.some(r => r.beneficiaryId === ben.id && r.activityNote && r.activityNote.trim().length > 0);
+
+          return (
+            <button
+              key={ben.id}
+              onClick={(e) => { e.stopPropagation(); openModal(dateStr, ben.id); }}
+              className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
+              title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음' : ''}`}
+            >
+              <div className="flex items-center gap-0.5 whitespace-nowrap">
+                {ben.name}
+                {hasPendingReview && (
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ml-0.5 shrink-0" title="미확인 기록 있음" />
+                )}
+                {!hasPendingReview && hasNote && <FileText className="w-2.5 h-2.5" />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {isCurrentMonth && dayPlans.length === 0 && dayRecords.length === 0 && !(orgSettings.excludeHolidays && isHoliday) && (
+        <div className="text-[11px] font-medium text-surface-400 dark:text-surface-500 text-center mt-1 py-1.5 bg-surface-50 dark:bg-surface-800/50 rounded-md border border-surface-200 dark:border-surface-700/50">
+          활동계획 없음
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default React.memo(ActivityCalendarCell);

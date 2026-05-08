@@ -1,6 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { getAnalyticsInstance } from '../../lib/firebase';
 
+declare global {
+  interface Navigator {
+    standalone?: boolean;
+  }
+  interface WindowEventMap {
+    beforeinstallprompt: BeforeInstallPromptEvent;
+  }
+}
+
+
 /**
  * PWA 설치 유도 배너 (안드로이드 Chrome 전용).
  * beforeinstallprompt 이벤트를 캡처하여 커스텀 설치 UI를 표시한다.
@@ -34,8 +44,7 @@ export default function InstallPrompt() {
     useEffect(() => {
         // 이미 standalone 모드(설치됨)이면 표시 안 함
         if (window.matchMedia?.('(display-mode: standalone)')?.matches) return;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if ((navigator as any).standalone) return; // iOS standalone
+        if (navigator.standalone) return; // iOS standalone
 
         // 2주 이내에 닫기를 누른 적이 있으면 표시하지 않음
         const dismissedAt = localStorage.getItem(DISMISS_KEY);
@@ -54,13 +63,11 @@ export default function InstallPrompt() {
             logPwaEvent('pwa_installed');
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        window.addEventListener('beforeinstallprompt' as any, handleBeforeInstall as any);
+        window.addEventListener('beforeinstallprompt', handleBeforeInstall);
         window.addEventListener('appinstalled', handleAppInstalled);
 
         return () => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            window.removeEventListener('beforeinstallprompt' as any, handleBeforeInstall as any);
+            window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
             window.removeEventListener('appinstalled', handleAppInstalled);
         };
     }, []);

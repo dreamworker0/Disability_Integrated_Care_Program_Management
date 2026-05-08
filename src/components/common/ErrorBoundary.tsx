@@ -3,6 +3,7 @@ import { captureError } from '../../lib/sentry';
 
 interface Props {
     children: ReactNode;
+    fallback?: ReactNode | ((error: Error, resetError: () => void) => ReactNode);
 }
 
 interface State {
@@ -40,11 +41,19 @@ export default class ErrorBoundary extends Component<Props, State> {
 
     handleReset = () => {
         this.setState({ hasError: false, error: null });
-        window.location.reload();
+        if (!this.props.fallback) {
+            window.location.reload();
+        }
     };
 
     render() {
-        if (this.state.hasError) {
+        if (this.state.hasError && this.state.error) {
+            if (this.props.fallback) {
+                return typeof this.props.fallback === 'function' 
+                    ? this.props.fallback(this.state.error, this.handleReset) 
+                    : this.props.fallback;
+            }
+
             return (
                 <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-surface-950 p-6">
                     <div className="text-center max-w-md">

@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
+import { ActivityPlanSchema } from '../../types/activityPlan';
 
 const COL = 'activityPlans';
 
@@ -15,7 +16,7 @@ function toDate(v: Timestamp | string | undefined): string {
 }
 
 function fromDoc(id: string, data: Record<string, unknown>): ActivityPlan {
-  return {
+  const rawData = {
     id,
     orgId: data.orgId as string,
     date: data.date as string,
@@ -48,6 +49,13 @@ function fromDoc(id: string, data: Record<string, unknown>): ActivityPlan {
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };
+
+  const parsed = ActivityPlanSchema.safeParse(rawData);
+  if (!parsed.success) {
+    console.error(`[Zod Validation Error] ActivityPlan ID: ${id}`, parsed.error.format());
+    return rawData as ActivityPlan; // 오류 시 기존 방식으로 반환
+  }
+  return parsed.data as ActivityPlan;
 }
 
 /** 월별 활동계획 조회 */
@@ -65,9 +73,12 @@ export async function getActivityPlansByMonth(orgId: string, yearMonth: string):
   return snap.docs.map(d => fromDoc(d.id, d.data()));
 }
 
+import { ActivityPlanFormDataSchema } from '../../types/activityPlan';
+
 export async function addActivityPlan(orgId: string, uid: string, data: ActivityPlanFormData): Promise<string> {
+  const parsedData = ActivityPlanFormDataSchema.parse(data);
   const ref = await addDoc(collection(db, COL), {
-    ...data,
+    ...parsedData,
     orgId,
     createdBy: uid,
     createdAt: serverTimestamp(),
@@ -77,8 +88,9 @@ export async function addActivityPlan(orgId: string, uid: string, data: Activity
 }
 
 export async function updateActivityPlan(id: string, data: Partial<ActivityPlanFormData>): Promise<void> {
+  const parsedData = ActivityPlanFormDataSchema.partial().parse(data);
   await updateDoc(doc(db, COL, id), {
-    ...data,
+    ...parsedData,
     updatedAt: serverTimestamp(),
   });
 }
@@ -127,9 +139,10 @@ export async function replaceGroupActivityPlansBatch(
   
   // 2. 신규 추가
   plans.forEach(p => {
+    const parsedData = ActivityPlanFormDataSchema.parse(p);
     const newRef = doc(collection(db, COL));
     batch.set(newRef, {
-      ...p,
+      ...parsedData,
       orgId,
       createdBy: uid,
       createdAt: serverTimestamp(),
@@ -171,7 +184,8 @@ export async function uploadExcelActivityPlansBatch(
     operations.push({ type: 'delete', ref });
   });
   plans.forEach(p => {
-    operations.push({ type: 'set', ref: doc(collection(db, COL)), data: p });
+    const parsedData = ActivityPlanFormDataSchema.parse(p);
+    operations.push({ type: 'set', ref: doc(collection(db, COL)), data: parsedData });
   });
 
   // Firestore 배치 제한(500)을 고려하여 450개씩 끊어서 처리

@@ -32,8 +32,8 @@ export default function DailyPlanTemplateManager() {
   const [loading, setLoading] = useState(true);
   // 기관 기존 dailyPlanTemplate 슬롯 (마이그레이션 소스)
   const [legacySlots, setLegacySlots] = useState<DailyPlanTemplateSlot[]>([]);
-  // 이용자별 사용 현황: templateId → 이용자 수
-  const [usageMap, setUsageMap] = useState<Record<string, number>>({});
+  // 이용자별 사용 현황: templateId → 이용자 이름 목록
+  const [usageMap, setUsageMap] = useState<Record<string, string[]>>({});
 
   // 모달 상태
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,10 +61,11 @@ export default function DailyPlanTemplateManager() {
       }));
       setLegacySlots(legacy);
       // 이용자별 사용 현황 집계
-      const map: Record<string, number> = {};
+      const map: Record<string, string[]> = {};
       benList.forEach(b => {
         if (b.dailyPlanTemplateId) {
-          map[b.dailyPlanTemplateId] = (map[b.dailyPlanTemplateId] ?? 0) + 1;
+          if (!map[b.dailyPlanTemplateId]) map[b.dailyPlanTemplateId] = [];
+          map[b.dailyPlanTemplateId].push(b.name);
         }
       });
       setUsageMap(map);
@@ -150,7 +151,7 @@ export default function DailyPlanTemplateManager() {
 
   // 삭제
   const handleDelete = async (tmpl: DailyPlanTemplate) => {
-    const usageCount = usageMap[tmpl.id] ?? 0;
+    const usageCount = (usageMap[tmpl.id] ?? []).length;
     const confirmMsg = usageCount > 0
       ? `'${tmpl.label}' 계획틀은 현재 ${usageCount}명의 이용자에게 연결되어 있습니다.\n삭제하면 해당 이용자의 연결이 해제됩니다. 계속할까요?`
       : `'${tmpl.label}' 계획틀을 삭제할까요?`;
@@ -253,7 +254,8 @@ export default function DailyPlanTemplateManager() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {templates.map(tmpl => {
-            const usageCount = usageMap[tmpl.id] ?? 0;
+            const users = usageMap[tmpl.id] ?? [];
+            const usageCount = users.length;
             return (
               <div key={tmpl.id} className="glass-card p-5 flex flex-col gap-3">
                 {/* 계획틀 헤더 */}
@@ -284,20 +286,40 @@ export default function DailyPlanTemplateManager() {
                 </div>
 
                 {/* 이용자 연결 수 */}
-                <div className="flex items-center gap-1.5 text-xs text-surface-500 dark:text-surface-400">
-                  <Users className="w-3.5 h-3.5" />
-                  <span>이용자 <strong className="text-surface-700 dark:text-surface-200">{usageCount}</strong>명 사용 중</span>
+                <div 
+                  className="flex items-center gap-1.5 text-xs text-surface-500 dark:text-surface-400"
+                  title={users.length > 0 ? users.join(', ') : ''}
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  <span className="shrink-0">이용자 <strong className="text-surface-700 dark:text-surface-200">{usageCount}</strong>명 사용 중</span>
+                  {users.length > 0 && (
+                    <span className="truncate text-surface-400 flex-1">
+                      ({users.join(', ')})
+                    </span>
+                  )}
                 </div>
 
                 {/* 슬롯 미리보기 */}
                 {tmpl.slots.length === 0 ? (
                   <p className="text-xs text-surface-400 italic">슬롯 없음 — 편집 버튼으로 항목을 추가하세요.</p>
                 ) : (
-                  <div className="space-y-1">
-                    {tmpl.slots.map(slot => (
-                      <div key={slot.id} className="flex items-center justify-between text-sm bg-surface-50 dark:bg-surface-800 rounded-lg px-3 py-1.5">
-                        <span className="font-medium text-surface-700 dark:text-surface-300">{slot.name}</span>
-                        <span className="text-xs text-surface-400 tabular-nums">{slot.startTime} ~ {slot.endTime}</span>
+                  <div className="space-y-2 mt-4 pt-4 border-t border-surface-100 dark:border-surface-800/50">
+                    {tmpl.slots.map((slot, index) => (
+                      <div key={slot.id} className="group flex items-center justify-between text-sm bg-white dark:bg-surface-800 border border-surface-100 dark:border-surface-700 rounded-xl px-3 py-2.5 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-sm transition-all relative overflow-hidden">
+                        {/* Accent line on hover */}
+                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-surface-200 dark:bg-surface-600 group-hover:bg-primary-500 transition-colors" />
+                        
+                        <div className="flex items-center gap-2 ml-1.5">
+                          <span className="text-[10px] bg-surface-100 dark:bg-surface-700/50 text-surface-500 dark:text-surface-400 w-5 h-5 rounded-full flex items-center justify-center font-bold">
+                            {index + 1}
+                          </span>
+                          <span className="font-bold text-surface-800 dark:text-surface-200">{slot.name}</span>
+                        </div>
+                        
+                        <span className="text-xs font-semibold text-surface-500 dark:text-surface-400 tabular-nums bg-surface-50 dark:bg-surface-900/50 px-2 py-1 rounded-md border border-surface-100 dark:border-surface-700/50 flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 opacity-70" />
+                          {slot.startTime} ~ {slot.endTime}
+                        </span>
                       </div>
                     ))}
                   </div>
