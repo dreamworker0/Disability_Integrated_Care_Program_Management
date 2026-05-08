@@ -423,10 +423,10 @@ function Settings() {
 }
 
 
-export default function SettingsWrapped(props: Parameters<typeof Settings>[0]) {
+export default function SettingsWrapped() {
   return (
     <ErrorBoundary>
-      <Settings {...props} />
+      <Settings />
     </ErrorBoundary>
   );
 }

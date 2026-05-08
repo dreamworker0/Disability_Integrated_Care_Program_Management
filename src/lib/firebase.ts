@@ -41,8 +41,12 @@ const app = initializeApp(firebaseConfig);
 let _analytics: ReturnType<typeof import('firebase/analytics').getAnalytics> | null = null;
 function initAnalyticsLazy() {
     if (typeof window === 'undefined') return;
-    import('firebase/analytics').then(({ getAnalytics }) => {
-        _analytics = getAnalytics(app);
+    import('firebase/analytics').then(({ getAnalytics, isSupported }) => {
+        isSupported().then(supported => {
+            if (supported) {
+                _analytics = getAnalytics(app);
+            }
+        }).catch(() => {});
     }).catch(() => { /* Analytics 로드 실패 무시 */ });
 }
 

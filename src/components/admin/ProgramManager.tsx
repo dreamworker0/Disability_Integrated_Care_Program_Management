@@ -501,10 +501,10 @@ function ProgramManager() {
 }
 
 
-export default function ProgramManagerWrapped(props: Parameters<typeof ProgramManager>[0]) {
+export default function ProgramManagerWrapped() {
   return (
     <ErrorBoundary>
-      <ProgramManager {...props} />
+      <ProgramManager />
     </ErrorBoundary>
   );
 }

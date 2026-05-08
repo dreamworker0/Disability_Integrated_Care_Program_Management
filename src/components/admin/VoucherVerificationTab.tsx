@@ -520,10 +520,10 @@ function VoucherVerificationTab() {
 
 
 
-export default function VoucherVerificationTabWrapped(props: Parameters<typeof VoucherVerificationTab>[0]) {
+export default function VoucherVerificationTabWrapped() {
   return (
     <ErrorBoundary>
-      <VoucherVerificationTab {...props} />
+      <VoucherVerificationTab />
     </ErrorBoundary>
   );
 }

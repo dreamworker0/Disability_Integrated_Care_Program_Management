@@ -388,10 +388,10 @@ function BeneficiaryManager() {
   );
 }
 
-export default function BeneficiaryManagerWrapped(props: Parameters<typeof BeneficiaryManager>[0]) {
+export default function BeneficiaryManagerWrapped() {
   return (
     <ErrorBoundary>
-      <BeneficiaryManager {...props} />
+      <BeneficiaryManager />
     </ErrorBoundary>
   );
 }

@@ -183,10 +183,10 @@ function EmployeeManager() {
 }
 
 
-export default function EmployeeManagerWrapped(props: Parameters<typeof EmployeeManager>[0]) {
+export default function EmployeeManagerWrapped() {
   return (
     <ErrorBoundary>
-      <EmployeeManager {...props} />
+      <EmployeeManager />
     </ErrorBoundary>
   );
 }
