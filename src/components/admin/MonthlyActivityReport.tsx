@@ -40,7 +40,7 @@ export default function MonthlyActivityReport() {
     employees,
     organization,
     vouchers
-  } = useMonthlyActivityReport(userData?.organizationId ?? undefined, userData?.id ?? undefined);
+  } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
 
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
@@ -109,7 +109,6 @@ export default function MonthlyActivityReport() {
       {selectedClient && client && (
         <ErrorBoundary fallback={<div className="p-8 text-center text-red-500 dark:text-red-400">활동 기록지 뷰어 로드 중 문제가 발생했습니다. (PDF/Excel 파싱 오류일 수 있습니다)</div>}>
           <MonthlyActivityPrintView 
-            selectedClient={selectedClient}
             client={client}
             assignedStaff={assignedStaff}
             currentMonth={currentMonth}

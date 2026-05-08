@@ -9,7 +9,7 @@ interface Props {
     // 활성 사용자 추이
     dailyActiveUserStats: { date: string; users: number }[];
     // 첫 직원 등록 소요시간
-    firstEmployeeStats: Record<string, unknown>;
+    firstEmployeeStats: { avg: number; median: number; sameDayRate: number; total: number; } | null;
     firstEmployeeDist: { label: string; count: number; color: string }[];
     firstEmployeeTrend: { month: string; avg: number }[];
     // 구글 캘린더 연동

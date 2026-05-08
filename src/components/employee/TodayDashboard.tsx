@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend } from 'date-fns';
 import toast from 'react-hot-toast';
 import type { ClassMatching } from '../../types/classMatching';
+import type { ActivityRecord } from '../../types/activityRecord';
 import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../../lib/firestore/activityRecords';
 import ConfirmModal from '../../components/common/ConfirmModal';
 
@@ -85,7 +86,7 @@ export default function TodayDashboard() {
     });
   };
 
-  const handleOpenEditModal = (record: { id: string; beneficiaryId: string; startTime?: string; endTime?: string; programCategory?: string; bodyTemp?: string; supportContent?: string; specialNote?: string; }) => {
+  const handleOpenEditModal = (record: ActivityRecord) => {
     setActiveModal({
       mode: 'edit',
       source: 'matching',

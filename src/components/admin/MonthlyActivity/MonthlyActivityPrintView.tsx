@@ -6,6 +6,7 @@ import type { User as AppUser } from '../../../types/user';
 
 interface ReportRow {
   hasIssue?: boolean;
+  date?: Date;
   dayStr?: string;
   dayOfWeek?: string;
   provider?: string;
@@ -14,17 +15,24 @@ interface ReportRow {
   noteText?: string;
   dailyInternal: number;
   dailyExternal: number;
-  dailyNetwork: number;
-  dailyTransport: number;
-  dailyTotal: number;
+  dailyCoop: number;
+  dailyTrans: number;
 }
 
 interface Props {
-
   client: Beneficiary;
   assignedStaff?: AppUser;
   currentMonth: Date;
-  reportData: { rows: ReportRow[]; totalPlannedTime?: number; totalActualTime?: number; [key: string]: unknown }; // rows, totalPlannedTime, etc.
+  reportData: {
+    rows: ReportRow[];
+    totalPlannedTime: number;
+    totalInternalTime: number;
+    totalExternalTime: number;
+    totalCoopTime: number;
+    totalTransTime: number;
+    totalActivityTime: number;
+    programTime: number;
+  };
   handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
   handleExcelDownload: () => void;
   onClose: () => void;

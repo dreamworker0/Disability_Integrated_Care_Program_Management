@@ -1,19 +1,29 @@
 import React from 'react';
 import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { Organization } from '../../../types/organization';
+import type { User, UserRole } from '../../../types/user';
+
+export interface EditFormType {
+    name: string;
+    email: string;
+    position: string;
+    department: string;
+    providerId: string;
+    role?: UserRole;
+}
 
 interface EmployeeDetailPanelProps {
     selectedEmployee: UnifiedMember | undefined;
     selfUid: string | undefined;
     editingId: string | null;
     setEditingId: (id: string | null) => void;
-    editForm: Record<string, unknown>;
-    setEditForm: (form: Record<string, unknown>) => void;
+    editForm: EditFormType;
+    setEditForm: (form: EditFormType) => void;
     onSave: (id: string) => void;
     onClose: () => void;
     organization: Organization | null;
     onOpenDeptModal: () => void;
-    onEditClick: (emp: Record<string, unknown>) => void;
+    onEditClick: (emp: User) => void;
 }
 
 export default function EmployeeDetailPanel({
@@ -84,7 +94,7 @@ export default function EmployeeDetailPanel({
                                 <label className="label text-xs">권한</label>
                                 <select 
                                     value={editForm.role || 'employee'} 
-                                    onChange={e => setEditForm({...editForm, role: e.target.value})} 
+                                    onChange={e => setEditForm({...editForm, role: e.target.value as UserRole})} 
                                     className="input w-full py-1.5 text-sm"
                                     disabled={selectedEmployee.id === selfUid}
                                 >
