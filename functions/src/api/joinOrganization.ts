@@ -6,8 +6,8 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-import { checkRateLimitByUid } from "./rateLimit";
-import { RATE_LIMITS } from "./constants";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 const db = getFirestore();
 

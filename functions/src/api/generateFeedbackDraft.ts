@@ -8,8 +8,8 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineString } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
-import { buildFaqPromptText } from "./faqData";
-import { sendDiscordAlert } from "./discord";
+import { buildFaqPromptText } from "../utils/faqData";
+import { sendDiscordAlert } from "../utils/discord";
 
 const geminiApiKey = defineString("GEMINI_API_KEY");
 const db = getFirestore();

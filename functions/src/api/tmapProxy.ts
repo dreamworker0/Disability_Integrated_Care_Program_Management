@@ -2,8 +2,8 @@
  * tmapProxy — 프로덕션 환경에서 CORS 없이 티맵 API 호출
  */
 import { defineString } from "firebase-functions/params";
-import { createAuthenticatedProxy } from "./createAuthenticatedProxy";
-import { log } from "./helpers";
+import { createAuthenticatedProxy } from "../utils/createAuthenticatedProxy";
+import { log } from "../utils/helpers";
 
 const TMAP_API_KEY = { value: () => "" };
 

@@ -1,6 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-import { syncVehicleCalendar } from "./calendarSchedule";
+import { syncVehicleCalendar } from "../scheduler/calendarSchedule";
 
 const db = getFirestore();
 

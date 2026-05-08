@@ -7,8 +7,8 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineString } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
-import { buildFaqPromptText } from "./faqData";
-import { checkRateLimitByUid } from "./rateLimit";
+import { buildFaqPromptText } from "../utils/faqData";
+import { checkRateLimitByUid } from "../utils/rateLimit";
 
 const geminiApiKey = defineString("GEMINI_API_KEY");
 

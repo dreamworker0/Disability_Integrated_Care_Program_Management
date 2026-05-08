@@ -3,8 +3,8 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { onDocumentCreated, onDocumentUpdated, onDocumentDeleted } from "firebase-functions/v2/firestore";
-import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from "./calendarSync";
-import { sendPushToOrg, sendPushToUser, createInAppNotification } from "./sendNotification";
+import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from "../utils/calendarSync";
+import { sendPushToOrg, sendPushToUser, createInAppNotification } from "../utils/sendNotification";
 
 /**
  * 차량의 googleCalendarId를 조회

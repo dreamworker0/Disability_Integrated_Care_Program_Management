@@ -4,8 +4,8 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { listCalendarEvents, parseEventToReservation } from "./calendarSync";
-import { sendDiscordAlert } from "./discord";
+import { listCalendarEvents, parseEventToReservation } from "../utils/calendarSync";
+import { sendDiscordAlert } from "../utils/discord";
 
 const db = getFirestore();
 const auth = getAuth();

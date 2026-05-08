@@ -2,7 +2,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineString } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
-import { buildFaqPromptText } from "./faqData";
+import { buildFaqPromptText } from "../utils/faqData";
 
 const geminiApiKey = defineString("GEMINI_API_KEY");
 const db = getFirestore();

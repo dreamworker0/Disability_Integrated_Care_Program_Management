@@ -2,8 +2,8 @@ import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
-import { log, wrapHandler } from "./helpers";
-import { checkRateLimitByUid } from "./rateLimit";
+import { log, wrapHandler } from "../utils/helpers";
+import { checkRateLimitByUid } from "../utils/rateLimit";
 
 interface SubmitApplicationPayload {
     orgName: string;

@@ -1,5 +1,5 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { sendDiscordAlert } from "./discord";
+import { sendDiscordAlert } from "../utils/discord";
 
 export const notifyRoleChange = onDocumentWritten(
     "users/{uid}",
