@@ -70,7 +70,6 @@ const mockData = {
     favoriteLogRatio: [],
     favoriteStats: [],
     orgSizeDistribution: [],
-    orgSizeDistribution: [],
     heatmapData: [],
     hourlyStats: [],
     monthlyGrowth: [],
