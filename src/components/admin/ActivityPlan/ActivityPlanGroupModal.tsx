@@ -18,6 +18,7 @@ interface ActivityPlanGroupModalProps {
   beneficiaries: Beneficiary[];
   dailyPlanTemplatesData: DailyPlanTemplate[];
   handleGroupSubmit: (e: React.FormEvent) => Promise<void>;
+  handleGroupClear: () => Promise<void>;
   programObjects: Program[];
 }
 
@@ -33,6 +34,7 @@ export default function ActivityPlanGroupModal({
   beneficiaries,
   dailyPlanTemplatesData,
   handleGroupSubmit,
+  handleGroupClear,
   programObjects
 }: ActivityPlanGroupModalProps) {
   if (!isOpen || !selectedGroupModal) return null;
@@ -103,9 +105,12 @@ export default function ActivityPlanGroupModal({
               );
             })
           )}
-          <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="btn btn-outline">닫기</button>
-            <button type="button" onClick={() => setIsGroupEditing(true)} className="btn btn-primary">수정</button>
+          <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-between items-center gap-3">
+            <button type="button" onClick={handleGroupClear} className="btn btn-outline border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/20">일정 초기화</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="btn btn-outline">닫기</button>
+              <button type="button" onClick={() => setIsGroupEditing(true)} className="btn btn-primary">수정</button>
+            </div>
           </div>
         </div>
       ) : (
@@ -168,9 +173,12 @@ export default function ActivityPlanGroupModal({
               })
             )}
           </form>
-          <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3">
-            <button type="button" onClick={() => setIsGroupEditing(false)} className="btn btn-outline">취소</button>
-            <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
+          <div className="pt-4 border-t border-surface-200 dark:border-surface-700 flex justify-between items-center gap-3">
+            <button type="button" onClick={handleGroupClear} className="btn btn-outline border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/20">일정 초기화</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setIsGroupEditing(false)} className="btn btn-outline">취소</button>
+              <button type="submit" form="group-plan-form" className="btn btn-primary">전체 저장</button>
+            </div>
           </div>
         </>
       )}

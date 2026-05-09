@@ -107,8 +107,8 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
             }, 1500);
 
         } catch (err) {
-            { logger.error('[VoucherUpload] 저장 실패:', err); toast.error('[VoucherUpload] 저장 실패:'); };
-            setErrorMsg('저장 중 오류가 발생했습니다. 개발자 콘솔(F12)을 확인해주세요.');
+            logger.error('[VoucherUpload] 저장 실패:', err);
+        toast.error('[VoucherUpload] 저장 실패:');setErrorMsg('저장 중 오류가 발생했습니다. 개발자 콘솔(F12)을 확인해주세요.');
         } finally {
             setUploading(false);
         }

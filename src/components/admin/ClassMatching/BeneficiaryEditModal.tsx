@@ -47,8 +47,8 @@ export default function BeneficiaryEditModal({
       toast.success(`${formData.name} 정보가 수정되었습니다.`);
       onSaved(updated);
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('저장에 실패했습니다.');
+      logger.error(err);
+        toast.error('저장에 실패했습니다.');
     } finally {
       setSaving(false);
     }

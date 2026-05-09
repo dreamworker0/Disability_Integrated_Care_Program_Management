@@ -6,6 +6,7 @@ import {
     DashboardMonthlyMetrics,
     DashboardOrgTable,
 } from './dashboard';
+import SearchableOrgSelect from '../common/SearchableOrgSelect';
 
 const DashboardFunnelChart = lazy(() => import('./dashboard/DashboardFunnelChart'));
 const DashboardChartSection = lazy(() => import('./dashboard/DashboardChartSection'));
@@ -16,7 +17,7 @@ type TabType = 'overview' | 'analysis' | 'experience';
 
 /**
  * 슈퍼관리자 운영 대시보드
- * 서비스 전체 통계: 기관 수, 사용자 수, 운행 횟수, 총 주행거리 + 고도화 인사이트
+ * 서비스 전체 통계: 기관 수, 사용자 수, 활동 현황 + 고도화 인사이트
  */
 export default function ServiceDashboard() {
     const [activeTab, setActiveTab] = useState<TabType>('analysis');
@@ -34,9 +35,6 @@ export default function ServiceDashboard() {
         firstEmployeeStats,
         firstEmployeeDist,
         firstEmployeeTrend,
-        calendarSyncRatio,
-        calendarTopOrgs,
-        calendarSyncOrgCount,
         notifSummary,
         dailyNotifStats,
         notifTypeStats,
@@ -64,18 +62,13 @@ export default function ServiceDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                     <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 shrink-0">서비스 운영 대시보드</h1>
-                    <select
+                    <SearchableOrgSelect
                         value={selectedOrgId}
-                        onChange={(e) => setSelectedOrgId(e.target.value)}
-                        className="p-1.5 text-sm font-medium rounded-lg border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 outline-none focus:ring-2 focus:ring-primary-500 w-full sm:w-auto"
-                    >
-                        <option value="ALL">전체 기관 통계</option>
-                        {[...topOrgs].sort((a, b) => a.name.localeCompare(b.name)).map(org => (
-                            <option key={org.id} value={org.id}>
-                                {org.name}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={setSelectedOrgId}
+                        options={[...topOrgs]
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map(org => ({ id: org.id, name: org.name }))}
+                    />
                 </div>
                 <button onClick={() => refreshServerStats()} className="btn-ghost w-fit text-sm flex items-center gap-1">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -105,7 +98,7 @@ export default function ServiceDashboard() {
                             : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'
                     }`}
                 >
-                    운행 분석
+                    분석 대시보드
                 </button>
                 <button
                     onClick={() => setActiveTab('experience')}
@@ -171,7 +164,7 @@ export default function ServiceDashboard() {
             )}
 
             {/* =========================================
-                탭 2: 운행 분석 (Drive Analysis)
+                탭 2: 분석 대시보드 (Analysis)
             ========================================= */}
             {activeTab === 'analysis' && (
                 <div className="space-y-6 animate-fade-in">
@@ -187,9 +180,6 @@ export default function ServiceDashboard() {
                             firstEmployeeStats={firstEmployeeStats}
                             firstEmployeeDist={firstEmployeeDist}
                             firstEmployeeTrend={firstEmployeeTrend}
-                            calendarSyncRatio={calendarSyncRatio}
-                            calendarTopOrgs={calendarTopOrgs}
-                            calendarSyncOrgs={calendarSyncOrgCount}
                         />
                     </Suspense>
                 </div>

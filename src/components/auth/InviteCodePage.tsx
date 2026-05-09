@@ -7,7 +7,7 @@ import { auth, firebaseFunctions } from '../../lib/firebase';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
 
 export default function InviteCodePage() {
-    const { user } = useAuth();
+    const { user, userData, isSuperAdmin } = useAuth();
     const [code, setCode] = useState(() => {
         // 1. URL 파라미터가 가장 우선순위 (마운트 시점에 App.tsx가 아직 URL을 비우지 않았을 경우)
         const params = new URLSearchParams(window.location.search);
@@ -32,6 +32,19 @@ export default function InviteCodePage() {
             localStorage.removeItem('pendingInviteCode');
         }
     }, [code]);
+
+    // 이미 기관에 소속됐거나 역할이 확정된 사용자는 자동으로 대시보드로 이동
+    useEffect(() => {
+        if (!userData) return;
+        if (isSuperAdmin) {
+            navigate('/super-admin', { replace: true });
+            return;
+        }
+        if (userData.organizationId) {
+            const target = userData.role === 'admin' ? '/admin' : '/employee';
+            navigate(target, { replace: true });
+        }
+    }, [userData, isSuperAdmin, navigate]);
 
     const processJoinOrg = async (inviteCode: string) => {
         if (inviteCode.length !== 6) {
@@ -64,7 +77,7 @@ export default function InviteCodePage() {
             if (message.includes('유효하지 않은') || message.includes('초대 코드')) {
                 setError('유효하지 않은 초대 코드입니다.');
             } else if (message.includes('이미 기관에')) {
-                setError('이미 기관에 소속되어 있습니다. 로그아웃 후 다시 로그인해 주세요.');
+                setError('이미 기관에 소속되어 있습니다.');
             } else if (message.includes('Google 계정')) {
                 setError('Google 계정으로 로그인 후 다시 시도해주세요.');
             } else {
@@ -118,37 +131,56 @@ export default function InviteCodePage() {
                         </div>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div>
-                            <label className="label">초대 코드</label>
-                            <input
-                                type="text"
-                                value={code}
-                                onChange={(e) => setCode(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6))}
-                                className="input text-center text-2xl tracking-[0.5em] font-mono uppercase"
-                                placeholder="______"
-                                maxLength={6}
-                                autoFocus
-                            />
+                    {userData?.organizationId && !isSuperAdmin ? (
+                        <div className="text-center py-6">
+                            <div className="w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full flex items-center justify-center">
+                                <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                            <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-2">이미 기관에 소속되어 있습니다</h2>
+                            <p className="text-sm text-surface-500 dark:text-surface-400 mb-6">진행하시려면 대시보드로 이동해주세요.</p>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/')}
+                                className="btn-primary w-full py-3 text-base font-bold shadow-md hover:shadow-lg transform transition-all"
+                            >
+                                대시보드로 이동
+                            </button>
                         </div>
+                    ) : (
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="label">초대 코드</label>
+                                <input
+                                    type="text"
+                                    value={code}
+                                    onChange={(e) => setCode(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6))}
+                                    className="input text-center text-2xl tracking-[0.5em] font-mono uppercase"
+                                    placeholder="______"
+                                    maxLength={6}
+                                    autoFocus
+                                />
+                            </div>
 
-                        {error && (
-                            <p className="text-sm text-red-500 animate-slide-down">{error}</p>
-                        )}
+                            {error && (
+                                <p className="text-sm text-red-500 animate-slide-down">{error}</p>
+                            )}
 
-                        <button
-                            type="submit"
-                            disabled={loading || code.length !== 6}
-                            className="btn-primary w-full"
-                        >
-                            {loading ? (
-                                <>
-                                    <div className="w-4 h-4 spinner" />
-                                    확인 중...
-                                </>
-                            ) : '기관 참여하기'}
-                        </button>
-                    </form>
+                            <button
+                                type="submit"
+                                disabled={loading || code.length !== 6}
+                                className="btn-primary w-full"
+                            >
+                                {loading ? (
+                                    <>
+                                        <div className="w-4 h-4 spinner" />
+                                        확인 중...
+                                    </>
+                                ) : '기관 참여하기'}
+                            </button>
+                        </form>
+                    )}
 
                         {user?.isAnonymous ? (
                             <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl p-4 mt-6 animate-fade-in text-center">
@@ -165,13 +197,24 @@ export default function InviteCodePage() {
                             </div>
                         ) : (
                             <div className="mt-4 pt-4 border-t border-surface-100 dark:border-surface-700 space-y-3">
+                                {isSuperAdmin && !userData?.organizationId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/')}
+                                        className="btn-primary w-full text-sm py-2.5 font-medium mb-3"
+                                    >
+                                        슈퍼관리자 대시보드로 이동
+                                    </button>
+                                )}
                                 <button
+                                    type="button"
                                     onClick={() => navigate('/apply')}
                                     className="btn-secondary w-full text-sm py-2.5 font-medium border-primary-200 text-primary-700 hover:bg-primary-50 dark:border-primary-800 dark:text-primary-300 dark:hover:bg-primary-900/30"
                                 >
                                     초대 코드가 없나요? 새 기관 등록 신청하기
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={logout}
                                     className="btn-ghost w-full text-sm text-surface-400 hover:text-red-500"
                                 >

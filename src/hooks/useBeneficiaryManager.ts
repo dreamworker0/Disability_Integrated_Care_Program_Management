@@ -148,6 +148,20 @@ export function useBeneficiaryManager() {
     }
   };
 
+  const handleToggleActive = async (b: Beneficiary, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!userData?.organizationId) return;
+    
+    try {
+      await updateBeneficiary(b.id, { isActive: !b.isActive });
+      toast.success(b.isActive ? '비활성화 되었습니다.' : '활성화 되었습니다.');
+      fetchData();
+    } catch (error) {
+      logger.error('Error toggling active status:', error);
+      toast.error('상태 변경에 실패했습니다.');
+    }
+  };
+
   const filtered = beneficiaries
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -174,6 +188,7 @@ export function useBeneficiaryManager() {
     handleCancelEdit,
     handleSave,
     handleDelete,
+    handleToggleActive,
     filtered,
     fetchData,
   };

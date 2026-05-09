@@ -78,8 +78,8 @@ export default function useRetry({ maxRetries = 2, retryLabel = '재시도' } = 
             if (isTimeoutOrDuplicate) {
                 console.warn(`[useRetry:${key}] ${err.message}`);
             } else {
-                { logger.error(`[useRetry:${key}]`, err); toast.error(`[useRetry:${key}]`); };
-                captureError(err, { key, retryCount: retryCountRef.current.get(key) || 0, context: 'useRetry' });
+                logger.error(`[useRetry:${key}]`, err);
+        toast.error(`[useRetry:${key}]`);captureError(err, { key, retryCount: retryCountRef.current.get(key) || 0, context: 'useRetry' });
             }
 
             const handled = opts.onError ? opts.onError(err) : false;

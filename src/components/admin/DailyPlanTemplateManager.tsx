@@ -84,6 +84,10 @@ export default function DailyPlanTemplateManager() {
       toast.error('가져올 기존 설정이 없습니다.');
       return;
     }
+    if (templates.some(t => t.label === '기본형')) {
+      toast.error("이미 '기본형' 이름의 계획틀이 존재합니다.");
+      return;
+    }
     if (!window.confirm(`기존에 설정된 ${legacySlots.length}개 항목을 '기본형' 계획틀로 추가할까요?`)) return;
     try {
       await addDailyPlanTemplate(orgId, { label: '기본형', slots: legacySlots });
@@ -103,6 +107,10 @@ export default function DailyPlanTemplateManager() {
   const handleLabelConfirm = () => {
     const label = newLabel.trim();
     if (!label) { toast.error('계획틀 이름을 입력해주세요.'); return; }
+    if (templates.some(t => t.label === label)) {
+      toast.error(`이미 '${label}' 이름의 계획틀이 존재합니다.`);
+      return;
+    }
     setEditingTemplate({
       id: '',
       orgId,
@@ -138,14 +146,24 @@ export default function DailyPlanTemplateManager() {
   };
 
   // 계획틀 이름 수정 (인라인)
-  const handleLabelChange = async (tmpl: DailyPlanTemplate, newName: string) => {
-    const trimmed = newName.trim();
-    if (!trimmed || trimmed === tmpl.label) return;
+  const handleLabelChange = async (tmpl: DailyPlanTemplate, target: HTMLInputElement) => {
+    const trimmed = target.value.trim();
+    if (!trimmed || trimmed === tmpl.label) {
+      target.value = tmpl.label;
+      return;
+    }
+    if (templates.some(t => t.id !== tmpl.id && t.label === trimmed)) {
+      toast.error(`이미 '${trimmed}' 이름의 계획틀이 존재합니다.`);
+      target.value = tmpl.label;
+      return;
+    }
     try {
       await updateDailyPlanTemplate(orgId, tmpl.id, { label: trimmed });
+      toast.success('이름이 변경되었습니다.');
       await load();
     } catch {
       toast.error('이름 변경에 실패했습니다.');
+      target.value = tmpl.label;
     }
   };
 
@@ -257,27 +275,30 @@ export default function DailyPlanTemplateManager() {
             const users = usageMap[tmpl.id] ?? [];
             const usageCount = users.length;
             return (
-              <div key={tmpl.id} className="glass-card p-5 flex flex-col gap-3">
+              <div key={tmpl.id} className="glass-card p-5 flex flex-col gap-4 group/card hover:shadow-xl hover:shadow-primary-500/5 hover:-translate-y-1 transition-all duration-300 border border-white/40 dark:border-surface-700/50 hover:border-primary-500/30 dark:hover:border-primary-400/30 relative overflow-hidden">
+                {/* 배경 장식 */}
+                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-primary-500/5 to-transparent rounded-bl-full pointer-events-none opacity-0 group-hover/card:opacity-100 transition-opacity duration-500" />
+                
                 {/* 계획틀 헤더 */}
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2 relative z-10">
                   <input
                     type="text"
-                    className="text-base font-semibold text-surface-900 dark:text-surface-100 bg-transparent border-b border-transparent hover:border-surface-300 dark:hover:border-surface-600 focus:border-primary-400 focus:outline-none px-0 py-0.5 w-full transition-colors"
+                    className="text-lg font-bold text-surface-900 dark:text-surface-50 bg-transparent border-b-2 border-transparent hover:border-surface-300 dark:hover:border-surface-600 focus:border-primary-500 focus:outline-none px-1 py-0.5 w-full transition-all"
                     defaultValue={tmpl.label}
-                    onBlur={e => handleLabelChange(tmpl, e.target.value)}
+                    onBlur={e => handleLabelChange(tmpl, e.target)}
                     title="클릭하여 이름 수정"
                   />
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0 bg-surface-50 dark:bg-surface-800/80 p-1 rounded-lg border border-surface-100 dark:border-surface-700/50 shadow-sm opacity-60 group-hover/card:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleEditClick(tmpl)}
-                      className="p-1.5 text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                      className="p-1.5 text-surface-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-white dark:hover:bg-surface-700 rounded-md transition-all shadow-sm hover:shadow"
                       title="슬롯 편집"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDelete(tmpl)}
-                      className="p-1.5 text-surface-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                      className="p-1.5 text-surface-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-surface-700 rounded-md transition-all shadow-sm hover:shadow"
                       title="삭제"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -287,43 +308,52 @@ export default function DailyPlanTemplateManager() {
 
                 {/* 이용자 연결 수 */}
                 <div 
-                  className="flex items-center gap-1.5 text-xs text-surface-500 dark:text-surface-400"
+                  className="flex items-center gap-2 text-sm px-1 relative z-10"
                   title={users.length > 0 ? users.join(', ') : ''}
                 >
-                  <Users className="w-3.5 h-3.5 shrink-0" />
-                  <span className="shrink-0">이용자 <strong className="text-surface-700 dark:text-surface-200">{usageCount}</strong>명 사용 중</span>
-                  {users.length > 0 && (
-                    <span className="truncate text-surface-400 flex-1">
-                      ({users.join(', ')})
+                  <div className="flex-shrink-0 w-7 h-7 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center border border-surface-200 dark:border-surface-700 shadow-sm">
+                    <Users className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-medium text-surface-500 dark:text-surface-400 uppercase tracking-wider">연결된 이용자</span>
+                    <span className="text-sm font-medium text-surface-700 dark:text-surface-300 leading-none mt-0.5">
+                      <strong className="text-surface-900 dark:text-surface-100 font-bold">{usageCount}</strong>명
                     </span>
-                  )}
+                  </div>
                 </div>
 
                 {/* 슬롯 미리보기 */}
-                {tmpl.slots.length === 0 ? (
-                  <p className="text-xs text-surface-400 italic">슬롯 없음 — 편집 버튼으로 항목을 추가하세요.</p>
-                ) : (
-                  <div className="space-y-2 mt-4 pt-4 border-t border-surface-100 dark:border-surface-800/50">
-                    {tmpl.slots.map((slot, index) => (
-                      <div key={slot.id} className="group flex items-center justify-between text-sm bg-white dark:bg-surface-800 border border-surface-100 dark:border-surface-700 rounded-xl px-3 py-2.5 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-sm transition-all relative overflow-hidden">
-                        {/* Accent line on hover */}
-                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-surface-200 dark:bg-surface-600 group-hover:bg-primary-500 transition-colors" />
-                        
-                        <div className="flex items-center gap-2 ml-1.5">
-                          <span className="text-[10px] bg-surface-100 dark:bg-surface-700/50 text-surface-500 dark:text-surface-400 w-5 h-5 rounded-full flex items-center justify-center font-bold">
-                            {index + 1}
-                          </span>
-                          <span className="font-bold text-surface-800 dark:text-surface-200">{slot.name}</span>
+                <div className="mt-2 relative z-10">
+                  {tmpl.slots.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-6 px-4 bg-surface-50 dark:bg-surface-800/30 rounded-xl border border-dashed border-surface-200 dark:border-surface-700">
+                      <Clock className="w-6 h-6 text-surface-300 dark:text-surface-600 mb-2" />
+                      <p className="text-sm text-surface-500 dark:text-surface-400 text-center">슬롯이 없습니다.<br/>편집 버튼으로 항목을 추가하세요.</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {tmpl.slots.map((slot, index) => (
+                        <div key={slot.id} className="group flex items-center justify-between text-sm bg-white/60 dark:bg-surface-800/40 backdrop-blur-sm border border-surface-200/60 dark:border-surface-700/60 rounded-xl px-3 py-2.5 hover:bg-white dark:hover:bg-surface-800 hover:border-primary-300/80 dark:hover:border-primary-500/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden">
+                          {/* Accent line on hover */}
+                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary-400 to-primary-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                          
+                          <div className="flex items-center gap-3 ml-1">
+                            <span className="text-[10px] bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 w-6 h-6 rounded-full flex items-center justify-center font-bold shadow-sm border border-primary-100/50 dark:border-primary-800/50 group-hover:scale-110 transition-transform duration-300">
+                              {index + 1}
+                            </span>
+                            <span className="font-bold text-surface-800 dark:text-surface-200 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">{slot.name}</span>
+                          </div>
+                          
+                          <div className="flex items-center gap-1.5 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50 group-hover:bg-primary-50 dark:group-hover:bg-primary-900/20 group-hover:border-primary-200 dark:group-hover:border-primary-800/50 transition-colors">
+                            <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 group-hover:text-primary-500 transition-colors" />
+                            <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
+                              {slot.startTime} <span className="text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
+                            </span>
+                          </div>
                         </div>
-                        
-                        <span className="text-xs font-semibold text-surface-500 dark:text-surface-400 tabular-nums bg-surface-50 dark:bg-surface-900/50 px-2 py-1 rounded-md border border-surface-100 dark:border-surface-700/50 flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 opacity-70" />
-                          {slot.startTime} ~ {slot.endTime}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}

@@ -154,8 +154,8 @@ export function useVoucherUpload() {
                 const snapshot = await getCountFromServer(q);
                 setTotalBeneficiariesCount(snapshot.data().count);
             } catch (err) {
-                { logger.error('[VoucherUpload] 대상자 수 조회 실패', err); toast.error('[VoucherUpload] 대상자 수 조회 실패'); };
-            }
+                logger.error('[VoucherUpload] 대상자 수 조회 실패', err);
+        toast.error('[VoucherUpload] 대상자 수 조회 실패');}
         };
         fetchBeneficiariesCount();
     }, [orgId]);
@@ -177,8 +177,8 @@ export function useVoucherUpload() {
             
             setSavedList(rawList);
         } catch (err) {
-            { logger.error('[VoucherUpload] 조회 실패:', err); toast.error('[VoucherUpload] 조회 실패:'); };
-        } finally {
+            logger.error('[VoucherUpload] 조회 실패:', err);
+        toast.error('[VoucherUpload] 조회 실패:');} finally {
             setLoadingSaved(false);
         }
     }, [orgId]);
@@ -212,8 +212,8 @@ export function useVoucherUpload() {
                     loading: false
                 });
             } catch (err) {
-                { logger.error('[VoucherUpload] 전체 통계 조회 실패:', err); toast.error('[VoucherUpload] 전체 통계 조회 실패:'); };
-                setAllTimeStats(prev => ({ ...prev, loading: false }));
+                logger.error('[VoucherUpload] 전체 통계 조회 실패:', err);
+        toast.error('[VoucherUpload] 전체 통계 조회 실패:');setAllTimeStats(prev => ({ ...prev, loading: false }));
             }
         };
         fetchAllTimeStats();
@@ -251,8 +251,8 @@ export function useVoucherUpload() {
             toast.success('삭제 완료되었습니다. 이제 수정된 방식으로 다시 업로드해주세요.');
             fetchSaved(selectedMonth);
         } catch (err) {
-            { logger.error('[VoucherUpload] 전체 삭제 실패:', err); toast.error('[VoucherUpload] 전체 삭제 실패:'); };
-            toast.error('삭제 중 오류가 발생했습니다.');
+            logger.error('[VoucherUpload] 전체 삭제 실패:', err);
+        toast.error('삭제 중 오류가 발생했습니다.');
         } finally {
             setDeleting(false);
         }

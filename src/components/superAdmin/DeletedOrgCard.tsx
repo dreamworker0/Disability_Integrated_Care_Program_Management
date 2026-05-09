@@ -1,6 +1,7 @@
 /**
  * DeletedOrgCard — 삭제된 기관 카드 (OrgManagement에서 분리)
  */
+import { memo } from 'react';
 import type { Organization } from '../../types';
 
 interface DeletedOrgCardProps {
@@ -19,7 +20,7 @@ function getDaysInfo(deletedAt: Organization['deletedAt']): { elapsed: number; r
     return { elapsed, remaining: Math.max(0, 30 - elapsed) };
 }
 
-export default function DeletedOrgCard({ org, isDeleting, onRestore, onPermanentDelete }: DeletedOrgCardProps) {
+export default memo(function DeletedOrgCard({ org, isDeleting, onRestore, onPermanentDelete }: DeletedOrgCardProps) {
     const { elapsed, remaining } = getDaysInfo(org.deletedAt);
 
     return (
@@ -81,4 +82,4 @@ export default function DeletedOrgCard({ org, isDeleting, onRestore, onPermanent
             </div>
         </div>
     );
-}
+});

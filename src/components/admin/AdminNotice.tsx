@@ -45,8 +45,8 @@ export default function AdminNotice() {
             setMessage('');
             setIsOpen(false);
         } catch (err) {
-            { logger.error('공지 전송 실패:', err); toast.error('공지 전송 실패:'); };
-            showToast('공지 전송에 실패했습니다.', 'error');
+            logger.error('공지 전송 실패:', err);
+        toast.error('공지 전송 실패:');showToast('공지 전송에 실패했습니다.', 'error');
         } finally {
             setSending(false);
         }

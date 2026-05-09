@@ -20,16 +20,19 @@ function StatCard({ label, value, unit, icon, color, sub }: StatCardProps) {
     };
 
     return (
-        <div className={`rounded-2xl border p-4 bg-gradient-to-br ${colorMap[color] || colorMap.blue}`}>
+        <article 
+            className={`rounded-2xl border p-4 bg-gradient-to-br ${colorMap[color] || colorMap.blue}`}
+            aria-label={`${label} 통계`}
+        >
             <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-surface-500 dark:text-surface-400">{label}</span>
-                <span className="text-lg">{icon}</span>
+                <span className="text-lg" aria-hidden="true">{icon}</span>
             </div>
             <p className="text-2xl font-bold text-surface-800 dark:text-surface-100">
                 {value}<span className="text-sm font-normal text-surface-400 dark:text-surface-400 ml-1">{unit}</span>
             </p>
             {sub && <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">{sub}</p>}
-        </div>
+        </article>
     );
 }
 
@@ -40,7 +43,10 @@ interface Props {
 
 function DashboardOverviewCards({ stats }: Props) {
     const content = useMemo(() => (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <section 
+            className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+            aria-label="서비스 개요 요약"
+        >
             <StatCard
                 label="신청 기관"
                 value={stats.approvedOrgs}
@@ -48,8 +54,7 @@ function DashboardOverviewCards({ stats }: Props) {
                 icon="🏢"
                 color="blue"
                 sub={[
-                    stats.pendingApps > 0 ? `대기 ${stats.pendingApps}건` : null,
-                    stats.calendarSyncOrgs > 0 ? `연동 ${stats.calendarSyncOrgs}곳` : null
+                    stats.pendingApps > 0 ? `대기 ${stats.pendingApps}건` : null
                 ].filter(Boolean).join(' · ') || null}
             />
             <StatCard
@@ -60,15 +65,15 @@ function DashboardOverviewCards({ stats }: Props) {
                 color="green"
                 sub={`관리자 ${stats.adminCount} · 직원 ${stats.employeeCount}`}
             />
-            <StatCard label="총 운행" value={(stats.totalLogs || 0).toLocaleString()} unit="회" icon="📊" color="purple" />
+            <StatCard label="총 활동기록" value={(stats.totalLogs || 0).toLocaleString()} unit="건" icon="📊" color="purple" />
             <StatCard
-                label="총 주행거리"
+                label="총 활동시간"
                 value={(stats.totalDistance || 0).toLocaleString()}
-                unit="km"
-                icon="🛣️"
+                unit="시간"
+                icon="⏱️"
                 color="orange"
             />
-        </div>
+        </section>
     ), [stats]);
 
     return content;

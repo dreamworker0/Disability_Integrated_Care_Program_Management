@@ -80,29 +80,16 @@ function BeneficiaryBulkInputModal({
 
   useEffect(() => {
     if (isOpen) {
-      // 기존 데이터 로드
-      const initialRows: BeneficiaryInputRow[] = existingBeneficiaries.map(b => ({
-        id: Math.random().toString(36).substring(2, 9),
-        originalId: b.id,
-        name: b.name,
-        birthDate: b.birthDate,
-        gender: b.gender,
-        disabilityType: b.disabilityType,
-        registrationDate: b.registrationDate || today,
-        group: b.group || '',
-        allottedHours: b.allottedHours,
-        note: b.note || '',
-        isActive: b.isActive,
-        assignedStaffUids: b.assignedStaffUids || [],
-      }));
-      // 빈 행 10개 추가 제공
-      for (let i = 0; i < 10; i++) {
+      // 기존 데이터를 불러오지 않고 새 입력을 위한 빈 행만 제공
+      const initialRows: BeneficiaryInputRow[] = [];
+      // 빈 행 20개 기본 제공
+      for (let i = 0; i < 20; i++) {
         initialRows.push(createNewRow());
       }
       setRows(initialRows);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, existingBeneficiaries]);
+  }, [isOpen]);
 
   const handleAddRow = () => {
     pushHistory(rows);
@@ -226,8 +213,8 @@ function BeneficiaryBulkInputModal({
       onSuccess();
       onClose();
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('저장 중 오류가 발생했습니다.');
+      logger.error(err);
+        toast.error('저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
     }

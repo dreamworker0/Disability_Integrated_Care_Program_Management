@@ -17,11 +17,8 @@ export interface CachedDashboardStats {
     totalLogs: number;
     totalDistance: number;
     pendingApps: number;
-    calendarSyncOrgs: number;
     hipassRatio: { withHipass: number; withoutHipass: number };
     hipassTopOrgs: { name: string; count: number }[];
-    calendarSyncRatio: { sync: number; notSync: number };
-    calendarTopOrgs: { name: string; count: number }[];
     favoriteUserRatio: { total: number; withFavorite: number; rate: number };
     weeklyActiveRate: { active: number; total: number };
     monthlyGrowth: { month: string; cumulative: number }[];

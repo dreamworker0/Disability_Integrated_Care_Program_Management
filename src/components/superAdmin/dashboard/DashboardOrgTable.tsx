@@ -87,10 +87,10 @@ function DashboardOrgTable({
                                     <span className="hidden sm:inline">사용자</span><span className="sm:hidden">👤</span>{sortIndicator('users')}
                                 </th>
                                 <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('logs')}>
-                                    <span className="hidden sm:inline">운행 횟수</span><span className="sm:hidden">📊</span>{sortIndicator('logs')}
+                                    <span className="hidden sm:inline">활동기록 건수</span><span className="sm:hidden">📊</span>{sortIndicator('logs')}
                                 </th>
                                 <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('lastDriveDate')}>
-                                    <span className="hidden sm:inline">최근 운행</span><span className="sm:hidden">📅</span>{sortIndicator('lastDriveDate')}
+                                    <span className="hidden sm:inline">최근 기록</span><span className="sm:hidden">📅</span>{sortIndicator('lastDriveDate')}
                                 </th>
                                 <th className="text-center py-2 px-1.5 sm:px-3 font-medium hidden sm:table-cell">온보딩</th>
                             </tr>

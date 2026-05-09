@@ -86,7 +86,16 @@ export interface ServiceStats {
     totalLogs: number;
     totalDistance: number;
     pendingApps: number;
-    calendarSyncOrgs: number;
+    themeStats?: {
+        dark: number;
+        light: number;
+        none: number;
+    };
+    welcomeStats?: {
+        rate: number;
+        dismissed: number;
+        notDismissed: number;
+    };
 }
 
 export interface MonthlyStatsData {

@@ -101,8 +101,8 @@ export default function NotificationBell() {
             setAllNotifications(prev => prev.filter(n => n.id !== id));
             setNotifications(prev => prev.filter(n => n.id !== id));
         } catch (error) {
-            { logger.error('Failed to delete notification:', error); toast.error('Failed to delete notification:'); };
-        }
+            logger.error('Failed to delete notification:', error);
+        toast.error('Failed to delete notification:');}
     };
 
     const unreadCount = notifications.length;

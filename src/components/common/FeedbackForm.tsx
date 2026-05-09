@@ -146,8 +146,13 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
 
     if (success) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-                <div className="bg-white dark:bg-surface-800 rounded-2xl p-8 max-w-sm mx-4 text-center animate-scale-in" onClick={e => e.stopPropagation()}>
+            <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+                <div 
+                    role="presentation" 
+                    className="bg-white dark:bg-surface-800 rounded-2xl p-8 max-w-sm mx-4 text-center animate-scale-in" 
+                    onClick={e => e.stopPropagation()} 
+                    onKeyDown={e => e.stopPropagation()}
+                >
                     <div className="w-16 h-16 mx-auto mb-4 bg-accent-100 rounded-full flex items-center justify-center">
                         <svg className="w-8 h-8 text-accent-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -161,10 +166,12 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+        <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
             <div
+                role="presentation"
                 className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-scale-in"
                 onClick={e => e.stopPropagation()}
+                onKeyDown={e => e.stopPropagation()}
             >
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-5 border-b border-surface-100 dark:border-surface-700">
@@ -199,8 +206,9 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                 {/* 폼 */}
                 <form onSubmit={handleSubmit} className="p-5 space-y-4">
                     <div>
-                        <label className="label">건의 내용 <span className="text-red-500">*</span></label>
+                        <label htmlFor="feedback-message" className="label">건의 내용 <span className="text-red-500">*</span></label>
                         <textarea
+                            id="feedback-message"
                             ref={textareaRef}
                             value={message}
                             onChange={e => setMessage(e.target.value)}
@@ -212,8 +220,8 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                     </div>
 
                     {/* 이미지 첨부 */}
-                    <div>
-                        <label className="label">이미지 첨부 (선택, 최대 3장)</label>
+                    <div role="group" aria-labelledby="image-upload-label">
+                        <span id="image-upload-label" className="label block mb-2 font-medium">이미지 첨부 (선택, 최대 3장)</span>
                         <div className="flex gap-3 flex-wrap">
                             {images.map((img, idx) => (
                                 <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-600 group">
@@ -244,12 +252,14 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                             )}
                         </div>
                         <input
+                            id="feedback-image-upload"
                             ref={fileInputRef}
                             type="file"
                             accept="image/jpeg,image/png"
                             multiple
                             onChange={handleImageChange}
                             className="hidden"
+                            aria-hidden="true"
                         />
                     </div>
 

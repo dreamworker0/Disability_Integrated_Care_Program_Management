@@ -93,6 +93,6 @@ export async function loadNotificationStats(
                 .sort((a, b) => b.count - a.count)
         );
     } catch (err) {
-        { logger.error('알림 통계 로드 실패:', err); toast.error('알림 통계 로드 실패:'); };
-    }
+        logger.error('알림 통계 로드 실패:', err);
+        toast.error('알림 통계 로드 실패:');}
 }

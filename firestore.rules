@@ -9,22 +9,24 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     function isSuperAdmin() {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superAdmin';
+      return isSignedIn() && getUserData().role == 'superAdmin';
     }
 
     function isAdmin(orgId) {
       return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId;
+        getUserData().role == 'admin' &&
+        getUserData().organizationId == orgId;
     }
 
     function isEmployee(orgId) {
       return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.organizationId == orgId &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'employee' ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+        getUserData().organizationId == orgId &&
+        (getUserData().role == 'employee' || getUserData().role == 'admin');
     }
 
     // ─────────────────────────────────────────────
@@ -36,7 +38,7 @@ service cloud.firestore {
         request.auth.uid == userId ||
         isSuperAdmin() ||
         // admin이 자기 조직 멤버 목록 쿼리(getOrganizationMembers)를 위해 허용
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        getUserData().role == 'admin'
       );
       allow create: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
       allow update: if isSignedIn() && (
@@ -73,6 +75,12 @@ service cloud.firestore {
 
       // 하루 계획틀 (서브컬렉션)
       match /dailyPlanTemplates/{templateId} {
+        allow read: if isEmployee(orgId) || isSuperAdmin();
+        allow write: if isAdmin(orgId) || isSuperAdmin();
+      }
+
+      // 일정 설정 이력 (서브컬렉션)
+      match /scheduleSettings/{settingId} {
         allow read: if isEmployee(orgId) || isSuperAdmin();
         allow write: if isAdmin(orgId) || isSuperAdmin();
       }
@@ -157,7 +165,7 @@ service cloud.firestore {
     // notifications (알림)
     // ─────────────────────────────────────────────
     match /notifications/{docId} {
-      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow read: if isSuperAdmin() || (isSignedIn() && request.auth.uid == resource.data.targetUid);
       allow write: if isSuperAdmin();
     }
 
@@ -189,6 +197,14 @@ service cloud.firestore {
     // ─────────────────────────────────────────────
     match /system/{docId} {
       allow read: if isSignedIn();
+    }
+
+    // ─────────────────────────────────────────────
+    // payments (기관 이용료 결제 내역)
+    // ─────────────────────────────────────────────
+    match /payments/{docId} {
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.uid || isSuperAdmin());
+      allow write: if isSuperAdmin(); // 실제 생성은 Cloud Function 내부에서 admin SDK로 우회 처리됨
     }
   }
 }

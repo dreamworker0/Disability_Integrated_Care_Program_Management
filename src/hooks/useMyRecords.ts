@@ -13,7 +13,7 @@ export function useMyRecords() {
 
   useEffect(() => {
     async function loadRecords() {
-      if (!userData?.organizationId || !userData?.uid) {
+      if (!userData?.organizationId || !userData?.id) {
         setIsLoading(false);
         return;
       }
@@ -25,14 +25,14 @@ export function useMyRecords() {
         const lastYearMonth = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, '0')}`;
 
         const [thisMonth, lastMonth] = await Promise.all([
-          getMonthlyMyActivityRecords(userData.organizationId, userData.uid, thisYearMonth),
-          getMonthlyMyActivityRecords(userData.organizationId, userData.uid, lastYearMonth)
+          getMonthlyMyActivityRecords(userData.organizationId, userData.id, thisYearMonth),
+          getMonthlyMyActivityRecords(userData.organizationId, userData.id, lastYearMonth)
         ]);
 
         setThisMonthRecords(thisMonth);
         setLastMonthRecords(lastMonth);
       } catch (err) {
-        { logger.error('내 활동 기록 불러오기 실패:', err); toast.error('내 활동 기록 불러오기 실패:'); };
+        logger.error('내 활동 기록 불러오기 실패:', err);
         toast.error('활동 기록을 불러오는데 실패했습니다.');
       } finally {
         setIsLoading(false);

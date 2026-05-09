@@ -177,8 +177,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         setRecords(prev => prev.map(r => r.id === tempId ? { ...r, id: docId } : r));
       }
     } catch (err: unknown) {
-      { logger.error('Delete error:', err); toast.error('Delete error:'); };
-      toast.error(`삭제 중 오류가 발생했습니다: ${err instanceof Error ? err.message : '알 수 없는 오류'}`);
+      logger.error('Delete error:', err);
+        toast.error(`삭제 중 오류가 발생했습니다: ${err instanceof Error ? err.message : '알 수 없는 오류'}`);
     }
   };
 
@@ -189,7 +189,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         setRecords(prev => prev.map(r => r.id === record.id ? { ...r, status: 'completed' } : r));
         toast.success(`${slot} 항목이 복원되었습니다.`);
       } catch (err) {
-        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        logger.error(err);
         toast.error('복원에 실패했습니다.');
       }
     }
@@ -240,8 +240,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         toast.success('새 항목으로 저장되었습니다.', { id: 'auto-save' });
       }
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('저장에 실패했습니다.');
+      logger.error(err);
+        toast.error('저장에 실패했습니다.');
     }
   };
 
@@ -280,8 +280,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         toast.success('대체인력이 설정되었습니다.', { id: 'auto-save-staff' });
       }
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('대체인력 설정에 실패했습니다.');
+      logger.error(err);
+        toast.error('대체인력 설정에 실패했습니다.');
     }
   };
 
@@ -348,8 +348,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       }, 150);
       
     } catch (error) {
-      { logger.error(error); toast.error('오류가 발생했습니다.'); };
-      toast.error('기록 완료 처리 중 오류가 발생했습니다.');
+      logger.error(error);
+        toast.error('기록 완료 처리 중 오류가 발생했습니다.');
     }
   };
 

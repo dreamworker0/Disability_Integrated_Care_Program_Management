@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 
 interface GroupTabsProps {
   myGroups: string[];
@@ -6,7 +6,7 @@ interface GroupTabsProps {
   onSelectGroup: (group: string | null) => void;
 }
 
-export default function GroupTabs({ myGroups, selectedGroup, onSelectGroup }: GroupTabsProps) {
+export default memo(function GroupTabs({ myGroups, selectedGroup, onSelectGroup }: GroupTabsProps) {
   if (myGroups.length < 2) return null;
 
   return (
@@ -36,4 +36,4 @@ export default function GroupTabs({ myGroups, selectedGroup, onSelectGroup }: Gr
       ))}
     </div>
   );
-}
+});

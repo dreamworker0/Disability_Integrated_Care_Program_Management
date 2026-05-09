@@ -31,7 +31,7 @@ export const sendApprovalEmail = async (recipientEmail: string, orgName: string,
 
         return true;
     } catch (err) {
-        { logger.error('❌ 승인 이메일 발송 실패:', err); toast.error('❌ 승인 이메일 발송 실패:'); };
-        throw err;
+        logger.error('❌ 승인 이메일 발송 실패:', err);
+        toast.error('❌ 승인 이메일 발송 실패:');throw err;
     }
 };

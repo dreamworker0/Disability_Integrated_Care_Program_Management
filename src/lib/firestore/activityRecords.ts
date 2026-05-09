@@ -86,6 +86,8 @@ export function subscribeActivityRecordsByMonth(
   );
   const unsubscribe = onSnapshot(q, snap => {
     onUpdate(snap.docs.map(d => fromDoc(d.id, d.data())));
+  }, error => {
+    console.error('[ActivityRecords] Snapshot error:', error);
   });
   return unsubscribe;
 }

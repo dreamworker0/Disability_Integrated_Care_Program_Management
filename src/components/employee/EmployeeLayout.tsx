@@ -25,40 +25,21 @@ interface NavItem {
 
 const navItems: NavItem[] = [
     {
+        to: '/employee/my-records',
+        label: '내 기록',
+        icon: (
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+            </svg>
+        ),
+    },
+    {
         to: '/employee/today',
         label: '하루활동',
         icon: (
             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5" />
-            </svg>
-        ),
-    },
-    {
-        to: '/employee/plan',
-        label: '활동계획',
-        icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-            </svg>
-        ),
-    },
-    {
-        // 중앙 FAB — 활동기록 입력
-        to: '/employee/record',
-        label: '기록',
-        icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-        ),
-    },
-    {
-        to: '/employee/my-records',
-        label: '내 기록',
-        icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
             </svg>
         ),
     },
@@ -158,7 +139,7 @@ export default function EmployeeLayout() {
 
             {/* 하단 탭 바 (모바일 최적화) — 부모 컬럼 기준 sticky */}
             <nav className="sticky bottom-0 bg-white/85 dark:bg-surface-900/85 backdrop-blur-xl border-t border-surface-200/50 dark:border-surface-700/50 z-30 safe-bottom" aria-label="직원 메뉴">
-                <div className="flex items-center justify-between h-[68px] px-4 relative">
+                <div className="flex items-center justify-center gap-12 h-[68px] px-4 relative">
                     {navItems.map((item, idx) => {
                         const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
                             if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -169,35 +150,13 @@ export default function EmployeeLayout() {
                             }
                         };
 
-                        // 중앙의 Elevated FAB (활동기록 입력)
-                        if (idx === 2) {
-                            return (
-                                <NavLink
-                                    key={item.to}
-                                    to={item.to}
-                                    onClick={handleNavClick}
-                                    className={({ isActive }) =>
-                                        `absolute left-1/2 -translate-x-1/2 -top-5 flex flex-col items-center justify-center w-14 h-14 rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 active:scale-95 ${isActive
-                                            ? 'bg-primary-600 text-white ring-4 ring-white/50 dark:ring-surface-900/50'
-                                            : 'bg-surface-800 text-surface-50 dark:bg-surface-200 dark:text-surface-900 ring-4 ring-surface-50 dark:ring-surface-900 shadow-surface-300/50 dark:shadow-black/50 hover:bg-surface-700 dark:hover:bg-surface-300'
-                                        }`
-                                    }
-                                >
-                                    <div className="scale-110">{item.icon}</div>
-                                </NavLink>
-                            );
-                        }
-
-                        // 일반 탭 아이템
                         return (
                             <NavLink
                                 key={item.to}
                                 to={item.to}
                                 onClick={handleNavClick}
                                 className={({ isActive }) =>
-                                    `flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition-all duration-200 ${
-                                        idx === 1 ? 'mr-14' : idx === 3 ? 'ml-14' : ''
-                                    } ${isActive
+                                    `flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition-all duration-200 ${isActive
                                         ? 'text-primary-600 font-bold'
                                         : 'text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
                                     }`

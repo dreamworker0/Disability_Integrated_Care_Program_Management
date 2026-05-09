@@ -34,14 +34,14 @@ export default defineConfig({
     },
     proxy: {
       '/api/holiday': {
-        target: 'https://apis.data.go.kr',
+        target: 'http://127.0.0.1:5001/disability-record-app/asia-northeast3/holidayProxy',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/holiday/, '/B090041/openapi/service/SpcdeInfoService'),
+        rewrite: (path) => path.replace(/^\/api\/holiday/, ''),
       },
       '/api/tmap': {
-        target: 'https://apis.openapi.sk.com',
+        target: 'http://127.0.0.1:5001/disability-record-app/asia-northeast3/tmapProxy',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/tmap/, '/tmap'),
+        rewrite: (path) => path.replace(/^\/api\/tmap/, ''),
       },
     },
   },

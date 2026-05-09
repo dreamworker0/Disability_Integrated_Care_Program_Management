@@ -64,8 +64,8 @@ export default function ActivityPlanTab() {
       });
       setHolidays(holidayMap);
     } catch (error) {
-      { logger.error('Error fetching plans:', error); toast.error('Error fetching plans:'); };
-      toast.error('월간 계획을 불러오지 못했습니다.');
+      logger.error('Error fetching plans:', error);
+        toast.error('월간 계획을 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -79,8 +79,8 @@ export default function ActivityPlanTab() {
       // 일단 전체 활성 사용자 보여주되, 배정된 사람을 상단에 올리는 방식도 가능. 여기서는 활성 사용자만 필터링.
       setBeneficiaries(data.filter(b => b.isActive));
     } catch (error) {
-      { logger.error('Error fetching beneficiaries:', error); toast.error('Error fetching beneficiaries:'); };
-    }
+      logger.error('Error fetching beneficiaries:', error);
+        toast.error('Error fetching beneficiaries:');}
   };
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export default function ActivityPlanTab() {
     setIsModalOpen(true);
   };
 
-  const handleEditPlan = (e: React.MouseEvent, plan: ActivityPlan) => {
+  const handleEditPlan = (e: React.MouseEvent | React.KeyboardEvent, plan: ActivityPlan) => {
     e.stopPropagation();
     setSelectedDate(parseISO(plan.date));
     setEditingId(plan.id);
@@ -139,7 +139,7 @@ export default function ActivityPlanTab() {
     setIsModalOpen(true);
   };
 
-  const handleDeletePlan = async (e: React.MouseEvent, id: string) => {
+  const handleDeletePlan = async (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
     e.stopPropagation();
     const ok = await confirm({
       title: '일정 삭제',
@@ -153,7 +153,7 @@ export default function ActivityPlanTab() {
         toast.success('일정이 삭제되었습니다.');
         fetchPlans();
       } catch (err) {
-        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        logger.error(err);
         toast.error('삭제에 실패했습니다.');
       }
     }
@@ -193,8 +193,8 @@ export default function ActivityPlanTab() {
       setIsModalOpen(false);
       fetchPlans();
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('일정 저장에 실패했습니다.');
+      logger.error(err);
+        toast.error('일정 저장에 실패했습니다.');
     }
   };
 
@@ -251,9 +251,17 @@ export default function ActivityPlanTab() {
             return (
               <div 
                 key={day.toString()} 
+                role="button"
+                tabIndex={0}
                 onClick={() => handleDayClick(day)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleDayClick(day);
+                  }
+                }}
                 className={`
-                  min-h-[120px] border-b border-r border-surface-100 dark:border-surface-800 p-2 cursor-pointer transition-colors hover:bg-surface-50 dark:hover:bg-surface-800/50
+                  min-h-[120px] border-b border-r border-surface-100 dark:border-surface-800 p-2 cursor-pointer transition-colors hover:bg-surface-50 dark:hover:bg-surface-800/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500
                   ${!isCurrentMonth ? 'bg-surface-50/50 dark:bg-surface-900/50' : 'bg-white dark:bg-surface-900'}
                   ${idx % 7 === 6 ? 'border-r-0' : ''}
                 `}
@@ -278,8 +286,16 @@ export default function ActivityPlanTab() {
                     return (
                       <div 
                         key={plan.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={(e) => handleEditPlan(e, plan)}
-                        className={`text-xs p-1.5 rounded-md border truncate transition-colors flex flex-col gap-0.5 group relative ${
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleEditPlan(e, plan);
+                          }
+                        }}
+                        className={`text-xs p-1.5 rounded-md border truncate transition-colors flex flex-col gap-0.5 group relative focus:outline-none focus:ring-2 focus:ring-primary-500 ${
                           plan.group 
                             ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-800/50'
                             : 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border-primary-100 dark:border-primary-800/50 hover:bg-primary-100 dark:hover:bg-primary-800/50'
@@ -340,11 +356,12 @@ export default function ActivityPlanTab() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                <label htmlFor="plan-beneficiary" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                   <User className="w-4 h-4" />
                   당사자 선택 *
                 </label>
                 <select 
+                  id="plan-beneficiary"
                   required 
                   className="input w-full bg-white dark:bg-surface-900"
                   value={formData.beneficiaryId || ''}
@@ -361,11 +378,12 @@ export default function ActivityPlanTab() {
                 <>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                      <label htmlFor="plan-start-time" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                         <Clock className="w-4 h-4" />
                         시작 시간 *
                       </label>
                       <input 
+                        id="plan-start-time"
                         type="time" 
                         required 
                         className="input w-full"
@@ -374,11 +392,12 @@ export default function ActivityPlanTab() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                      <label htmlFor="plan-end-time" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                         <Clock className="w-4 h-4" />
                         종료 시간 *
                       </label>
                       <input 
+                        id="plan-end-time"
                         type="time" 
                         required 
                         className="input w-full"
@@ -389,11 +408,12 @@ export default function ActivityPlanTab() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                    <label htmlFor="plan-activity-type" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                       <FileText className="w-4 h-4" />
                       활동 유형 *
                     </label>
                     <select 
+                      id="plan-activity-type"
                       required 
                       className="input w-full"
                       value={formData.activityType || ''}
@@ -409,11 +429,12 @@ export default function ActivityPlanTab() {
               ) : (
                 <>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                    <label htmlFor="plan-time-slot" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                       <Clock className="w-4 h-4" />
                       시간대 *
                     </label>
                     <select 
+                      id="plan-time-slot"
                       required 
                       className="input w-full bg-white dark:bg-surface-900"
                       value={formData.timeSlot || ''}
@@ -426,11 +447,12 @@ export default function ActivityPlanTab() {
                   </div>
                   
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                    <label htmlFor="plan-group" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                       <User className="w-4 h-4" />
                       반 이름 *
                     </label>
                     <input 
+                      id="plan-group"
                       type="text" 
                       required 
                       placeholder="예: A, 하늘, 햇살 등"
@@ -441,11 +463,12 @@ export default function ActivityPlanTab() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                    <label htmlFor="plan-program" className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                       <FileText className="w-4 h-4" />
                       프로그램명 *
                     </label>
                     <input 
+                      id="plan-program"
                       type="text" 
                       required 
                       placeholder="예: 미술교실, 딸기따기체험 등"

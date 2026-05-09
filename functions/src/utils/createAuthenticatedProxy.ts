@@ -19,8 +19,8 @@ type AuthenticatedHandler = (
 ) => Promise<void>;
 
 const CORS_ORIGINS = [
-    "https://vehicle-drive-log.web.app",
-    "https://vehicle-drive-log.firebaseapp.com",
+    "https://disability-record-app.web.app",
+    "https://disability-record-app.firebaseapp.com",
 ] as const;
 
 /**

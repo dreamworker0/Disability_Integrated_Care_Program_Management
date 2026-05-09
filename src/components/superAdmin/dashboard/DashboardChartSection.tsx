@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import ChartOrgTrend from './ChartOrgTrend';
 import ChartDAU from './ChartDAU';
-import ChartCalendarSync from './ChartCalendarSync';
 
 interface Props {
     // 일별 기관 추이
@@ -12,10 +11,6 @@ interface Props {
     firstEmployeeStats: { avg: number; median: number; sameDayRate: number; total: number; } | null;
     firstEmployeeDist: { label: string; count: number; color: string }[];
     firstEmployeeTrend: { month: string; avg: number }[];
-    // 구글 캘린더 연동
-    calendarSyncRatio: { sync: number; notSync: number };
-    calendarTopOrgs: { name: string; count: number }[];
-    calendarSyncOrgs: number;
 }
 
 function DashboardChartSection(props: Props) {
@@ -25,15 +20,11 @@ function DashboardChartSection(props: Props) {
         <>
             <ChartOrgTrend dailyActiveOrgStats={props.dailyActiveOrgStats} />
             <ChartDAU dailyActiveUserStats={props.dailyActiveUserStats} />
-            <ChartCalendarSync
-                calendarSyncRatio={props.calendarSyncRatio}
-                calendarTopOrgs={props.calendarTopOrgs}
-                calendarSyncOrgs={props.calendarSyncOrgs}
-            />
         </>
     ), [props]);
 
     return content;
 }
 
-export default React.memo(DashboardChartSection);
+const MemoizedDashboardChartSection = React.memo(DashboardChartSection);
+export default MemoizedDashboardChartSection;

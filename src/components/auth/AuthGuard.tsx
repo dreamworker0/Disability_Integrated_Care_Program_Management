@@ -24,8 +24,8 @@ export function BlockedScreen({ emoji, title, description, uid }: {
         disabledAt: null,
       });
     } catch (err) {
-      { logger.error('기관 이동 실패:', err); toast.error('기관 이동 실패:'); };
-    }
+      logger.error('기관 이동 실패:', err);
+        toast.error('기관 이동 실패:');}
   };
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex items-center justify-center p-4">

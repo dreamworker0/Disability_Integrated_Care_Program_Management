@@ -163,8 +163,8 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       setMyGroups(myGroups);
 
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-    } finally {
+      logger.error(err);
+        toast.error('오류가 발생했습니다.');} finally {
       setIsLoading(false);
     }
   }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr]);

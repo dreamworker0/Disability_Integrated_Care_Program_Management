@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, parseISO, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
 import { useAuth } from './useAuth';
-import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch } from '../lib/firestore/activityPlans';
+import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch } from '../lib/firestore/activityPlans';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getClassMatchings } from '../lib/firestore/classMatchings';
@@ -77,6 +77,7 @@ export function useActivityPlanManager() {
   // Bulk states
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isDirectInputModalOpen, setIsDirectInputModalOpen] = useState(false);
+  const [isCommonModalOpen, setIsCommonModalOpen] = useState(false);
 
   // New Programs Modal states
   const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
@@ -143,8 +144,8 @@ export function useActivityPlanManager() {
       const progNames = Array.from(new Set(programsData.filter((p: { isActive?: boolean; subCategory?: string; [key: string]: unknown }) => p.isActive).map((p: { subCategory: string; [key: string]: unknown }) => p.subCategory)));
       setPrograms(progNames);
     } catch (error) {
-      { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
-      toast.error('데이터를 불러오지 못했습니다.');
+      logger.error('Error fetching data:', error);
+        toast.error('데이터를 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -260,6 +261,24 @@ export function useActivityPlanManager() {
     setIsGroupEditing(false);
   };
 
+  const handleGroupClear = async () => {
+    if (!selectedGroupModal || !userData?.organizationId || !userData?.id) return;
+    const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
+    const group = selectedGroupModal.group;
+    if (!window.confirm(`${dateStr} ${group}반의 모든 일정을 초기화하시겠습니까?`)) return;
+
+    try {
+      await replaceGroupActivityPlansBatch(userData.organizationId, dateStr, group, [], userData.id);
+      toast.success('일정이 초기화되었습니다.');
+      setGroupFormData({});
+      setIsGroupEditing(false);
+      fetchData();
+    } catch (err) {
+      console.error('Group clear error:', err);
+      toast.error('일정 초기화 중 오류가 발생했습니다.');
+    }
+  };
+
   const handleGroupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedGroupModal || !userData?.organizationId || !userData?.id) return;
@@ -298,11 +317,56 @@ export function useActivityPlanManager() {
         setIsGroupEditing(false);
         fetchData();
       } catch (err) {
-        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        logger.error(err);
         toast.error('일정 저장에 실패했습니다.');
       }
     };
     checkAndSubmit(newPlans, exec);
+  };
+
+  const handleCommonInputSubmit = async (date: Date, templateId: string, timeSlots: string[], program: string) => {
+    if (!userData?.organizationId || !userData?.id) return;
+    const dateStr = format(date, 'yyyy-MM-dd');
+    
+    // 선택된 템플릿에 해당하는 당사자만 필터링
+    const targetMatchings = classMatchings.filter(m => {
+      const b = beneficiaries.find(ben => ben.id === m.beneficiaryId);
+      if (templateId === '__fallback__') {
+        return !b?.dailyPlanTemplateId;
+      }
+      return b?.dailyPlanTemplateId === templateId;
+    });
+
+    if (targetMatchings.length === 0) {
+      toast.error('선택한 하루 계획틀이 적용된 당사자가 없습니다.');
+      setIsCommonModalOpen(false);
+      return;
+    }
+
+    const targetGroups = Array.from(new Set(targetMatchings.map(m => m.group)));
+
+    const exec = async () => {
+      try {
+        await upsertCommonSlotActivityPlansBatch(
+          userData.organizationId!,
+          dateStr,
+          timeSlots,
+          program,
+          userData.id!,
+          targetGroups,
+          targetMatchings.map(m => ({ group: m.group, beneficiaryId: m.beneficiaryId }))
+        );
+        toast.success(`${dateStr}의 ${timeSlots.length}개 슬롯에 일정이 공통 적용되었습니다.`);
+        setIsCommonModalOpen(false);
+        fetchData();
+      } catch (err) {
+        logger.error(err);
+        toast.error('공통 일정 적용에 실패했습니다.');
+      }
+    };
+
+    // program 이름 검증을 위해 임시 객체를 만들어 전달 (공통 일정은 1개 프로그램만 사용)
+    checkAndSubmit([{ program } as any], exec);
   };
 
   const handleEditPlan = (e: React.MouseEvent, plan: ActivityPlan) => {
@@ -339,7 +403,7 @@ export function useActivityPlanManager() {
         toast.success('일정이 삭제되었습니다.');
         fetchData();
       } catch (err) {
-        { logger.error(err); toast.error('오류가 발생했습니다.'); };
+        logger.error(err);
         toast.error('삭제에 실패했습니다.');
       }
     }
@@ -383,8 +447,8 @@ export function useActivityPlanManager() {
         await exec();
       }
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('일정 저장에 실패했습니다.');
+      logger.error(err);
+        toast.error('일정 저장에 실패했습니다.');
     }
   };
 
@@ -399,10 +463,11 @@ export function useActivityPlanManager() {
     isGroupModalOpen, setIsGroupModalOpen, isGroupEditing, setIsGroupEditing,
     selectedGroupModal, setSelectedGroupModal, groupFormData, setGroupFormData,
     isBulkModalOpen, setIsBulkModalOpen, isDirectInputModalOpen, setIsDirectInputModalOpen,
+    isCommonModalOpen, setIsCommonModalOpen,
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
     submitCallback, setSubmitCallback,
     fetchData, handlePrevMonth, handleNextMonth, getDisplayDays, getPlansForDay, getStaffName,
-    handleGroupClick, handleGroupSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
+    handleGroupClick, handleGroupSubmit, handleGroupClear, handleCommonInputSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
     REQUIRED_SLOTS
   };
 }

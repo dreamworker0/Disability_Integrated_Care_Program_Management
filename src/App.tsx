@@ -10,6 +10,7 @@ import { useAuth } from './hooks/useAuth';
 import { useOrientationLock } from './hooks/useOrientationLock';
 import { AuthGuard } from './components/auth/AuthGuard';
 import { updateUser } from './lib/firestore/users';
+import { logger } from './lib/logger';
 
 // 레이아웃 (기존)
 const SuperAdminLayout = lazyWithRetry(() => import('./components/superAdmin/SuperAdminLayout'));
@@ -26,6 +27,11 @@ const TermsPage = lazyWithRetry(() => import('./components/auth/TermsPage'));
 const PrivacyPage = lazyWithRetry(() => import('./components/auth/PrivacyPage'));
 const ReleaseNotesPage = lazyWithRetry(() => import('./components/auth/ReleaseNotesPage'));
 const FAQPage = lazyWithRetry(() => import('./components/auth/FAQPage'));
+
+// 결제 페이지
+const PaymentPage = lazyWithRetry(() => import('./components/payment/PaymentPage'));
+const PaymentSuccess = lazyWithRetry(() => import('./components/payment/PaymentSuccess'));
+const PaymentFail = lazyWithRetry(() => import('./components/payment/PaymentFail'));
 
 // 슈퍼관리자 테스트 모드: 기관 관리자·직원 UI 체험 (sessionStorage key)
 export const SA_TEST_ROLE_KEY = 'sa-test-role' as const;
@@ -44,11 +50,32 @@ export function LoadingScreen() {
 /** 컴포넌트 마운트 에러 캐치용 Fallback (필요시 ErrorBoundary 추가 가능) */
 function RouteFallback() {
   const { user, userData } = useAuth();
-  if (!user) return <Navigate to="/" replace />;
-  if (!userData) return <Navigate to="/invite" replace />;
-  if (userData.role === 'superAdmin') return <Navigate to="/super-admin" replace />;
-  if (userData.role === 'admin') return <Navigate to="/admin" replace />;
-  return <Navigate to="/employee" replace />;
+  
+  // 사용자의 권한에 따라 돌아갈 홈 경로 결정
+  let homePath = '/';
+  if (userData) {
+    if (userData.role === 'superAdmin') homePath = '/super-admin';
+    else if (userData.role === 'admin') homePath = '/admin';
+    else homePath = '/employee';
+  } else if (user) {
+    homePath = '/invite';
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center bg-surface-50 dark:bg-surface-950">
+      <div className="text-4xl mb-4">🧭</div>
+      <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">페이지를 찾을 수 없습니다</h2>
+      <p className="text-surface-500 dark:text-surface-400 mb-6">
+        요청하신 주소가 잘못되었거나, 존재하지 않는 페이지입니다.
+      </p>
+      <a 
+        href={homePath}
+        className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-xl transition-colors shadow-sm"
+      >
+        홈으로 돌아가기
+      </a>
+    </div>
+  );
 }
 
 /** 약관/개인정보 공통 라우트 (모든 인증 상태에서 접근 가능) */
@@ -61,7 +88,7 @@ const legalRoutes = [
 
 import { mountOfflineQueueProcessor } from './lib/offlineSyncProcessor';
 import { toast } from 'react-hot-toast';
-import { logger } from './lib/logger';
+import NetworkStatusManager from './components/common/NetworkStatusManager';
 
 export default function App() {
   const theme = useThemeStore(state => state.theme);
@@ -120,6 +147,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+      <NetworkStatusManager />
       <AppContent />
       <ConfirmModal
         open={open}
@@ -163,8 +191,8 @@ function AppContent() {
     if (isThemeFirstSynced.current || !userData.theme) {
       if (userData.theme !== theme) {
         updateUser(user.uid, { theme }).catch(err => {
-          { logger.error('테마 설정 DB 동기화 실패:', err); toast.error('테마 설정 DB 동기화 실패:'); };
-        });
+          logger.error('테마 설정 DB 동기화 실패:', err);
+        toast.error('테마 설정 DB 동기화 실패:');});
         // 테마가 없던 사용자가 처음 설정한 경우에도 이후엔 동기화된 것으로 간주
         if (!isThemeFirstSynced.current) isThemeFirstSynced.current = true;
       }
@@ -230,6 +258,10 @@ function AppContent() {
           </AuthGuard>
         } />
 
+
+        {/* 결제 완료/실패 공통 라우트 */}
+        <Route path="/payment/success" element={<PaymentSuccess />} />
+        <Route path="/payment/fail" element={<PaymentFail />} />
         {/* 약관 등 공통 */}
         {legalRoutes}
 

@@ -35,8 +35,8 @@ export default function useAdminBadges(): AdminBadges {
           setEmployeeCount(eSnap.data().count);
         }
       } catch (err) {
-        { logger.error('Failed to fetch admin badges:', err); toast.error('Failed to fetch admin badges:'); };
-      }
+        logger.error('Failed to fetch admin badges:', err);
+        toast.error('Failed to fetch admin badges:');}
     };
 
     fetchCounts();

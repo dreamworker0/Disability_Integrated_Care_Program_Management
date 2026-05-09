@@ -160,8 +160,8 @@ async function attemptCacheRecovery() {
             sessionStorage.removeItem('firestore_recovered');
         }
     } catch (err) {
-        { logger.error('[Firestore] 캐시 자동 복구 실패:', err); toast.error('[Firestore] 캐시 자동 복구 실패:'); };
-    } finally {
+        logger.error('[Firestore] 캐시 자동 복구 실패:', err);
+        toast.error('[Firestore] 캐시 자동 복구 실패:');} finally {
         isRecoveringCache = false;
     }
 }
@@ -233,13 +233,14 @@ let db: ReturnType<typeof getFirestore>;
 function initFirestoreSync() {
     try {
         if (typeof window === 'undefined') {
-            return initializeFirestore(app, { localCache: memoryLocalCache() });
+            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
         }
         return initializeFirestore(app, {
             localCache: persistentLocalCache({
                 cacheSizeBytes: 25 * 1024 * 1024, // 25MB 제한 (저사양 기기 QuotaExceeded 예방)
                 tabManager: persistentMultipleTabManager(),
             }),
+            experimentalForceLongPolling: true,
         });
     } catch (err) {
         const errObj = err as { message?: string; code?: string };
@@ -249,7 +250,7 @@ function initFirestoreSync() {
         }
         console.warn('[Firestore] persistent 초기화 실패, memoryLocalCache 대체:', err);
         try {
-            return initializeFirestore(app, { localCache: memoryLocalCache() });
+            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
         } catch {
             try { return getFirestore(app); } catch { return null; }
         }
@@ -266,7 +267,7 @@ checkIndexedDBAvailability().then((available) => {
             console.warn('[Firestore] IndexedDB 사용 불가 → memoryLocalCache로 재초기화');
         }
         try {
-            db = initializeFirestore(app, { localCache: memoryLocalCache() });
+            db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
         } catch {
             // 이미 초기화된 경우 기존 인스턴스 유지 (에러를 글로벌 핸들러에서 억제)
             db = getFirestore(app);

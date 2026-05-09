@@ -10,6 +10,8 @@ export interface EditFormType {
     department: string;
     providerId: string;
     role?: UserRole;
+    status?: 'active' | 'on_leave' | 'resigned' | 'disabled' | 'pending';
+    leaveReason?: string;
 }
 
 interface EmployeeDetailPanelProps {
@@ -135,6 +137,29 @@ export default function EmployeeDetailPanel({
                                     )}
                                 </select>
                             </div>
+                            <div className="pt-2 border-t border-surface-200 dark:border-surface-700">
+                                <label className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
+                                <select
+                                    value={editForm.status || 'active'}
+                                    onChange={e => setEditForm({ ...editForm, status: e.target.value as any })}
+                                    className="input w-full py-1.5 text-sm"
+                                    disabled={selectedEmployee.id === selfUid}
+                                >
+                                    <option value="active">재직 중</option>
+                                    <option value="on_leave">휴직 (로그인 가능, 업무 배제)</option>
+                                    <option value="resigned">퇴사 / 차단 (로그인 불가)</option>
+                                    <option value="disabled">비활성 (로그인 불가)</option>
+                                </select>
+                                {editForm.status === 'resigned' && (
+                                    <p className="text-[10px] text-red-500 mt-1">퇴사 처리 시 계정이 차단되며 앱에 접속할 수 없습니다.</p>
+                                )}
+                            </div>
+                            {editForm.status === 'on_leave' && (
+                                <div>
+                                    <label className="label text-xs mt-2">휴직 사유</label>
+                                    <input type="text" value={editForm.leaveReason || ''} onChange={e => setEditForm({...editForm, leaveReason: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="예: 육아휴직, 병가 등" />
+                                </div>
+                            )}
                             <div className="flex gap-2 pt-2">
                                 <button onClick={() => setEditingId(null)} className="btn-secondary flex-1 py-1.5 text-sm">취소</button>
                                 <button onClick={() => onSave(selectedEmployee.id)} className="btn-primary flex-1 py-1.5 text-sm">저장</button>
@@ -163,28 +188,26 @@ export default function EmployeeDetailPanel({
                 </div>
                 
                 <div className="space-y-4 border-t border-surface-200 dark:border-surface-700 pt-6">
-                    {(selectedEmployee.original.position || selectedEmployee.original.department || selectedEmployee.original.providerId) && (
-                        <div className="grid grid-cols-2 gap-4">
-                            {selectedEmployee.original.position && (
-                                <div>
-                                    <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
-                                    <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedEmployee.original.position}</p>
-                                </div>
-                            )}
-                            {selectedEmployee.original.department && (
-                                <div>
-                                    <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
-                                    <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedEmployee.original.department}</p>
-                                </div>
-                            )}
-                            {selectedEmployee.original.providerId && (
-                                <div>
-                                    <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
-                                    <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedEmployee.original.providerId}</p>
-                                </div>
-                            )}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                {selectedEmployee.original.position || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                            </p>
                         </div>
-                    )}
+                        <div>
+                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                {selectedEmployee.original.department || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                            </p>
+                        </div>
+                        <div className="col-span-2">
+                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                {selectedEmployee.original.providerId || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                            </p>
+                        </div>
+                    </div>
                     <div>
                         <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">상태</p>
                         <p className="text-surface-900 dark:text-surface-100 font-medium flex items-center gap-2">

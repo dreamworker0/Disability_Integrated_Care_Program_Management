@@ -215,3 +215,97 @@ export async function uploadExcelActivityPlansBatch(
   }
 }
 
+/** 
+ * 특정 날짜의 특정 시간대(timeSlot)를 모든 반과 모든 당사자에게 공통으로 덮어씌우는 배치 함수 
+ */
+export async function upsertCommonSlotActivityPlansBatch(
+  orgId: string,
+  date: string,
+  timeSlots: string[],
+  program: string,
+  uid: string,
+  groups: string[],
+  classMatchings: { group: string; beneficiaryId: string }[]
+): Promise<void> {
+  if (!timeSlots || timeSlots.length === 0) return;
+
+  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: any }[] = [];
+
+  // 1. 기존의 해당 날짜, 선택된 시간대들의 일정 조회 후 삭제 (덮어쓰기)
+  // Firestore의 'in' 연산자는 최대 10개의 요소만 허용하므로, 10개씩 분할하여 쿼리
+  const chunkSize = 10;
+  for (let i = 0; i < timeSlots.length; i += chunkSize) {
+    const slotsChunk = timeSlots.slice(i, i + chunkSize);
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '==', date),
+      where('timeSlot', 'in', slotsChunk)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach(d => {
+      operations.push({ type: 'delete', ref: d.ref });
+    });
+  }
+
+  // 2. 신규 생성 대상 구성 (당사자별 x 선택한 슬롯별)
+  classMatchings.forEach(m => {
+    timeSlots.forEach(slot => {
+      operations.push({
+        type: 'set',
+        ref: doc(collection(db, COL)),
+        data: {
+          orgId,
+          date,
+          group: m.group,
+          timeSlot: slot,
+          program,
+          beneficiaryId: m.beneficiaryId,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }
+      });
+    });
+  });
+
+  // 3. 신규 생성 대상 구성 (그룹 공통 일정 x 선택한 슬롯별 - beneficiaryId가 없는 문서)
+  groups.forEach(g => {
+    timeSlots.forEach(slot => {
+      operations.push({
+        type: 'set',
+        ref: doc(collection(db, COL)),
+        data: {
+          orgId,
+          date,
+          group: g,
+          timeSlot: slot,
+          program,
+          beneficiaryId: '',
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }
+      });
+    });
+  });
+
+  // 4. Batch Commit (ChunkSize=450)
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
+    const chunk = operations.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    
+    chunk.forEach(op => {
+      if (op.type === 'delete') {
+        batch.delete(op.ref);
+      } else {
+        batch.set(op.ref, op.data);
+      }
+    });
+    
+    await batch.commit();
+  }
+}
+
+

@@ -30,8 +30,8 @@ export default function LoginPage() {
             } else {
                 setError('로그인에 실패했습니다. 다시 시도해주세요.');
             }
-            { logger.error('Google 로그인 실패:', firebaseErr.code, firebaseErr.message, err); toast.error('Google 로그인 실패:'); };
-        } finally {
+            logger.error('Google 로그인 실패:', firebaseErr.code, firebaseErr.message, err);
+        toast.error('Google 로그인 실패:');} finally {
             setLoading(false);
         }
     };
