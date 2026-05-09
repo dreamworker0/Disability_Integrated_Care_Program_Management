@@ -33,8 +33,8 @@ function LogManager() {
                     setVouchers(data);
                 }
             } catch (error) {
-                { logger.error('데이터 조회 오류:', error); toast.error('데이터 조회 오류:'); };
-            } finally {
+                logger.error('데이터 조회 오류:', error);
+        toast.error('데이터 조회 오류:');} finally {
                 setLoading(false);
             }
         };

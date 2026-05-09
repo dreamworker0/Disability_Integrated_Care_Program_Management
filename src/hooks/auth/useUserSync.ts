@@ -17,7 +17,14 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
     // Custom Claims 토큰 갱신을 위한 이전 role/orgId 추적
     const prevClaimsRef = useRef<{ role?: string; orgId?: string }>({});
 
+    // firebaseUser가 변경되었지만 아직 useEffect가 실행되지 않은 찰나의 순간을 감지
+    const prevUserUid = useRef<string | null>(null);
+    // 현재 렌더링 중인 사용자 UID와 useEffect가 마지막으로 처리한 UID가 다르면 일시적 로딩 중으로 간주
+    const isUserMismatched = prevUserUid.current !== (firebaseUser?.uid || null);
+
     useEffect(() => {
+        prevUserUid.current = firebaseUser?.uid || null;
+        
         if (!firebaseUser || firebaseUser.isAnonymous) {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setUserData(null);
@@ -164,5 +171,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
         };
     }, [firebaseUser]);
 
-    return { userData, orgDeleted, loading };
+    const effectiveLoading = loading || isUserMismatched;
+
+    return { userData, orgDeleted, loading: effectiveLoading };
 }

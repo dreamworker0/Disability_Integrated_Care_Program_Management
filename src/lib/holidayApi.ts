@@ -11,7 +11,7 @@ import { getAuthHeaders } from './authFetch';
 import { toast } from 'react-hot-toast';
 import { logger } from './logger';
 
-const API_KEY = import.meta.env.VITE_HOLIDAY_API_KEY;
+
 
 // 연도별 캐시
 const cache: Record<number, Record<string, string>> = {};
@@ -49,16 +49,9 @@ export const fetchPublicHolidays = async (year: number) => {
     // 3. Firestore에 데이터가 없거나 에러 발생 시, 공공데이터 API 폴백 호출
 
     try {
-        let url;
-        if (import.meta.env.DEV) {
-            // 개발 환경: Vite 프록시 사용
-            url = `/api/holiday/getRestDeInfo?serviceKey=${API_KEY}&solYear=${year}&numOfRows=50&_type=json`;
-        } else {
-            // 프로덕션 환경: Cloud Function 프록시 사용
-            url = `/api/holiday?solYear=${year}&numOfRows=50`;
-        }
+        const url = `/api/holiday?solYear=${year}&numOfRows=50`;
         const res = await fetch(url, {
-            headers: import.meta.env.PROD ? await getAuthHeaders() : {},
+            headers: await getAuthHeaders(),
         });
 
         if (!res.ok) {

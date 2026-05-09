@@ -13,15 +13,18 @@ export interface User extends FirestoreDoc {
     organizationId: string | null;
     organizationStatus?: string;
     theme?: 'light' | 'dark';
-    status?: 'active' | 'disabled';
+    status?: 'active' | 'disabled' | 'on_leave' | 'resigned';
     photoURL?: string;
     phone?: string;
     position?: string;
     department?: string;
     providerId?: string;
+    leaveReason?: string;
     welcomeDismissed?: boolean;
     createdAt?: TimestampField;
     disabledAt?: TimestampField;
+    onLeaveAt?: TimestampField;
+    resignedAt?: TimestampField;
     promotedAt?: TimestampField;
     fcmToken?: string;
 }

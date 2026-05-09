@@ -40,8 +40,8 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
             setMessage('');
             onClose();
         } catch (error: unknown) {
-            { logger.error(error); toast.error('오류가 발생했습니다.'); };
-            toast.error(error instanceof Error ? error.message : '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+            logger.error(error);
+        toast.error(error instanceof Error ? error.message : '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
         } finally {
             setIsSubmitting(false);
         }

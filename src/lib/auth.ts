@@ -18,8 +18,8 @@ export const signInWithGoogle = async () => {
         await signInWithPopup(auth, googleProvider);
     } catch (error) {
         const authErr = error as AuthError;
-        { logger.error('Google 로그인 실패:', authErr.code, authErr.message, error); toast.error('Google 로그인 실패:'); };
-        throw error;
+        logger.error('Google 로그인 실패:', authErr.code, authErr.message, error);
+        toast.error('Google 로그인 실패:');throw error;
     }
 };
 
@@ -40,8 +40,8 @@ export const handleRedirectResult = async () => {
             return null;
         }
         const authErr = error as AuthError;
-        { logger.error('Redirect 로그인 결과 처리 실패:', authErr.code, authErr.message); toast.error('Redirect 로그인 결과 처리 실패:'); };
-        throw error;
+        logger.error('Redirect 로그인 결과 처리 실패:', authErr.code, authErr.message);
+        toast.error('Redirect 로그인 결과 처리 실패:');throw error;
     }
 };
 
@@ -49,7 +49,7 @@ export const logout = async () => {
     try {
         await signOut(auth);
     } catch (error) {
-        { logger.error('로그아웃 실패:', error); toast.error('로그아웃 실패:'); };
-        throw error;
+        logger.error('로그아웃 실패:', error);
+        toast.error('로그아웃 실패:');throw error;
     }
 };

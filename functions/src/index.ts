@@ -35,6 +35,7 @@ export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";
 export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
 export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
+export { confirmPayment } from "./api/confirmPayment";
 // webhook 이름이 모듈과 다를 수 있지만 우선 내보냄. 기존 index.ts에는 없었음 (주석 처리됨)
 
 // =======================

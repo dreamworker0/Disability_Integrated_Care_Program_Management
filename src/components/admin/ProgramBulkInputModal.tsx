@@ -201,8 +201,8 @@ function ProgramBulkInputModal({
       onSuccess();
       onClose();
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('저장 중 오류가 발생했습니다.');
+      logger.error(err);
+        toast.error('저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
     }

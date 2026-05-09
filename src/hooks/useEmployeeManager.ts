@@ -16,7 +16,7 @@ import { captureError } from '../lib/sentry';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
-export type MemberStatus = 'active' | 'pending' | 'disabled';
+export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
 export interface UnifiedMember {
     id: string;
     name: string;
@@ -41,7 +41,7 @@ export default function useEmployeeManager() {
     const [copiedType, setCopiedType] = useState<'none' | 'link' | 'code'>('none');
     const [regenerating, setRegenerating] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; providerId: string; role?: UserRole }>({ name: '', email: '', position: '', department: '', providerId: '' });
+    const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; providerId: string; role?: UserRole; status?: MemberStatus; leaveReason?: string }>({ name: '', email: '', position: '', department: '', providerId: '', status: 'active', leaveReason: '' });
     const [searchQuery, setSearchQuery] = useState('');
 
     const orgId = userData?.organizationId;
@@ -56,8 +56,8 @@ export default function useEmployeeManager() {
                 getDocs(collection(db, 'organizations', orgId, 'preRegistered')),
             ]);
             const nonSuperAdmins = members.filter((m) => m.role !== 'superAdmin');
-            const activeMembers = nonSuperAdmins.filter((m) => m.status !== 'disabled');
-            const disabledMembers = nonSuperAdmins.filter((m) => m.status === 'disabled');
+            const activeMembers = nonSuperAdmins.filter((m) => m.status !== 'disabled' && m.status !== 'resigned');
+            const disabledMembers = nonSuperAdmins.filter((m) => m.status === 'disabled' || m.status === 'resigned');
             setEmployees(
                 activeMembers.sort((a, b) => {
                     if (a.role === 'admin' && b.role !== 'admin') return -1;
@@ -74,8 +74,8 @@ export default function useEmployeeManager() {
             );
             setOrganization(org as Organization | null);
         } catch (err) {
-            { logger.error('데이터 로드 실패:', err); toast.error('데이터 로드 실패:'); };
-            captureError(err, { context: 'useEmployeeManager.fetchData', orgId });
+            logger.error('데이터 로드 실패:', err);
+        toast.error('데이터 로드 실패:');captureError(err, { context: 'useEmployeeManager.fetchData', orgId });
         } finally {
             setLoading(false);
         }
@@ -140,7 +140,9 @@ export default function useEmployeeManager() {
             position: emp.position || '',
             department: emp.department || '',
             providerId: emp.providerId || '',
-            role: emp.role
+            role: emp.role,
+            status: (emp.status as MemberStatus) || 'active',
+            leaveReason: emp.leaveReason || ''
         });
     };
 
@@ -163,13 +165,38 @@ export default function useEmployeeManager() {
         }
 
         await runWithRetry(`save-edit-${empId}`, async () => {
-            await updateUser(empId, { 
+            const updates: any = { 
                 name: editForm.name.trim(),
                 position: editForm.position.trim(),
                 department: editForm.department.trim(),
                 providerId: editForm.providerId.trim(),
+                status: editForm.status || 'active',
                 ...(editForm.role ? { role: editForm.role } : {})
-            });
+            };
+
+            if (editForm.status === 'on_leave') {
+                updates.leaveReason = editForm.leaveReason?.trim() || '';
+                updates.onLeaveAt = serverTimestamp();
+            } else if (editForm.status === 'resigned') {
+                updates.resignedAt = serverTimestamp();
+            } else if (editForm.status === 'active') {
+                updates.onLeaveAt = null;
+                updates.resignedAt = null;
+            }
+
+            // 퇴사 또는 비활성 시 Auth 차단 연동
+            if ((editForm.status === 'resigned' || editForm.status === 'disabled') && emp.status !== editForm.status) {
+                try {
+                    const { getFunctions, httpsCallable } = await import('firebase/functions');
+                    const functions = getFunctions(undefined, 'asia-northeast3');
+                    const callable = httpsCallable(functions, 'disableUser');
+                    await callable({ uid: empId });
+                } catch (err) {
+                    logger.error("Auth 비활성화 실패:", err);
+                }
+            }
+
+            await updateUser(empId, updates);
             setEditingId(null);
             await fetchData();
             showToast('직원 정보가 수정되었습니다.', 'success');
@@ -206,7 +233,25 @@ export default function useEmployeeManager() {
     const handleRestoreEmployee = async (emp: User) => {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 다시 활성화하시겠습니까?` })) return;
         await runWithRetry(`restore-emp-${emp.id}`, async () => {
-            await updateDoc(doc(db, 'users', emp.id), { status: 'active', disabledAt: null });
+            // Auth 차단 해제 연동
+            try {
+                const { getFunctions, httpsCallable } = await import('firebase/functions');
+                const functions = getFunctions(undefined, 'asia-northeast3');
+                const callable = httpsCallable(functions, 'restoreUser');
+                await callable({ uid: emp.id });
+            } catch (err) {
+                logger.error("Auth 복구 실패:", err);
+                throw new Error("사용자 인증 복구에 실패했습니다.");
+            }
+
+            // DB 상태 초기화
+            await updateDoc(doc(db, 'users', emp.id), { 
+                status: 'active', 
+                disabledAt: null,
+                resignedAt: null,
+                onLeaveAt: null,
+                leaveReason: ''
+            });
             showToast('직원이 활성화되었습니다.', 'success');
             await fetchData();
         }, { errorMessage: '활성화에 실패했습니다.' });
@@ -255,13 +300,13 @@ export default function useEmployeeManager() {
 
     // ── 통합 목록: 활성 + 가입대기 + 비활성 ──
     const unifiedList: UnifiedMember[] = [
-        // 1) 활성 직원 — 관리자 먼저, 이름순
+        // 1) 활성 및 휴직 직원
         ...employees.map(emp => ({
             id: emp.id,
             name: emp.name || '',
             email: emp.email || '',
             role: emp.role,
-            memberStatus: 'active' as MemberStatus,
+            memberStatus: (emp.status as MemberStatus) || 'active',
             original: emp,
         })),
         // 2) 가입 대기
@@ -273,13 +318,13 @@ export default function useEmployeeManager() {
             memberStatus: 'pending' as MemberStatus,
             original: pre as User,
         })),
-        // 3) 비활성 직원
+        // 3) 비활성/퇴사 직원
         ...disabledEmployees.map(emp => ({
             id: emp.id,
             name: emp.name || '',
             email: emp.email || '',
             role: emp.role,
-            memberStatus: 'disabled' as MemberStatus,
+            memberStatus: (emp.status as MemberStatus) || 'disabled',
             original: emp,
         })),
     ];

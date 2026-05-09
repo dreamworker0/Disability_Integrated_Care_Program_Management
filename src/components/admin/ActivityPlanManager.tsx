@@ -8,7 +8,8 @@ const ActivityPlanDirectInputModal = lazy(() => import('./ActivityPlanDirectInpu
 const ActivityPlanBulkUploadModal = lazy(() => import('./ActivityPlan/ActivityPlanBulkUploadModal'));
 const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
 const ActivityPlanGroupModal = lazy(() => import('./ActivityPlan/ActivityPlanGroupModal'));
-const ActivityPlanSingleModal = lazy(() => import('./ActivityPlan/ActivityPlanSingleModal'));
+
+const ActivityPlanCommonInputModal = lazy(() => import('./ActivityPlan/ActivityPlanCommonInputModal'));
 
 export default function ActivityPlanManager() {
   const state = useActivityPlanManager();
@@ -24,17 +25,24 @@ export default function ActivityPlanManager() {
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">소속 직원들의 모든 활동 일정을 조회하고 관리합니다.</p>
         </div>
         
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+          <button 
+            onClick={() => state.setIsCommonModalOpen(true)} 
+            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
+          >
+            <CalendarIcon className="w-4 h-4 mr-2" />
+            공통 일정 입력
+          </button>
           <button 
             onClick={() => state.setIsDirectInputModalOpen(true)} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm"
+            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
           >
             <Edit2 className="w-4 h-4 mr-2" />
             일괄 입력
           </button>
           <button 
             onClick={() => state.setIsBulkModalOpen(true)} 
-            className="btn btn-primary w-full sm:w-auto shadow-sm"
+            className="btn btn-primary w-full sm:w-auto shadow-sm flex-shrink-0"
           >
             <FileSpreadsheet className="w-4 h-4 mr-2" />
             일괄 업로드
@@ -93,21 +101,10 @@ export default function ActivityPlanManager() {
                 beneficiaries={state.beneficiaries}
                 dailyPlanTemplatesData={state.dailyPlanTemplatesData}
                 handleGroupSubmit={state.handleGroupSubmit}
+                handleGroupClear={state.handleGroupClear}
                 programObjects={state.programObjects}
               />
-              <ActivityPlanSingleModal
-                isOpen={state.isModalOpen}
-                onClose={() => state.setIsModalOpen(false)}
-                editingId={state.editingId}
-                selectedDate={state.selectedDate}
-                planType={state.planType}
-                setPlanType={state.setPlanType}
-                formData={state.formData}
-                setFormData={state.setFormData}
-                employees={state.employees}
-                beneficiaries={state.beneficiaries}
-                handleSubmit={state.handleSubmit}
-              />
+
             </Suspense>
             {!state.isGroupModalOpen && !state.isModalOpen && (
               <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">
@@ -116,7 +113,7 @@ export default function ActivityPlanManager() {
                 </div>
                 <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">일정 상세 정보</h3>
                 <p className="text-surface-500 dark:text-surface-400 text-sm max-w-[200px]">
-                  왼쪽 달력에서 날짜나 일정을 선택하면<br/>상세 정보가 표시됩니다.
+                  왼쪽 달력에서 반별 일정을 선택하면<br/>상세 정보가 표시됩니다.
                 </p>
               </div>
             )}
@@ -157,6 +154,18 @@ export default function ActivityPlanManager() {
           holidays={state.holidays}
           REQUIRED_SLOTS={state.REQUIRED_SLOTS}
           plans={state.plans}
+        />
+      </Suspense>
+
+      {/* Common Activity Plan Input Modal */}
+      <Suspense fallback={null}>
+        <ActivityPlanCommonInputModal
+          isOpen={state.isCommonModalOpen}
+          onClose={() => state.setIsCommonModalOpen(false)}
+          onSubmit={state.handleCommonInputSubmit}
+          fallbackSlots={state.REQUIRED_SLOTS}
+          templates={state.dailyPlanTemplatesData}
+          programs={state.programs}
         />
       </Suspense>
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
 
@@ -22,7 +22,7 @@ interface FeedbackItemProps {
     onRegenerateDraft: (id: string) => void;
 }
 
-export default function FeedbackItem({
+export default memo(function FeedbackItem({
     fb,
     showAuthorInfo = false,
     expandedId,
@@ -303,4 +303,4 @@ export default function FeedbackItem({
             )}
         </div>
     );
-}
+});

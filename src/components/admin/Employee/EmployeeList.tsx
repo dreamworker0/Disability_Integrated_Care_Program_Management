@@ -60,30 +60,41 @@ export default function EmployeeList({
             ) : (
                 <div className="space-y-3">
                     {filteredUnifiedList.map((member) => {
-                        const isSelf = member.memberStatus === 'active' && member.id === selfUid;
+                        const isSelf = member.id === selfUid;
                         const isActive = member.memberStatus === 'active';
+                        const isLeave = member.memberStatus === 'on_leave';
+                        const isResigned = member.memberStatus === 'resigned';
                         const isPending = member.memberStatus === 'pending';
                         const isDisabled = member.memberStatus === 'disabled';
 
+                        const isEditable = isActive || isLeave;
+                        const isRestorable = isDisabled || isResigned;
+
                         // 아바타 색상
-                        const avatarBg = isDisabled
+                        const avatarBg = isRestorable
                             ? 'bg-red-50 dark:bg-red-900/30'
                             : isPending
                                 ? 'bg-amber-50 dark:bg-amber-900/30'
-                                : 'bg-primary-100';
-                        const avatarText = isDisabled
+                                : isLeave
+                                    ? 'bg-blue-50 dark:bg-blue-900/30'
+                                    : 'bg-primary-100';
+                        const avatarText = isRestorable
                             ? 'text-red-600 dark:text-red-400'
                             : isPending
                                 ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-primary-700';
+                                : isLeave
+                                    ? 'text-blue-600 dark:text-blue-400'
+                                    : 'text-primary-700';
 
                         // 카드 테두리
-                        const cardBorder = isDisabled
+                        const cardBorder = isRestorable
                             ? 'border-l-4 border-red-400 dark:border-red-500'
                             : isPending
                                 ? 'border-l-4 border-amber-400 dark:border-amber-500'
-                                : '';
-                        const cardOpacity = (isDisabled || isPending) ? 'opacity-80' : '';
+                                : isLeave
+                                    ? 'border-l-4 border-blue-400 dark:border-blue-500'
+                                    : '';
+                        const cardOpacity = (isRestorable || isPending) ? 'opacity-80' : '';
 
                         return (
                             <div 
@@ -101,16 +112,28 @@ export default function EmployeeList({
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <p className="font-medium text-surface-900 dark:text-surface-100 truncate">{member.name || '(이름 없음)'}</p>
-                                            {isActive && (
-                                                <span className={`badge ${member.role === 'admin' ? 'badge-primary' : 'badge-neutral'}`}>
-                                                    {member.role === 'admin' ? '관리자' : '직원'}
+                                            {isDisabled && (
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                                                    비활성
+                                                </span>
+                                            )}
+                                            {isResigned && (
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                                                    퇴사
+                                                </span>
+                                            )}
+                                            {isLeave && (
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+                                                    휴직
+                                                </span>
+                                            )}
+                                            {member.role === 'admin' && !isPending && (
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                                                    관리자
                                                 </span>
                                             )}
                                             {isPending && (
                                                 <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 text-xs">가입 대기</span>
-                                            )}
-                                            {isDisabled && (
-                                                <span className="badge bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 text-xs">비활성</span>
                                             )}
                                             {isSelf && <span className="badge badge-neutral text-xs">나</span>}
                                         </div>
@@ -119,8 +142,8 @@ export default function EmployeeList({
 
                                     {/* 액션 버튼 */}
                                     <div className="flex items-center gap-1 flex-shrink-0">
-                                        {/* 활성 직원: 역할 변경 + 편집 + 비활성화 */}
-                                        {isActive && (
+                                        {/* 활성/휴직 직원: 역할 변경 + 편집 + 비활성화 */}
+                                        {isEditable && (
                                             <>
                                                 <select
                                                     value={member.role || 'employee'}
@@ -167,8 +190,8 @@ export default function EmployeeList({
                                             </button>
                                         )}
 
-                                        {/* 비활성: 활성화만 */}
-                                        {isDisabled && (
+                                        {/* 비활성/퇴사: 재직으로 복구 */}
+                                        {isRestorable && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); handleRestoreEmployee(member.original); }}
                                                 className="btn-sm text-xs px-3 py-1.5 bg-accent-50 text-accent-700 hover:bg-accent-100 dark:bg-accent-900/30 dark:text-accent-400 dark:hover:bg-accent-900/50 rounded-lg font-medium transition-colors"

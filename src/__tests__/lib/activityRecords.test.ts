@@ -1,0 +1,150 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// Firestore Mock 설정
+const mockCollection = vi.fn();
+const mockDoc = vi.fn();
+const mockGetDocs = vi.fn();
+const mockAddDoc = vi.fn();
+const mockUpdateDoc = vi.fn();
+const mockQuery = vi.fn();
+const mockWhere = vi.fn();
+const mockOrderBy = vi.fn();
+const mockLimit = vi.fn();
+
+vi.mock('firebase/firestore', () => ({
+    collection: (...args: any[]) => mockCollection(...args),
+    doc: (...args: any[]) => mockDoc(...args),
+    getDocs: (...args: any[]) => mockGetDocs(...args),
+    addDoc: (...args: any[]) => mockAddDoc(...args),
+    updateDoc: (...args: any[]) => mockUpdateDoc(...args),
+    deleteDoc: vi.fn(),
+    query: (...args: any[]) => mockQuery(...args),
+    where: (...args: any[]) => mockWhere(...args),
+    orderBy: (...args: any[]) => mockOrderBy(...args),
+    limit: (...args: any[]) => mockLimit(...args),
+    serverTimestamp: () => 'mocked-server-timestamp',
+    Timestamp: {
+        now: () => ({ toDate: () => new Date() }),
+        fromDate: (d: Date) => ({ toDate: () => d }),
+    },
+    onSnapshot: vi.fn(),
+    getCountFromServer: vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) }),
+}));
+
+vi.mock('../../lib/firebase', () => ({
+    db: {},
+}));
+
+const mockToastError = vi.fn();
+vi.mock('react-hot-toast', () => ({
+    toast: { error: (...args: any[]) => mockToastError(...args) }
+}));
+
+const mockLoggerError = vi.fn();
+vi.mock('../../lib/logger', () => ({
+    logger: {
+        error: (...args: any[]) => mockLoggerError(...args)
+    }
+}));
+
+// 테스트 대상 임포트
+import { 
+    addActivityRecord, 
+    updateActivityRecord, 
+    getActivityRecordsByBeneficiariesAndDate,
+    confirmActivityRecord,
+    getRecentActivityRecords
+} from '../../lib/firestore/activityRecords';
+import type { ActivityRecordFormData } from '../../types/activityRecord';
+
+describe('activityRecords lib', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    describe('addActivityRecord', () => {
+        it('Zod 검증을 통과하는 올바른 데이터면 addDoc을 호출한다', async () => {
+            mockAddDoc.mockResolvedValue({ id: 'new-id' });
+            const validData: ActivityRecordFormData = {
+                beneficiaryId: 'b1',
+                beneficiaryName: '홍길동',
+                date: '2023-05-01',
+                programCategory: '일상생활',
+                supportContent: '지원내용',
+            };
+
+            const result = await addActivityRecord('org1', 'user1', validData);
+            
+            expect(result).toBe('new-id');
+            expect(mockAddDoc).toHaveBeenCalledTimes(1);
+            expect(mockAddDoc.mock.calls[0][1]).toMatchObject({
+                ...validData,
+                orgId: 'org1',
+                createdBy: 'user1',
+            });
+        });
+
+        it('필드 누락 또는 잘못된 타입 입력 시 catch()에 정의된 기본값으로 채워져서 addDoc을 호출한다', async () => {
+            mockAddDoc.mockResolvedValue({ id: 'new-id' });
+            const invalidData = {
+                beneficiaryId: 'b1',
+                // beneficiaryName 누락
+                date: '2023-05-01',
+            } as any;
+
+            const result = await addActivityRecord('org1', 'user1', invalidData);
+            
+            expect(result).toBe('new-id');
+            expect(mockAddDoc).toHaveBeenCalledTimes(1);
+            // beneficiaryName은 z.string().catch('') 이므로 빈 문자열로 들어감
+            expect(mockAddDoc.mock.calls[0][1].beneficiaryName).toBe('');
+        });
+    });
+
+    describe('updateActivityRecord', () => {
+        it('partial 검증을 통과하는 데이터로 updateDoc을 호출한다', async () => {
+            const partialData = { supportContent: '수정된 지원내용' };
+            await updateActivityRecord('doc1', partialData);
+
+            expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
+            expect(mockUpdateDoc.mock.calls[0][1]).toMatchObject({
+                supportContent: '수정된 지원내용',
+                updatedAt: 'mocked-server-timestamp'
+            });
+        });
+    });
+
+    describe('getActivityRecordsByBeneficiariesAndDate', () => {
+        it('이용자 ID 배열이 비어있으면 즉시 빈 배열을 반환한다', async () => {
+            const result = await getActivityRecordsByBeneficiariesAndDate('org1', [], '2023-05-01');
+            expect(result).toEqual([]);
+            expect(mockGetDocs).not.toHaveBeenCalled();
+        });
+
+        it('이용자 ID가 10개를 초과하면 청크(chunk) 단위로 나누어 getDocs를 여러 번 호출한다', async () => {
+            // 15명의 ID 생성
+            const ids = Array.from({ length: 15 }, (_, i) => `b${i}`);
+            
+            mockGetDocs.mockResolvedValue({ docs: [] });
+
+            await getActivityRecordsByBeneficiariesAndDate('org1', ids, '2023-05-01');
+
+            // 15개이므로 chunkSize가 10이라면 2번 호출되어야 함
+            expect(mockGetDocs).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('confirmActivityRecord', () => {
+        it('status를 completed로 변경하고 updatedAt을 갱신한다', async () => {
+            await confirmActivityRecord('doc1');
+
+            expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
+            expect(mockUpdateDoc.mock.calls[0][1]).toMatchObject({
+                status: 'completed',
+                updatedAt: 'mocked-server-timestamp'
+            });
+        });
+    });
+
+
+});

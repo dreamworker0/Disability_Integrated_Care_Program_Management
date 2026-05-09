@@ -20,10 +20,25 @@ export default defineConfig({
             provider: 'v8',
             reporter: ['text', 'text-summary', 'json', 'lcov'],
             thresholds: {
+                // 전역(Global) 임계값
                 lines: 20,
                 statements: 20,
                 functions: 15,
-                branches: 10
+                branches: 10,
+                // 점진적 상향 목표: hooks (최종 70%)
+                'src/hooks/**': {
+                    lines: 30,
+                    functions: 30,
+                    branches: 20,
+                    statements: 30
+                },
+                // 점진적 상향 목표: firestore (최종 80%)
+                'src/lib/firestore/**': {
+                    lines: 40,
+                    functions: 40,
+                    branches: 30,
+                    statements: 40
+                }
             },
             include: ['src/**/*.{ts,tsx}'],
             exclude: [

@@ -112,7 +112,7 @@ function ActivityRecordManager() {
         </div>
       )}
 
-      {/* 직원 기록 팝오버 (구글 캘린더 스타일) */}
+      {/* 직원 기록 팝오버 (상세 정보 스타일) */}
       {managerState.staffPopover && (() => {
         const popClient = managerState.beneficiaries.find(b => b.id === managerState.staffPopover!.clientId);
         const staffRecordsForPopover = managerState.records.filter(

@@ -10,7 +10,7 @@ import type {
 export function useDashboardCacheState() {
     const [stats, setStats] = useState<CachedDashboardStats['monthlyStats'] extends infer _ ? {
         approvedOrgs: number; totalUsers: number; adminCount: number; employeeCount: number;
-        totalLogs: number; totalDistance: number; pendingApps: number; calendarSyncOrgs: number;
+        totalLogs: number; totalDistance: number; pendingApps: number;
         themeStats?: { dark: number; light: number; none: number };
         welcomeStats?: { dismissed: number; notDismissed: number; rate: number };
     } | null : never>(null);
@@ -45,9 +45,6 @@ export function useDashboardCacheState() {
     const [dailyActiveOrgStats, setDailyActiveOrgStats] = useState<{ date: string; active: number; inactive: number; rejected: number; deleted: number; dayActive: number; dayInactive: number; dayRejected: number; dayDeleted: number }[]>([]);
     const [hourlyStats, setHourlyStats] = useState<{ hour: string; count: number }[]>([]);
     const [hipassRatio, setHipassRatio] = useState<{ withHipass: number; withoutHipass: number }>({ withHipass: 0, withoutHipass: 0 });
-    const [calendarSyncRatio, setCalendarSyncRatio] = useState<{ sync: number; notSync: number }>({ sync: 0, notSync: 0 });
-    const [calendarTopOrgs, setCalendarTopOrgs] = useState<{ name: string; count: number }[]>([]);
-    const [calendarSyncOrgCount, setCalendarSyncOrgCount] = useState<number>(0);
     const [hipassTopOrgs, setHipassTopOrgs] = useState<{ name: string; count: number }[]>([]);
     const [weeklyActiveRate, setWeeklyActiveRate] = useState<{ active: number; total: number }>({ active: 0, total: 0 });
     const [monthlyGrowth, setMonthlyGrowth] = useState<{ month: string; cumulative: number }[]>([]);
@@ -93,7 +90,6 @@ export function useDashboardCacheState() {
                 totalLogs: s.totalLogs,
                 totalDistance: s.totalDistance,
                 pendingApps: s.pendingApps,
-                calendarSyncOrgs: s.calendarSyncOrgs,
                 themeStats: s.themeStats,
                 welcomeStats: s.welcomeStats,
             });
@@ -108,9 +104,6 @@ export function useDashboardCacheState() {
             setOrgSizeDistribution(s.orgSizeDistribution);
             setHipassRatio(s.hipassRatio);
             setHipassTopOrgs(s.hipassTopOrgs);
-            setCalendarSyncRatio(s.calendarSyncRatio);
-            setCalendarTopOrgs(s.calendarTopOrgs);
-            setCalendarSyncOrgCount(s.calendarSyncOrgs);
             setLastCacheUpdated(s.lastUpdatedAt);
         }
 
@@ -171,9 +164,6 @@ export function useDashboardCacheState() {
         dailyActiveOrgStats,
         hourlyStats,
         hipassRatio,
-        calendarSyncRatio,
-        calendarTopOrgs,
-        calendarSyncOrgCount,
         hipassTopOrgs,
         weeklyActiveRate,
         monthlyGrowth,

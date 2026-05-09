@@ -15,7 +15,17 @@ import RecordModal, { ModalState, RecordFormData } from './TodayDashboard/Record
 
 export default function TodayDashboard() {
   const [activeModal, setActiveModal] = useState<ModalState | null>(null);
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(() => {
+    return localStorage.getItem('employee_selectedGroup') || null;
+  });
+
+  useEffect(() => {
+    if (selectedGroup) {
+      localStorage.setItem('employee_selectedGroup', selectedGroup);
+    } else {
+      localStorage.removeItem('employee_selectedGroup');
+    }
+  }, [selectedGroup]);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [showCalendar, setShowCalendar] = useState(false);
   const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
@@ -62,7 +72,6 @@ export default function TodayDashboard() {
     notes: '',
     startTime: '',
     endTime: '',
-    activityType: '신체활동지원',
   });
 
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
@@ -73,8 +82,7 @@ export default function TodayDashboard() {
       source: 'matching',
       beneficiaryId: match.beneficiaryId,
       defaultStartTime: '',
-      defaultEndTime: '',
-      defaultActivityType: '신체활동지원'
+      defaultEndTime: ''
     });
     setRecordData({
       bodyTemp: '36.5',
@@ -82,7 +90,6 @@ export default function TodayDashboard() {
       notes: '',
       startTime: '',
       endTime: '',
-      activityType: '신체활동지원',
     });
   };
 
@@ -94,7 +101,6 @@ export default function TodayDashboard() {
       recordId: record.id,
       defaultStartTime: record.startTime || '',
       defaultEndTime: record.endTime || '',
-      defaultActivityType: record.programCategory || '신체활동지원',
     });
     setRecordData({
       bodyTemp: record.bodyTemp || '36.5',
@@ -102,7 +108,6 @@ export default function TodayDashboard() {
       notes: record.specialNote || '',
       startTime: record.startTime || '',
       endTime: record.endTime || '',
-      activityType: record.programCategory || '신체활동지원',
     });
   };
 
@@ -120,7 +125,7 @@ export default function TodayDashboard() {
         date: todayStrFormat,
         startTime: recordData.startTime,
         endTime: recordData.endTime,
-        programCategory: recordData.activityType,
+        programCategory: '',
         supportContent: recordData.supportContent,
         bodyTemp: recordData.bodyTemp,
         specialNote: recordData.notes,

@@ -147,8 +147,8 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
     if (SENTRY_DSN) {
         Sentry.captureException(error, { extra: context });
     }
-    { logger.error(error); toast.error('오류가 발생했습니다.'); };
-}
+    logger.error(error);
+        toast.error('오류가 발생했습니다.');}
 
 /**
  * Web Vitals(LCP, FID, CLS, FCP, TTFB) 수집 → Sentry Custom Measurements

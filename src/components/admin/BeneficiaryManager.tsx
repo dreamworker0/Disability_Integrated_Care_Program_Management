@@ -28,6 +28,7 @@ function BeneficiaryManager() {
     handleCancelEdit,
     handleSave,
     handleDelete,
+    handleToggleActive,
     filtered,
     fetchData,
   } = useBeneficiaryManager();
@@ -46,7 +47,7 @@ function BeneficiaryManager() {
       {/* 이모티콘 선택 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">이모티콘</label>
+          <span id="emoji-group-label" className="text-xs font-medium text-surface-700 dark:text-surface-300">이모티콘</span>
           {formData.emoji && (
             <button
               type="button"
@@ -57,11 +58,16 @@ function BeneficiaryManager() {
             </button>
           )}
         </div>
-        <div className="grid grid-cols-8 gap-1 p-2 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-surface-200 dark:border-surface-700 max-h-36 overflow-y-auto">
+        <div 
+          role="group" 
+          aria-labelledby="emoji-group-label" 
+          className="grid grid-cols-8 gap-1 p-2 bg-surface-50 dark:bg-surface-800/50 rounded-xl border border-surface-200 dark:border-surface-700 max-h-36 overflow-y-auto"
+        >
           {emojiPool.map((em) => (
             <button
               key={em}
               type="button"
+              aria-pressed={formData.emoji === em}
               onClick={() => setFormData({ ...formData, emoji: em })}
               className={`text-xl p-1 rounded-lg transition-all hover:bg-primary-100 dark:hover:bg-primary-900/30 ${
                 formData.emoji === em
@@ -80,12 +86,12 @@ function BeneficiaryManager() {
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">이름 *</label>
-          <input required type="text" className="input w-full py-1.5 text-sm" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+          <label htmlFor="beneficiary-name" className="text-xs font-medium text-surface-700 dark:text-surface-300">이름 *</label>
+          <input id="beneficiary-name" required type="text" className="input w-full py-1.5 text-sm" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">생년월일 *</label>
-          <input required type="date" className="input w-full py-1.5 text-sm" value={formData.birthDate} onChange={e => {
+          <label htmlFor="beneficiary-birthdate" className="text-xs font-medium text-surface-700 dark:text-surface-300">생년월일 *</label>
+          <input id="beneficiary-birthdate" required type="date" className="input w-full py-1.5 text-sm" value={formData.birthDate} onChange={e => {
             let val = e.target.value;
             if (val) {
               const parts = val.split('-');
@@ -101,15 +107,15 @@ function BeneficiaryManager() {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">성별 *</label>
-          <select className="input w-full py-1.5 text-sm" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value as '남'|'여'})}>
+          <label htmlFor="beneficiary-gender" className="text-xs font-medium text-surface-700 dark:text-surface-300">성별 *</label>
+          <select id="beneficiary-gender" className="input w-full py-1.5 text-sm" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value as '남'|'여'})}>
             <option value="남">남성</option>
             <option value="여">여성</option>
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">장애유형 *</label>
-          <select className="input w-full py-1.5 text-sm" value={formData.disabilityType} onChange={e => setFormData({...formData, disabilityType: e.target.value})}>
+          <label htmlFor="beneficiary-disability-type" className="text-xs font-medium text-surface-700 dark:text-surface-300">장애유형 *</label>
+          <select id="beneficiary-disability-type" className="input w-full py-1.5 text-sm" value={formData.disabilityType} onChange={e => setFormData({...formData, disabilityType: e.target.value})}>
             <option value="지적">지적장애</option>
             <option value="자폐성">자폐성장애</option>
             <option value="지체">지체장애</option>
@@ -121,8 +127,8 @@ function BeneficiaryManager() {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-surface-700 dark:text-surface-300">월 배정시간 *</label>
-          <select className="input w-full py-1.5 text-sm" value={formData.allottedHours} onChange={e => setFormData({...formData, allottedHours: Number(e.target.value) as 132|176})}>
+          <label htmlFor="beneficiary-allotted-hours" className="text-xs font-medium text-surface-700 dark:text-surface-300">월 배정시간 *</label>
+          <select id="beneficiary-allotted-hours" className="input w-full py-1.5 text-sm" value={formData.allottedHours} onChange={e => setFormData({...formData, allottedHours: Number(e.target.value) as 132|176})}>
             <option value={132}>132시간</option>
             <option value={176}>176시간</option>
           </select>
@@ -136,8 +142,9 @@ function BeneficiaryManager() {
       </div>
 
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
+        <label htmlFor="beneficiary-registration-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
         <input
+          id="beneficiary-registration-date"
           required
           type="date"
           className="input w-full py-1.5 text-sm"
@@ -148,13 +155,14 @@ function BeneficiaryManager() {
       </div>
 
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">특이사항 (선택)</label>
-        <textarea className="input w-full min-h-[60px] resize-none py-1.5 text-sm" value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="복용 약물, 주의사항 등" />
+        <label htmlFor="beneficiary-note" className="text-xs font-medium text-surface-700 dark:text-surface-300">특이사항 (선택)</label>
+        <textarea id="beneficiary-note" className="input w-full min-h-[60px] resize-none py-1.5 text-sm" value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="복용 약물, 주의사항 등" />
       </div>
 
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">하루 계획틀</label>
+        <label htmlFor="beneficiary-daily-plan" className="text-xs font-medium text-surface-700 dark:text-surface-300">하루 계획틀</label>
         <select
+          id="beneficiary-daily-plan"
           className="input w-full py-1.5 text-sm"
           value={formData.dailyPlanTemplateId ?? ''}
           onChange={e => setFormData({...formData, dailyPlanTemplateId: e.target.value || undefined})}
@@ -205,8 +213,10 @@ function BeneficiaryManager() {
         {/* 좌측 리스트 영역 */}
         <div className="flex-1 w-full flex flex-col gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" />
+            <label htmlFor="search-beneficiary" className="sr-only">당사자 검색</label>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" aria-hidden="true" />
             <input 
+              id="search-beneficiary"
               type="text" 
               placeholder="이름, 장애유형 검색..." 
               value={searchTerm}
@@ -228,8 +238,17 @@ function BeneficiaryManager() {
               {filtered.map(b => (
                 <div 
                   key={b.id} 
+                  role="button"
+                  tabIndex={0}
                   className={`glass-card p-4 hover:shadow-glass-lg transition-all cursor-pointer ${!b.isActive ? 'opacity-80 border-l-4 border-surface-400' : ''} ${selectedBeneficiaryId === b.id ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''}`}
                   onClick={() => { setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null);
+                    }
+                  }}
+                  aria-pressed={selectedBeneficiaryId === b.id}
                 >
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-full ${!b.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'} flex items-center justify-center text-xl flex-shrink-0`}>
@@ -247,8 +266,24 @@ function BeneficiaryManager() {
                         {b.registrationDate ? ` / 등록: ${b.registrationDate}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={(e) => { e.stopPropagation(); handleDelete(b); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500">
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        onClick={(e) => handleToggleActive(b, e)}
+                        className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
+                          b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'
+                        }`}
+                        role="switch"
+                        aria-checked={b.isActive}
+                        title={b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            b.isActive ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); handleDelete(b); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500" title="삭제">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -337,7 +372,16 @@ function BeneficiaryManager() {
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">월 배정시간</p>
                           <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
                         </div>
-                        <div className="col-span-2">
+                        <div>
+                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">상태</p>
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2 h-2 rounded-full ${selectedB.isActive ? 'bg-green-500' : 'bg-surface-400'}`}></span>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium">
+                              {selectedB.isActive ? '활성' : '비활성'}
+                            </p>
+                          </div>
+                        </div>
+                        <div>
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">하루 계획틀</p>
                           <p className="text-surface-900 dark:text-surface-100 font-medium">
                             {selectedB.dailyPlanTemplateId

@@ -86,8 +86,8 @@ export default function ActivityPlanBulkUploadModal({
       if (fileInputRef.current) fileInputRef.current.value = '';
       onSuccess();
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
+      logger.error(err);
+        toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
     } finally {
       setLoading(false);
     }

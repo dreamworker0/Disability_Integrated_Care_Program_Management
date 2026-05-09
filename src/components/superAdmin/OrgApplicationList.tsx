@@ -36,8 +36,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
             setRejectedApps(rejected as Organization[]);
             onCountChange?.();
         } catch (err) {
-            { logger.error('데이터 조회 실패:', err); toast.error('데이터 조회 실패:'); };
-        } finally {
+            logger.error('데이터 조회 실패:', err);
+        toast.error('데이터 조회 실패:');} finally {
             setLoading(false);
         }
     };
@@ -112,8 +112,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
             onCountChange?.();
 
         } catch (err) {
-            { logger.error('승인 실패:', err); toast.error('승인 실패:'); };
-        } finally {
+            logger.error('승인 실패:', err);
+        toast.error('승인 실패:');} finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }
     };
@@ -148,8 +148,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
             onCountChange?.();
 
         } catch (err) {
-            { logger.error('거절 실패:', err); toast.error('거절 실패:'); };
-        } finally {
+            logger.error('거절 실패:', err);
+        toast.error('거절 실패:');} finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }
     };
@@ -163,8 +163,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
 
             setRejectedApps(prev => prev.filter(a => a.id !== app.id));
         } catch (err) {
-            { logger.error('삭제 실패:', err); toast.error('삭제 실패:'); };
-        } finally {
+            logger.error('삭제 실패:', err);
+        toast.error('삭제 실패:');} finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }
     };
@@ -184,8 +184,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
             setApplications(prev => [{ ...app, status: 'pending' }, ...prev]);
             onCountChange?.();
         } catch (err) {
-            { logger.error('대기중 이동 실패:', err); toast.error('대기중 이동 실패:'); };
-            showToast('대기중으로 이동하는데 실패했습니다.', 'error');
+            logger.error('대기중 이동 실패:', err);
+        toast.error('대기중 이동 실패:');showToast('대기중으로 이동하는데 실패했습니다.', 'error');
         } finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }
@@ -230,8 +230,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
             setRejectedApps(prev => prev.map(a => a.id === app.id ? updatedApp : a));
 
         } catch (err) {
-            { logger.error('AI 재분석 실패:', err); toast.error('AI 재분석 실패:'); };
-            showToast('AI 문서 분석에 실패했습니다. 이미지가 선명한지 확인 후 다시 시도해주세요.', 'error');
+            logger.error('AI 재분석 실패:', err);
+        toast.error('AI 재분석 실패:');showToast('AI 문서 분석에 실패했습니다. 이미지가 선명한지 확인 후 다시 시도해주세요.', 'error');
         } finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }

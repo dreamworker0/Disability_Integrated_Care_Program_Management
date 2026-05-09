@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { User, CheckCircle, ChevronUp, ChevronDown, Plus, Lock, Pencil, Trash2, Clock, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
@@ -38,7 +38,7 @@ const getTimeSlotDefault = (timeSlot?: string) => {
   }
 };
 
-export default function BeneficiaryList({
+export default memo(function BeneficiaryList({
   matchingsByGroup,
   beneficiaries,
   todayRecords,
@@ -342,4 +342,4 @@ export default function BeneficiaryList({
       </div>
     </section>
   );
-}
+});

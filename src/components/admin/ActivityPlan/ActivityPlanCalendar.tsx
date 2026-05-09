@@ -189,7 +189,7 @@ export default function ActivityPlanCalendar({
                       {allGroups.map(grp => {
                         const groupPlans = dayPlans.filter(p => p.group === grp);
                         
-                        const isUnentered = groupPlans.length === 0;
+                        let isUnentered = groupPlans.length === 0;
                         let hasMissing = true;
                         let isOk = false;
                         let isIncomplete = false;
@@ -197,7 +197,15 @@ export default function ActivityPlanCalendar({
                         if (!isUnentered) {
                           const members = classMatchings.filter(m => m.group === grp);
                           
-                          if (members.length === 0) {
+                          const hasValidMember = members.some(m => {
+                            const b = beneficiaries.find(x => x.id === m.beneficiaryId);
+                            return !!b?.dailyPlanTemplateId;
+                          });
+
+                          if (members.length > 0 && !hasValidMember) {
+                            // 계획틀이 지정된 이용자가 한 명도 없다면 일정(고스트 데이터)이 있어도 미입력으로 간주
+                            isUnentered = true;
+                          } else if (members.length === 0) {
                             const counts: Record<string, number> = {};
                             REQUIRED_SLOTS.forEach((s: string) => counts[s] = 0);
                             groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
@@ -261,30 +269,7 @@ export default function ActivityPlanCalendar({
                     </div>
                   )}
                   
-                  {/* 1:1 일정 */}
-                  {dayPlans.filter(p => !p.group).map(plan => {
-                    const ben = beneficiaries.find(b => b.id === plan.beneficiaryId);
-                    return (
-                      <div 
-                        key={plan.id}
-                        onClick={(e) => handleEditPlan(e, plan)}
-                        className="text-[10px] p-1.5 rounded-md border truncate cursor-pointer transition-colors bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border-primary-100 dark:border-primary-800/50 hover:bg-primary-100 dark:hover:bg-primary-800/50 flex flex-col relative group"
-                        title={`${plan.startTime}~${plan.endTime} ${ben?.name} - ${plan.activityType} | 담당: ${getStaffName(plan.staffUid ?? undefined)}`}
-                      >
-                        <div className="font-semibold flex justify-between items-center">
-                          <span>{plan.startTime}</span>
-                          <button 
-                            onClick={(e) => handleDeletePlan(e, plan.id)}
-                            className="opacity-0 group-hover:opacity-100 p-0.5 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded absolute right-1 top-1 z-10 bg-white/80 dark:bg-surface-900/80"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                        <div className="truncate font-medium">{getStaffName(plan.staffUid ?? undefined)}</div>
-                        <div className="truncate opacity-90">{ben?.name || '미지정'} ({plan.activityType})</div>
-                      </div>
-                    );
-                  })}
+                  {/* 1:1 일정 (사용 안함) */}
                 </div>
               </div>
             );

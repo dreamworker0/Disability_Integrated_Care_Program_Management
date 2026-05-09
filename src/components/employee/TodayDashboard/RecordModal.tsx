@@ -9,7 +9,6 @@ export type ModalState = {
   recordId?: string;
   defaultStartTime: string;
   defaultEndTime: string;
-  defaultActivityType: string;
 };
 
 export interface RecordFormData {
@@ -18,7 +17,6 @@ export interface RecordFormData {
   notes: string;
   startTime: string;
   endTime: string;
-  activityType: string;
 }
 
 interface RecordModalProps {

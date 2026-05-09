@@ -134,8 +134,8 @@ export function useActivityRecordManager() {
 
       setPlans(planData);
     } catch (error) {
-      { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
-      toast.error('데이터를 불러오지 못했습니다.');
+      logger.error('Error fetching data:', error);
+        toast.error('데이터를 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
@@ -285,8 +285,8 @@ export function useActivityRecordManager() {
         toast.success('확인 처리되었습니다.');
       }
     } catch (err) {
-      { logger.error(err); toast.error('오류가 발생했습니다.'); };
-      toast.error('상태 변경에 실패했습니다.');
+      logger.error(err);
+        toast.error('상태 변경에 실패했습니다.');
     }
   };
 

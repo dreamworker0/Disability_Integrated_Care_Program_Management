@@ -336,8 +336,8 @@ function VoucherVerificationTab() {
             setRows(resultList);
             
         } catch (error) {
-            { logger.error('검증 데이터 로드 실패:', error); toast.error('검증 데이터 로드 실패:'); };
-        } finally {
+            logger.error('검증 데이터 로드 실패:', error);
+        toast.error('검증 데이터 로드 실패:');} finally {
             setLoading(false);
         }
     };

@@ -73,9 +73,8 @@ export default function AdminDashboard() {
                 await new Promise(r => setTimeout(r, delayMs));
                 return loadData(retryCount + 1);
             }
-            { logger.error('대시보드 로드 실패:', err); toast.error('대시보드 로드 실패:'); };
-
-            if (isPermError && retryCount >= 2 && !showOnboarding) {
+            logger.error('대시보드 로드 실패:', err);
+        toast.error('대시보드 로드 실패:');if (isPermError && retryCount >= 2 && !showOnboarding) {
                 setShowOnboarding(true);
             }
         } finally {

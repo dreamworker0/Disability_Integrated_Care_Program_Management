@@ -107,8 +107,8 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, onSave }: DailyPla
       toast.success('하루 계획틀이 저장되었습니다.');
       onClose();
     } catch (error) {
-      { logger.error(error); toast.error('오류가 발생했습니다.'); };
-      toast.error('저장에 실패했습니다.');
+      logger.error(error);
+        toast.error('저장에 실패했습니다.');
     } finally {
       setIsSaving(false);
     }

@@ -48,8 +48,8 @@ function DashboardMonthlyMetrics({ monthlyStats, weeklyActiveRate, onboardingSta
                 📅 {monthlyStats.monthLabel} 운영 지표
             </h2>
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <MonthlyMetric label="이번 달 운행" value={monthlyStats.logs} prev={monthlyStats.prevLogs} unit="회" color="primary" />
-                <MonthlyMetric label="이번 달 주행" value={monthlyStats.distance} prev={monthlyStats.prevDistance} unit="km" color="emerald" />
+                <MonthlyMetric label="이번 달 활동기록" value={monthlyStats.logs} prev={monthlyStats.prevLogs} unit="건" color="primary" />
+                <MonthlyMetric label="이번 달 활동시간" value={monthlyStats.distance} prev={monthlyStats.prevDistance} unit="시간" color="emerald" />
                 <MonthlyMetric label="활성 사용자" value={monthlyStats.activeUsers} prev={monthlyStats.prevActiveUsers} unit="명" color="amber" />
                 <div className="text-center p-4 bg-surface-50 dark:bg-surface-800 rounded-xl">
                     <p className="text-2xl font-bold text-cyan-600 dark:text-cyan-400">

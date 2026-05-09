@@ -65,6 +65,8 @@ export const subscribeNotifications = (uid: string, callback: (notifications: (D
     return onSnapshot(q, (snap) => {
         const notifications = snap.docs.map(d => ({ id: d.id, ...d.data() }) as DocumentData & { id: string });
         callback(notifications);
+    }, (error) => {
+        console.error('[Notifications] Snapshot error:', error);
     });
 };
 

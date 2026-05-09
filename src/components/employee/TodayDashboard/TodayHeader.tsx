@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, memo } from 'react';
 import { format, isSameDay, isBefore, startOfDay, getDay, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Calendar, Lock } from 'lucide-react';
@@ -17,7 +17,7 @@ interface TodayHeaderProps {
   setCalendarMonth: React.Dispatch<React.SetStateAction<Date>>;
 }
 
-export default function TodayHeader({
+export default memo(function TodayHeader({
   selectedDate,
   onPrevDay,
   onNextDay,
@@ -171,4 +171,4 @@ export default function TodayHeader({
       )}
     </div>
   );
-}
+});

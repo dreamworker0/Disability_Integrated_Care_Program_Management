@@ -12,6 +12,14 @@
     ],
     "rewrites": [
       {
+        "source": "/api/holiday",
+        "function": "holidayProxy"
+      },
+      {
+        "source": "/api/tmap",
+        "function": "tmapProxy"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

@@ -71,8 +71,8 @@ export const queueOfflineAction = async (type: OfflineAction['type'], payload: u
             }
         }
     } catch (e) {
-        { logger.error('[OfflineSync] 오프라인 액션 큐 저장 실패:', e); toast.error('[OfflineSync] 오프라인 액션 큐 저장 실패:'); };
-    }
+        logger.error('[OfflineSync] 오프라인 액션 큐 저장 실패:', e);
+        toast.error('[OfflineSync] 오프라인 액션 큐 저장 실패:');}
 };
 
 /** 큐에 쌓인 모든 액션을 가져오기 */

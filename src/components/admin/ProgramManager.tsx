@@ -1,17 +1,9 @@
-import { useState, useMemo, useRef } from 'react';
-import type { Program, ProgramFormData } from '../../types/program';
+import type { Program } from '../../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { Plus, Edit2, Trash2, Loader2, Download, Upload, FileSpreadsheet, X, TableProperties, Search } from 'lucide-react';
 import ProgramBulkInputModal from './ProgramBulkInputModal';
-import { useProgramManager } from '../../hooks/useProgramManager';
+import { useProgramFacade } from '../../hooks/programManager/useProgramFacade';
 import ErrorBoundary from '../common/ErrorBoundary';
-
-const EMPTY_FORM: ProgramFormData = {
-  mainCategory: '내부',
-  midCategory: '',
-  subCategory: '',
-  isActive: true,
-};
 
 function ProgramManager() {
   const {
@@ -20,92 +12,32 @@ function ProgramManager() {
     saving,
     uploading,
     fetchData,
-    handleSave: hookHandleSave,
-    handleDelete: hookHandleDelete,
-    handleDeleteAll: hookHandleDeleteAll,
     handleToggleActive,
     handleExcelDownload,
-    handleExcelUpload: hookHandleExcelUpload,
-    userData
-  } = useProgramManager();
+    userData,
+    
+    searchTerm, setSearchTerm,
+    selectedProgramId, setSelectedProgramId,
+    editingId, setEditingId,
+    showAddForm, setShowAddForm,
+    formData, setFormData,
+    bulkModalOpen, setBulkModalOpen,
+    bulkGridModalOpen, setBulkGridModalOpen,
+    selectedFile, setSelectedFile,
+    fileInputRef,
 
-  // 패널 및 폼 상태
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
+    filteredPrograms,
+    grouped,
 
-  const [formData, setFormData] = useState<ProgramFormData>(EMPTY_FORM);
-  const [bulkModalOpen, setBulkModalOpen] = useState(false);
-  const [bulkGridModalOpen, setBulkGridModalOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const openAdd = () => {
-    setSelectedProgramId(null);
-    setEditingId(null);
-    setFormData(EMPTY_FORM);
-    setShowAddForm(true);
-  };
-
-  const openEdit = (p: Program) => {
-    setEditingId(p.id);
-    setFormData({ mainCategory: p.mainCategory, midCategory: p.midCategory, subCategory: p.subCategory, isActive: p.isActive });
-    setShowAddForm(false);
-  };
-
-  const handleCancelEdit = () => {
-    setEditingId(null);
-    setShowAddForm(false);
-  };
-
-  const onSaveSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    hookHandleSave(editingId, formData, () => handleCancelEdit());
-  };
-
-  const onDeleteClick = (p: Program) => {
-    hookHandleDelete(p, () => {
-      if (selectedProgramId === p.id) {
-        setSelectedProgramId(null);
-        setShowAddForm(false);
-      }
-    });
-  };
-
-  const onDeleteAllClick = () => {
-    hookHandleDeleteAll(() => {
-      setSelectedProgramId(null);
-      setShowAddForm(false);
-    });
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedFile(e.target.files?.[0] || null);
-    e.target.value = '';
-  };
-
-  const onExcelUploadClick = () => {
-    hookHandleExcelUpload(selectedFile, () => {
-      setBulkModalOpen(false);
-      setSelectedFile(null);
-    });
-  };
-
-  const filteredPrograms = useMemo(() => {
-    return programs.filter(p =>
-      p.subCategory.includes(searchTerm) ||
-      (p.midCategory || '').includes(searchTerm) ||
-      p.mainCategory.includes(searchTerm)
-    );
-  }, [programs, searchTerm]);
-
-  const grouped = useMemo(() => {
-    return PROGRAM_MAIN_CATEGORIES.map(cat => ({
-      category: cat,
-      items: filteredPrograms.filter(p => p.mainCategory === cat),
-    })).filter(g => g.items.length > 0);
-  }, [filteredPrograms]);
+    openAdd,
+    openEdit,
+    handleCancelEdit,
+    onSaveSubmit,
+    onDeleteClick,
+    onDeleteAllClick,
+    handleFileSelect,
+    onExcelUploadClick
+  } = useProgramFacade();
 
   const renderFormFields = () => (
     <div className="space-y-4">

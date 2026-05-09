@@ -72,8 +72,8 @@ export default memo(function OrgRestoreForm({ orgId, onRestoreUser }: Props) {
                             setForm({ email: '', name: '' });
                             setShowRestore(false);
                         } catch (err) {
-                            { logger.error('계정 복원 중 에러:', err); toast.error('계정 복원 중 에러:'); };
-                        } finally {
+                            logger.error('계정 복원 중 에러:', err);
+        toast.error('계정 복원 중 에러:');} finally {
                             setRestoring(false);
                         }
                     }}

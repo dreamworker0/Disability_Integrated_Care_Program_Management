@@ -50,6 +50,15 @@ export {
     deleteCustomHoliday,
 } from './holidays';
 
+// 일정 설정 이력 (Schedule Settings)
+export {
+    getScheduleSettings,
+    addScheduleSetting,
+    updateScheduleSetting,
+    deleteScheduleSetting,
+} from './scheduleSettings';
+
+
 // 피드백 (Feedbacks)
 export {
     createFeedback,

@@ -86,8 +86,8 @@ export default function SuperAdminLayout() {
                     if (isMounted) setActiveOrgCount(approvedCount);
                 }
             } catch(e) {
-                { logger.error("SuperAdmin 뱃지 카운트 조회 에러:", e); toast.error("SuperAdmin 뱃지 카운트 조회 에러:"); };
-            }
+                logger.error("SuperAdmin 뱃지 카운트 조회 에러:", e);
+        toast.error("SuperAdmin 뱃지 카운트 조회 에러:");}
         };
 
         fetchCounts();
