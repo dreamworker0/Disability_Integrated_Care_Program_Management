@@ -41,7 +41,7 @@ export { confirmPayment } from "./api/confirmPayment";
 // =======================
 // 2. Triggers (Firestore / Auth)
 // =======================
-export { onReservationCreated, onReservationUpdated, onReservationDeleted } from "./triggers/reservationTriggers";
+export { onReservationCreated, onReservationUpdated } from "./triggers/reservationTriggers";
 export { setCustomClaims } from "./triggers/setCustomClaims";
 export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
 export { onUserDelete } from "./triggers/onUserDelete";
@@ -56,8 +56,6 @@ export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
 export { archiveDriveLogs } from "./scheduler/archiveDriveLogs";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
-export { syncCalendarToApp } from "./scheduler/calendarSchedule";
-
 // scheduler 폴더로 이동한 또 다른 파일들
 // verifyMileageConsistency
 // updateDriveLogStats
