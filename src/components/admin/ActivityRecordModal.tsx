@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -29,11 +30,16 @@ interface ActivityRecordModalProps {
   voucherPayments?: VoucherPayment[];
   issueDates?: string[];
   onNavigateDate?: (date: string) => void;
+  onNavigatePrevClient?: () => void;
+  onNavigateNextClient?: () => void;
+  hasPrevClient?: boolean;
+  hasNextClient?: boolean;
 }
 
 export default function ActivityRecordModal(props: ActivityRecordModalProps) {
-  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, employees, issueDates, onNavigateDate } = props;
+  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, employees, issueDates, onNavigateDate, onNavigatePrevClient, onNavigateNextClient, hasPrevClient, hasNextClient } = props;
   const modalState = useActivityRecordModal(props);
+  const navigate = useNavigate();
 
   if (!isOpen) {
     return (
@@ -106,12 +112,49 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <p className="text-sm text-surface-500 dark:text-surface-400 flex flex-wrap items-center gap-2">
-              <span className="shrink-0 font-medium text-surface-700 dark:text-surface-300">{modalState.selectedClientName}님의 {selectedDate}({getDayOfWeek(selectedDate)})</span>
-              <span className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${modalState.todayVoucherMinutes > 0 ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'}`}>
-                {modalState.todayVoucherMinutes > 0 ? `바우처 결제 ${formatMinutes(modalState.todayVoucherMinutes)}` : '바우처 결제 내역 없음'}
-              </span>
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-surface-500 dark:text-surface-400">
+              <div className="flex items-center bg-surface-100 dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700/50 p-0.5">
+                <button 
+                  onClick={onNavigatePrevClient} 
+                  disabled={!hasPrevClient} 
+                  title="이전 이용자" 
+                  className="p-1 shrink-0 text-surface-500 hover:text-surface-900 dark:hover:text-surface-100 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="shrink-0 font-medium text-surface-700 dark:text-surface-300 px-2">{modalState.selectedClientName}님</span>
+                <button 
+                  onClick={onNavigateNextClient} 
+                  disabled={!hasNextClient} 
+                  title="다음 이용자" 
+                  className="p-1 shrink-0 text-surface-500 hover:text-surface-900 dark:hover:text-surface-100 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <span className="shrink-0 font-medium text-surface-700 dark:text-surface-300">의 {selectedDate}({getDayOfWeek(selectedDate)})</span>
+              <div className="flex items-center gap-2">
+                <span className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${modalState.todayVoucherMinutes > 0 ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'}`}>
+                  {modalState.todayVoucherMinutes > 0 ? `바우처 결제 ${formatMinutes(modalState.todayVoucherMinutes)}` : '바우처 결제 내역 없음'}
+                </span>
+                {modalState.todayVoucherMinutes === 0 && records.length > 0 && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      navigate('/admin/voucher-verification', {
+                        state: {
+                          clientName: modalState.selectedClientName,
+                          yearMonth: selectedDate.substring(0, 7)
+                        }
+                      });
+                    }}
+                    className="inline-flex items-center gap-0.5 text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium underline-offset-2 hover:underline transition-all"
+                  >
+                    바우처 결제 메뉴로 이동 <ChevronRight className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
 
             {issueDates && issueDates.length > 0 && (
               <div className="flex items-center bg-surface-100 dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700/50 p-0.5 w-fit max-w-full overflow-hidden">

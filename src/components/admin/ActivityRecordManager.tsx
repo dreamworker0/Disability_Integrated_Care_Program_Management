@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/refs */
+ 
 import { lazy, Suspense } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
@@ -30,29 +30,44 @@ function ActivityRecordManager() {
       <div className="flex flex-col xl:flex-row gap-6">
         <ActivityRecordCalendar {...managerState} />
 
-        {/* 우측 사이드 패널 */}
         <div className="w-full xl:w-[380px] shrink-0 sticky top-24">
           <Suspense fallback={
             <div className="h-[600px] flex items-center justify-center border border-surface-200 dark:border-surface-700 rounded-2xl bg-white dark:bg-surface-800">
               <span className="animate-spin text-primary-500 text-2xl">⏳</span>
             </div>
           }>
-            <ActivityRecordModal 
-              isOpen={managerState.isModalOpen}
-              onClose={() => managerState.setIsModalOpen(false)}
-              selectedDate={managerState.selectedDate}
-              selectedClient={managerState.selectedClient}
-              clientGroup={managerState.getUserGroup(managerState.selectedClient) || ''}
-              plans={managerState.plans}
-              records={managerState.records}
-              setRecords={managerState.setRecords}
-              beneficiaries={managerState.beneficiaries}
-              employees={managerState.employees}
-              organizationId={managerState.userData?.organizationId || ''}
-              userId={managerState.userData?.id || ''}
-              dailyPlanTemplate={managerState.orgSettings.dailyPlanTemplate}
-              voucherPayments={managerState.voucherPayments}
-            />
+            {(() => {
+              let currentTemplate = managerState.orgSettings.dailyPlanTemplate;
+              const matchingBeneficiary = managerState.selectedClient 
+                ? managerState.beneficiaries.find(b => b.id === managerState.selectedClient)
+                : undefined;
+              
+              if (matchingBeneficiary?.dailyPlanTemplateId) {
+                const customTemplate = managerState.dailyPlanTemplatesData?.find(t => t.id === matchingBeneficiary.dailyPlanTemplateId);
+                if (customTemplate && customTemplate.slots) {
+                  currentTemplate = customTemplate.slots;
+                }
+              }
+
+              return (
+                <ActivityRecordModal 
+                  isOpen={managerState.isModalOpen}
+                  onClose={() => managerState.setIsModalOpen(false)}
+                  selectedDate={managerState.selectedDate}
+                  selectedClient={managerState.selectedClient}
+                  clientGroup={managerState.getUserGroup(managerState.selectedClient) || ''}
+                  plans={managerState.plans}
+                  records={managerState.records}
+                  setRecords={managerState.setRecords}
+                  beneficiaries={managerState.beneficiaries}
+                  employees={managerState.employees}
+                  organizationId={managerState.userData?.organizationId || ''}
+                  userId={managerState.userData?.id || ''}
+                  dailyPlanTemplate={currentTemplate}
+                  voucherPayments={managerState.voucherPayments}
+                />
+              );
+            })()}
           </Suspense>
         </div>
       </div>
@@ -120,7 +135,7 @@ function ActivityRecordManager() {
             r.date === managerState.staffPopover!.dateStr &&
             r.beneficiaryId === managerState.staffPopover!.clientId &&
             r.status !== 'hidden' &&
-            (r.status === 'pending_review' || !r.timeSlot)
+            (r.status !== 'completed' || !r.timeSlot)
         );
         return (
           <StaffRecordPopover

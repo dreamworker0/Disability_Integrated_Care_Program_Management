@@ -69,10 +69,10 @@ function ActivityCalendarCell({
       });
 
       const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
-      const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'pending_review');
+      const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden' && r.status !== 'completed');
       // 직원이 제출한 기록이 있으면 (completed 포함) 팝오버 표시
       const hasStaffRecord = dayRecords.some(
-        r => r.beneficiaryId === ben.id && r.status !== 'hidden' && (!r.timeSlot || r.status === 'pending_review')
+        r => r.beneficiaryId === ben.id && r.status !== 'hidden' && (r.status !== 'completed' || !r.timeSlot)
       );
       
       const isChanged = completedCount > 0;

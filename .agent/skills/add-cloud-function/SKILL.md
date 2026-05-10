@@ -93,15 +93,23 @@ export const myFunction = onRequest(
 ```ts
 // 방법 A: 모듈에서 직접 onSchedule 래핑
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import * as logger from "firebase-functions/logger";
 
 export const myScheduledFn = onSchedule(
     {
-        schedule: "every 1 hours",
+        schedule: "every 1 hours", // 또는 "0 14 * * 1" (월요일 오후 2시)
         timeZone: "Asia/Seoul",
         retryCount: 0,
+        timeoutSeconds: 300,
+        memory: "512MiB",
     },
-    async () => {
-        // 비즈니스 로직
+    async (event) => {
+        try {
+            logger.info("스케줄러 작업 시작");
+            // 비즈니스 로직
+        } catch (error) {
+            logger.error("스케줄러 작업 실패", { error });
+        }
     }
 );
 
@@ -109,6 +117,10 @@ export const myScheduledFn = onSchedule(
 export async function myScheduledLogic(): Promise<void> {
     // 비즈니스 로직
 }
+
+> ⚠️ **스케줄러 작성 시 주의사항**
+> - **멱등성(Idempotency)**: 타임아웃이나 재시도 시 동일한 작업이 중복 실행되어도 문제가 없도록(예: 발송 완료 상태 기록 확인 등) 설계하세요.
+> - **공휴일/휴일 예외**: 비즈니스 데스크 업무와 연관된 알림은, 필요시 공휴일을 체크하는 로직을 추가하여 발송을 스킵하거나 익일로 미룹니다.
 ```
 
 ### 4. Firestore 트리거

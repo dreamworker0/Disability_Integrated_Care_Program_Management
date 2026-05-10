@@ -39,8 +39,72 @@ export default function MonthlyActivityReport() {
     beneficiaries,
     employees,
     organization,
-    vouchers
+    vouchers,
+    dailyPlanTemplatesData
   } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
+
+  const [selectedGroup, setSelectedGroup] = React.useState<string>('all');
+  const [selectedTemplate, setSelectedTemplate] = React.useState<string>('all');
+
+  const availableGroups = React.useMemo(() => {
+    return Array.from(new Set(classMatchings.map(m => m.group))).filter(Boolean).sort();
+  }, [classMatchings]);
+
+  const availableTemplates = React.useMemo(() => {
+    return dailyPlanTemplatesData ? dailyPlanTemplatesData.map((t: any) => ({ id: t.id, name: t.label })) : [];
+  }, [dailyPlanTemplatesData]);
+
+  const displayClients = React.useMemo(() => {
+    return activeClients.filter(client => {
+      if (selectedGroup !== 'all') {
+        const matching = classMatchings.find(m => m.beneficiaryId === client.id);
+        if (matching?.group !== selectedGroup) return false;
+      }
+      if (selectedTemplate !== 'all') {
+        const clientTemplateId = client.dailyPlanTemplateId || 'default';
+        if (clientTemplateId !== selectedTemplate) return false;
+      }
+      return true;
+    });
+  }, [activeClients, classMatchings, selectedGroup, selectedTemplate]);
+
+  let currentTemplate = organization?.dailyPlanTemplate;
+  const editingClient = editingRecordClient 
+    ? beneficiaries.find(b => b.id === editingRecordClient) 
+    : undefined;
+
+  if (editingClient?.dailyPlanTemplateId) {
+    const customTemplate = dailyPlanTemplatesData?.find(t => t.id === editingClient.dailyPlanTemplateId);
+    if (customTemplate && customTemplate.slots) {
+      currentTemplate = customTemplate.slots;
+    }
+  }
+
+  const editingClientMatching = editingRecordClient 
+    ? classMatchings.find(m => m.beneficiaryId === editingRecordClient) 
+    : undefined;
+
+  const currentClientIndex = editingRecordClient ? displayClients.findIndex(c => c.id === editingRecordClient) : -1;
+  const hasPrevClient = currentClientIndex > 0;
+  const hasNextClient = currentClientIndex !== -1 && currentClientIndex < displayClients.length - 1;
+
+  const handleNavigatePrevClient = () => {
+    if (hasPrevClient) {
+      const prevClient = displayClients[currentClientIndex - 1];
+      setEditingRecordClient(prevClient.id);
+      const issueDates = discrepancies[prevClient.id]?.issueDates || [];
+      setEditingRecordDate(issueDates.length > 0 ? issueDates[0] : `${currentMonth}-01`);
+    }
+  };
+
+  const handleNavigateNextClient = () => {
+    if (hasNextClient) {
+      const nextClient = displayClients[currentClientIndex + 1];
+      setEditingRecordClient(nextClient.id);
+      const issueDates = discrepancies[nextClient.id]?.issueDates || [];
+      setEditingRecordDate(issueDates.length > 0 ? issueDates[0] : `${currentMonth}-01`);
+    }
+  };
 
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
@@ -49,9 +113,15 @@ export default function MonthlyActivityReport() {
         onPrevMonth={handlePrevMonth}
         onNextMonth={handleNextMonth}
         setCurrentMonth={setCurrentMonth}
-        activeClients={activeClients}
+        activeClients={displayClients}
         selectedClient={selectedClient}
         setSelectedClient={setSelectedClient}
+        groups={availableGroups}
+        selectedGroup={selectedGroup}
+        setSelectedGroup={setSelectedGroup}
+        templates={availableTemplates}
+        selectedTemplate={selectedTemplate}
+        setSelectedTemplate={setSelectedTemplate}
       />
 
       {loading ? (
@@ -62,7 +132,7 @@ export default function MonthlyActivityReport() {
             <div className="flex flex-col xl:flex-row gap-6 items-start">
               
               <MonthlyActivityClientList 
-                activeClients={activeClients}
+                activeClients={displayClients}
                 discrepancies={discrepancies}
                 onSelectClient={(id) => setSelectedClient(id)}
                 onEditRecord={(clientId, date) => {
@@ -80,9 +150,13 @@ export default function MonthlyActivityReport() {
                   }}
                   selectedDate={editingRecordDate || ''}
                   selectedClient={editingRecordClient || ''}
-                  clientGroup={editingRecordClient ? (classMatchings.find(m => m.beneficiaryId === editingRecordClient)?.group || '') : ''}
+                  clientGroup={editingClientMatching?.group || ''}
                   issueDates={discrepancies[editingRecordClient || '']?.issueDates || []}
                   onNavigateDate={(date) => setEditingRecordDate(date)}
+                  onNavigatePrevClient={handleNavigatePrevClient}
+                  onNavigateNextClient={handleNavigateNextClient}
+                  hasPrevClient={hasPrevClient}
+                  hasNextClient={hasNextClient}
                   plans={plans}
                   records={records}
                   setRecords={setRecords}
@@ -90,7 +164,7 @@ export default function MonthlyActivityReport() {
                   employees={employees}
                   organizationId={userData?.organizationId || ''}
                   userId={userData?.id || ''}
-                  dailyPlanTemplate={organization?.dailyPlanTemplate}
+                  dailyPlanTemplate={currentTemplate}
                   voucherPayments={vouchers}
                 />
               </div>

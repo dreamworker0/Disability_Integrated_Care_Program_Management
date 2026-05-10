@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -23,7 +24,8 @@ interface VoucherPayment {
     beneficiaryName: string;
     serviceType: string;
     paymentType?: string;
-    usedHours: number;
+    usedHours?: number;
+    totalMinutes?: number;
     amount: number;
     cardNumber?: string;
     note?: string;
@@ -68,10 +70,15 @@ function getYearMonth() {
 }
 
 function VoucherVerificationTab() {
+    const location = useLocation();
     const { userData } = useAuth();
     const orgId = userData?.organizationId || '';
-    const [yearMonth, setYearMonth] = useState(getYearMonth());
-    const [searchName, setSearchName] = useState('');
+    
+    const initialYearMonth = location.state?.yearMonth || getYearMonth();
+    const initialSearchName = location.state?.clientName || '';
+
+    const [yearMonth, setYearMonth] = useState(initialYearMonth);
+    const [searchName, setSearchName] = useState(initialSearchName);
     const [showAutocomplete, setShowAutocomplete] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -224,7 +231,8 @@ function VoucherVerificationTab() {
                 const row = map.get(key)!;
                 
                 // Excel formula: +정상결제 +소급결제 -승인취소 -매입취소 -인정결제(serviceType)
-                const baseHours = Math.abs(v.usedHours || 0);
+                const baseMins = Math.abs(v.totalMinutes || (v.usedHours ? v.usedHours * 60 : 0));
+                const baseHours = baseMins / 60;
                 let hours = 0;
                 if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
                     hours += baseHours;

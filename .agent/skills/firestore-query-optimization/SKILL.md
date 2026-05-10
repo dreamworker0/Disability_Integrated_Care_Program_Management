@@ -52,6 +52,8 @@ export async function deleteReservations(ids: string[]) {
 }
 ```
 
-## 4. 통계 집계 데이터 분리 (Caching)
-조회수 등 집계 목적의 데이터는 원본 문서를 다 읽게 하지 마세요.
-`computeDashboardStats.ts`와 같이 Cloud Function이나 배치 로직에서 주기적으로 통계를 계산하여 단일 문서(예: `stats/{orgId}`)에 캐싱하고, 클라이언트는 통계 문서를 1회 Read만 하도록 설계해야 합니다.
+## 4. 병렬 쿼리(Parallel Queries) 회피 및 백엔드 집계 (Caching)
+클라이언트에서 대량의 데이터를 조합하기 위해 여러 개의 쿼리를 병렬(`Promise.all`)로 요청하는 패턴은 **절대 금지**됩니다. (최근 9개의 병렬 쿼리 요청으로 인한 성능 저하 및 Read 비용 폭증 이슈 발생)
+
+조회수 등 집계 목적이나 여러 컬렉션을 조인해야 하는 대시보드 데이터는 클라이언트에서 여러 번 호출하지 마세요.
+대신 `computeDashboardStats.ts`와 같이 Cloud Function이나 배치 로직에서 통계를 계산하여 단일 문서(예: `stats/{orgId}`)에 캐싱하고, 클라이언트는 해당 통계 문서를 1회 Read만 하도록 설계해야 합니다.

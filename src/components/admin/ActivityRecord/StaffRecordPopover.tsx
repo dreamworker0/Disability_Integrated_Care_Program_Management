@@ -78,7 +78,7 @@ export function StaffRecordPopover({
     }
   }, [maxRight]);
 
-  const pendingCount = records.filter(r => r.status === 'pending_review').length;
+  const pendingCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
 
   return (
     <div
