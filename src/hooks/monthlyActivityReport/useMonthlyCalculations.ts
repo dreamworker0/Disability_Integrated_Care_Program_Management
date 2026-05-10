@@ -459,7 +459,11 @@ export function useMonthlyCalculations({
       tTrans += dailyTrans;
       tPlanned += dailyPlannedTime;
 
+      const clientStats = discrepancies[selectedClient];
+      const hasIssue = clientStats ? clientStats.issueDates.includes(dateStr) : false;
+
       return {
+        hasIssue,
         date: day,
         dayStr: format(day, 'd'),
         dayOfWeek: format(day, 'EEE', { locale: ko }),
@@ -487,7 +491,7 @@ export function useMonthlyCalculations({
       totalActivityTime: tActivity,
       programTime: pTime
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies]);
   return {
     activeClients,
     client,
