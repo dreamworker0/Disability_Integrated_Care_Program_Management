@@ -12,7 +12,14 @@ fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use
 ```
 Working directory: `.`
 
-2. Verify Node version (반드시 v22.x 확인):
+2. Verify Environment Variables (환경변수 검증):
+   - **지시사항**: `functions/.env` 파일이 존재하는지, 그리고 `TOSS_SECRET_KEY` 등 필수 환경변수가 세팅되어 있는지 확인합니다. 누락된 경우 배포를 중단하고 사용자에게 알려주세요.
+```powershell
+if (Test-Path "functions/.env") { Write-Host "functions/.env exists" } else { Write-Error "functions/.env is missing!" }
+```
+Working directory: `.`
+
+3. Verify Node version (반드시 v22.x 확인):
 ```
 node --version
 ```

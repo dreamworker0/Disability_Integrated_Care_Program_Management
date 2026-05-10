@@ -7,13 +7,16 @@ interface DiscrepancyStats {
   mismatch: number;
   missingRecord: number;
   missingVoucher: number;
+  missingPlan: number;
   firstMismatchDate?: string;
   firstMissingRecordDate?: string;
   firstMissingVoucherDate?: string;
+  firstMissingPlanDate?: string;
   issueDates: string[];
   mismatchDates: string[];
   missingRecordDates: string[];
   missingVoucherDates: string[];
+  missingPlanDates: string[];
 }
 
 interface Props {
@@ -43,14 +46,14 @@ export default function MonthlyActivityClientList({
           <tr className="bg-surface-50 dark:bg-surface-800/50 border-b border-surface-200 dark:border-surface-700">
             <th className="py-4 px-6 font-semibold text-sm text-surface-600 dark:text-surface-300 w-[20%]">이용자명</th>
             <th className="py-4 px-6 font-semibold text-sm text-surface-600 dark:text-surface-300 w-[20%]">검수 상태</th>
-            <th className="py-4 px-6 font-semibold text-sm text-surface-600 dark:text-surface-300 w-[45%]">검수 상세 (시간다름/일지누락/결제누락)</th>
+            <th className="py-4 px-6 font-semibold text-sm text-surface-600 dark:text-surface-300 w-[45%]">검수 상세 (시간다름/일지누락/결제누락/계획미비)</th>
             <th className="py-4 px-6 font-semibold text-sm text-surface-600 dark:text-surface-300 text-right w-[15%]">액션</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
           {activeClients.map(c => {
-            const stat = discrepancies[c.id] || { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [] };
-            const totalIssues = stat.mismatch + stat.missingRecord + stat.missingVoucher;
+            const stat = discrepancies[c.id] || { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
+            const totalIssues = stat.mismatch + stat.missingRecord + stat.missingVoucher + stat.missingPlan;
             const hasNoData = stat.match === 0 && totalIssues === 0;
 
             return (
@@ -84,6 +87,20 @@ export default function MonthlyActivityClientList({
                 <td className="py-4 px-6">
                   {totalIssues > 0 ? (
                     <div className="flex flex-wrap items-center gap-2">
+                      {stat.missingPlan > 0 && (
+                        <span 
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const openDate = stat.firstMissingPlanDate || '';
+                            if (openDate) onEditRecord(c.id, openDate);
+                          }}
+                          className="inline-flex items-center px-2 py-1 rounded-md bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800/30 text-xs font-medium cursor-pointer hover:ring-2 hover:ring-orange-400 hover:ring-offset-1 transition-all"
+                          title="클릭하여 우측 패널에서 수정하기"
+                        >
+                          계획미비 <span className="ml-1 font-bold">{stat.missingPlan}건</span>
+                        </span>
+                      )}
                       {stat.mismatch > 0 && (
                         <span 
                           onClick={(e) => {
@@ -96,7 +113,6 @@ export default function MonthlyActivityClientList({
                           title="클릭하여 우측 패널에서 수정하기"
                         >
                           시간다름 <span className="ml-1 font-bold">{stat.mismatch}건</span>
-                          <span className="ml-1 text-[10px] opacity-75">{getDaysString(stat.mismatchDates)}</span>
                         </span>
                       )}
                       {stat.missingRecord > 0 && (
@@ -111,7 +127,6 @@ export default function MonthlyActivityClientList({
                           title="클릭하여 우측 패널에서 수정하기"
                         >
                           일지누락 <span className="ml-1 font-bold">{stat.missingRecord}건</span>
-                          <span className="ml-1 text-[10px] opacity-75">{getDaysString(stat.missingRecordDates)}</span>
                         </span>
                       )}
                       {stat.missingVoucher > 0 && (
@@ -123,10 +138,9 @@ export default function MonthlyActivityClientList({
                             if (openDate) onEditRecord(c.id, openDate);
                           }}
                           className="inline-flex items-center px-2 py-1 rounded-md bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800/30 text-xs font-medium cursor-pointer hover:ring-2 hover:ring-purple-400 hover:ring-offset-1 transition-all"
-                          title="클릭하여 우측 패널에서 수정하기"
+                          title="클릭하여 우측 패널에서 확인하기"
                         >
                           결제누락 <span className="ml-1 font-bold">{stat.missingVoucher}건</span>
-                          <span className="ml-1 text-[10px] opacity-75">{getDaysString(stat.missingVoucherDates)}</span>
                         </span>
                       )}
                     </div>

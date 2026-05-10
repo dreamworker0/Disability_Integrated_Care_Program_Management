@@ -24,6 +24,7 @@ function fromDoc(id: string, data: Record<string, unknown>): VoucherPayment {
     headcount: data.headcount as string,
     staffName: data.staffName as string,
     amount: data.amount as number,
+    usedHours: data.usedHours as number | undefined,
     totalMinutes: data.totalMinutes as number,
     startTime: data.startTime as string,
     endTime: data.endTime as string,

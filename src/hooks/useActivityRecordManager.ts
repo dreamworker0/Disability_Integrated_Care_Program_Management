@@ -8,6 +8,7 @@ import { getOrganization } from '../lib/firestore/organizations';
 import { getCustomHolidays } from '../lib/firestore';
 import { getClassMatchings } from '../lib/firestore/classMatchings';
 import { getVoucherPaymentsByMonth } from '../lib/firestore/voucherPayments';
+import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { fetchPublicHolidays } from '../lib/holidayApi';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
@@ -46,6 +47,7 @@ export function useActivityRecordManager() {
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
   const [voucherPayments, setVoucherPayments] = useState<VoucherPayment[]>([]);
+  const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
   const [loading, setLoading] = useState(false);
 
   const yearMonth = format(currentMonth, 'yyyy-MM');
@@ -56,7 +58,7 @@ export function useActivityRecordManager() {
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 
   // pending_review 기록 총 건수 (탭 뱃지용)
-  const pendingReviewCount = records.filter(r => r.status === 'pending_review').length;
+  const pendingReviewCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
   const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
 
   const toggleFilter = (id: string) => {
@@ -97,12 +99,14 @@ export function useActivityRecordManager() {
     try {
       setLoading(true);
       const yearMonth = format(currentMonth, 'yyyy-MM');
-      const [planData, voucherData] = await Promise.all([
+      const [planData, voucherData, tmplData] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonth),
-        getVoucherPaymentsByMonth(userData.organizationId, yearMonth)
+        getVoucherPaymentsByMonth(userData.organizationId, yearMonth),
+        getDailyPlanTemplates(userData.organizationId)
       ]);
       
       setVoucherPayments(voucherData);
+      setDailyPlanTemplatesData(tmplData);
 
       const matchingData = await getClassMatchings(userData.organizationId, yearMonth);
       setClassMatchings(matchingData);
@@ -350,6 +354,7 @@ export function useActivityRecordManager() {
     handlePopoverToggleConfirm,
     handleCellClick,
     handlePrevMonth,
-    handleNextMonth
+    handleNextMonth,
+    dailyPlanTemplatesData
   };
 }

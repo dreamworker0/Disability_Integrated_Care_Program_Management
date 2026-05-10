@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect */
+ 
 import { useState, useMemo, useEffect } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord } from '../lib/firestore/activityRecords';
@@ -110,7 +110,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       })
       .reduce((sum, vp) => {
         const vpRecord = vp as VoucherPayment & { usedHours?: number };
-        const baseMins = Math.abs(vpRecord.totalMinutes ?? (vpRecord.usedHours ? vpRecord.usedHours * 60 : 0));
+        const baseMins = Math.abs(vpRecord.totalMinutes || (vpRecord.usedHours ? vpRecord.usedHours * 60 : 0));
 
         let contribution = 0;
         if (vp.paymentType === '정상결제' || vp.paymentType === '소급결제') {

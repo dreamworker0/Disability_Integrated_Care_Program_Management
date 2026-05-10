@@ -1,4 +1,4 @@
-﻿import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isWeekend } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { calculateDurationHours, DEFAULT_TEMPLATE } from './utils';
@@ -23,6 +23,7 @@ export interface CalculationParams {
   holidays: Record<string, string>;
   organization: Organization | null;
   vouchers: VoucherPayment[];
+  dailyPlanTemplatesData?: any[];
 }
 
 export function useMonthlyCalculations({
@@ -36,7 +37,8 @@ export function useMonthlyCalculations({
   employees,
   holidays,
   organization,
-  vouchers
+  vouchers,
+  dailyPlanTemplatesData
 }: CalculationParams) {
   // 반별 매칭된 이용자 목록
   const activeClients = useMemo(() => {
@@ -93,21 +95,24 @@ export function useMonthlyCalculations({
   }, [classMatchings]);
 
   const discrepancies = useMemo(() => {
-    const stats: Record<string, { 
-      match: number; 
-      mismatch: number; 
-      missingRecord: number; 
-      missingVoucher: number; 
-      firstMismatchDate?: string; 
-      firstMissingRecordDate?: string; 
-      firstMissingVoucherDate?: string; 
-      issueDates: string[]; 
+    const stats: Record<string, {
+      match: number;
+      mismatch: number;
+      missingRecord: number;
+      missingVoucher: number;
+      missingPlan: number;
+      firstMismatchDate?: string;
+      firstMissingRecordDate?: string;
+      firstMissingVoucherDate?: string;
+      firstMissingPlanDate?: string;
+      issueDates: string[];
       mismatchDates: string[];
       missingRecordDates: string[];
       missingVoucherDates: string[];
+      missingPlanDates: string[];
     }> = {};
     activeClients.forEach(c => {
-      stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [] };
+      stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
     });
 
     const map = new Map<string, { voucherHours: number, activityHours: number, clientId: string }>();
@@ -143,7 +148,7 @@ export function useMonthlyCalculations({
       }
       
       const vRecord = v as VoucherPayment & { usedHours?: number };
-      const baseMins = Math.abs(vRecord.totalMinutes ?? (vRecord.usedHours ? vRecord.usedHours * 60 : 0));
+      const baseMins = Math.abs(vRecord.totalMinutes || (vRecord.usedHours ? vRecord.usedHours * 60 : 0));
       const baseHours = baseMins / 60;
       let hours = 0;
       if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
@@ -173,8 +178,19 @@ export function useMonthlyCalculations({
 
         if ((isWeekend(day) || holidayName) && !hasRealRecord) return;
 
+        let clientTemplate = activeTemplate;
+        const beneficiary = beneficiaries.find(b => b.id === clientId);
+        if (beneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
+          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiary.dailyPlanTemplateId);
+          if (customTemplate && customTemplate.slots) {
+            clientTemplate = customTemplate.slots;
+          }
+        }
+
         let dailyTotal = 0;
-        activeTemplate.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
+        let hasMissingPlan = false;
+        let hasNonAutoSlot = false;
+        clientTemplate.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
           const slot = slotInfo.name;
           const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
           const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
@@ -183,6 +199,16 @@ export function useMonthlyCalculations({
           if (!record && !groupPlan && !planRecord) return;
           if (record?.status === 'hidden') return;
 
+          const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
+          const recordProgram = record?.programCategory || '';
+          const isAutoNamed = slot.includes('송영') || slot.includes('점심');
+          if (!isAutoNamed) {
+            hasNonAutoSlot = true;
+            if (!planProgram && !recordProgram) {
+              hasMissingPlan = true;
+            }
+          }
+
           const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
           const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
           const recStartTime = record?.startTime || planStartTime;
@@ -190,6 +216,18 @@ export function useMonthlyCalculations({
 
           dailyTotal += calculateDurationHours(recStartTime, recEndTime);
         });
+
+        // 활동은 있는데(점심/송영 포함) 비자동 슬롯 계획이 전혀 없으면 계획미비
+        if (dailyTotal > 0 && !hasNonAutoSlot) {
+          hasMissingPlan = true;
+        }
+
+        if (hasMissingPlan) {
+          stats[clientId].missingPlan++;
+          if (!stats[clientId].firstMissingPlanDate) stats[clientId].firstMissingPlanDate = dateStr;
+          if (!stats[clientId].issueDates.includes(dateStr)) stats[clientId].issueDates.push(dateStr);
+          if (!stats[clientId].missingPlanDates.includes(dateStr)) stats[clientId].missingPlanDates.push(dateStr);
+        }
 
         if (dailyTotal > 0) {
           if (!map.has(key)) {
@@ -213,7 +251,7 @@ export function useMonthlyCalculations({
         if (!stats[r.clientId].firstMissingVoucherDate) stats[r.clientId].firstMissingVoucherDate = dateStr;
         if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
         if (!stats[r.clientId].missingVoucherDates.includes(dateStr)) stats[r.clientId].missingVoucherDates.push(dateStr);
-      } else if (diff < 0.1) {
+      } else if (diff === 0) {
         stats[r.clientId].match++;
       } else {
         stats[r.clientId].mismatch++;
@@ -228,10 +266,11 @@ export function useMonthlyCalculations({
       stat.mismatchDates.sort();
       stat.missingRecordDates.sort();
       stat.missingVoucherDates.sort();
+      stat.missingPlanDates.sort();
     });
 
     return stats;
-  }, [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate]);
+  }, [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, beneficiaries, dailyPlanTemplatesData]);
 
   const getSlotCategory = useCallback((programName: string) => {
     if (!programName) return '내부';
@@ -257,7 +296,7 @@ export function useMonthlyCalculations({
     let tCoop = 0;
     let tTrans = 0;
 
-    const filteredDays = daysInMonth.filter(() => true);
+    const filteredDays = daysInMonth.filter(day => !isWeekend(day));
 
     const generatedRows = filteredDays.map(day => {
       const dateStr = format(day, 'yyyy-MM-dd');
@@ -283,19 +322,34 @@ export function useMonthlyCalculations({
           dailyTrans: 0
         };
       }
+      let clientTemplate = activeTemplate;
+      const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
+      if (selectedBeneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
+        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiary.dailyPlanTemplateId);
+        if (customTemplate && customTemplate.slots) {
+          clientTemplate = customTemplate.slots;
+        }
+      }
       
-      const sortedSlots = activeTemplate.map(slotInfo => {
+      const hasAnyPlanOrRecord = clientTemplate.some((slotInfo: any) => {
+        const slot = slotInfo.name;
+        return dayRecords.some(r => r.timeSlot === slot && r.beneficiaryId === selectedClient) ||
+               dayPlans.some(p => p.timeSlot === slot && p.clientId === selectedClient) ||
+               dayPlans.some(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
+      });
+
+      const sortedSlots = clientTemplate.map((slotInfo: any) => {
         const slot = slotInfo.name;
         const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === selectedClient);
         const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === selectedClient);
         const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
         return { slot, slotInfo, record, planRecord, groupPlan };
-      }).filter(s => s.record || s.planRecord || s.groupPlan || s.slot.includes('송영') || s.slot.includes('점심'));
+      }).filter(s => s.record || s.planRecord || s.groupPlan || (hasAnyPlanOrRecord && (s.slot.includes('송영') || s.slot.includes('점심'))));
 
       const hiddenSlots = dayRecords.filter(r => r.beneficiaryId === selectedClient && r.status === 'hidden');
       const times = hiddenSlots.map(record => {
         const plan = dayPlans.find(p => p.timeSlot === record.timeSlot && p.clientId === selectedClient);
-        const slotInfo = activeTemplate.find(t => t.name === record.timeSlot);
+        const slotInfo = clientTemplate.find((t: any) => t.name === record.timeSlot);
         const defaultTime = slotInfo ? { start: slotInfo.startTime, end: slotInfo.endTime } : { start: '09:00', end: '10:00' };
         const startTime = (record.startTime?.includes(':') ? record.startTime : (plan?.startTime?.includes(':') ? plan.startTime : defaultTime.start)) || defaultTime.start;
         const endTime = (record.endTime?.includes(':') ? record.endTime : (plan?.endTime?.includes(':') ? plan.endTime : defaultTime.end)) || defaultTime.end;
@@ -433,7 +487,7 @@ export function useMonthlyCalculations({
       totalActivityTime: tActivity,
       programTime: pTime
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData]);
   return {
     activeClients,
     client,

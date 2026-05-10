@@ -11,6 +11,12 @@ interface Props {
   activeClients: Beneficiary[];
   selectedClient: string;
   setSelectedClient: (id: string) => void;
+  groups: string[];
+  selectedGroup: string;
+  setSelectedGroup: (group: string) => void;
+  templates: { id: string, name: string }[];
+  selectedTemplate: string;
+  setSelectedTemplate: (templateId: string) => void;
 }
 
 export default function MonthlyActivityReportHeader({
@@ -20,7 +26,13 @@ export default function MonthlyActivityReportHeader({
   setCurrentMonth,
   activeClients,
   selectedClient,
-  setSelectedClient
+  setSelectedClient,
+  groups,
+  selectedGroup,
+  setSelectedGroup,
+  templates,
+  selectedTemplate,
+  setSelectedTemplate
 }: Props) {
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
@@ -112,6 +124,34 @@ export default function MonthlyActivityReportHeader({
             </button>
           </div>
           
+          <select
+            value={selectedGroup}
+            onChange={(e) => {
+              setSelectedGroup(e.target.value);
+              setSelectedClient('');
+            }}
+            className="input-field px-3 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+          >
+            <option value="all" className="bg-white dark:bg-surface-800">모든 반</option>
+            {groups.map(g => (
+              <option key={g} value={g} className="bg-white dark:bg-surface-800">{g}</option>
+            ))}
+          </select>
+
+          <select
+            value={selectedTemplate}
+            onChange={(e) => {
+              setSelectedTemplate(e.target.value);
+              setSelectedClient('');
+            }}
+            className="input-field px-3 py-2 max-w-[200px] truncate bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+          >
+            <option value="all" className="bg-white dark:bg-surface-800">모든 하루계획틀</option>
+            {templates.map(t => (
+              <option key={t.id} value={t.id} className="bg-white dark:bg-surface-800">{t.name}</option>
+            ))}
+          </select>
+
           <div className="relative w-48" ref={dropdownRef}>
             <input
               type="text"
