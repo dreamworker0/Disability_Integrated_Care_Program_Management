@@ -199,20 +199,6 @@ function AppContent() {
     }
   }, [user, userData, theme, setTheme]);
 
-  // 이메일 링크의 ?code= 파라미터를 localStorage에 저장
-  // (Google 로그인 리다이렉트 도메인 횡단 시 sessionStorage 증발 방지)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if (code) {
-      localStorage.setItem('pendingInviteCode', code.toUpperCase());
-      params.delete('code');
-      const newUrl = params.toString()
-        ? `${window.location.pathname}?${params}`
-        : window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
-    }
-  }, []);
 
   // 서비스 워커의 알림 클릭 postMessage 수신 → 네비게이션
   useEffect(() => {

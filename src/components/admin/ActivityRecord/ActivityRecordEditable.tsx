@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertCircle, Clock, Trash2, Edit3, Plus, Edit2 } from 'lucide-react';
+import { useState } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { Program } from '../../../types/program';
@@ -21,6 +22,68 @@ interface ActivityRecordEditableProps {
   handleSlotRestore: (slot: string, record: ActivityRecord | undefined) => void;
   handleSubstituteStaffChange: (record: ActivityRecord | undefined, staffId: string, staffName: string) => void;
   employees: AppUser[];
+}
+
+// 자동완성 및 직접 입력을 지원하는 콤보박스 컴포넌트
+function ProgramCombobox({
+  initialValue,
+  programs,
+  slot,
+  onSave,
+  onCancel
+}: {
+  initialValue: string;
+  programs: Program[];
+  slot: string;
+  onSave: (val: string) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initialValue || '');
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-2 animate-fade-in w-full">
+      <div className="relative w-full">
+        <input
+          list={`program-list-${slot}`}
+          className="input w-full text-sm py-2 px-3 pr-8 bg-white dark:bg-surface-900 border-primary-300 focus:border-primary-500 shadow-inner"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="프로그램을 직접 입력하거나 선택하세요"
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onSave(value);
+            } else if (e.key === 'Escape') {
+              onCancel();
+            }
+          }}
+        />
+        {/* 네이티브 드롭다운 화살표(datalist가 있을 때 브라우저가 자동 표시하지만 조금 더 명시적인 힌트를 원할 수 있음) */}
+        <datalist id={`program-list-${slot}`}>
+          {programs.map(p => (
+            <option key={p.id} value={p.subCategory} />
+          ))}
+        </datalist>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+        <button 
+          type="button"
+          onClick={() => onSave(value)}
+          className="btn btn-primary text-xs px-3 py-2 whitespace-nowrap shadow-sm"
+        >
+          저장
+        </button>
+        <button 
+          type="button"
+          onClick={onCancel}
+          className="btn btn-outline text-xs px-3 py-2 whitespace-nowrap"
+        >
+          취소
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function ActivityRecordEditable({
@@ -118,30 +181,16 @@ export function ActivityRecordEditable({
                   {!isCompleted && <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>}
                 </label>
                 {editingSlot === slot ? (
-                  <div className="flex items-center gap-2 animate-fade-in">
-                    <select
-                      className="input w-full text-sm py-2 px-3 bg-white dark:bg-surface-900 border-primary-300 focus:border-primary-500"
-                      value={displayProgram || ''}
-                      onChange={(e) => {
-                        handleAddOrUpdate(record, plan || groupPlan, slot, 'programCategory', e.target.value);
-                        setEditingSlot(null);
-                      }}
-                      autoFocus
-                    >
-                      <option value="">프로그램을 선택하세요</option>
-                      {programs.map(p => (
-                        <option key={p.id} value={p.subCategory}>
-                          {p.subCategory}
-                        </option>
-                      ))}
-                    </select>
-                    <button 
-                      onClick={() => setEditingSlot(null)}
-                      className="btn btn-outline text-xs px-3 py-2 whitespace-nowrap"
-                    >
-                      취소
-                    </button>
-                  </div>
+                  <ProgramCombobox
+                    initialValue={displayProgram || ''}
+                    programs={programs}
+                    slot={slot}
+                    onSave={(val) => {
+                      handleAddOrUpdate(record, plan || groupPlan, slot, 'programCategory', val);
+                      setEditingSlot(null);
+                    }}
+                    onCancel={() => setEditingSlot(null)}
+                  />
                 ) : (
                   <div className="flex items-center justify-between bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-lg px-3 py-2 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800">
                     <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400'}`}>

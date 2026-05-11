@@ -14,6 +14,24 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authReady } from './lib/firebaseAuth';
 import './index.css';
 
+// --- 앱 진입점: 초대 코드 등 중요 URL 파라미터 우선 캡처 ---
+// React Router나 기타 로직이 실행되어 URL이 변경되기 전에 가장 먼저 가로채어 보관함
+const params = new URLSearchParams(window.location.search);
+const inviteCode = params.get('code');
+if (inviteCode) {
+  // 공백 제거, 대문자 변환 후 최대 6자리 추출
+  const cleanCode = inviteCode.replace(/\s/g, '').toUpperCase().slice(0, 6);
+  if (cleanCode) {
+    localStorage.setItem('pendingInviteCode', cleanCode);
+  }
+  params.delete('code');
+  const newUrl = params.toString()
+    ? `${window.location.pathname}?${params}`
+    : window.location.pathname;
+  window.history.replaceState({}, '', newUrl);
+}
+// --------------------------------------------------------
+
 // 로딩 표시 (Auth 상태 확인 중)
 const root = document.getElementById('root')!;
 root.innerHTML = `
