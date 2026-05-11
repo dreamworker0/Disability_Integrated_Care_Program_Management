@@ -36,7 +36,9 @@ function ProgramManager() {
     onDeleteClick,
     onDeleteAllClick,
     handleFileSelect,
-    onExcelUploadClick
+    onExcelUploadClick,
+    uploadResult,
+    closeBulkModal
   } = useProgramFacade();
 
   const renderFormFields = () => (
@@ -319,7 +321,7 @@ function ProgramManager() {
                 프로그램 일괄 업로드
               </h2>
               <button
-                onClick={() => setBulkModalOpen(false)}
+                onClick={closeBulkModal}
                 className="text-white/80 hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -407,10 +409,43 @@ function ProgramManager() {
                   <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFileSelect} className="hidden" />
                 </div>
               </div>
+
+              {uploadResult && (
+                <>
+                  <div className="border-t border-surface-100 dark:border-surface-800" />
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-sm font-bold">
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                      </svg>
+                    </div>
+                    <div className="flex-1 space-y-3">
+                      <p className="font-semibold text-surface-900 dark:text-surface-50">업로드 처리 결과</p>
+                      <p className="text-sm text-surface-500 dark:text-surface-400">
+                        총 {uploadResult.addedCount + uploadResult.skippedCount + uploadResult.errors.length}개 행 중 <span className="text-green-600 font-bold">{uploadResult.addedCount + uploadResult.skippedCount}개</span> 성공
+                        {uploadResult.errors.length > 0 && (
+                          <span className="text-red-500 font-bold ml-1">오류 {uploadResult.errors.length}건 발생</span>
+                        )}
+                      </p>
+                      {uploadResult.errors.length > 0 && (
+                        <div className="mt-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg max-h-40 overflow-y-auto">
+                          <ul className="text-sm text-red-600 dark:text-red-400 space-y-1 list-disc pl-4">
+                            {uploadResult.errors.map((err, i) => (
+                              <li key={i}>
+                                <strong>{err.row}행</strong>: {err.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="px-6 py-4 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3">
-              <button type="button" onClick={() => setBulkModalOpen(false)} className="btn btn-outline" disabled={uploading}>취소</button>
+              <button type="button" onClick={closeBulkModal} className="btn btn-outline" disabled={uploading}>닫기</button>
               <button type="button" onClick={onExcelUploadClick} disabled={!selectedFile || uploading} className="btn btn-primary">
                 {uploading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
                 {uploading ? '업로드 중...' : '업로드'}
