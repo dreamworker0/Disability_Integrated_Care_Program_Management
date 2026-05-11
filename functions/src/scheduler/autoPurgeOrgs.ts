@@ -6,7 +6,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 
 export const autoPurgeOrgs = onSchedule(
     {
-        schedule: "0 19 * * *", // UTC 19:00 = KST 04:00
+        schedule: "0 19 * * 0", // UTC 19:00 = KST 일요일 04:00
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },

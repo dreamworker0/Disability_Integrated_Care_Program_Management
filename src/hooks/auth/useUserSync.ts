@@ -26,7 +26,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
         prevUserUid.current = firebaseUser?.uid || null;
         
         if (!firebaseUser || firebaseUser.isAnonymous) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
+             
             setUserData(null);
              
             setOrgDeleted(false);

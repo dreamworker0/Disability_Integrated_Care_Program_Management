@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const loading = authLoading || syncLoading;
         if (!loading) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
+             
             setIsTimeout(false);
             return;
         }
