@@ -89,7 +89,7 @@ export default function VoucherSearchFilter({
     };
 
     return (
-        <div className="glass-card p-4 relative z-[100]">
+        <div className="glass-card p-4 relative z-10">
             <div className="flex flex-col sm:flex-row gap-4 items-end">
                 {/* 월 선택 */}
                 <div className="flex-1 w-full">
@@ -126,7 +126,7 @@ export default function VoucherSearchFilter({
                         />
                     </div>
                     {showAutocomplete && autocompleteOptions.length > 0 && (
-                        <div className="absolute z-[110] w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto custom-scrollbar">
+                        <div className="absolute z-20 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto custom-scrollbar">
                             <ul className="py-1">
                                 {autocompleteOptions.map((name, index) => (
                                     <li 
