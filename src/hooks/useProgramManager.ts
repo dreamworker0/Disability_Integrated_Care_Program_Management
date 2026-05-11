@@ -7,6 +7,13 @@ import { useConfirmStore } from '../store/useConfirmStore';
 import { useToastStore } from '../store/useToastStore';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
+
+export interface ExcelUploadResult {
+  addedCount: number;
+  skippedCount: number;
+  errors: { row: number; reason: string }[];
+}
+
 export function useProgramManager() {
   const { userData } = useAuth();
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -132,8 +139,8 @@ export function useProgramManager() {
     }
   };
 
-  const handleExcelUpload = async (selectedFile: File | null, onSuccess?: () => void) => {
-    if (!selectedFile || !userData?.organizationId) return;
+  const handleExcelUpload = async (selectedFile: File | null, onSuccess?: () => void): Promise<ExcelUploadResult | null> => {
+    if (!selectedFile || !userData?.organizationId) return null;
 
     setUploading(true);
     try {
@@ -145,35 +152,54 @@ export function useProgramManager() {
 
       const validMainCategories = new Set(PROGRAM_MAIN_CATEGORIES as unknown as string[]);
       const parsed: ProgramFormData[] = [];
-      const invalidRows: number[] = [];
+      const errors: { row: number; reason: string }[] = [];
 
       rawRows.forEach((row, idx) => {
+        const rowNum = idx + 2;
         const mainCategory = (row['대분류'] || '').trim();
         const midCategory = (row['중분류'] || '').trim();
         const subCategory = (row['소분류'] || '').trim();
         const isActiveStr = (row['활성여부(Y/N)'] || 'Y').trim().toUpperCase();
 
-        if (!validMainCategories.has(mainCategory) || !subCategory) {
-          invalidRows.push(idx + 2);
+        let rowError = '';
+        if (!validMainCategories.has(mainCategory)) {
+          rowError += `대분류 오류(내부, 외부, 협력, 송영, 기타 중 하나여야 함) `;
+        }
+        if (!subCategory) {
+          rowError += `소분류(프로그램명) 누락 `;
+        }
+
+        if (rowError) {
+          errors.push({ row: rowNum, reason: rowError.trim() });
           return;
         }
+
         parsed.push({ mainCategory, midCategory, subCategory, isActive: isActiveStr !== 'N' });
       });
 
-      if (parsed.length === 0) {
-        showToast(`유효한 데이터가 없습니다. ${invalidRows.length > 0 ? `(오류 행: ${invalidRows.join(', ')})` : ''}`, 'error');
-        return;
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      if (parsed.length > 0) {
+        const result = await bulkAddPrograms(userData.organizationId, parsed);
+        addedCount = result.addedCount;
+        skippedCount = result.skippedCount;
       }
 
-      const { addedCount, skippedCount } = await bulkAddPrograms(userData.organizationId, parsed);
-      const msg = `${addedCount}건 추가됨 / ${skippedCount}건 건너뜀${invalidRows.length > 0 ? ` / ${invalidRows.length}건 형식오류(행: ${invalidRows.slice(0, 5).join(',')})` : ''}`;
-      showToast(msg, 'success');
+      if (parsed.length === 0 && errors.length > 0) {
+        showToast('유효한 데이터가 없어 업로드에 실패했습니다.', 'error');
+      } else if (parsed.length > 0) {
+        const msg = `${addedCount}건 추가됨 / ${skippedCount}건 건너뜀`;
+        showToast(msg, 'success');
+        if (onSuccess && errors.length === 0) onSuccess(); // 에러가 없을 때만 성공 콜백(주로 모달 닫기) 호출
+        fetchData();
+      }
       
-      if (onSuccess) onSuccess();
-      fetchData();
+      return { addedCount, skippedCount, errors };
     } catch (err) {
       logger.error('handleExcelUpload error:', err);
         toast.error('handleExcelUpload error:');showToast('엑셀 파일 처리 중 오류가 발생했습니다.', 'error');
+      return null;
     } finally {
       setUploading(false);
     }

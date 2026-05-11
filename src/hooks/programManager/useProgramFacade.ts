@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import type { Program, ProgramFormData } from '../../types/program';
-import { useProgramManager } from '../useProgramManager';
+import { useProgramManager, type ExcelUploadResult } from '../useProgramManager';
 import { useProgramCalculations } from './useProgramCalculations';
 
 export const EMPTY_FORM: ProgramFormData = {
@@ -24,6 +24,7 @@ export function useProgramFacade() {
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [bulkGridModalOpen, setBulkGridModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadResult, setUploadResult] = useState<ExcelUploadResult | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,11 +76,26 @@ export function useProgramFacade() {
     e.target.value = '';
   };
 
-  const onExcelUploadClick = () => {
-    manager.handleExcelUpload(selectedFile, () => {
-      setBulkModalOpen(false);
-      setSelectedFile(null);
+  const onExcelUploadClick = async () => {
+    setUploadResult(null);
+    const result = await manager.handleExcelUpload(selectedFile, () => {
+      // 에러가 없는 경우에만 이 콜백이 호출됨
+      setTimeout(() => {
+        setBulkModalOpen(false);
+        setSelectedFile(null);
+        setUploadResult(null);
+      }, 1500);
     });
+    
+    if (result) {
+      setUploadResult(result);
+    }
+  };
+
+  const closeBulkModal = () => {
+    setBulkModalOpen(false);
+    setSelectedFile(null);
+    setUploadResult(null);
   };
 
   return {
@@ -94,6 +110,7 @@ export function useProgramFacade() {
     bulkModalOpen, setBulkModalOpen,
     bulkGridModalOpen, setBulkGridModalOpen,
     selectedFile, setSelectedFile,
+    uploadResult, setUploadResult,
     fileInputRef,
 
     // 파생 데이터
@@ -108,6 +125,7 @@ export function useProgramFacade() {
     onDeleteClick,
     onDeleteAllClick,
     handleFileSelect,
-    onExcelUploadClick
+    onExcelUploadClick,
+    closeBulkModal
   };
 }
