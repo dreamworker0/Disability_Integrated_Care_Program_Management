@@ -49,7 +49,7 @@ function ClassMatchingManager() {
   } = useClassMatchingManager();
 
   return (
-    <div className="space-y-5 animate-fade-in pb-20">
+    <div className="space-y-5 animate-fade-in pb-64">
       {/* 헤더 */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
@@ -263,7 +263,7 @@ function ClassMatchingManager() {
                 onClose={() => setSelectedGroupForPlan(null)}
               />
             ) : (
-              <div className="card overflow-hidden lg:sticky lg:top-4">
+              <div className="card lg:sticky lg:top-4" style={{ overflow: 'visible' }}>
                 <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-700 flex items-center gap-2">
                   <UserPlus className="w-4 h-4 text-primary-500" />
                   <h3 className="font-semibold text-surface-800 dark:text-surface-100 text-sm">반별 담당 인력</h3>

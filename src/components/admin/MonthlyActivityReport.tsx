@@ -191,6 +191,7 @@ export default function MonthlyActivityReport() {
             handleExcelDownload={handleExcelDownload}
             onClose={() => setSelectedClient('')}
             userName={userData?.name}
+            organizationName={organization?.name}
             printRef={printRef}
           />
         </ErrorBoundary>

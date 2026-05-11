@@ -37,6 +37,7 @@ interface Props {
   handleExcelDownload: () => void;
   onClose: () => void;
   userName?: string;
+  organizationName?: string;
   printRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -50,6 +51,7 @@ export default function MonthlyActivityPrintView({
   handleExcelDownload,
   onClose,
   userName,
+  organizationName,
   printRef
 }: Props) {
   const [zoom, setZoom] = useState(1);
@@ -258,7 +260,7 @@ export default function MonthlyActivityPrintView({
                 
                 <div className="flex justify-end items-end mt-4 pr-10">
                   <div className="text-right">
-                    <div className="mb-2">경기도지적발달장애인복지협회 파주시지부(파주시 발달장애인 주간활동센터) (인)</div>
+                    <div className="mb-2">{organizationName || '경기도지적발달장애인복지협회 파주시지부(파주시 발달장애인 주간활동센터)'} (인)</div>
                     <div>{client?.name} (인)</div>
                   </div>
                 </div>
