@@ -209,7 +209,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
         </div>
 
         {/* 활동 기록 정보 스크롤 영역 */}
-        <div className={`flex-1 overflow-y-auto pr-2 sm:pr-4 ${!modalState.isRecordEditing ? '[&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]' : ''}`}>
+        <div className="flex-1 overflow-y-auto pr-2 sm:pr-4">
           {!modalState.isRecordEditing ? (
             <ActivityRecordReadOnly
               dynamicSlots={modalState.dynamicSlots}
