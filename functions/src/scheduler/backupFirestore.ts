@@ -9,7 +9,7 @@ const firestoreAdmin = require("@google-cloud/firestore");
 
 export const backupFirestore = onSchedule(
     {
-        schedule: "0 18 * * *", // UTC 18:00 = KST 03:00
+        schedule: "0 18 * * 0", // UTC 18:00 = KST 일요일 03:00
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },

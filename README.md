@@ -1,4 +1,4 @@
-# 🤝 장애인활동지원앱
+# 🤝 차량운행일지 (장애인활동지원앱)
 
 사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
@@ -18,23 +18,27 @@
 | 📴 오프라인 지원 | Firestore 오프라인 캐시, 연결 복구 시 자동 동기화 |
 | 🔔 푸시 알림 | 미승인 일지, 공지사항 알림 (FCM) |
 | 📱 카카오 알림톡 | 기관 승인·리마인드 알림톡 자동 발송 (알리고 API) |
-| 🌙 다크 모드 | 시스템/사용자 설정 기반 다크 모드, 글꼴 크기 3단계 조절 |
+| 🌙 다크 모드 | 시스템/사용자 설정 기반 다크 모드 및 글꼴 크기 3단계 조절 등 접근성 강화 |
+| 🔒 보안 및 안정성 | Firebase App Check 적용, 팝업 차단(COOP) 대응 및 Sentry 기반 실시간 에러 로깅 |
 
 ---
 
 ## 기술 스택
 
-| 영역 | 기술 |
-|------|------|
-| 프론트엔드 | Vite 7 + React 19 + TypeScript |
-| 상태 관리 | Zustand (글로벌 UI 상태) |
-| 스타일링 | TailwindCSS v3 (반응형, 다크 모드) |
-| 언어 | TypeScript (프론트엔드 + Cloud Functions) |
-| 인증 | Firebase Auth (Google 로그인 전용) |
-| 데이터베이스 | Cloud Firestore (실시간 구독 + 하이브리드 캐시) |
-| 서버리스 | Cloud Functions for Firebase (TypeScript ESM, Node.js 22) |
-| 호스팅 | Firebase Hosting |
-| 알림톡 | 알리고 API + Cafe24 PHP 프록시 (카카오 알림톡) |
+### 프론트엔드
+* **Core**: Vite 7 + React 19 + TypeScript
+* **상태 관리**: Zustand (글로벌 UI 상태)
+* **스타일링**: TailwindCSS v3 (반응형, 다크 모드)
+* **품질 관리**: Vitest (단위 테스트), Playwright (E2E 테스트)
+* **모니터링**: Sentry (`@sentry/react`)
+
+### 백엔드 & 인프라
+* **인증**: Firebase Auth (Google 로그인 전용)
+* **데이터베이스**: Cloud Firestore (실시간 구독 + 하이브리드 캐시)
+* **서버리스**: Cloud Functions for Firebase (TypeScript ESM, Node.js 22)
+* **호스팅**: Firebase Hosting
+* **모니터링 & AI**: Sentry (`@sentry/node`), Google GenAI (`@google/genai`)
+* **알림톡**: 알리고 API + Cafe24 PHP 프록시 (카카오 알림톡)
 
 ---
 
@@ -56,11 +60,15 @@
 - Firebase CLI (`npm i -g firebase-tools`)
 - `fnm use 22`로 Node 버전 전환 권장
 
-### 설치
+### 설치 및 환경 설정
 
 ```bash
+# 1. 의존성 설치
 npm install
 cd functions && npm install && cd ..
+
+# 2. Git 프리커밋 훅 (Husky & Commitlint) 설치
+npm run prepare
 ```
 
 ### 환경변수 설정
@@ -101,19 +109,39 @@ EMAILJS_PRIVATE_KEY=...
 HOLIDAY_API_KEY=...
 ALIMTALK_PROXY_URL=...
 ALIMTALK_PROXY_TOKEN=...
+# Sentry for Node (옵션)
+SENTRY_DSN=...
 ```
 
 ---
 
 ## npm 스크립트
 
+개발 및 운영에 필요한 주요 명령어들입니다.
+
+### 실행 및 빌드
 | 명령어 | 설명 |
 |--------|------|
 | `npm run dev` | 개발 서버 실행 (Vite, localhost:5173) |
 | `npm run build` | 프로덕션 빌드 |
+| `npm run preview` | 프로덕션 빌드 로컬 프리뷰 (Vite preview) |
+
+### 코드 품질 및 테스트
+| 명령어 | 설명 |
+|--------|------|
 | `npm run lint` | ESLint 실행 |
-| `npm test` | 단위 테스트 (Vitest) |
-| `npm run test:e2e` | E2E 테스트 (Playwright) |
+| `npm run type-check` | TypeScript 타입 검사 (`tsc --noEmit`) |
+| `npm test` | 단위 테스트 실행 (Vitest) |
+| `npm run test:rules` | Firestore 보안 규칙 로컬 에뮬레이터 테스트 |
+| `npm run test:e2e` | E2E 테스트 실행 (Playwright) |
+
+### 유틸리티 및 스크립트
+| 명령어 | 설명 |
+|--------|------|
+| `npm run audit` | 보안 감사 및 커스텀 체크 실행 |
+| `npm run health` | Cloud Functions 상태 및 헬스 체크 |
+| `npm run db-export` | Firestore 주요 데이터 백업 내보내기 |
+| `npm run db-seed` | 로컬 에뮬레이터용 더미 데이터 시딩 |
 
 ---
 
@@ -128,7 +156,7 @@ firebase deploy
 # Cloud Functions만 배포
 firebase deploy --only functions
 
-# 보안 규칙만 배포
+# 보안 규칙 및 스토리지 룰 배포
 firebase deploy --only firestore:rules,storage
 ```
 
@@ -150,27 +178,26 @@ Disability_Weekly_Activity_Record_Management/
 │   │   └── common/                   공통 UI 컴포넌트
 │   ├── store/                        Zustand 전역 상태
 │   ├── hooks/                        커스텀 훅 (비즈니스 로직 분리)
-│   ├── lib/                          유틸리티 (Firestore 등)
+│   ├── lib/                          유틸리티 (Firestore, Sentry 초기화 등)
 │   └── __tests__/                    단위 테스트 (Vitest)
 ├── functions/                        Cloud Functions (TypeScript ESM)
 ├── e2e/                              E2E 테스트 (Playwright)
+├── scripts/                          자동화 및 유틸리티 스크립트 모음
+├── tests/                            보안 규칙 등 설정 테스트
 └── .github/workflows/                CI/CD 파이프라인
 ```
 
 ---
 
-## Cloud Functions
-
-### 핵심 함수 목록
+## Cloud Functions 핵심 목록
 
 | 함수명 | 용도 |
 |--------|------|
 | `sendAdminNotice` | 관리자 공지 FCM 전송 |
 | `sendApprovalEmail` | 기관 승인 이메일 발송 (서버사이드) |
 | `sendManualApprovalAlimtalk` | 수동 승인 시 알림톡 발송 |
-| `disableUser` | 사용자 비활성화 (Firebase Auth + Firestore) |
-| `restoreUser` | 비활성화된 사용자 복원 |
-| `joinOrganization` | 초대 코드로 기관 가입 (서버사이드 권한 처리) |
+| `disableUser` / `restoreUser` | 사용자 비활성화 및 복원 로직 |
+| `joinOrganization` | 초대 코드로 기관 가입 (권한 처리) |
 | `backupFirestore` | (스케줄) 매일 03:00 Firestore 백업 |
 | `autoPurgeOrgs` | (스케줄) 매일 04:00 soft delete 30일 경과 기관 영구 삭제 |
 
@@ -179,4 +206,3 @@ Disability_Weekly_Activity_Record_Management/
 ## 라이선스
 
 비공개 프로젝트
-

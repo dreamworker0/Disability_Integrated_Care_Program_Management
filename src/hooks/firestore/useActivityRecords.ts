@@ -9,7 +9,7 @@ export function useMonthlyActivityRecords(orgId: string | undefined, yearMonth: 
 
   useEffect(() => {
     if (!orgId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setRecords([]);
       setLoading(false);
       return;
