@@ -15,12 +15,12 @@ function ClassMatchingManager() {
     loading,
     saving,
     beneficiaries,
-    setBeneficiaries,
     staffs,
     groups,
     matchings,
     selectedYear,
     selectedMonth,
+    yearMonth,
     isGroupManagerOpen,
     setIsGroupManagerOpen,
     localGroups,
@@ -156,7 +156,7 @@ function ClassMatchingManager() {
                                   <button
                                     onClick={() => ben && setEditingBeneficiary(ben)}
                                     className="flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400 transition-colors pl-1"
-                                    title="당사자 정보 수정"
+                                    title="당사자 활동 수정"
                                   >
                                     <span className="text-base leading-none">{emoji}</span>
                                     {getBeneficiaryName(m.beneficiaryId)}
@@ -240,14 +240,12 @@ function ClassMatchingManager() {
           <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0">
             {editingBeneficiary ? (
               <BeneficiaryEditModal
-                key={editingBeneficiary.id}
+                key={editingBeneficiary.id + yearMonth}
                 beneficiary={editingBeneficiary}
                 templates={templates}
+                yearMonth={yearMonth}
+                orgId={userData?.organizationId || ''}
                 onClose={() => setEditingBeneficiary(null)}
-                onSaved={(updated) => {
-                  setBeneficiaries(prev => prev.map(b => b.id === updated.id ? updated : b));
-                  setEditingBeneficiary(null);
-                }}
               />
             ) : selectedGroupForPlan ? (
               <GroupActivityPlanPanel

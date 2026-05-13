@@ -3,10 +3,21 @@ import * as Sentry from '@sentry/react';
 export const logger = {
   error: (message: unknown, ...args: unknown[]) => {
     console.error(message, ...args);
-    if (message instanceof Error) {
-      Sentry.captureException(message);
+    
+    const errorObj = message instanceof Error ? message : args.find(a => a instanceof Error) as Error | undefined;
+    
+    if (errorObj) {
+      Sentry.captureException(errorObj, {
+        extra: { 
+          logMessage: typeof message === 'string' ? message : String(message), 
+          args 
+        }
+      });
     } else {
-      Sentry.captureMessage(String(message), 'error');
+      Sentry.captureMessage(String(message), {
+        level: 'error',
+        extra: { args }
+      });
     }
   },
   warn: (message: unknown, ...args: unknown[]) => {

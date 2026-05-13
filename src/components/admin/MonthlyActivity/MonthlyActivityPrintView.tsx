@@ -32,6 +32,7 @@ interface Props {
     totalTransTime: number;
     totalActivityTime: number;
     programTime: number;
+    reducedHoursReason?: string;
   };
   handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
   handleExcelDownload: () => void;
@@ -55,7 +56,7 @@ export default function MonthlyActivityPrintView({
   printRef
 }: Props) {
   const [zoom, setZoom] = useState(1);
-  const { rows, totalPlannedTime, totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime, totalActivityTime, programTime } = reportData;
+  const { rows, totalPlannedTime, totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime, totalActivityTime, programTime, reducedHoursReason } = reportData;
 
   const handlePrint = () => {
     window.print();
@@ -190,7 +191,7 @@ export default function MonthlyActivityPrintView({
                   </tr>
                   <tr className="h-8">
                     <th className="border border-black bg-gray-100 font-semibold text-[10px]">계획시간 축소 사유</th>
-                    <td className="border border-black"></td>
+                    <td className="border border-black whitespace-pre-wrap px-1 text-left">{reducedHoursReason || ''}</td>
                     <td className="border border-black bg-orange-50 font-bold">{programTime.toFixed(1)}</td>
                     <td className="border border-black bg-orange-50 font-bold">{totalTransTime.toFixed(1)}</td>
                     <td className="border border-black text-left pl-2">송영서비스 이용시간</td>

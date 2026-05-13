@@ -2,26 +2,36 @@ import { z } from 'zod';
 import { Timestamp, WithFieldValue, PartialWithFieldValue, SetOptions } from 'firebase/firestore';
 import type { QueryDocumentSnapshot, DocumentData, FirestoreDataConverter } from 'firebase/firestore';
 import { captureError } from '../lib/sentry';
+import * as Sentry from '@sentry/react';
 
 /**
  * Zod `.catch()` 시 발생하는 에러를 로깅(Sentry)하고 폴백값을 반환하는 유틸리티
  */
 export function withCatchLog<T>(fallbackValue: T): (ctx: { error: unknown; input: unknown }) => T {
     return (ctx) => {
-        let inputSummary = "unknown";
+        let typeStr = "unknown";
         try {
-            inputSummary = JSON.stringify(ctx?.input).slice(0, 100);
-        } catch {
-            inputSummary = "unstringifiable";
+            typeStr = Object.prototype.toString.call(ctx?.input);
+            if (ctx?.input && typeof ctx.input === 'object' && 'id' in ctx.input) {
+                typeStr += ` id: ${(ctx.input as any).id}`;
+            }
+        } catch (e) {
+            typeStr = "unparseable";
         }
         
-        const errorMsg = `[Zod Catch Fallback] Parsing failed. Input: ${inputSummary}`;
-        console.warn(errorMsg, ctx?.error);
-        captureError(new Error(errorMsg), {
-            input: ctx?.input,
-            fallbackValue,
-            zodError: ctx?.error && typeof (ctx.error as Record<string, unknown>).format === 'function' ? (ctx.error as z.ZodError).format() : ctx?.error
+        const errorMsg = `[Zod Catch Fallback] Parsing failed for type ${typeStr}`;
+        console.warn(errorMsg, ctx?.error, 'Input:', ctx?.input);
+        
+        // Sentry를 직접 호출하여 토스트 알림을 띄우지 않고, 레벨을 warning으로 설정
+        Sentry.captureMessage(errorMsg, {
+            level: 'warning',
+            extra: {
+                input: ctx?.input,
+                fallbackValue,
+                zodError: ctx?.error && typeof (ctx.error as Record<string, unknown>).format === 'function' ? (ctx.error as z.ZodError).format() : ctx?.error
+            }
         });
+        
         return fallbackValue;
     };
 }

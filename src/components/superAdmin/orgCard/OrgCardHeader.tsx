@@ -27,8 +27,7 @@ export default memo(function OrgCardHeader({ org, memberCount, isExpanded, editi
         const approved = 'toDate' in org.approvedAt
             ? (org.approvedAt as { toDate: () => Date }).toDate()
             : new Date(org.approvedAt as unknown as string);
-        // eslint-disable-next-line react-hooks/purity
-        return Math.floor((Date.now() - approved.getTime()) / (1000 * 60 * 60 * 24));
+        return Math.floor((new Date().getTime() - approved.getTime()) / (1000 * 60 * 60 * 24));
     })();
 
     const appliedDate = formatTimestampFull(org.createdAt);
