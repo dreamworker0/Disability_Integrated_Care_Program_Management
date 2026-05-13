@@ -74,7 +74,11 @@ export default function AdminDashboard() {
                 return loadData(retryCount + 1);
             }
             logger.error('대시보드 로드 실패:', err);
-        toast.error('대시보드 로드 실패:');if (isPermError && retryCount >= 2 && !showOnboarding) {
+            
+            const errorMessage = err instanceof Error ? err.message : (firebaseErr.message || String(err) || '알 수 없는 오류');
+            toast.error(`대시보드 로드 실패: ${errorMessage}`);
+            
+            if (isPermError && retryCount >= 2 && !showOnboarding) {
                 setShowOnboarding(true);
             }
         } finally {

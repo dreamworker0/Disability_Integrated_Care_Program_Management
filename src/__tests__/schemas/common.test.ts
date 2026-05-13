@@ -2,10 +2,15 @@ import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { withCatchLog, createZodConverter } from '../../schemas/common';
 import * as sentryLib from '../../lib/sentry';
+import * as Sentry from '@sentry/react';
 
 // Sentry captureError 모의(Mock)
 vi.mock('../../lib/sentry', () => ({
   captureError: vi.fn(),
+}));
+
+vi.mock('@sentry/react', () => ({
+  captureMessage: vi.fn(),
 }));
 
 describe('schemas/common', () => {
@@ -17,7 +22,7 @@ describe('schemas/common', () => {
       const result = schema.parse(123); // Invalid input (number instead of string)
       
       expect(result).toBe('default');
-      expect(sentryLib.captureError).toHaveBeenCalled();
+      expect(Sentry.captureMessage).toHaveBeenCalled();
     });
 
     it('should return the parsed value when validation succeeds', () => {

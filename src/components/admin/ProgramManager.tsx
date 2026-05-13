@@ -314,7 +314,7 @@ function ProgramManager() {
       {/* 일괄 업로드 모달 */}
       {bulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5" />
@@ -363,8 +363,8 @@ function ProgramManager() {
                       <tbody>
                         <tr className="text-surface-500 dark:text-surface-400">
                           <td className="px-3 py-2">내부</td>
-                          <td className="px-3 py-2">일상</td>
-                          <td className="px-3 py-2">요리(간식 및 쿠킹)</td>
+                          <td className="px-3 py-2"></td>
+                          <td className="px-3 py-2">요리활동(샘플)</td>
                           <td className="px-3 py-2">Y</td>
                         </tr>
                       </tbody>

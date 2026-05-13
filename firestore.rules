@@ -96,6 +96,15 @@ service cloud.firestore {
     }
 
     // ─────────────────────────────────────────────
+    // beneficiaryMonthlyActivities (이용자 월별 활동 정보)
+    // ─────────────────────────────────────────────
+    match /beneficiaryMonthlyActivities/{docId} {
+      allow read: if isEmployee(resource.data.orgId) || isSuperAdmin();
+      allow create: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow update, delete: if isAdmin(resource.data.orgId) || isSuperAdmin();
+    }
+
+    // ─────────────────────────────────────────────
     // groups (반 편성)
     // ─────────────────────────────────────────────
     match /groups/{docId} {

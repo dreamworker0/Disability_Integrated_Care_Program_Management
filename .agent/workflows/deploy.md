@@ -1,49 +1,77 @@
 ---
-description: 문서 갱신 및 GitHub Actions를 통한 프로덕션 배포 파이프라인 트리거
+name: deploy
+description: 문서 갱신 및 Firebase 배포 파이프라인 (Hosting, Functions, Rules) 대화형 선택 실행
 ---
 
-> 📋 **배포 전 체크리스트**: 실행 전에 작업했던 내역과 에러가 없는지 최종 확인한다.
-> 💡 **현재 배포 방식**: 이 프로젝트는 GitHub Actions를 통해 CI/CD가 구축되어 있습니다. `main` 브랜치에 코드를 푸시하면 자동으로 빌드 및 Firebase 배포(Hosting, Functions, Rules)가 진행됩니다.
+# 통합 배포 (Deploy) 워크플로우
 
-// turbo-all
+Hosting (프론트엔드), Functions (백엔드), Firestore Rules (보안 규칙 및 인덱스) 중 배포가 필요한 항목을 선택하여 배포를 진행할 수 있는 대화형 스크립트를 실행합니다.
 
-### --- [STEP 1: 프리-배포 문서화 과정] ---
+## 대화형 배포 스크립트 실행
+아래 스크립트를 실행하면 CLI 프롬프트가 나타나 어떤 항목을 배포할지 선택할 수 있습니다. 
 
-1. Update Documentations 
-   - **지시사항**: 에이전트는 본격적인 배포를 시작하기 전, 다음 항목들을 갱신해야 합니다.
-     - **사용자 앱 내 알림 문서**: `업데이트 소식`, `자주 하는 질문`, `사용 설명서` (최근 작업 내역 반영)
-     - **개발/프로젝트 문서**: `구현계획서.md`, `README.md` (가장 마지막 수정 이후의 개선사항 요약 반영)
-   - 작업 내용을 모두 갱신한 후 다음 단계로 넘어갑니다.
+// turbo
+```bash
+node -e "
+const readline = require('readline');
+const { execSync } = require('child_process');
 
-### --- [STEP 2: 로컬 빌드 검증 (선택적 안정성 검사)] ---
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout
+});
 
-2. 로컬 환경 검증 (환경 변수 체크)
-   - **지시사항**: `functions/.env` 파일 등 필수 환경 변수가 정상적으로 위치하는지 확인합니다. (배포 시 `TOSS_SECRET_KEY` 등이 누락되지 않도록 방지)
+console.log('\x1b[36m==================================\x1b[0m');
+console.log('\x1b[1m🔥 Firebase 통합 배포 매니저\x1b[0m');
+console.log('\x1b[36m==================================\x1b[0m');
+console.log('배포할 항목의 번호를 쉼표로 구분하여 입력하세요. (예: 1,3)');
+console.log('  1. Hosting (프론트엔드 앱)');
+console.log('  2. Functions (백엔드 스케줄러/트리거)');
+console.log('  3. Firestore (보안 규칙 및 인덱스)');
+console.log('  4. \x1b[32m모두 배포\x1b[0m');
+console.log('  0. 취소');
 
-3. 로컬 빌드 검증 (사전 에러 체크)
-   - **지시사항**: GitHub Actions에서 빌드 실패를 방지하기 위해 로컬에서 린트 및 빌드를 빠르게 검증합니다.
+rl.question('\n\x1b[33m선택 > \x1b[0m', (answer) => {
+  let targets = [];
+  
+  if (answer.includes('0')) {
+    console.log('배포가 취소되었습니다.');
+    rl.close();
+    return;
+  }
+  
+  if (answer.includes('4')) {
+    targets.push('hosting', 'functions', 'firestore');
+  } else {
+    if (answer.includes('1')) targets.push('hosting');
+    if (answer.includes('2')) targets.push('functions');
+    if (answer.includes('3')) targets.push('firestore');
+  }
+  
+  if (targets.length === 0) {
+    console.log('\x1b[31m선택된 항목이 없거나 잘못된 입력입니다. 취소합니다.\x1b[0m');
+    rl.close();
+    return;
+  }
+  
+  const onlyFlag = targets.join(',');
+  
+  try {
+    // 프론트엔드 호스팅이 포함된 경우 반드시 빌드를 선행
+    if (targets.includes('hosting')) {
+      console.log('\n\x1b[36m실행 중: npm run build ...\x1b[0m\n');
+      execSync('npm run build', { stdio: 'inherit' });
+    }
+
+    const cmd = \`npx firebase deploy --only \${onlyFlag}\`;
+    console.log(\`\n\x1b[36m실행 중: \${cmd} ...\x1b[0m\n\`);
+    
+    execSync(cmd, { stdio: 'inherit' });
+    console.log('\n\x1b[32m✅ 배포가 성공적으로 완료되었습니다!\x1b[0m');
+  } catch (err) {
+    console.error('\n\x1b[31m❌ 배포 중 오류 발생:\x1b[0m', err.message);
+  }
+  rl.close();
+});
+"
 ```
-npm run lint ; npm run build
-```
-Working directory: `.`
-⚠️ 위 과정에서 에러가 발생하면 배포를 중단하고 에러를 먼저 해결해야 합니다.
-
-### --- [STEP 3: 커밋 및 GitHub 푸시 (CI/CD 트리거)] ---
-
-3. 커밋 생성
-   - **지시사항**: 위 문서 갱신이 완료되면 모든 변경점을 스테이징하고 커밋합니다. (커밋 메시지가 필요할 경우 "chore: 배포 전 문서 갱신 및 프로덕션 릴리즈" 사용을 권장)
-```
-git add . ; git commit -m "chore: 배포 전 문서 갱신 및 프로덕션 릴리즈"
-```
-Working directory: `.`
-
-4. 원격 저장소 푸시 (배포 트리거)
-   - **지시사항**: 코드를 푸시하여 GitHub Actions 워크플로우를 트리거합니다.
-```
-git push origin main
-```
-Working directory: `.`
-
-> [!NOTE]
-> 푸시가 완료되면 GitHub Repository의 Actions 탭에서 배포 진행 상황을 확인할 수 있습니다.
-> Cloud Functions나 Hosting 등 모든 서비스가 자동으로 빌드되어 배포됩니다.

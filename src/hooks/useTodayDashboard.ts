@@ -167,7 +167,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
         toast.error('오류가 발생했습니다.');} finally {
       setIsLoading(false);
     }
-  }, [userData?.organizationId, userData?.uid, userData?.id, targetDateStr]);
+  }, [userData, targetDateStr]);
 
   useEffect(() => {
     fetchData();

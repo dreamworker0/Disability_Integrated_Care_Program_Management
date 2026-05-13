@@ -10,6 +10,7 @@ import type { Program } from '../../types/program';
 import type { ClassMatching } from '../../types/classMatching';
 import type { Organization } from '../../types/organization';
 import type { VoucherPayment } from '../../types/voucherPayment';
+import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 
 export interface CalculationParams {
   currentMonth: Date;
@@ -24,6 +25,7 @@ export interface CalculationParams {
   organization: Organization | null;
   vouchers: VoucherPayment[];
   dailyPlanTemplatesData?: any[];
+  monthlyActivities?: BeneficiaryMonthlyActivity[];
 }
 
 export function useMonthlyCalculations({
@@ -38,7 +40,8 @@ export function useMonthlyCalculations({
   holidays,
   organization,
   vouchers,
-  dailyPlanTemplatesData
+  dailyPlanTemplatesData,
+  monthlyActivities = []
 }: CalculationParams) {
   // 반별 매칭된 이용자 목록
   const activeClients = useMemo(() => {
@@ -481,6 +484,9 @@ export function useMonthlyCalculations({
     const tActivity = tInternal + tExternal + tCoop + tTrans;
     const pTime = tInternal + tExternal + tCoop;
 
+    const currentMonthlyActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
+    const reducedHoursReason = currentMonthlyActivity?.reducedHoursReason || '';
+
     return {
       rows: generatedRows,
       totalPlannedTime: tPlanned,
@@ -489,9 +495,10 @@ export function useMonthlyCalculations({
       totalCoopTime: tCoop,
       totalTransTime: tTrans,
       totalActivityTime: tActivity,
-      programTime: pTime
+      programTime: pTime,
+      reducedHoursReason
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies, monthlyActivities]);
   return {
     activeClients,
     client,

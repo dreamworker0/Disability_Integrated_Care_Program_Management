@@ -10,6 +10,7 @@ import { getPrograms } from '../../lib/firestore/programs';
 import { getClassMatchings } from '../../lib/firestore/classMatchings';
 import { getOrganization } from '../../lib/firestore/organizations';
 import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
 import { fetchPublicHolidays } from '../../lib/holidayApi';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
@@ -20,6 +21,7 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { Organization } from '../../types/organization';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import { userSchema } from '../../schemas/user';
 import { organizationSchema } from '../../schemas/organization';
 import { VoucherPaymentSchema } from '../../types/voucherPayment';
@@ -38,6 +40,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
+  const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -47,7 +50,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setLoading(true);
         const yearMonth = format(currentMonth, 'yyyy-MM');
         
-        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, vSnap, tmplData] = await Promise.all([
+        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, vSnap, tmplData, monthlyActivitiesData] = await Promise.all([
           getActivityPlansByMonth(organizationId, yearMonth),
           getActivityRecordsByMonth(organizationId, yearMonth),
           getBeneficiaries(organizationId),
@@ -57,7 +60,8 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
           fetchPublicHolidays(currentMonth.getFullYear()),
           getOrganization(organizationId),
           getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', organizationId), where('yearMonth', '==', yearMonth))),
-          getDailyPlanTemplates(organizationId)
+          getDailyPlanTemplates(organizationId),
+          getBeneficiaryMonthlyActivitiesByMonth(organizationId, yearMonth)
         ]);
         
         setPlans(planData);
@@ -70,6 +74,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setOrganization(orgData ? fromFirestore(orgData, organizationSchema) as Organization : null);
         setVouchers(vSnap.docs.map(d => fromFirestore(d, VoucherPaymentSchema) as VoucherPayment));
         setDailyPlanTemplatesData(tmplData);
+        setMonthlyActivities(monthlyActivitiesData);
       } catch (error) {
         { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
         toast.error('데이터를 불러오지 못했습니다.');
@@ -93,6 +98,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
     organization,
     vouchers,
     dailyPlanTemplatesData,
+    monthlyActivities,
     loading
   };
 }

@@ -92,6 +92,37 @@ vi.mock('firebase/firestore', () => ({
 }));
 ```
 
+### 예외 데이터(Malformed Data) 모킹 패턴
+
+Firestore에서 `unstringifiable` 객체나 손상된 데이터가 반환되었을 때, Zod Fallback 및 에러 핸들링이 올바르게 동작하는지 검증하기 위한 모킹 패턴입니다.
+
+```ts
+import { getDocs } from 'firebase/firestore';
+
+it('손상된 데이터를 받으면 fallback 처리를 한다', async () => {
+    // 순환 참조나 파싱 불가능한 데이터를 강제로 모킹
+    const malformedData = {
+        id: 'bad-id',
+        name: 'test',
+        invalidField: BigInt(9007199254740991) // JSON.stringify에서 에러를 유발하는 값 (unstringifiable)
+    };
+
+    (getDocs as vi.Mock).mockResolvedValueOnce({
+        docs: [
+            { id: '1', data: () => ({ name: '정상 데이터' }) },
+            { id: '2', data: () => malformedData }
+        ]
+    });
+
+    const { result } = renderHook(() => useMyDataHook());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // 크래시 나지 않고 렌더링을 유지하며, 에러 데이터는 fallback 처리되었는지 검증
+    expect(result.current.data).toHaveLength(2);
+    expect(result.current.data[1].status).toBe('INACTIVE'); // Fallback 로직 검증
+});
+```
+
 ### ⚠️ Mock 안티패턴 (반드시 회피)
 
 #### 함정 1: 참조 불안정 → 무한 렌더 루프
