@@ -132,7 +132,6 @@ SENTRY_DSN=...
 | `npm run lint` | ESLint 실행 |
 | `npm run type-check` | TypeScript 타입 검사 (`tsc --noEmit`) |
 | `npm test` | 단위 테스트 실행 (Vitest) |
-| `npm run test:rules` | Firestore 보안 규칙 로컬 에뮬레이터 테스트 |
 | `npm run test:e2e` | E2E 테스트 실행 (Playwright) |
 
 ### 유틸리티 및 스크립트

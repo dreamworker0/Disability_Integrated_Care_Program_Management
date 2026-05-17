@@ -21,7 +21,7 @@ function getWindowKey(windowSeconds: number): string {
 /**
  * Rate Limit 검사 (onCall 함수용 — uid 기반)
  *
- * @param functionName 함수 이름 (예: "ocrDashboard")
+ * @param functionName 함수 이름 (예: "ocrDocument")
  * @param uid 사용자 UID
  * @param maxRequests 윈도우 내 최대 요청 수
  * @param windowSeconds 시간 윈도우 (초)
@@ -77,7 +77,7 @@ export async function checkRateLimitByUid(
 /**
  * Rate Limit 검사 (onRequest 함수용 — IP 기반)
  *
- * @param functionName 함수 이름 (예: "tmapProxy")
+ * @param functionName 함수 이름 (예: "holidayProxy")
  * @param ip 클라이언트 IP
  * @param maxRequests 윈도우 내 최대 요청 수
  * @param windowSeconds 시간 윈도우 (초)

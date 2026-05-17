@@ -22,26 +22,21 @@ import "./utils/sentry";
 // =======================
 // 1. API (Callable / HTTP)
 // =======================
-export { ocrDashboard } from "./api/ocrDashboard";
 export { ocrDocument } from "./api/ocrDocument";
 export { holidayProxy } from "./api/holidayProxy";
-export { tmapProxy } from "./api/tmapProxy";
 export { disableUser } from "./api/disableUser";
 export { restoreUser } from "./api/restoreUser";
 export { joinOrganization } from "./api/joinOrganization";
-export { createReservationSafe } from "./api/createReservationSafe";
 export { askAI } from "./api/askAI";
 export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";
 export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
 export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
 export { confirmPayment } from "./api/confirmPayment";
-// webhook 이름이 모듈과 다를 수 있지만 우선 내보냄. 기존 index.ts에는 없었음 (주석 처리됨)
 
 // =======================
 // 2. Triggers (Firestore / Auth)
 // =======================
-export { onReservationCreated, onReservationUpdated } from "./triggers/reservationTriggers";
 export { setCustomClaims } from "./triggers/setCustomClaims";
 export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
 export { onUserDelete } from "./triggers/onUserDelete";
@@ -53,24 +48,8 @@ export { notifyRoleChange } from "./triggers/notifyRoleChange";
 export { syncHolidaysScheduled } from "./scheduler/syncHolidays";
 export { backupFirestore } from "./scheduler/backupFirestore";
 export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
-export { archiveDriveLogs } from "./scheduler/archiveDriveLogs";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
-// scheduler 폴더로 이동한 또 다른 파일들
-// verifyMileageConsistency
-// updateDriveLogStats
-
-import { checkReservationReminders } from "./scheduler/reservationReminder";
-export const reservationReminder = onSchedule(
-    {
-        schedule: "every 15 minutes",
-        timeZone: "Asia/Seoul",
-        retryCount: 0,
-    },
-    async function () {
-        await checkReservationReminders();
-    }
-);
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)
@@ -80,8 +59,6 @@ export { sendApprovalEmail } from "./utils/sendApprovalEmail";
 export { sendManualApprovalAlimtalk } from "./utils/sendManualApprovalAlimtalk";
 export { notifyNewApplication } from "./utils/notifyNewApplication";
 export { sendFeedbackReply } from "./utils/sendFeedbackReply";
-// 기존에 export하던 cleanupDuplicateLogs (scripts에 있음)
-// export { cleanupDuplicateLogs } from "./scripts/cleanupDuplicateLogs";
 
 // 미활성 기관 일괄 알림톡 발송
 import { sendReminderAlimtalk } from "./utils/sendAlimtalk";
@@ -121,8 +98,7 @@ export const sendBulkReminder = onCall(
 // =======================
 // 5. Caching
 // =======================
-export { updateAggregatedStats } from "./caching/updateAggregatedStats";
-export { recalculateAggregatedStats } from "./caching/recalculateAggregatedStats";
+// updateAggregatedStats, recalculateAggregatedStats — driveLogs 기반 통계 (차량운행일지 잔재, 현재 앱에서 미사용)
 import { computeAllDashboardStats } from "./caching/computeDashboardStats";
 export const computeDashboardStats = onSchedule(
     {
@@ -142,5 +118,3 @@ export { refreshDashboardStats } from "./caching/refreshDashboardStats";
 // 6. Scripts (일회성 & 수동 마이그레이션)
 // =======================
 export { backfillOrgCoords } from "./scripts/backfillOrgCoords";
-export { cleanupDuplicateLogs } from "./scripts/cleanupDuplicateLogs";
-export { warmupOcrFunction as warmupOcr } from "./scripts/warmupOcr";

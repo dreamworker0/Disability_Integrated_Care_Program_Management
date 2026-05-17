@@ -7,12 +7,10 @@
 import { execSync } from 'child_process';
 
 const FUNCTIONS = [
-    'ocrDashboard', 'ocrDocument', 'autoVerifyDocument',
-    'holidayProxy', 'syncHolidaysScheduled', 'tmapProxy',
-    'backupFirestore', 'autoPurgeOrgs', 'archiveDriveLogs',
-    'reservationReminder', 'warmupOcr',
-    'onReservationCreated', 'onReservationUpdated', 'onReservationDeleted',
-    'syncCalendarToApp', 'sendAdminNotice', 'cleanupRateLimits',
+    'ocrDocument', 'autoVerifyDocument',
+    'holidayProxy', 'syncHolidaysScheduled',
+    'backupFirestore', 'autoPurgeOrgs',
+    'sendAdminNotice', 'cleanupRateLimits',
 ];
 
 console.log('📊 Cloud Functions 상태 리포트');

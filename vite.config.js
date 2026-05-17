@@ -38,11 +38,6 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/holiday/, ''),
       },
-      '/api/tmap': {
-        target: 'http://127.0.0.1:5001/disability-record-app/asia-northeast3/tmapProxy',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/tmap/, ''),
-      },
     },
   },
   build: {
