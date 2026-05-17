@@ -30,7 +30,7 @@ function ActivityRecordManager() {
       <div className="flex flex-col xl:flex-row gap-6">
         <ActivityRecordCalendar {...managerState} />
 
-        <div className="w-full xl:w-[380px] shrink-0 sticky top-24">
+        <div className="w-full xl:w-[360px] lg:w-[320px] shrink-0 sticky top-24">
           <Suspense fallback={
             <div className="h-[600px] flex items-center justify-center border border-surface-200 dark:border-surface-700 rounded-2xl bg-white dark:bg-surface-800">
               <span className="animate-spin text-primary-500 text-2xl">⏳</span>

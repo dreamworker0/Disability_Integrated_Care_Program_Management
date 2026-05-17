@@ -33,6 +33,7 @@ export interface Organization extends FirestoreDoc {
         startTime: string;
         endTime: string;
     }[];
+    cityHoursDefault?: number;
     aiVerified?: boolean;
     aiVerifyDetail?: {
         documentType?: string;

@@ -20,6 +20,7 @@ import type { User as AppUser } from '../types/user';
 import type { Organization } from '../types/organization';
 import type { Program } from '../types/program';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
+import { getSlotsForDate } from '../types/dailyPlanTemplate';
 import type { ClassMatching } from '../types/classMatching';
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
 import { logger } from '../lib/logger';
@@ -241,7 +242,7 @@ export function useActivityPlanManager() {
         const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
         if (!tmpl) return;
         initData[tmplId] = {};
-        tmpl.slots.forEach(slot => {
+        getSlotsForDate(tmpl, date).forEach(slot => {
           const members = groupMembers.filter(m => {
             const b = beneficiaries.find(b => b.id === m.beneficiaryId);
             return b?.dailyPlanTemplateId === tmplId;
@@ -300,7 +301,7 @@ export function useActivityPlanManager() {
           return b?.dailyPlanTemplateId === tmplId;
         });
         members.forEach(m => {
-          tmpl.slots.forEach(slot => {
+          getSlotsForDate(tmpl, dateStr).forEach(slot => {
             const program = slotMap[slot.name];
             if (program && program.trim()) {
               newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });

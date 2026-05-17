@@ -26,12 +26,7 @@ export default function InviteCodePage() {
     const [autoSubmitAttempted, setAutoSubmitAttempted] = useState(false);
     const navigate = useNavigate();
 
-    // 코드 값을 성공적으로 불러왔다면, 더 이상 불필요하므로 정리
-    useEffect(() => {
-        if (code) {
-            localStorage.removeItem('pendingInviteCode');
-        }
-    }, [code]);
+    // pendingInviteCode는 가입 성공 후에 정리 (여기서 바로 삭제하면 재마운트 시 코드가 유실됨)
 
     // 이미 기관에 소속됐거나 역할이 확정된 사용자는 자동으로 대시보드로 이동
     useEffect(() => {
@@ -67,6 +62,9 @@ export default function InviteCodePage() {
 
             // Custom Claims 갱신을 위해 토큰 강제 리프레시
             if (auth.currentUser) await refreshTokenSilently(auth.currentUser);
+
+            // 가입 성공 후 저장된 초대 코드 정리
+            localStorage.removeItem('pendingInviteCode');
 
             // onSnapshot이 자동으로 userData를 업데이트하므로 잠시 대기
             await new Promise(resolve => setTimeout(resolve, 1000));

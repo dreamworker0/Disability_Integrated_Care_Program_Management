@@ -296,22 +296,32 @@ export function ActivityRecordEditable({
             const hiddenSlotTimesStr = mergedTimes.map(t => `${t.start}~${t.end}`).join(', ');
             const placeholderText = "종합 특이사항 또는 결석 사유를 입력하세요.";
             
-            const savedNote = dailyNoteRecord?.activityNote || dailyNotePlan?.note || '';
-            const isDefaultNote = savedNote.trim().endsWith("예) 병원방문") || savedNote.trim().endsWith("미이용");
+            const savedNote = dailyNoteRecord?.activityNote ?? dailyNotePlan?.note ?? '';
+            const isExplicitlyCleared = dailyNoteRecord !== undefined && dailyNoteRecord.activityNote === '';
             
-            const initialNote = (!savedNote || isDefaultNote)
-              ? (mergedTimes.length > 0 ? `${hiddenSlotTimesStr} 미이용` : '')
-              : savedNote;
+            const isDefaultNote = savedNote.trim().endsWith("예) 병원방문") || savedNote === `${hiddenSlotTimesStr} 미이용`;
+            
+            let initialNote = savedNote;
+            if (isExplicitlyCleared) {
+              initialNote = '';
+            } else if (!savedNote || isDefaultNote) {
+              initialNote = mergedTimes.length > 0 ? `${hiddenSlotTimesStr} 미이용` : '';
+            }
 
             return (
               <textarea
-                key={`note-${hiddenSlotTimesStr}-${isDefaultNote ? 'default' : 'custom'}`}
+                key={`note-${hiddenSlotTimesStr}-${isExplicitlyCleared ? 'cleared' : isDefaultNote ? 'default' : 'custom'}`}
                 className="input w-full resize-y min-h-[100px] text-sm leading-relaxed bg-white dark:bg-surface-900 border-amber-200 dark:border-amber-800/50 focus:border-amber-500 focus:ring-amber-500"
                 placeholder={placeholderText}
                 defaultValue={initialNote}
                 onBlur={(e) => {
-                  if (e.target.value !== (dailyNoteRecord?.activityNote || '')) {
-                    handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'activityNote', e.target.value);
+                  const currentValue = e.target.value;
+                  if (currentValue !== dailyNoteRecord?.activityNote) {
+                    // 원래 아무 값도 없었고 초기 화면에도 빈 칸이었는데 그냥 나간 경우는 저장 스킵
+                    if (dailyNoteRecord === undefined && currentValue === '' && initialNote === '') {
+                      return;
+                    }
+                    handleAddOrUpdate(dailyNoteRecord, dailyNotePlan, '기타', 'activityNote', currentValue);
                   }
                 }}
               />

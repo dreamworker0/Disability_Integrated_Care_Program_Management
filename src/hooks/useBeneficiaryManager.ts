@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { getOrganization } from '../lib/firestore';
+import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import type { Beneficiary, BeneficiaryFormData } from '../types/beneficiary';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
+import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
 import toast from 'react-hot-toast';
 import { logger } from '../lib/logger';
@@ -12,6 +15,8 @@ export function useBeneficiaryManager() {
   const { userData } = useAuth();
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
+  const [organization, setOrganization] = useState<Organization | null>(null);
+  const [currentCityHoursDefault, setCurrentCityHoursDefault] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -45,12 +50,22 @@ export function useBeneficiaryManager() {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
-      const [benData, tmplData] = await Promise.all([
+      const [benData, tmplData, orgData, cityHoursData] = await Promise.all([
         getBeneficiaries(userData.organizationId),
         getDailyPlanTemplates(userData.organizationId),
+        getOrganization(userData.organizationId),
+        getCityHoursSettings(userData.organizationId),
       ]);
       setBeneficiaries(benData);
       setTemplates(tmplData);
+      setOrganization(orgData as Organization | null);
+      // 현재 월 기준 적용 중인 시비 시간 계산
+      const now = new Date();
+      const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const applicable = cityHoursData
+        .filter(s => s.effectiveFrom <= currentYM)
+        .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+      setCurrentCityHoursDefault(applicable[0]?.cityHours ?? null);
     } catch (error) {
       logger.error('Error fetching data:', error);
       toast.error('데이터를 불러오는데 실패했습니다.');
@@ -71,6 +86,7 @@ export function useBeneficiaryManager() {
       birthDate: b.birthDate,
       gender: b.gender,
       allottedHours: b.allottedHours,
+      cityHours: b.cityHours,
       disabilityType: b.disabilityType,
       group: b.group || '',
       emoji: b.emoji || undefined,
@@ -170,6 +186,8 @@ export function useBeneficiaryManager() {
     userData,
     beneficiaries,
     templates,
+    organization,
+    currentCityHoursDefault,
     loading,
     searchTerm,
     setSearchTerm,

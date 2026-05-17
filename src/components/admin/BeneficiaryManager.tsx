@@ -10,6 +10,7 @@ function BeneficiaryManager() {
     userData,
     beneficiaries,
     templates,
+    organization,
     loading,
     searchTerm,
     setSearchTerm,
@@ -31,7 +32,11 @@ function BeneficiaryManager() {
     handleToggleActive,
     filtered,
     fetchData,
+    currentCityHoursDefault,
   } = useBeneficiaryManager();
+
+  // 기관의 시비 기본시간 (설정된 경우에만 체크박스 표시)
+  const cityHoursDefault = currentCityHoursDefault;
 
   // 현재 편집 중인 당사자를 제외한 다른 사람들이 직접 선택한 이모티콘 수집
   const usedEmojis = new Set(
@@ -127,12 +132,37 @@ function BeneficiaryManager() {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label htmlFor="beneficiary-allotted-hours" className="text-xs font-medium text-surface-700 dark:text-surface-300">월 배정시간 *</label>
+          <label htmlFor="beneficiary-allotted-hours" className="text-xs font-medium text-surface-700 dark:text-surface-300">월 배정시간(국비) *</label>
           <select id="beneficiary-allotted-hours" className="input w-full py-1.5 text-sm" value={formData.allottedHours} onChange={e => setFormData({...formData, allottedHours: Number(e.target.value) as 132|176})}>
             <option value={132}>132시간</option>
             <option value={176}>176시간</option>
           </select>
         </div>
+        <div className="space-y-1 flex flex-col justify-center">
+          {cityHoursDefault != null ? (
+            <>
+              <span className="text-xs font-medium text-surface-700 dark:text-surface-300">시비(시 추가급여) 신청</span>
+              <label className="flex items-center gap-2 cursor-pointer p-1.5 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+                <input
+                  type="checkbox"
+                  checked={formData.cityHours != null}
+                  onChange={e => setFormData({
+                    ...formData,
+                    cityHours: e.target.checked ? cityHoursDefault : undefined
+                  })}
+                  className="w-4 h-4 text-orange-500 rounded border-surface-300"
+                />
+                <span className="text-sm font-medium text-orange-700 dark:text-orange-300">시비 {cityHoursDefault}시간 신청</span>
+              </label>
+              <p className="text-xs text-surface-400">국비 소진 후 구청 추가 지급</p>
+            </>
+          ) : (
+            <p className="text-xs text-surface-400 mt-4">설정 페이지에서 시비 시간을 설정하세요</p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1 flex flex-col justify-end">
           <label className="flex items-center gap-2 cursor-pointer p-1.5">
             <input type="checkbox" checked={formData.isActive} onChange={e => setFormData({...formData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
@@ -369,8 +399,16 @@ function BeneficiaryManager() {
                           <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.disabilityType}</p>
                         </div>
                         <div>
-                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">월 배정시간</p>
+                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">월 배정시간(국비)</p>
                           <p className="text-surface-900 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">시비 시간</p>
+                          <p className="text-surface-900 dark:text-surface-100 font-medium">
+                            {selectedB.cityHours != null
+                              ? <span className="text-orange-600 dark:text-orange-400 font-semibold">{selectedB.cityHours}시간</span>
+                              : <span className="text-surface-400">미신청</span>}
+                          </p>
                         </div>
                         <div>
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">상태</p>

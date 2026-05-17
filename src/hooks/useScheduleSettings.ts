@@ -27,7 +27,10 @@ export default function useScheduleSettings() {
 
     // 이력 불러오기
     useEffect(() => {
-        if (!orgId) return;
+        if (!orgId) {
+            setLoading(false); // orgId 없으면 즉시 로딩 해제
+            return;
+        }
         const fetch = async () => {
             try {
                 const data = await getScheduleSettings(orgId);
@@ -46,7 +49,6 @@ export default function useScheduleSettings() {
     const handleAdd = useCallback(async (data: ScheduleSettingFormData): Promise<boolean> => {
         if (!orgId) return false;
 
-        // 같은 effectiveFrom이 이미 있는지 확인
         const duplicate = settings.find(s => s.effectiveFrom === data.effectiveFrom);
         if (duplicate) {
             showToast(`${data.effectiveFrom}에 이미 설정이 존재합니다. 수정을 이용해주세요.`, 'error');
@@ -78,7 +80,6 @@ export default function useScheduleSettings() {
     ): Promise<boolean> => {
         if (!orgId) return false;
 
-        // effectiveFrom 변경 시 중복 확인
         if (data.effectiveFrom) {
             const duplicate = settings.find(
                 s => s.effectiveFrom === data.effectiveFrom && s.id !== settingId

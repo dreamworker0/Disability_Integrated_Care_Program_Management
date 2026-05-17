@@ -53,6 +53,7 @@ export const organizationSchema = z.object({
     excludeWeekends: z.boolean().optional().catch(undefined),
     excludeHolidays: z.boolean().optional().catch(undefined),
     dailyPlanTemplate: z.array(dailyPlanTemplateItemSchema).optional().catch(undefined),
+    cityHoursDefault: z.coerce.number().optional().catch(undefined),
 });
 
 export type OrganizationSchemaType = z.infer<typeof organizationSchema>;

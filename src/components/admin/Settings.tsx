@@ -93,7 +93,7 @@ function Settings() {
                         <label className="label">전화번호</label>
                         <input type="tel" value={form.phone} onChange={handlePhoneChange} className="input" placeholder="010-0000-0000" />
                     </div>
-                    
+
 
                     <button
                         type="button"

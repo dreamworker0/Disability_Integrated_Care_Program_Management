@@ -14,6 +14,8 @@ export interface BeneficiaryMonthlyActivity {
   note?: string;
   /** 계획시간 축소 사유 (선택) */
   reducedHoursReason?: string;
+  /** 시비(시 추가급여) 적용 여부 (선택, 기본값: false) */
+  cityHoursEnabled?: boolean;
   /** 마지막 수정 일시 */
   updatedAt: string;
 }
@@ -23,4 +25,6 @@ export interface BeneficiaryMonthlyActivityFormData {
   dailyPlanTemplateId?: string;
   note?: string;
   reducedHoursReason?: string;
+  /** 시비(시 추가급여) 적용 여부 */
+  cityHoursEnabled?: boolean;
 }

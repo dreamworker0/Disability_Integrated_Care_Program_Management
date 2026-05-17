@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isWeekend } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { calculateDurationHours, DEFAULT_TEMPLATE } from './utils';
+import { calculateDurationHours, DEFAULT_TEMPLATE, assignFundSources, type FlatSlot, type SlotCategory, type CitySplitSlot } from './utils';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -11,6 +11,8 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { Organization } from '../../types/organization';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
+import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 
 export interface CalculationParams {
   currentMonth: Date;
@@ -26,6 +28,7 @@ export interface CalculationParams {
   vouchers: VoucherPayment[];
   dailyPlanTemplatesData?: any[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
+  cityHoursSettings?: CityHoursSetting[];
 }
 
 export function useMonthlyCalculations({
@@ -41,7 +44,8 @@ export function useMonthlyCalculations({
   organization,
   vouchers,
   dailyPlanTemplatesData,
-  monthlyActivities = []
+  monthlyActivities = [],
+  cityHoursSettings = []
 }: CalculationParams) {
   // 반별 매칭된 이용자 목록
   const activeClients = useMemo(() => {
@@ -184,9 +188,9 @@ export function useMonthlyCalculations({
         let clientTemplate = activeTemplate;
         const beneficiary = beneficiaries.find(b => b.id === clientId);
         if (beneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiary.dailyPlanTemplateId);
+          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiary.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
           if (customTemplate && customTemplate.slots) {
-            clientTemplate = customTemplate.slots;
+            clientTemplate = getSlotsForDate(customTemplate, day);
           }
         }
 
@@ -285,9 +289,10 @@ export function useMonthlyCalculations({
     
     const matchedProgram = programs.find(p => p.subCategory.trim() === cleanName);
     if (matchedProgram) {
-      if (matchedProgram.mainCategory === '직접제공_외부') return '외부';
-      if (matchedProgram.mainCategory === '기타') return '내부';
-      return '내부';
+      if (matchedProgram.mainCategory === '외부' || matchedProgram.mainCategory === '직접제공_외부') return '외부';
+      if (matchedProgram.mainCategory === '협력' || matchedProgram.mainCategory === '타기관(협력)') return '협력';
+      if (matchedProgram.mainCategory === '송영') return '송영';
+      return '내부'; // '내부', '기타' 등은 내부로 취급
     }
     return '내부';
   }, [programs]);
@@ -322,15 +327,17 @@ export function useMonthlyCalculations({
           dailyInternal: 0,
           dailyExternal: 0,
           dailyCoop: 0,
-          dailyTrans: 0
+          dailyTrans: 0,
+          flatPlanSlots: [] as FlatSlot[],
+          flatRecordSlots: [] as FlatSlot[],
         };
       }
       let clientTemplate = activeTemplate;
       const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
       if (selectedBeneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiary.dailyPlanTemplateId);
+        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiary.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
         if (customTemplate && customTemplate.slots) {
-          clientTemplate = customTemplate.slots;
+          clientTemplate = getSlotsForDate(customTemplate, day);
         }
       }
       
@@ -401,6 +408,9 @@ export function useMonthlyCalculations({
       let planCoop = 0;
       let planTrans = 0;
 
+      const dayFlatPlanSlots: FlatSlot[] = [];
+      const dayFlatRecordSlots: FlatSlot[] = [];
+
       sortedSlots.forEach(({ slot, slotInfo, record, planRecord, groupPlan }) => {
         const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
         const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
@@ -418,12 +428,24 @@ export function useMonthlyCalculations({
         if (planTimeStr && planProgram) {
           planTexts.push(`${planTimeStr} ${planProgram}`);
           dailyPlannedTime += planHours;
-          
-          const cat = getSlotCategory(planProgram);
+
+          const cat = getSlotCategory(planProgram) as SlotCategory;
           if (cat === '송영') planTrans += planHours;
           else if (cat === '외부') planExternal += planHours;
           else if (cat === '협력') planCoop += planHours;
           else if (cat === '내부') planInternal += planHours;
+
+          dayFlatPlanSlots.push({
+            date: dateStr,
+            dayStr: format(day, 'd'),
+            dayOfWeek: format(day, 'EEE', { locale: ko }),
+            provider: assignedStaff?.name || '',
+            startTime: planStartTime,
+            endTime: planEndTime,
+            category: cat,
+            program: planProgram,
+            hours: planHours,
+          });
         }
 
         if (record?.status === 'hidden') return;
@@ -437,12 +459,24 @@ export function useMonthlyCalculations({
         
         if (recTimeStr && recProgram) {
           recordTexts.push(`${recTimeStr} ${recProgram}`);
-          
-          const cat = getSlotCategory(recProgram);
+
+          const cat = getSlotCategory(recProgram) as SlotCategory;
           if (cat === '송영') dailyTrans += recHours;
           else if (cat === '외부') dailyExternal += recHours;
           else if (cat === '협력') dailyCoop += recHours;
           else if (cat === '내부') dailyInternal += recHours;
+
+          dayFlatRecordSlots.push({
+            date: dateStr,
+            dayStr: format(day, 'd'),
+            dayOfWeek: format(day, 'EEE', { locale: ko }),
+            provider: record?.substituteStaffName || dailyNoteRecord?.substituteStaffName || assignedStaff?.name || '',
+            startTime: recStartTime,
+            endTime: recEndTime,
+            category: cat,
+            program: recProgram,
+            hours: recHours,
+          });
         }
       });
 
@@ -454,6 +488,8 @@ export function useMonthlyCalculations({
         dailyExternal = planExternal;
         dailyCoop = planCoop;
         dailyTrans = planTrans;
+        dayFlatRecordSlots.length = 0;
+        dayFlatRecordSlots.push(...dayFlatPlanSlots);
       }
 
       tInternal += dailyInternal;
@@ -477,7 +513,9 @@ export function useMonthlyCalculations({
         dailyInternal,
         dailyExternal,
         dailyCoop,
-        dailyTrans
+        dailyTrans,
+        flatPlanSlots: dayFlatPlanSlots,
+        flatRecordSlots: dayFlatRecordSlots,
       };
     });
 
@@ -486,6 +524,91 @@ export function useMonthlyCalculations({
 
     const currentMonthlyActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
     const reducedHoursReason = currentMonthlyActivity?.reducedHoursReason || '';
+
+    // === 시비(인천형) 적용자: 슬롯을 국비/시비로 분할 + 카테고리×재원 합계 산출 ===
+    const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
+    const nationalCap = selectedBeneficiary?.allottedHours || 132;
+    // 월별 '이번 달 시비 적용' 토글이 켜져 있으면, 기관 cityHoursSettings 이력에서
+    // 현재 월에 적용되는 cityHours 값을 가져온다. 베네피셔리 고정 cityHours는 폴백.
+    const cityToggleOn = !!currentMonthlyActivity?.cityHoursEnabled;
+    const ym = format(currentMonth, 'yyyy-MM');
+    const applicableCitySetting = cityHoursSettings
+      .filter(s => s.effectiveFrom <= ym)
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+    const cityHours = cityToggleOn
+      ? (applicableCitySetting?.cityHours ?? selectedBeneficiary?.cityHours)
+      : undefined;
+    let cityReportData: {
+      rows: Array<{
+        dayStr: string;
+        dayOfWeek: string;
+        provider: string;
+        noteText: string;
+        planSlots: CitySplitSlot[];
+        recordSlots: CitySplitSlot[];
+      }>;
+      totals: Record<SlotCategory, { 합계: number; 국비: number; 인천형: number }>;
+      programTime: number;
+      transTime: number;
+      totalActivityTime: number;
+      totalPlannedTime: number;
+      allottedHours: number;
+      cityHours: number;
+      reducedHoursReason: string;
+    } | null = null;
+
+    if (cityHours != null && cityHours > 0) {
+      const allPlan: FlatSlot[] = [];
+      const allRecord: FlatSlot[] = [];
+      generatedRows.forEach(r => {
+        const pr = r as { flatPlanSlots?: FlatSlot[]; flatRecordSlots?: FlatSlot[] };
+        if (pr.flatPlanSlots) allPlan.push(...pr.flatPlanSlots);
+        if (pr.flatRecordSlots) allRecord.push(...pr.flatRecordSlots);
+      });
+      const splitPlan = assignFundSources(allPlan, nationalCap);
+      const splitRecord = assignFundSources(allRecord, nationalCap);
+
+      const cats: SlotCategory[] = ['내부', '외부', '협력', '송영'];
+      const totals = cats.reduce((acc, c) => {
+        acc[c] = { 합계: 0, 국비: 0, 인천형: 0 };
+        return acc;
+      }, {} as Record<SlotCategory, { 합계: number; 국비: number; 인천형: number }>);
+
+      allRecord.forEach(s => {
+        totals[s.category].합계 += s.hours;
+      });
+      splitRecord.forEach(daySlots => {
+        daySlots.forEach(s => {
+          if (s.fund === '국') totals[s.category].국비 += s.hours;
+          else totals[s.category].인천형 += s.hours;
+        });
+      });
+
+      const cityRows = generatedRows.map(r => {
+        const dateKey = r.date ? format(r.date, 'yyyy-MM-dd') : '';
+        return {
+          dayStr: r.dayStr || '',
+          dayOfWeek: r.dayOfWeek || '',
+          provider: r.provider || '',
+          noteText: r.noteText || '',
+          planSlots: splitPlan.get(dateKey) || [],
+          recordSlots: splitRecord.get(dateKey) || [],
+        };
+      });
+
+      const cityActivity = cats.reduce((s, c) => s + totals[c].합계, 0);
+      cityReportData = {
+        rows: cityRows,
+        totals,
+        programTime: totals.내부.합계 + totals.외부.합계 + totals.협력.합계,
+        transTime: totals.송영.합계,
+        totalActivityTime: cityActivity,
+        totalPlannedTime: tPlanned,
+        allottedHours: nationalCap,
+        cityHours,
+        reducedHoursReason,
+      };
+    }
 
     return {
       rows: generatedRows,
@@ -496,9 +619,10 @@ export function useMonthlyCalculations({
       totalTransTime: tTrans,
       totalActivityTime: tActivity,
       programTime: pTime,
-      reducedHoursReason
+      reducedHoursReason,
+      cityReportData,
     };
-  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies, monthlyActivities]);
+  }, [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies, monthlyActivities, cityHoursSettings, currentMonth]);
   return {
     activeClients,
     client,

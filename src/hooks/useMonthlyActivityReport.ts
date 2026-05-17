@@ -26,6 +26,7 @@ export function useMonthlyActivityReport(organizationId?: string) {
     vouchers,
     dailyPlanTemplatesData,
     monthlyActivities,
+    cityHoursSettings,
     loading
   } = useMonthlyDataFetch(organizationId, currentMonth);
 
@@ -48,10 +49,11 @@ export function useMonthlyActivityReport(organizationId?: string) {
     organization,
     vouchers,
     dailyPlanTemplatesData,
-    monthlyActivities
+    monthlyActivities,
+    cityHoursSettings
   });
 
-  const { handlePdfDownload, handleExcelDownload } = useMonthlyDownloads({
+  const { handlePdfDownload } = useMonthlyDownloads({
     currentMonth,
     selectedClient,
     client,
@@ -80,7 +82,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     discrepancies,
     reportData,
     handlePdfDownload,
-    handleExcelDownload,
     // dependencies for modal
     classMatchings,
     plans,

@@ -25,7 +25,7 @@ export async function sendPushToUser(uid: string, notification: Notification, da
         if (!fcmToken) return;
 
         // data.link가 있으면 커스텀 URL 사용, 없으면 기본 URL
-        const clickUrl = data.link || "https://vehicle-drive-log.web.app";
+        const clickUrl = data.link || "https://disability-record-app.web.app";
         // link는 FCM data payload에서 제거 (fcmOptions에서 사용)
         const { link, ...restData } = data;
 
@@ -36,7 +36,7 @@ export async function sendPushToUser(uid: string, notification: Notification, da
             android: {
                 priority: "high",
                 notification: {
-                    channelId: "vehicle_drive_log_default",
+                    channelId: "disability_record_app_default",
                     priority: "high",
                     defaultSound: true,
                     defaultVibrateTimings: true,

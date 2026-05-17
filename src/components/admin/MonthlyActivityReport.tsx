@@ -30,7 +30,6 @@ export default function MonthlyActivityReport() {
     discrepancies,
     reportData,
     handlePdfDownload,
-    handleExcelDownload,
     // dependencies for modal
     classMatchings,
     plans,
@@ -188,7 +187,6 @@ export default function MonthlyActivityReport() {
             currentMonth={currentMonth}
             reportData={reportData}
             handlePdfDownload={() => handlePdfDownload(printRef)}
-            handleExcelDownload={handleExcelDownload}
             onClose={() => setSelectedClient('')}
             userName={userData?.name}
             organizationName={organization?.name}
