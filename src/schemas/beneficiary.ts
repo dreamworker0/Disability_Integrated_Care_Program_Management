@@ -16,6 +16,7 @@ export const BeneficiarySchema = z.object({
   birthDate: dateStringOrTimestamp.catch(withCatchLog('')),
   gender: z.string().catch(withCatchLog<'남'>('남')),
   allottedHours: z.coerce.number().catch(withCatchLog<132>(132)),
+  cityHours: z.coerce.number().optional().catch(withCatchLog(undefined)),
   disabilityType: z.string().catch(withCatchLog('')),
   group: z.string().optional().catch(withCatchLog(undefined)),
   emoji: z.string().optional().catch(withCatchLog(undefined)),

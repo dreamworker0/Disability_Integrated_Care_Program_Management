@@ -13,15 +13,38 @@ import {
   getBeneficiaries,
   getOrganization,
 } from '../../lib/firestore';
-import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../types/dailyPlanTemplate';
-import DailyPlanTemplateModal, { type DailyPlanTemplateItem } from './DailyPlanTemplateModal';
+import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday, Weekday } from '../../types/dailyPlanTemplate';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, hasWeekdayOverrides } from '../../types/dailyPlanTemplate';
+import DailyPlanTemplateModal, {
+  type DailyPlanTemplateItem,
+  type SlotsByWeekdayItems,
+  type DailyPlanTemplateSaveData,
+} from './DailyPlanTemplateModal';
 
-// DailyPlanTemplateSlot ↔ DailyPlanTemplateItem 변환 (기존 모달 재사용)
+// DailyPlanTemplateSlot ↔ DailyPlanTemplateItem 변환 (모달 재사용)
 function toModalItems(slots: DailyPlanTemplateSlot[]): DailyPlanTemplateItem[] {
   return slots.map(s => ({ id: s.id, name: s.name, startTime: s.startTime, endTime: s.endTime }));
 }
 function fromModalItems(items: DailyPlanTemplateItem[]): DailyPlanTemplateSlot[] {
   return items.map(i => ({ id: i.id, name: i.name, startTime: i.startTime, endTime: i.endTime }));
+}
+function toModalWeekdayItems(map: SlotsByWeekday | undefined): SlotsByWeekdayItems | undefined {
+  if (!map) return undefined;
+  const out: SlotsByWeekdayItems = {};
+  for (const w of WEEKDAY_ORDER) {
+    const arr = map[w];
+    if (arr && arr.length > 0) out[w] = toModalItems(arr);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+function fromModalWeekdayItems(map: SlotsByWeekdayItems | undefined): SlotsByWeekday | undefined {
+  if (!map) return undefined;
+  const out: SlotsByWeekday = {};
+  for (const w of WEEKDAY_ORDER) {
+    const arr = map[w];
+    if (arr && arr.length > 0) out[w] = fromModalItems(arr);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export default function DailyPlanTemplateManager() {
@@ -116,6 +139,7 @@ export default function DailyPlanTemplateManager() {
       orgId,
       label,
       slots: [],
+      slotsByWeekday: undefined,
       createdAt: '',
       updatedAt: '',
     });
@@ -130,16 +154,17 @@ export default function DailyPlanTemplateManager() {
   };
 
   // 모달에서 저장
-  const handleSave = async (newItems: DailyPlanTemplateItem[]) => {
+  const handleSave = async (data: DailyPlanTemplateSaveData) => {
     if (!editingTemplate) return;
-    const slots = fromModalItems(newItems);
+    const slots = fromModalItems(data.slots);
+    const slotsByWeekday = fromModalWeekdayItems(data.slotsByWeekday);
     if (editingTemplate.id === '') {
       // 신규
-      await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots });
+      await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots, slotsByWeekday });
       toast.success(`'${editingTemplate.label}' 계획틀이 추가되었습니다.`);
     } else {
-      // 수정
-      await updateDailyPlanTemplate(orgId, editingTemplate.id, { slots });
+      // 수정 — slotsByWeekday는 항상 전달하여 override 제거도 반영
+      await updateDailyPlanTemplate(orgId, editingTemplate.id, { slots, slotsByWeekday });
       toast.success('계획틀이 수정되었습니다.');
     }
     await load();
@@ -306,6 +331,34 @@ export default function DailyPlanTemplateManager() {
                   </div>
                 </div>
 
+                {/* 요일별 시간표 배지 */}
+                {hasWeekdayOverrides(tmpl) && (
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 px-1 relative z-10"
+                    title="요일별로 다른 시간표를 사용합니다."
+                  >
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 uppercase tracking-wider">
+                      요일별
+                    </span>
+                    {WEEKDAY_ORDER.map(w => {
+                      const overridden = !!(tmpl.slotsByWeekday?.[w] && tmpl.slotsByWeekday[w]!.length > 0);
+                      return (
+                        <span
+                          key={w}
+                          className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold border ${
+                            overridden
+                              ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 border-amber-300 dark:border-amber-700'
+                              : 'bg-surface-100 dark:bg-surface-800/60 text-surface-400 dark:text-surface-600 border-surface-200 dark:border-surface-700'
+                          }`}
+                          title={overridden ? `${WEEKDAY_LABELS[w]}요일: 별도 시간표` : `${WEEKDAY_LABELS[w]}요일: 공통`}
+                        >
+                          {WEEKDAY_LABELS[w]}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* 이용자 연결 수 */}
                 <div 
                   className="flex items-center gap-2 text-sm px-1 relative z-10"
@@ -366,6 +419,7 @@ export default function DailyPlanTemplateManager() {
           isOpen={modalOpen}
           onClose={() => { setModalOpen(false); setEditingTemplate(null); }}
           templates={toModalItems(editingTemplate.slots)}
+          slotsByWeekday={toModalWeekdayItems(editingTemplate.slotsByWeekday)}
           onSave={handleSave}
         />
       )}

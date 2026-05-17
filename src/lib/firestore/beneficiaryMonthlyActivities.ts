@@ -32,6 +32,7 @@ function fromDoc(id: string, data: Record<string, unknown>): BeneficiaryMonthlyA
     dailyPlanTemplateId: (data.dailyPlanTemplateId as string | undefined) || undefined,
     note: (data.note as string | undefined) || undefined,
     reducedHoursReason: (data.reducedHoursReason as string | undefined) || undefined,
+    cityHoursEnabled: (data.cityHoursEnabled as boolean | undefined) ?? false,
     updatedAt: toDateStr(data.updatedAt as Timestamp | string | undefined),
   };
 }
@@ -113,6 +114,8 @@ export async function upsertBeneficiaryMonthlyActivity(
   if (data.reducedHoursReason !== undefined) {
     cleanData.reducedHoursReason = data.reducedHoursReason;
   }
+  // boolean은 false도 저장 (명시적으로 항상 저장)
+  cleanData.cityHoursEnabled = data.cityHoursEnabled ?? false;
 
   await setDoc(ref, cleanData, { merge: true });
 }

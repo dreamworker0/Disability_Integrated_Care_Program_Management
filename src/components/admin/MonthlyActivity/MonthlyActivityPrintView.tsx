@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { ZoomIn, ZoomOut, Download, Printer, X } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
+import type { CitySplitSlot } from '../../../hooks/monthlyActivityReport/utils';
 
 interface ReportRow {
   hasIssue?: boolean;
@@ -19,6 +20,27 @@ interface ReportRow {
   dailyTrans: number;
 }
 
+interface CityCategoryTotals { 합계: number; 국비: number; 인천형: number }
+interface CityReportRow {
+  dayStr: string;
+  dayOfWeek: string;
+  provider: string;
+  noteText: string;
+  planSlots: CitySplitSlot[];
+  recordSlots: CitySplitSlot[];
+}
+interface CityReportData {
+  rows: CityReportRow[];
+  totals: { 내부: CityCategoryTotals; 외부: CityCategoryTotals; 협력: CityCategoryTotals; 송영: CityCategoryTotals };
+  programTime: number;
+  transTime: number;
+  totalActivityTime: number;
+  totalPlannedTime: number;
+  allottedHours: number;
+  cityHours: number;
+  reducedHoursReason: string;
+}
+
 interface Props {
   client: Beneficiary;
   assignedStaff?: AppUser;
@@ -33,9 +55,9 @@ interface Props {
     totalActivityTime: number;
     programTime: number;
     reducedHoursReason?: string;
+    cityReportData?: CityReportData | null;
   };
   handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
-  handleExcelDownload: () => void;
   onClose: () => void;
   userName?: string;
   organizationName?: string;
@@ -49,14 +71,14 @@ export default function MonthlyActivityPrintView({
   currentMonth,
   reportData,
   handlePdfDownload,
-  handleExcelDownload,
   onClose,
   userName,
   organizationName,
   printRef
 }: Props) {
   const [zoom, setZoom] = useState(1);
-  const { rows, totalPlannedTime, totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime, totalActivityTime, programTime, reducedHoursReason } = reportData;
+  const { rows, totalPlannedTime, totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime, totalActivityTime, programTime, reducedHoursReason, cityReportData } = reportData;
+  const isCity = !!cityReportData;
 
   const handlePrint = () => {
     window.print();
@@ -75,14 +97,7 @@ export default function MonthlyActivityPrintView({
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <button 
-            onClick={handleExcelDownload} 
-            className="btn bg-surface-100 hover:bg-surface-200 text-surface-700 dark:bg-surface-700 dark:hover:bg-surface-600 dark:text-surface-100 font-bold py-2 flex items-center gap-2 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">Excel 다운로드</span>
-          </button>
-          <button 
+          <button
             onClick={() => handlePdfDownload(printRef)} 
             className="btn bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
           >
@@ -131,8 +146,17 @@ export default function MonthlyActivityPrintView({
                 `}
               </style>
               
+              {isCity && cityReportData ? (
+                <CityBody
+                  cityData={cityReportData}
+                  client={client}
+                  assignedStaff={assignedStaff}
+                  currentMonth={currentMonth}
+                  organizationName={organizationName}
+                />
+              ) : (<>
               <h1 className="text-center text-xl font-bold mb-4 tracking-tight">주간활동서비스 월별 활동계획 및 기록지({format(currentMonth, 'yyyy년 MM월')})</h1>
-              
+
               <table className="w-full border-collapse border text-center mb-2">
                 <colgroup>
                   <col className="w-[12%]" />
@@ -146,7 +170,7 @@ export default function MonthlyActivityPrintView({
                 <tbody>
                   <tr className="h-8">
                     <th className="border border-black bg-gray-100 font-semibold">작성자</th>
-                    <td className="border border-black">{userName || ''}</td>
+                    <td className="border border-black">{assignedStaff?.name || ''}</td>
                     <th className="border border-black bg-gray-100 font-semibold">작성일자</th>
                     <td className="border border-black">{format(new Date(), 'yyyy-MM-dd')}</td>
                     <td className="border border-black bg-gray-100" colSpan={3}>{format(currentMonth, 'yyyy-MM')}</td>
@@ -161,12 +185,20 @@ export default function MonthlyActivityPrintView({
                     <th className="border border-black bg-gray-100 font-semibold" rowSpan={2}>수급시간</th>
                     <td className="border border-black" rowSpan={2}>
                       <div className="flex flex-col items-center text-[10px] gap-0.5">
+                        <div className="font-semibold text-[9px] text-gray-500 mb-0.5">국비</div>
                         <div>
                           {client.allottedHours === 132 ? '■' : '□'} 월 132시간
                         </div>
                         <div>
                           {client.allottedHours === 176 ? '■' : '□'} 월 176시간
                         </div>
+                        {client.cityHours != null && (
+                          <>
+                            <div className="border-t border-gray-300 w-full my-0.5" />
+                            <div className="font-semibold text-[9px] text-orange-600">시비</div>
+                            <div className="text-orange-700">■ {client.cityHours}시간</div>
+                          </>
+                        )}
                       </div>
                     </td>
                     <th className="border border-black bg-orange-100 font-bold" colSpan={2}>총 활동시간</th>
@@ -269,11 +301,228 @@ export default function MonthlyActivityPrintView({
                   210mm × 297mm[백상지 80g/㎡(재활용품)]
                 </div>
               </div>
+              </>)}
 
             </div>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+interface CityBodyProps {
+  cityData: CityReportData;
+  client: Beneficiary;
+  assignedStaff?: AppUser;
+  currentMonth: Date;
+  organizationName?: string;
+}
+
+function CityBody({ cityData, client, assignedStaff, currentMonth, organizationName }: CityBodyProps) {
+  const { rows, totals, programTime, transTime, totalActivityTime, totalPlannedTime, allottedHours, cityHours, reducedHoursReason } = cityData;
+  const sumFund = (k: '합계' | '국비' | '인천형') =>
+    totals.내부[k] + totals.외부[k] + totals.협력[k] + totals.송영[k];
+  const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+  const pct = (n: number) => (totalActivityTime > 0 ? Math.round((n / totalActivityTime) * 100) : 0);
+
+  return (
+    <>
+      <h1 className="text-center text-xl font-bold mb-3 tracking-tight">
+        주간활동서비스 월별 활동계획 및 기록지 ({format(currentMonth, 'M월')})
+      </h1>
+
+      <table className="w-full border-collapse border text-center text-[10px] mb-2">
+        <colgroup>
+          <col className="w-[8%]" />
+          <col className="w-[7%]" />
+          <col className="w-[7%]" />
+          <col className="w-[12%]" />
+          <col className="w-[8%]" />
+          <col className="w-[8%]" />
+          <col className="w-[18%]" />
+          <col className="w-[10%]" />
+          <col className="w-[7%]" />
+          <col className="w-[7%]" />
+          <col className="w-[8%]" />
+        </colgroup>
+        <tbody>
+          <tr className="h-7">
+            <th className="border border-black bg-gray-100">작성자</th>
+            <td className="border border-black" colSpan={2}>{assignedStaff?.name || ''}</td>
+            <th className="border border-black bg-gray-100">작성일자</th>
+            <td className="border border-black" colSpan={2}>{format(new Date(), 'yyyy. MM. dd.')}</td>
+            <td className="border border-black"></td>
+            <th className="border border-black bg-gray-100">합계</th>
+            <th className="border border-black bg-gray-100">국비</th>
+            <th className="border border-black bg-gray-100">인천형</th>
+            <th className="border border-black bg-gray-100">비고</th>
+          </tr>
+          <tr className="h-7">
+            <th className="border border-black bg-gray-100">수급자(성명)</th>
+            <td className="border border-black" colSpan={2}>{client.name}</td>
+            <th className="border border-black bg-gray-100">담당 제공인력</th>
+            <td className="border border-black" colSpan={2}>{assignedStaff?.name || ''}</td>
+            <td className="border border-black text-left pl-1">전체프로그램 이용시간</td>
+            <td className="border border-black font-bold">{fmt(sumFund('합계'))}</td>
+            <td className="border border-black">{fmt(sumFund('국비'))}</td>
+            <td className="border border-black">{fmt(sumFund('인천형'))}</td>
+            <td className="border border-black bg-gray-100">{pct(sumFund('인천형'))}%</td>
+          </tr>
+          <tr className="h-7">
+            <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
+            <td className="border border-black" rowSpan={2}>
+              <div className="text-[9px]">국비</div>
+              <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
+              <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
+            </td>
+            <td className="border border-black" rowSpan={2}>
+              <div className="text-[9px]">시비</div>
+              <div>■ 월 {cityHours}시간</div>
+            </td>
+            <th className="border border-black bg-pink-100" colSpan={3} rowSpan={2}>총 활동시간<br/><span className="font-bold">{fmt(totalActivityTime)}</span></th>
+            <td className="border border-black text-left pl-1">자체 내부 프로그램 이용시간</td>
+            <td className="border border-black">{fmt(totals.내부.합계)}</td>
+            <td className="border border-black">{fmt(totals.내부.국비)}</td>
+            <td className="border border-black">{fmt(totals.내부.인천형)}</td>
+            <td className="border border-black bg-gray-100">{pct(totals.내부.합계)}%</td>
+          </tr>
+          <tr className="h-7">
+            <td className="border border-black text-left pl-1">자체 외부 프로그램 이용시간</td>
+            <td className="border border-black">{fmt(totals.외부.합계)}</td>
+            <td className="border border-black">{fmt(totals.외부.국비)}</td>
+            <td className="border border-black">{fmt(totals.외부.인천형)}</td>
+            <td className="border border-black bg-gray-100">{pct(totals.외부.합계)}%</td>
+          </tr>
+          <tr className="h-7">
+            <th className="border border-black bg-gray-100">총 계획시간</th>
+            <td className="border border-black" colSpan={2}>월 ( {Number.isInteger(totalPlannedTime) ? totalPlannedTime : totalPlannedTime.toFixed(1)} )시간</td>
+            <th className="border border-black bg-pink-100">프로그램 시간</th>
+            <th className="border border-black bg-pink-100" colSpan={2}>송영시간</th>
+            <td className="border border-black text-left pl-1">협력기관 이용시간</td>
+            <td className="border border-black">{fmt(totals.협력.합계)}</td>
+            <td className="border border-black">{fmt(totals.협력.국비)}</td>
+            <td className="border border-black">{fmt(totals.협력.인천형)}</td>
+            <td className="border border-black bg-gray-100">{pct(totals.협력.합계)}%</td>
+          </tr>
+          <tr className="h-7">
+            <th className="border border-black bg-gray-100">계획시간 축소 사유</th>
+            <td className="border border-black text-left px-1 whitespace-pre-wrap" colSpan={2}>{reducedHoursReason || ''}</td>
+            <td className="border border-black bg-pink-50 font-bold">{fmt(programTime)}</td>
+            <td className="border border-black bg-pink-50 font-bold" colSpan={2}>{fmt(transTime)}</td>
+            <td className="border border-black text-left pl-1">송영서비스 이용시간</td>
+            <td className="border border-black">{fmt(totals.송영.합계)}</td>
+            <td className="border border-black">{fmt(totals.송영.국비)}</td>
+            <td className="border border-black">{fmt(totals.송영.인천형)}</td>
+            <td className="border border-black bg-gray-100">{pct(totals.송영.합계)}%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table className="w-full border-collapse border text-center text-[9px] leading-snug">
+        <colgroup>
+          <col className="w-[3%]" />
+          <col className="w-[3%]" />
+          <col className="w-[6%]" />
+          <col className="w-[3%]" />
+          <col className="w-[4%]" />
+          <col className="w-[5%]" />
+          <col className="w-[5%]" />
+          <col className="w-[13%]" />
+          <col className="w-[3%]" />
+          <col className="w-[4%]" />
+          <col className="w-[5%]" />
+          <col className="w-[5%]" />
+          <col className="w-[13%]" />
+          <col className="w-[10%]" />
+          <col className="w-[4%]" />
+          <col className="w-[4%]" />
+          <col className="w-[4%]" />
+          <col className="w-[4%]" />
+          <col className="w-[5%]" />
+        </colgroup>
+        <thead>
+          <tr className="bg-blue-50">
+            <th className="border border-black py-1" rowSpan={2}>날짜</th>
+            <th className="border border-black py-1" rowSpan={2}>요일</th>
+            <th className="border border-black py-1" rowSpan={2}>서비스<br/>제공자</th>
+            <th className="border border-black py-1" colSpan={5}>활동계획</th>
+            <th className="border border-black py-1" colSpan={5}>활동기록</th>
+            <th className="border border-black py-1" rowSpan={2}>개별 특이사항</th>
+            <th className="border border-black py-1" rowSpan={2}>내부</th>
+            <th className="border border-black py-1" rowSpan={2}>외부</th>
+            <th className="border border-black py-1" rowSpan={2}>협력</th>
+            <th className="border border-black py-1" rowSpan={2}>송영</th>
+            <th className="border border-black py-1" rowSpan={2}>합계</th>
+          </tr>
+          <tr className="bg-blue-50">
+            <th className="border border-black py-0.5">재원</th>
+            <th className="border border-black py-0.5">구분</th>
+            <th className="border border-black py-0.5">시작</th>
+            <th className="border border-black py-0.5">종료</th>
+            <th className="border border-black py-0.5">프로그램</th>
+            <th className="border border-black py-0.5">재원</th>
+            <th className="border border-black py-0.5">구분</th>
+            <th className="border border-black py-0.5">시작</th>
+            <th className="border border-black py-0.5">종료</th>
+            <th className="border border-black py-0.5">프로그램</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const len = Math.max(1, r.planSlots.length, r.recordSlots.length);
+            const daySum = r.recordSlots.reduce((s, x) => s + x.hours, 0);
+            return Array.from({ length: len }).map((_, j) => {
+              const p = r.planSlots[j];
+              const rec = r.recordSlots[j];
+              const hr = rec?.hours || 0;
+              const cat = rec?.category;
+              return (
+                <tr key={`${i}-${j}`} className="min-h-[24px]">
+                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
+                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
+                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
+                  <td className="border border-black">{p?.fund || ''}</td>
+                  <td className="border border-black">{p?.category || ''}</td>
+                  <td className="border border-black">{p?.startTime || ''}</td>
+                  <td className="border border-black">{p?.endTime || ''}</td>
+                  <td className="border border-black text-left px-1">{p?.program || ''}</td>
+                  <td className="border border-black">{rec?.fund || ''}</td>
+                  <td className="border border-black">{rec?.category || ''}</td>
+                  <td className="border border-black">{rec?.startTime || ''}</td>
+                  <td className="border border-black">{rec?.endTime || ''}</td>
+                  <td className="border border-black text-left px-1">{rec?.program || ''}</td>
+                  {j === 0 && <td className="border border-black align-middle text-left px-1 whitespace-pre-wrap" rowSpan={len}>{r.noteText}</td>}
+                  <td className="border border-black">{cat === '내부' ? fmt(hr) : '0.0'}</td>
+                  <td className="border border-black">{cat === '외부' ? fmt(hr) : '0.0'}</td>
+                  <td className="border border-black">{cat === '협력' ? fmt(hr) : '0.0'}</td>
+                  <td className="border border-black">{cat === '송영' ? fmt(hr) : '0.0'}</td>
+                  {j === 0 && <td className="border border-black align-middle font-bold" rowSpan={len}>{daySum > 0 ? fmt(daySum) : ''}</td>}
+                </tr>
+              );
+            });
+          })}
+          <tr className="bg-gray-100 h-6">
+            <td className="border border-black font-bold" colSpan={14}>합계</td>
+            <td className="border border-black font-bold">{fmt(totals.내부.합계)}</td>
+            <td className="border border-black font-bold">{fmt(totals.외부.합계)}</td>
+            <td className="border border-black font-bold">{fmt(totals.협력.합계)}</td>
+            <td className="border border-black font-bold">{fmt(totals.송영.합계)}</td>
+            <td className="border border-black font-bold">{fmt(totalActivityTime)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="mt-2 text-[10px]">
+        <p>※ 협력기관 이용 프로그램은 구분이 가능하도록 (협)표시 및 협력기관명을 표기해야 합니다.</p>
+        <p className="mt-1">(기관명)은 상기 기록지의 내용대로 서비스를 제공하였음을 확인합니다.</p>
+        <div className="flex justify-end items-end mt-4 pr-10">
+          <div className="text-right">
+            <div className="mb-2">{organizationName || ''} (인)</div>
+            <div>{client?.name} (인)</div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

@@ -81,7 +81,7 @@ export default function ActivityPlanManager() {
         </div>
 
         {/* Right Side Panel */}
-        <div className="w-full xl:w-[400px] shrink-0 sticky top-24">
+        <div className="w-full xl:w-[360px] lg:w-[320px] shrink-0 sticky top-24">
           <ErrorBoundary fallback={<div className="glass-card p-12 text-center text-red-500 dark:text-red-400">상세 패널을 불러오지 못했습니다.</div>}>
             <Suspense fallback={
               <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">

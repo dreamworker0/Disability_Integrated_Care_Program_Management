@@ -3,11 +3,12 @@
  * 경로: organizations/{orgId}/dailyPlanTemplates/{templateId}
  */
 import {
-  collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, Timestamp, orderBy, query,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { DailyPlanTemplate, DailyPlanTemplateFormData } from '../../types/dailyPlanTemplate';
+import type { DailyPlanTemplate, DailyPlanTemplateFormData, SlotsByWeekday } from '../../types/dailyPlanTemplate';
+import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
 import { localCache } from '../localCache';
 
 function subCol(orgId: string) {
@@ -20,12 +21,28 @@ function toDate(v: Timestamp | string | undefined): string {
   return v;
 }
 
+/** 빈 배열 키는 제거. undefined도 저장하지 않도록 정리한다. */
+function pruneSlotsByWeekday(map: SlotsByWeekday | undefined): SlotsByWeekday | undefined {
+  if (!map) return undefined;
+  const cleaned: SlotsByWeekday = {};
+  let hasAny = false;
+  for (const w of WEEKDAY_ORDER) {
+    const arr = map[w];
+    if (Array.isArray(arr) && arr.length > 0) {
+      cleaned[w] = arr;
+      hasAny = true;
+    }
+  }
+  return hasAny ? cleaned : undefined;
+}
+
 function fromDoc(id: string, orgId: string, data: Record<string, unknown>): DailyPlanTemplate {
   return {
     id,
     orgId,
     label: (data.label as string) ?? '기본형',
     slots: (data.slots as DailyPlanTemplate['slots']) ?? [],
+    slotsByWeekday: pruneSlotsByWeekday(data.slotsByWeekday as SlotsByWeekday | undefined),
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };
@@ -46,11 +63,15 @@ export async function addDailyPlanTemplate(
   orgId: string,
   data: DailyPlanTemplateFormData,
 ): Promise<string> {
-  const ref = await addDoc(subCol(orgId), {
-    ...data,
+  const cleaned = pruneSlotsByWeekday(data.slotsByWeekday);
+  const payload: Record<string, unknown> = {
+    label: data.label,
+    slots: data.slots,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (cleaned) payload.slotsByWeekday = cleaned;
+  const ref = await addDoc(subCol(orgId), payload);
   localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
   return ref.id;
 }
@@ -61,10 +82,16 @@ export async function updateDailyPlanTemplate(
   templateId: string,
   data: Partial<DailyPlanTemplateFormData>,
 ): Promise<void> {
-  await updateDoc(doc(subCol(orgId), templateId), {
-    ...data,
-    updatedAt: serverTimestamp(),
-  });
+  const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (data.label !== undefined) payload.label = data.label;
+  if (data.slots !== undefined) payload.slots = data.slots;
+  // slotsByWeekday가 명시적으로 전달된 경우에만 처리.
+  // undefined로 들어오면 무시(부분 업데이트), null이거나 빈 객체로 들어오면 필드 삭제.
+  if ('slotsByWeekday' in data) {
+    const cleaned = pruneSlotsByWeekday(data.slotsByWeekday ?? undefined);
+    payload.slotsByWeekday = cleaned ?? deleteField();
+  }
+  await updateDoc(doc(subCol(orgId), templateId), payload);
   localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
 }
 

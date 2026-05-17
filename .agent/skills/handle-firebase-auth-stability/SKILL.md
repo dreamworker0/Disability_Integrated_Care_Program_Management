@@ -20,47 +20,55 @@ description: Firebase 좀비 세션 방지, 403 에러 시 강제 로그아웃 �
 API 요청이나 Firestore 구독 중 발생하는 권한 에러를 처리하는 패턴입니다.
 
 ```typescript
-import { auth } from '@/firebaseConfig';
+import { auth } from '../../lib/firebase';
+import { useToast } from '../hooks/useToast';
 
-export const handleAuthError = async (error: any) => {
-  if (error.code === 'permission-denied' || error.message.includes('Missing or insufficient permissions')) {
-    // 1. 에러를 콘솔과 Sentry에 기록
-    console.error('Permission denied error detected:', error);
-    
-    // 2. 현재 로그인된 사용자가 있다면 토큰 강제 갱신 시도
-    if (auth.currentUser) {
-      try {
-        await auth.currentUser.getIdToken(true);
-        console.log('Successfully refreshed Auth token.');
-        // UI에 잠시 후 다시 시도해달라는 메시지 표시 (Toast 활용)
-        toast.warning('인증 정보가 갱신되었습니다. 다시 시도해 주세요.');
-      } catch (tokenError) {
-        // 토큰 갱신마저 실패한 경우, 네트워크 에러이거나 실제 세션 만료임
-        console.error('Failed to refresh token:', tokenError);
-        toast.error('세션이 만료되었습니다. 다시 로그인해 주세요.');
-        // 여기서만 필요한 경우 명시적으로 로그아웃 처리 고려
+// 컴포넌트 내에서 사용
+export const useHandleAuthError = () => {
+  const { showToast } = useToast();
+
+  return async (error: unknown) => {
+    const err = error as { code?: string; message?: string };
+    const isPermissionDenied =
+      err?.code === 'permission-denied' ||
+      err?.message?.includes('Missing or insufficient permissions');
+
+    if (isPermissionDenied) {
+      // 1. 에러를 콘솔에 기록
+      console.error('Permission denied error detected:', error);
+
+      // 2. 현재 로그인된 사용자가 있다면 토큰 강제 갱신 시도
+      if (auth.currentUser) {
+        try {
+          await auth.currentUser.getIdToken(true);
+          console.log('Firebase 토큰 갱신 성공');
+          showToast('인증 정보가 갱신되었습니다. 다시 시도해 주세요.', 'info');
+        } catch (tokenError) {
+          // 토큰 갱신마저 실패한 경우만 에러 표시
+          console.error('토큰 갱신 실패:', tokenError);
+          showToast('세션이 만료되었습니다. 다시 로그인해 주세요.', 'error');
+        }
+      } else {
+        showToast('로그인이 필요한 서비스입니다.', 'info');
       }
     } else {
-      // 비로그인 상태에서의 에러는 정상적인 접근 차단이므로 로그인 페이지 유도
-      toast.info('로그인이 필요한 서비스입니다.');
+      showToast('오류가 발생했습니다.', 'error');
     }
-  } else {
-    // 그 외 일반 에러 처리
-    toast.error('오류가 발생했습니다.');
-  }
+  };
 };
 ```
 
 ### 2. Firestore Hooks에서의 에러 바인딩
 
 ```typescript
-// useFirestoreQuery.ts 등 데이터 패칭 훅의 예시
+// 데이터 패칭 훅에서 onSnapshot 에러 바인딩 예시
 useEffect(() => {
+  const handleError = useHandleAuthError();
   const unsubscribe = onSnapshot(query, (snapshot) => {
     // 데이터 처리 로직...
   }, (error) => {
     // 임의 리다이렉트를 지양하고 에러 핸들러에 위임
-    handleAuthError(error);
+    handleError(error);
   });
   
   return () => unsubscribe();

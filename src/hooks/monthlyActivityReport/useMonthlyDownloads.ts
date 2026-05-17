@@ -2,8 +2,6 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
-import type { ExcelMonthlyActivityRecordData, ExcelMonthlyActivityRecordRow } from '../../lib/excel/activityRecord';
-import { logger } from '../../lib/logger';
 
 interface DownloadParams {
   currentMonth: Date;
@@ -13,7 +11,7 @@ interface DownloadParams {
   reportData: any;
 }
 
-export function useMonthlyDownloads({ currentMonth, selectedClient, client, assignedStaff, reportData }: DownloadParams) {
+export function useMonthlyDownloads({ currentMonth, selectedClient, client }: DownloadParams) {
   
   const handlePdfDownload = async (printRef: React.RefObject<HTMLDivElement | null>) => {
     if (!selectedClient || !printRef.current || !client) {
@@ -56,36 +54,5 @@ export function useMonthlyDownloads({ currentMonth, selectedClient, client, assi
     }
   };
 
-  const handleExcelDownload = async () => {
-    if (!selectedClient || !client) {
-      toast.error('이용자를 먼저 선택해주세요.');
-      return;
-    }
-    
-    const excelData: ExcelMonthlyActivityRecordData = {
-      month: format(currentMonth, 'yyyy-MM'),
-      clientName: client.name,
-      providerName: assignedStaff?.name || '',
-      allottedHours: client.allottedHours || 0,
-      totalInternalTime: reportData.totalInternalTime,
-      totalExternalTime: reportData.totalExternalTime,
-      totalCoopTime: reportData.totalCoopTime,
-      totalTransTime: reportData.totalTransTime,
-      totalPlannedTime: reportData.totalPlannedTime,
-      totalActivityTime: reportData.totalActivityTime,
-      rows: reportData.rows as ExcelMonthlyActivityRecordRow[]
-    };
-
-    try {
-      const { downloadMonthlyActivityRecordExcel } = await import('../../lib/excel/activityRecord');
-      await downloadMonthlyActivityRecordExcel(excelData, `월별활동기록지_${client.name}_${format(currentMonth, 'yyyy-MM')}`, {
-        onError: (msg) => toast.error(msg)
-      });
-    } catch (error) {
-      { logger.error('Excel download error:', error); toast.error('Excel download error:'); };
-      toast.error('엑셀 파일 생성 중 오류가 발생했습니다.');
-    }
-  };
-
-  return { handlePdfDownload, handleExcelDownload };
+  return { handlePdfDownload };
 }

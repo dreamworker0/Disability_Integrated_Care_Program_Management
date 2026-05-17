@@ -1,10 +1,10 @@
 ---
-description: 차량 운행일지 앱 코딩 컨벤션 및 에이전트 행동 규칙. 코드를 작성하거나 수정할 때 반드시 따른다.
+description: 장애인 주간 활동 지원 관리 앱 코딩 컨벤션 및 에이전트 행동 규칙. 코드를 작성하거나 수정할 때 반드시 따른다.
 ---
 
 # 🤖 코딩 컨벤션 & 에이전트 규칙
 
-이 문서는 에이전트가 차량 운행일지 앱의 코드를 작성할 때 따라야 할 규칙이다.
+이 문서는 에이전트가 **장애인 주간 활동 지원 관리 앱**의 코드를 작성할 때 따라야 할 규칙이다.
 
 ---
 
@@ -16,27 +16,31 @@ src/
 │   ├── auth/           ← 인증 관련 (LoginPage, InviteCodePage 등)
 │   ├── superAdmin/     ← 슈퍼관리자 전용 화면
 │   ├── admin/          ← 기관관리자 전용 화면
-│   ├── employee/       ← 직원 전용 화면
+│   │   ├── ActivityRecord/   ← 주간 활동 기록 (편집·조회)
+│   │   ├── MonthlyActivity/  ← 월별 활동 보고서 (인쇄 포함)
+│   │   ├── Beneficiary/      ← 수급자 관리
+│   │   └── Settings/         ← 활동계획·시비 설정
+│   ├── employee/       ← 직원(활동지원사) 전용 화면
 │   └── common/         ← 역할 공용 컴포넌트
-├── hooks/              ← React 커스텀 훅 (아래 주요 훅 목록 참고)
+├── hooks/              ← React 커스텀 훅 (도메인 폴더 + 개별 파일)
+│   ├── auth/           ← useUserSync, useVisibilityTokenRefresh
+│   ├── monthlyActivityReport/ ← useMonthlyCalculations, useMonthlyDataFetch, useMonthlyDownloads
+│   ├── programManager/ ← useProgramCalculations, useProgramFacade
+│   ├── serviceDashboard/ ← useDashboardCacheState, useDashboardAlerts 등
+│   ├── voucherVerification/ ← useVoucherCalculations, useVoucherDataFetch, useVoucherUIState
+│   └── firestore/      ← useActivityRecords, useBeneficiaries (실시간 구독 전용)
 ├── lib/                ← 유틸리티 & 서비스
 │   ├── firebase.ts     ← Firebase 초기화 (app, auth, db, storage)
 │   ├── firebaseAuth.ts ← Firebase Auth 헬퍼 (토큰 재발급 등)
-│   ├── firestore/      ← Firestore CRUD 함수 (도메인별 분리)
+│   ├── firestore/      ← Firestore CRUD 함수 (도메인별 분리, 아래 목록 참고)
 │   ├── auth.ts         ← 인증 유틸리티
 │   ├── authFetch.ts    ← 인증된 fetch 래퍼 (토큰 자동 첨부)
-│   ├── constants.ts    ← 공유 상수 (차량 아이콘, 색상 등)
+│   ├── constants.ts    ← 공유 상수
 │   ├── dateUtils.ts    ← 날짜 포맷·계산 헬퍼
-│   ├── tmap.ts         ← Tmap API 연동
 │   ├── ocr.ts          ← OCR Cloud Function 호출
-│   ├── pdfExport.ts    ← 운행일지 PDF 내보내기
+│   ├── pdfExport.ts    ← PDF 내보내기 공통
 │   ├── pdfStyles.ts    ← PDF 공통 스타일
-│   ├── dailyLogPdfExport.ts ← 일일 운행일지 PDF
-│   ├── fuelLogPdfExport.ts  ← 주유 기록 PDF
-│   ├── hipassChargePdfExport.ts ← 하이패스 충전 PDF
-│   ├── maintenancePdfExport.ts  ← 정비 기록 PDF
 │   ├── excelExport.ts  ← Excel 내보내기
-│   ├── emailService.ts ← EmailJS 연동
 │   ├── holidayApi.ts   ← 공휴일 API
 │   ├── holiday.ts      ← 공휴일 헬퍼
 │   ├── inAppBrowser.ts ← 인앱 브라우저 감지·안내
@@ -44,8 +48,6 @@ src/
 │   ├── lazyWithRetry.ts← Lazy loading 재시도 유틸
 │   ├── offlineQueue.ts ← 오프라인 큐 (PWA 지원)
 │   ├── tokenRefresh.ts ← 토큰 갱신 유틸
-│   ├── vehicleUtils.ts ← 차량 유틸리티
-│   ├── timelineUtils.ts← 타임라인 유틸리티
 │   ├── faqData.ts      ← FAQ 데이터
 │   ├── manualSections.ts← 사용 설명서 섹션 데이터
 │   └── releaseNotes.ts ← 릴리스 노트 데이터
@@ -55,6 +57,29 @@ src/
 └── main.tsx            ← React 엔트리
 ```
 
+### lib/firestore/ 도메인 파일 목록
+
+| 파일 | 담당 도메인 |
+|------|------------|
+| `activityPlans.ts` | 활동계획 CRUD |
+| `activityRecords.ts` | 주간 활동 기록 CRUD |
+| `beneficiaries.ts` | 수급자 관리 CRUD |
+| `beneficiaryMonthlyActivities.ts` | 수급자 월별 활동 집계 |
+| `cityHoursSettings.ts` | 시비(시비보조) 설정 (서브컬렉션) |
+| `classMatchings.ts` | 반 배정 매핑 |
+| `dailyPlanTemplates.ts` | 일일 계획 템플릿 |
+| `feedbacks.ts` | 피드백 |
+| `groups.ts` | 그룹/반 관리 |
+| `holidays.ts` | 공휴일 캐시 |
+| `notifications.ts` | FCM 토큰·알림 |
+| `organizations.ts` | 기관 정보 CRUD |
+| `programs.ts` | 프로그램 관리 |
+| `scheduleSettings.ts` | 활동계획 설정 |
+| `superAdmin.ts` | 슈퍼관리자 전용 쿼리 |
+| `users.ts` | 사용자 정보 CRUD |
+| `voucherPayments.ts` | 바우처 결제 내역 |
+| `cache.ts` | 공통 캐시 유틸 |
+
 ### 파일 위치 결정 기준
 - **역할 전용 화면** → `components/{role}/`에 생성
 - **2개 이상 역할에서 사용** → `components/common/`
@@ -63,39 +88,91 @@ src/
 - **외부 API 연동** → `lib/`에 별도 파일
 
 ### 주요 커스텀 훅 목록
+
+#### 공통/인증
 | 훅 | 역할 |
 |---|---|
 | `useAuth` | 인증 상태 + 사용자 정보 (전역 Context) |
 | `useToast` | 토스트 알림 표시 (전역 Context) |
+| `useConfirm` | 확인 다이얼로그 훅 |
+| `useTheme` | 다크모드 테마 관리 |
+| `useFontSize` | 글자 크기 설정 |
+| `useForceLightMode` | 랜딩/인증 페이지 강제 라이트 모드 |
+| `useOrientationLock` | 화면 회전 잠금 (PDF 출력 시) |
+| `useBackButton` | 모바일 뒤로가기 처리 |
+| `useRetry` | 에러 발생 시 자동 재시도 |
+| `useNetworkStatus` | 온/오프라인 네트워크 상태 감지 |
+
+#### 인증 서브모듈 (`hooks/auth/`)
+| 훅 | 역할 |
+|---|---|
+| `useUserSync` | Firebase Auth ↔ Firestore 사용자 동기화 |
+| `useVisibilityTokenRefresh` | 탭 활성화 시 토큰 갱신 |
+
+#### 활동 기록
+| 훅 | 역할 |
+|---|---|
+| `useActivityPlanManager` | 활동계획 CRUD 및 상태 관리 |
+| `useActivityRecordManager` | 주간 활동 기록 CRUD |
+| `useActivityRecordModal` | 활동 기록 편집 모달 상태 |
+| `useMyRecords` | 직원 본인의 활동 기록 조회 |
+
+#### 월별 보고서 (`hooks/monthlyActivityReport/`)
+| 훅 | 역할 |
+|---|---|
+| `useMonthlyActivityReport` | 월별 보고서 진입점 (facade) |
+| `useMonthlyCalculations` | 시비/자부담 시간 계산 로직 |
+| `useMonthlyDataFetch` | 보고서용 Firestore 데이터 페치 |
+| `useMonthlyDownloads` | 보고서 PDF·Excel 다운로드 |
+
+#### 수급자·그룹
+| 훅 | 역할 |
+|---|---|
+| `useBeneficiaryManager` | 수급자 CRUD 및 상태 관리 |
+| `useClassMatchingManager` | 반 배정 관리 |
+
+#### 프로그램 (`hooks/programManager/`)
+| 훅 | 역할 |
+|---|---|
+| `useProgramManager` | 프로그램 CRUD (최상위 훅) |
+| `useProgramFacade` | 프로그램 facade (분리된 서브훅 조합) |
+| `useProgramCalculations` | 프로그램 시간·비용 계산 |
+
+#### 설정
+| 훅 | 역할 |
+|---|---|
+| `useSettings` | 기관 설정(이름, 정원 등) 관리 |
+| `useScheduleSettings` | 활동계획 스케줄 설정 관리 |
+| `useCityHoursSettings` | 시비(시비보조) 시간 설정 관리 |
+
+#### 대시보드 (`hooks/serviceDashboard/`)
+| 훅 | 역할 |
+|---|---|
+| `useServiceDashboard` | 서비스 대시보드 진입점 |
+| `useTodayDashboard` | 오늘의 활동 현황 |
+| `useDashboardCacheState` | 대시보드 데이터 캐시 관리 |
+| `useDashboardAlerts` | 대시보드 알림 배지 |
 | `useAdminBadges` | 관리자 사이드바 배지 실시간 구독 |
-| `useTodayDashboard` | 오늘 대시보드 데이터 (예약·운행 현황) |
-| `useReservationCalendar` | 예약 캘린더 로직 |
-| `useDriveLogForm` | 운행일지 작성 폼 로직 |
-| `useDriveLogOcr` | 운행일지 OCR 관련 로직 |
-| `useMonthlyReport` | 월간 보고서 데이터 |
-| `useAnalytics` | 분석 대시보드 데이터 |
-| `useVehicleManager` | 차량 관리 CRUD |
-| `useVehicleHistory` | 차량별 이용 내역 조회 |
-| `useEmployeeManager` | 직원 관리 CRUD |
-| `useMaintenanceLog` | 차량 정비 기록 |
-| `useSettings` | 기관 설정 관리 |
+| `useAnalyticsDashboard` | 통계 분석 대시보드 데이터 |
+
+#### 바우처 검증 (`hooks/voucherVerification/`)
+| 훅 | 역할 |
+|---|---|
+| `useVoucherUpload` | 바우처 이미지 업로드 및 OCR |
+| `useVoucherCalculations` | 바우처 금액 계산 |
+| `useVoucherDataFetch` | 바우처 데이터 페치 |
+| `useVoucherUIState` | 바우처 UI 상태 관리 |
+
+#### 기타
+| 훅 | 역할 |
+|---|---|
+| `useEmployeeManager` | 직원(활동지원사) CRUD |
+| `useFeedbackManagement` | 피드백 관리 |
 | `useNotification` | FCM 푸시 알림 토큰 관리 |
 | `useOrgApplication` | 기관 신청 폼 로직 |
-| `useQuickDriveStart` | 예약 없이 바로 운행 시작 |
-| `useBackButton` | 모바일 뒤로가기 처리 |
-| `useForceLightMode` | 랜딩/인증 페이지 강제 라이트 모드 |
-| `useOrientationLock` | 화면 회전 잠금 (PDF 출력 시 가로 모드) |
-| `useRetry` | 재시도 로직 (에러 시 자동 재시도) |
-| `useTimelineDrag` | 타임라인 드래그 로직 |
-| `useDailyLog` | 일일 운행일지 관리 |
-| `useFuelLog` | 주유 기록 관리 |
-| `useFuelLogAdmin` | 주유 기록 관리자 기능 |
-| `useHipassCharge` | 하이패스 충전 기록 관리 |
-| `useHipassChargeAdmin` | 하이패스 충전 관리자 기능 |
-| `useHipassManager` | 하이패스 단말기 관리 CRUD |
-| `useVehiclePriority` | 차량 우선순위 관리 |
 
 > ✅ 새 기능 추가 시 **기존 훅과 역할이 겹치지 않는지** 먼저 확인한다.
+> 훅이 복잡해지면 도메인 폴더(`hooks/도메인명/`)를 만들어 서브훅으로 분리한다.
 
 ---
 
@@ -286,29 +363,15 @@ showToast('저장되었습니다', 'success');  // type: 'success' | 'error' | '
 
 ---
 
-## 6. 차량 관련 상수 (공유)
+## 6. 공통 상수
 
-프로젝트 전체에서 반복되는 상수들. 새 컴포넌트에서 차량을 표시할 때 동일하게 사용한다:
+프로젝트 전체에서 반복되는 상수들은 `lib/constants.ts`에 통합되어 있다. 새 컴포넌트에서는 반드시 여기서 import한다.
 
-```js
-const VEHICLE_TYPE_ICONS = { compact: '🚙', sedan: '🚗', van: '🚐', bus: '🚌' };
-
-const VEHICLE_COLORS = [
-    'bg-red-200', 'bg-blue-200', 'bg-yellow-200', 'bg-green-200', 'bg-purple-200',
-    'bg-orange-300', 'bg-cyan-200', 'bg-pink-300', 'bg-indigo-300', 'bg-lime-300',
-];
-
-const getVehicleColor = (id) => {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) hash = ((hash << 5) - hash) + id.charCodeAt(i);
-    return VEHICLE_COLORS[Math.abs(hash) % VEHICLE_COLORS.length];
-};
+```ts
+import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
 ```
 
-> ✅ 이 상수들은 `lib/constants.ts`에 통합되어 있다. 새 컴포넌트에서는 반드시 여기서 import한다.
-> ```js
-> import { VEHICLE_TYPE_ICONS, getVehicleColor } from '../../lib/constants';
-> ```
+> ✅ 새 상수를 추가할 때도 컴포넌트 내부에 인라인으로 정의하지 말고 `lib/constants.ts`에 추가 후 import한다.
 
 ---
 

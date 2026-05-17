@@ -58,16 +58,28 @@ match /collectionName/{docId} {
 
 ### 2.2 서브컬렉션
 
+서브컬렉션 규칙은 반드시 **부모 match 블록 내부에 중첩**해서 작성해야 하며, 권한 검증 시 부모의 와일드카드를 참조해야 한다.
+
 ```
 match /parentCollection/{parentId} {
-    // 부모 규칙...
+    // 부모 문서 규칙...
+    allow read: if isOrgMember(parentId);
 
+    // 서브컬렉션은 부모 안에 중첩
     match /subCollection/{subId} {
+        // 부모의 와일드카드(parentId)를 상속받아 검증
         allow read: if isOrgMember(parentId);
         allow write: if isOrgAdmin(parentId) || isSuperAdmin();
     }
 }
 ```
+
+#### 🚨 흔히 하는 서브컬렉션 규칙 실수 (주의)
+
+1. **최상위에 서브컬렉션 규칙 작성 (절대 금지)**
+   - `match /cityHoursSettings/{docId}` 처럼 최상위에 작성하면 절대 매칭되지 않거나, 다른 기관의 서브컬렉션까지 뚫릴 위험이 있다.
+2. **`parentId` 대신 `userOrgId()` 직접 사용 지양**
+   - 권한 검증 함수(`isOrgMember(parentId)`)에 파라미터로 명확하게 부모 ID를 넘겨 검증하는 것이 안전하다. (실제 요청 경로의 부모 ID와 사용자의 소속 ID가 일치하는지 확인)
 
 ---
 
