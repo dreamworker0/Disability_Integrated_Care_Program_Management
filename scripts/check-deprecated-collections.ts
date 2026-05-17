@@ -3,9 +3,16 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const projectId = process.env.GOOGLE_CLOUD_PROJECT
+  || process.env.GCLOUD_PROJECT
+  || process.env.VITE_FIREBASE_PROJECT_ID;
+
 if (!admin.apps || admin.apps.length === 0) {
   try {
-    admin.initializeApp({ credential: admin.credential.applicationDefault() });
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+      projectId,
+    });
   } catch (error) {
     console.error('❌ Firebase Admin 초기화 실패. gcloud auth application-default login 확인.', error);
     process.exit(1);
@@ -25,7 +32,7 @@ const DEPRECATED = [
 ];
 
 async function main() {
-  console.log('📊 폐기 컬렉션 잔존 데이터 점검');
+  console.log(`📊 폐기 컬렉션 잔존 데이터 점검 (project: ${projectId ?? '(auto)'})`);
   console.log('═'.repeat(50));
   let totalDocs = 0;
   for (const name of DEPRECATED) {

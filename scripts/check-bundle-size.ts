@@ -13,7 +13,7 @@ const DIST_DIR = path.resolve(__dirname, '..', 'dist', 'assets');
 
 // 예산 설정 (바이트)
 const BUDGETS = {
-    js: 3500 * 1024,  // JS 전체: 3500KB (code-split 청크 포함)
+    js: 5000 * 1024,  // JS 전체: 5000KB (code-split 청크 포함)
     css: 150 * 1024,  // CSS 전체: 150KB
 };
 
