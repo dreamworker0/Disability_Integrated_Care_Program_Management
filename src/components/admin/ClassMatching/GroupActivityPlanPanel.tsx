@@ -7,6 +7,8 @@ import type { ActivityPlan } from '../../../types/activityPlan';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/dailyPlanTemplate';
+import { getPrograms } from '../../../lib/firestore/programs';
+import type { Program } from '../../../types/program';
 
 export default function GroupActivityPlanPanel({
   group,
@@ -30,8 +32,16 @@ export default function GroupActivityPlanPanel({
   onClose: () => void;
 }) {
   const [programs, setPrograms] = useState<Record<string, Record<string, string>>>({});
+  const [programObjects, setProgramObjects] = useState<Program[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!orgId) return;
+    getPrograms(orgId)
+      .then(setProgramObjects)
+      .catch(console.error);
+  }, [orgId]);
 
   useEffect(() => {
     if (!orgId || !date || !group) return;
@@ -161,6 +171,7 @@ export default function GroupActivityPlanPanel({
                         </div>
                         <input
                           type="text"
+                          list="group-panel-program-list"
                           placeholder="프로그램명"
                           className="input flex-1 py-1 text-xs"
                           value={programs[ben.id]?.[slot.name] || ''}
@@ -193,7 +204,6 @@ export default function GroupActivityPlanPanel({
         )}
       </div>
 
-      {/* 푸터 */}
       <div className="px-4 py-3 border-t border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 flex gap-2 shrink-0">
         <button onClick={onClose} className="btn btn-outline flex-1 py-1.5 text-sm" disabled={saving}>
           취소
@@ -203,6 +213,14 @@ export default function GroupActivityPlanPanel({
           저장
         </button>
       </div>
+
+      <datalist id="group-panel-program-list">
+        {programObjects.map(p => (
+          <option key={p.id} value={p.subCategory}>
+            {p.mainCategory ? `[${p.mainCategory}]` : ''}
+          </option>
+        ))}
+      </datalist>
     </div>
   );
 }

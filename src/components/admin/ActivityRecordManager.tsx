@@ -28,7 +28,9 @@ function ActivityRecordManager() {
       </div>
 
       <div className="flex flex-col xl:flex-row gap-6">
-        <ActivityRecordCalendar {...managerState} />
+        <div className="flex-1 flex flex-col gap-4 min-w-0">
+          <ActivityRecordCalendar {...managerState} />
+        </div>
 
         <div className="w-full xl:w-[360px] lg:w-[320px] shrink-0 sticky top-24">
           <Suspense fallback={

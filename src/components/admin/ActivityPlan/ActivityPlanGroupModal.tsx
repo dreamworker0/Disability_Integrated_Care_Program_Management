@@ -117,6 +117,11 @@ export default function ActivityPlanGroupModal({
         /* ── 수정 모드 ── */
         <>
           <form id="group-plan-form" onSubmit={handleGroupSubmit} className="space-y-4">
+            <datalist id="program-suggestions">
+              {programObjects.map(p => (
+                <option key={p.id} value={p.subCategory} />
+              ))}
+            </datalist>
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 text-sm rounded-lg flex gap-2">
               <span className="shrink-0 mt-0.5">💡</span>
               <span>계획틀별 슬롯에 프로그램을 입력하세요. 같은 계획틀 이용자들은 동일한 프로그램이 적용됩니다.</span>
@@ -153,17 +158,42 @@ export default function ActivityPlanGroupModal({
                                 </span>
                               );
                             })()}
-                            <input
-                              type="text"
-                              placeholder="프로그램명"
-                              className="input flex-1 py-1.5 text-sm"
-                              value={groupFormData[tmpl.id]?.[slot.name] || ''}
-                              onChange={e => setGroupFormData(prev => ({
-                                ...prev,
-                                [tmpl.id]: { ...(prev[tmpl.id] || {}), [slot.name]: e.target.value }
-                              }))}
-                              list="program-suggestions"
-                            />
+                            <div className="relative flex-1 flex items-center">
+                              <input
+                                type="text"
+                                placeholder="프로그램명"
+                                className="input w-full py-1.5 text-sm pr-8"
+                                value={groupFormData[tmpl.id]?.[slot.name] || ''}
+                                onChange={e => setGroupFormData(prev => ({
+                                  ...prev,
+                                  [tmpl.id]: { ...(prev[tmpl.id] || {}), [slot.name]: e.target.value }
+                                }))}
+                                list="program-suggestions"
+                              />
+                              <select
+                                className="absolute right-0 top-0 bottom-0 w-8 opacity-0 cursor-pointer"
+                                onChange={e => {
+                                  if (e.target.value) {
+                                    setGroupFormData(prev => ({
+                                      ...prev,
+                                      [tmpl.id]: { ...(prev[tmpl.id] || {}), [slot.name]: e.target.value }
+                                    }));
+                                    e.target.value = '';
+                                  }
+                                }}
+                                value=""
+                              >
+                                <option value="" disabled></option>
+                                {programObjects.map(p => (
+                                  <option key={p.id} value={p.subCategory}>{p.subCategory}</option>
+                                ))}
+                              </select>
+                              <div className="absolute right-2 pointer-events-none text-surface-400">
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                                </svg>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       ))}
