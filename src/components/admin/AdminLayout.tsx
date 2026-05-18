@@ -126,7 +126,7 @@ export default function AdminLayout() {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0" role="main">
-        <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top print:hidden">
+        <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top print:hidden">
           <button onClick={() => setSidebarOpen(true)} className="btn-icon lg:hidden">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
           </button>

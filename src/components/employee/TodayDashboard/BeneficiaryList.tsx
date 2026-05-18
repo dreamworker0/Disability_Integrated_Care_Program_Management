@@ -5,7 +5,7 @@ import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { ActivityRecord } from '../../../types/activityRecord';
-import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import { type DailyPlanTemplate, getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../../types/beneficiary';
 
 interface BeneficiaryListProps {
@@ -91,7 +91,7 @@ export default memo(function BeneficiaryList({
             <div className="divide-y divide-surface-100 dark:divide-surface-700/50">
               {matchings.map(m => {
                 const ben = beneficiaries[m.beneficiaryId];
-                const benRecords = (todayRecords ?? []).filter(r => r.beneficiaryId === m.beneficiaryId);
+                const benRecords = (todayRecords ?? []).filter(r => r.beneficiaryId === m.beneficiaryId && !r.timeSlot);
                 const isCompleted = benRecords.length > 0;
                 const isExpanded = expandedBenId === m.beneficiaryId;
 
@@ -275,9 +275,17 @@ export default memo(function BeneficiaryList({
                           ) : (
                             <div className="flex flex-col">
                               {userPlans.map((plan, idx) => {
+                                let templateSlot = null;
+                                if (tpl && plan.date) {
+                                  const slots = getSlotsForDate(tpl, plan.date);
+                                  templateSlot = slots.find(s => s.name === plan.timeSlot);
+                                } else if (tpl) {
+                                  templateSlot = tpl.slots.find(s => s.name === plan.timeSlot);
+                                }
+                                
                                 const defaultTime = getTimeSlotDefault(plan.timeSlot ?? undefined);
-                                const startT = plan.startTime || defaultTime.start;
-                                const endT = plan.endTime || defaultTime.end;
+                                const startT = plan.startTime || templateSlot?.startTime || defaultTime.start;
+                                const endT = plan.endTime || templateSlot?.endTime || defaultTime.end;
                                 
                                 let isCurrentSlot = false;
                                 if (isTodayDate && startT && endT) {

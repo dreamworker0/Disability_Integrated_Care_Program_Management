@@ -127,8 +127,10 @@ export default function ActivityPlanCalendar({
         </div>
       </div>
 
-      <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl">
-        {/* Calendar Header */}
+      <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl relative">
+        <div className="overflow-x-auto w-full">
+          <div className="min-w-[768px]">
+            {/* Calendar Header */}
         {viewType !== 'day' ? (
           <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
             {WEEKDAYS.map((day, idx) => (
@@ -274,6 +276,8 @@ export default function ActivityPlanCalendar({
               </div>
             );
           })}
+        </div>
+        </div>
         </div>
       </div>
     </ErrorBoundary>

@@ -53,7 +53,7 @@ export default function ActivityPlanManager() {
       {/* 메인 영역 (좌측 달력 묶음 + 우측 패널) */}
       <div className="flex flex-col xl:flex-row gap-6">
         {/* 좌측 영역 (필터 제어바 + 달력 그리드) */}
-        <div className="flex-1 flex flex-col gap-4">
+        <div className="flex-1 flex flex-col gap-4 min-w-0">
           <ActivityPlanCalendar
             currentMonth={state.currentMonth}
             setCurrentMonth={state.setCurrentMonth}
