@@ -238,7 +238,8 @@ export function useVoucherUpload() {
         if (!orgId || savedList.length === 0) return;
         setDeleting(true);
         try {
-            const BATCH_SIZE = 500;
+            const BATCH_SIZE = 250;
+            const totalChunks = Math.ceil(savedList.length / BATCH_SIZE);
             for (let i = 0; i < savedList.length; i += BATCH_SIZE) {
                 const chunk = savedList.slice(i, i + BATCH_SIZE);
                 const batch = writeBatch(db);
@@ -246,6 +247,7 @@ export function useVoucherUpload() {
                     const ref = doc(db, 'voucherPayments', row.id);
                     batch.delete(ref);
                 });
+                logger.info(`[Batch] Committing delete chunk ${Math.floor(i / BATCH_SIZE) + 1}/${totalChunks}...`);
                 await batch.commit();
             }
             toast.success('삭제 완료되었습니다. 이제 수정된 방식으로 다시 업로드해주세요.');

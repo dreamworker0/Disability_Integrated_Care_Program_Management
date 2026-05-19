@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
@@ -11,6 +11,12 @@ import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyA
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
+// @ts-expect-error
+import * as ReactWindowModule from 'react-window';
+const List = (ReactWindowModule as any).FixedSizeList || (ReactWindowModule as any).default?.FixedSizeList;
+// @ts-expect-error
+import * as AutoSizerModule from 'react-virtualized-auto-sizer';
+const AutoSizer = (AutoSizerModule as any).default || AutoSizerModule;
 
 interface InputRow {
   id: string;
@@ -56,6 +62,8 @@ function ActivityPlanDirectInputModal({
   const pushHistory = (currentRows: InputRow[]) => {
     setPastRows(prev => [...prev, currentRows]);
   };
+
+  const uniqueDates = useMemo(() => Array.from(new Set(rows.map(r => r.date))), [rows]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -327,90 +335,93 @@ function ActivityPlanDirectInputModal({
           </div>
 
           {/* Data Grid */}
-          <div className="flex-1 overflow-auto rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 relative">
-            <table className="w-full text-sm text-left relative">
-              <thead className="sticky top-0 z-10 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 font-semibold border-b border-surface-200 dark:border-surface-700 shadow-sm">
-                <tr>
-                  <th className="px-4 py-3 w-12 text-center">No</th>
-                  <th className="px-4 py-3 w-40">날짜</th>
-                  <th className="px-4 py-3 w-20">반</th>
-                  <th className="px-4 py-3 w-32">계획틀</th>
-                  <th className="px-4 py-3 w-28">시간대</th>
-                  <th className="px-4 py-3">프로그램명</th>
-                  <th className="px-4 py-3 w-16 text-center">삭제</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-12 text-center text-surface-500 dark:text-surface-400">
-                      상단의 [입력 행 자동 생성] 버튼을 클릭하여 입력 칸을 만들어주세요.<br/>
-                      <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
-                    </td>
-                  </tr>
-                ) : (
-                  (() => {
-                    const uniqueDates = Array.from(new Set(rows.map(r => r.date)));
-                    return rows.map((row, index) => {
-                      const dateIndex = uniqueDates.indexOf(row.date);
-                      const isEvenDate = dateIndex % 2 === 0;
-                      // 날짜별로 배경색을 다르게 줍니다. 짝수 번째 날짜는 기본 배경, 홀수 번째 날짜는 약간 어두운 배경
-                      const bgClass = isEvenDate ? 'bg-white dark:bg-surface-900' : 'bg-surface-50/80 dark:bg-surface-800/50';
-                      
-                      return (
-                        <tr 
-                          key={row.id} 
-                          className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
-                        >
-                          <td className="px-4 py-2 text-center text-surface-400">{index + 1}</td>
-                          <td className="px-4 py-2">
-                            <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
-                              {row.date}
-                              <span className="text-xs text-surface-500">
-                                ({format(new Date(row.date), 'E', { locale: ko })})
+          <div className="flex-1 overflow-hidden flex flex-col rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 relative">
+            <div className="flex text-sm text-left bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 font-semibold border-b border-surface-200 dark:border-surface-700 shadow-sm shrink-0 pr-[10px]">
+              <div className="px-4 py-3 w-12 shrink-0 text-center">No</div>
+              <div className="px-4 py-3 w-40 shrink-0">날짜</div>
+              <div className="px-4 py-3 w-20 shrink-0">반</div>
+              <div className="px-4 py-3 w-32 shrink-0">계획틀</div>
+              <div className="px-4 py-3 w-28 shrink-0">시간대</div>
+              <div className="px-4 py-3 flex-1 min-w-[200px]">프로그램명</div>
+              <div className="px-4 py-3 w-16 shrink-0 text-center">삭제</div>
+            </div>
+            
+            <div className="flex-1 relative">
+              {rows.length === 0 ? (
+                <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-surface-500 dark:text-surface-400 flex-col">
+                  상단의 [입력 행 자동 생성] 버튼을 클릭하여 입력 칸을 만들어주세요.<br/>
+                  <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
+                </div>
+              ) : (
+                <AutoSizer>
+                  {({ height, width }: { height: number; width: number }) => (
+                    <List
+                      height={height}
+                      width={width}
+                      itemCount={rows.length}
+                      itemSize={45}
+                    >
+                      {({ index, style }: { index: number; style: React.CSSProperties }) => {
+                        const row = rows[index];
+                        const dateIndex = uniqueDates.indexOf(row.date);
+                        const isEvenDate = dateIndex % 2 === 0;
+                        const bgClass = isEvenDate ? 'bg-white dark:bg-surface-900' : 'bg-surface-50/80 dark:bg-surface-800/50';
+                        
+                        return (
+                          <div 
+                            style={style}
+                            className={`flex items-center text-sm border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
+                          >
+                            <div className="px-4 w-12 shrink-0 text-center text-surface-400">{index + 1}</div>
+                            <div className="px-4 w-40 shrink-0">
+                              <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
+                                {row.date}
+                                <span className="text-xs text-surface-500">
+                                  ({format(new Date(row.date), 'E', { locale: ko })})
+                                </span>
+                              </div>
+                            </div>
+                            <div className="px-4 w-20 shrink-0 font-medium text-surface-900 dark:text-surface-100">
+                              {row.group}반
+                            </div>
+                            <div className="px-4 w-32 shrink-0 text-surface-600 dark:text-surface-300 text-xs">
+                              <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">
+                                {row.templateName || '기본형'}
                               </span>
                             </div>
-                          </td>
-                          <td className="px-4 py-2 font-medium text-surface-900 dark:text-surface-100">
-                            {row.group}반
-                          </td>
-                          <td className="px-4 py-2 text-surface-600 dark:text-surface-300 text-xs">
-                            <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">
-                              {row.templateName || '기본형'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-2 font-medium text-surface-900 dark:text-surface-100">
-                            {row.timeSlot}
-                          </td>
-                          <td className="px-4 py-2">
-                            <input
-                              type="text"
-                              value={row.program}
-                              onChange={e => handleChange(row.id, 'program', e.target.value)}
-                              onPaste={(e) => handleProgramPaste(e, index)}
-                              placeholder="프로그램명 입력"
-                              className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                              list="program-suggestions"
-                            />
-                          </td>
-                          <td className="px-4 py-2 text-center">
-                            <button
-                              onClick={() => handleRemoveRow(row.id)}
-                              className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    });
-                  })()
-                )}
-              </tbody>
-            </table>
-            <datalist id="program-suggestions">
-              {programs.map(p => <option key={p} value={p} />)}
-            </datalist>
+                            <div className="px-4 w-28 shrink-0 font-medium text-surface-900 dark:text-surface-100">
+                              {row.timeSlot}
+                            </div>
+                            <div className="px-4 flex-1 min-w-[200px]">
+                              <input
+                                type="text"
+                                value={row.program}
+                                onChange={e => handleChange(row.id, 'program', e.target.value)}
+                                onPaste={(e) => handleProgramPaste(e, index)}
+                                placeholder="프로그램명 입력"
+                                className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                                list="program-suggestions"
+                              />
+                            </div>
+                            <div className="px-4 w-16 shrink-0 text-center">
+                              <button
+                                onClick={() => handleRemoveRow(row.id)}
+                                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }}
+                    </List>
+                  )}
+                </AutoSizer>
+              )}
+              <datalist id="program-suggestions">
+                {programs.map(p => <option key={p} value={p} />)}
+              </datalist>
+            </div>
           </div>
         </div>
 

@@ -76,9 +76,10 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         setUploading(true);
         setErrorMsg('');
         try {
-            const BATCH_SIZE = 500;
+            const BATCH_SIZE = 250;
             const uploadedBy = userData?.name || '';
             const targetYearMonth = detectedYearMonth || monthOptions[0];
+            const totalChunks = Math.ceil(preview.length / BATCH_SIZE);
 
             for (let i = 0; i < preview.length; i += BATCH_SIZE) {
                 const chunk = preview.slice(i, i + BATCH_SIZE);
@@ -94,6 +95,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                         createdAt: serverTimestamp(),
                     });
                 });
+                logger.info(`[Batch] Committing upload chunk ${Math.floor(i / BATCH_SIZE) + 1}/${totalChunks}...`);
                 await batch.commit();
             }
 

@@ -21,11 +21,12 @@ export async function computeAllDashboardStats(): Promise<void> {
     const thirtyDaysAgo = new Date(year, month, now.getDate() - 29);
     const thirtyDaysAgoStr = `${thirtyDaysAgo.getFullYear()}-${String(thirtyDaysAgo.getMonth() + 1).padStart(2, "0")}-${String(thirtyDaysAgo.getDate()).padStart(2, "0")}`;
 
-    // 1. 7개 컬렉션 병렬 조회
-    const [orgSnap, userSnap, logSnap, beneficiarySnap, hipassCardSnap, favoriteSnap, pendingAppSnap, reservationSnap] = await Promise.all([
+    // 1. 컬렉션 병렬 조회
+    const [orgSnap, userSnap, logSnap, logCountSnap, beneficiarySnap, hipassCardSnap, favoriteSnap, pendingAppSnap, reservationSnap] = await Promise.all([
         db.collection("organizations").get(),
         db.collection("users").get(),
-        db.collection("activityRecords").get(),
+        db.collection("activityRecords").where("date", ">=", thirtyDaysAgoStr).get(),
+        db.collection("activityRecords").count().get(),
         db.collection("beneficiaries").get(),
         db.collection("hipassCards").get(),
         db.collection("favorites").get(),
@@ -38,6 +39,7 @@ export async function computeAllDashboardStats(): Promise<void> {
         orgs: orgSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         users: userSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         logs: logSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+        totalLogsCount: logCountSnap.data().count,
         beneficiaries: beneficiarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
         hipassCards: hipassCardSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         favorites: favoriteSnap.docs.map(d => ({ id: d.id, ...d.data() })),

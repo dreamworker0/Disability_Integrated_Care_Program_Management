@@ -15,6 +15,12 @@ import { Search, ClipboardCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
+// @ts-expect-error
+import * as ReactWindowModule from 'react-window';
+const List = (ReactWindowModule as any).FixedSizeList || (ReactWindowModule as any).default?.FixedSizeList;
+// @ts-expect-error
+import * as AutoSizerModule from 'react-virtualized-auto-sizer';
+const AutoSizer = (AutoSizerModule as any).default || AutoSizerModule;
 
 interface VoucherPayment {
     id: string;
@@ -487,38 +493,50 @@ function VoucherVerificationTab() {
             ) : filteredRows.length === 0 ? (
                 <div className="glass-card p-10 text-center text-surface-500">'{searchName}' 검색 결과가 없습니다.</div>
             ) : (
-                <div className="glass-card overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-surface-600 dark:text-surface-300">
-                            <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase text-surface-500">
-                                <tr>
-                                    <th className="px-4 py-3">일자</th>
-                                    <th className="px-4 py-3">수급자명</th>
-                                    <th className="px-4 py-3">지원사명 (추정)</th>
-                                    <th className="px-4 py-3 text-right">결제 시간</th>
-                                    <th className="px-4 py-3 text-right">일지 시간</th>
-                                    <th className="px-4 py-3 text-center">상태</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                                {filteredRows.map((row, idx) => (
-                                    <tr key={idx} className="hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors">
-                                        <td className="px-4 py-3 whitespace-nowrap">{row.date}</td>
-                                        <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</td>
-                                        <td className="px-4 py-3">{row.employeeName || '-'}</td>
-                                        <td className="px-4 py-3 text-right font-medium text-primary-600 dark:text-primary-400">
-                                            {row.voucherHours > 0 ? `${row.voucherHours.toFixed(1)}h` : '-'}
-                                        </td>
-                                        <td className="px-4 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400">
-                                            {row.activityHours > 0 ? `${row.activityHours.toFixed(1)}h` : '-'}
-                                        </td>
-                                        <td className="px-4 py-3 text-center">
-                                            {getStatusBadge(row.status)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                <div className="glass-card flex flex-col h-[600px] overflow-hidden">
+                    <div className="flex text-xs uppercase text-surface-500 bg-surface-50 dark:bg-surface-800/50 font-semibold border-b border-surface-200 dark:border-surface-700 shrink-0 pr-[10px]">
+                        <div className="px-4 py-3 w-32 shrink-0">일자</div>
+                        <div className="px-4 py-3 w-32 shrink-0">수급자명</div>
+                        <div className="px-4 py-3 flex-1">지원사명 (추정)</div>
+                        <div className="px-4 py-3 w-28 text-right shrink-0">결제 시간</div>
+                        <div className="px-4 py-3 w-28 text-right shrink-0">일지 시간</div>
+                        <div className="px-4 py-3 w-32 text-center shrink-0">상태</div>
+                    </div>
+                    
+                    <div className="flex-1 relative bg-white dark:bg-surface-900">
+                        <AutoSizer>
+                            {({ height, width }: { height: number; width: number }) => (
+                                <List
+                                    height={height}
+                                    width={width}
+                                    itemCount={filteredRows.length}
+                                    itemSize={48}
+                                >
+                                    {({ index, style }: { index: number; style: React.CSSProperties }) => {
+                                        const row = filteredRows[index];
+                                        return (
+                                            <div 
+                                                style={style} 
+                                                className="flex items-center text-sm text-surface-600 dark:text-surface-300 border-b border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
+                                            >
+                                                <div className="px-4 w-32 shrink-0 whitespace-nowrap">{row.date}</div>
+                                                <div className="px-4 w-32 shrink-0 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</div>
+                                                <div className="px-4 flex-1 truncate">{row.employeeName || '-'}</div>
+                                                <div className="px-4 w-28 text-right shrink-0 font-medium text-primary-600 dark:text-primary-400">
+                                                    {row.voucherHours > 0 ? `${row.voucherHours.toFixed(1)}h` : '-'}
+                                                </div>
+                                                <div className="px-4 w-28 text-right shrink-0 font-medium text-emerald-600 dark:text-emerald-400">
+                                                    {row.activityHours > 0 ? `${row.activityHours.toFixed(1)}h` : '-'}
+                                                </div>
+                                                <div className="px-4 w-32 text-center shrink-0">
+                                                    {getStatusBadge(row.status)}
+                                                </div>
+                                            </div>
+                                        );
+                                    }}
+                                </List>
+                            )}
+                        </AutoSizer>
                     </div>
                 </div>
             )}

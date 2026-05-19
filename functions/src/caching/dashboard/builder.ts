@@ -9,6 +9,7 @@ export interface ParsedData {
     favorites: any[];
     reservations: any[];
     pendingAppsCount: number;
+    totalLogsCount?: number;
 }
 
 export function buildDashboardStats(parsed: ParsedData, orgFilterId: string | null, startTime: number) {
@@ -332,7 +333,7 @@ export function buildDashboardStats(parsed: ParsedData, orgFilterId: string | nu
     // ── 9. 결과 조립 ──
     const approvedOrgs = allOrgList.filter(o => o.status === "approved").length;
     const pendingApps = orgFilterId ? 0 : parsed.pendingAppsCount;
-    const totalLogs = parsed.logs.length;
+    const totalLogs = parsed.totalLogsCount !== undefined ? parsed.totalLogsCount : parsed.logs.length;
 
     const monthGrowthMap: Record<string, number> = {};
     approvalList.sort((a, b) => a.approvedAt.getTime() - b.approvedAt.getTime()).forEach(org => {
