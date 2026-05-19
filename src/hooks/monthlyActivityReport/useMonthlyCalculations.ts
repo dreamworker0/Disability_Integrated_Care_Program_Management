@@ -277,7 +277,7 @@ export function useMonthlyCalculations({
     });
 
     return stats;
-  }, [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, beneficiaries, dailyPlanTemplatesData]);
+  }, [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities]);
 
   const getSlotCategory = useCallback((programName: string) => {
     if (!programName) return '내부';

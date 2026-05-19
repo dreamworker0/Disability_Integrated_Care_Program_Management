@@ -15,12 +15,10 @@ import { Search, ClipboardCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
-// @ts-expect-error
 import * as ReactWindowModule from 'react-window';
-const List = (ReactWindowModule as any).FixedSizeList || (ReactWindowModule as any).default?.FixedSizeList;
-// @ts-expect-error
+const List = (ReactWindowModule as any)['FixedSizeList'] || (ReactWindowModule as any)['default']?.['FixedSizeList'];
 import * as AutoSizerModule from 'react-virtualized-auto-sizer';
-const AutoSizer = (AutoSizerModule as any).default || AutoSizerModule;
+const AutoSizer = (AutoSizerModule as any)['default'] || AutoSizerModule;
 
 interface VoucherPayment {
     id: string;
