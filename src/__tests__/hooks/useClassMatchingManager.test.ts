@@ -31,6 +31,11 @@ vi.mock('../../lib/firestore/dailyPlanTemplates', () => ({
     getDailyPlanTemplates: (...args: any[]) => mockGetDailyPlanTemplates(...args),
 }));
 
+const mockGetBeneficiaryMonthlyActivitiesByMonth = vi.fn();
+vi.mock('../../lib/firestore/beneficiaryMonthlyActivities', () => ({
+    getBeneficiaryMonthlyActivitiesByMonth: (...args: any[]) => mockGetBeneficiaryMonthlyActivitiesByMonth(...args),
+}));
+
 vi.mock('../../lib/groupHistory', () => ({
     getGroupsForYearMonth: (...args: any[]) => mockGetGroupsForYearMonth(...args),
 }));
@@ -76,6 +81,7 @@ describe('useClassMatchingManager', () => {
         mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관' });
         mockGetGroupsForYearMonth.mockReturnValue(['A반', 'B반']);
         mockGetDailyPlanTemplates.mockResolvedValue([]);
+        mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValue([]);
     });
 
     describe('초기 데이터 로딩 및 이전 달 이월 로직', () => {

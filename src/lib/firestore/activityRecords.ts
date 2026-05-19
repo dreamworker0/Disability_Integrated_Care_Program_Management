@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit, onSnapshot
+  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -267,5 +267,42 @@ export async function getTodayActivities(orgId: string): Promise<ActivityRecord[
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+/**
+ * 대형 기관 목록 조회용 커서 기반 페이지네이션 함수
+ * 월간 달력이 아닌 순수 목록형 뷰(예: 월간 활동 기록 목록)에서 사용
+ */
+export async function getActivityRecordsPaginated(
+  orgId: string,
+  yearMonth: string,
+  pageSize: number,
+  lastDoc: QueryDocumentSnapshot | null
+): Promise<{ records: ActivityRecord[], lastVisible: QueryDocumentSnapshot | null }> {
+  let q;
+  if (lastDoc) {
+    q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('yearMonth', '==', yearMonth),
+      orderBy('createdAt', 'desc'),
+      startAfter(lastDoc),
+      limit(pageSize)
+    );
+  } else {
+    q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('yearMonth', '==', yearMonth),
+      orderBy('createdAt', 'desc'),
+      limit(pageSize)
+    );
+  }
+
+  const snap = await getDocs(q);
+  const records = snap.docs.map(d => fromDoc(d.id, d.data()));
+  const lastVisible = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+
+  return { records, lastVisible };
 }
 

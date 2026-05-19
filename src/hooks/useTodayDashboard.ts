@@ -17,6 +17,19 @@ import { getOrganizationMembers } from '../lib/firestore/users';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
+const membersCache: Record<string, { data: any[], timestamp: number }> = {};
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+async function getCachedMembers(orgId: string) {
+  const nowMs = Date.now();
+  if (membersCache[orgId] && (nowMs - membersCache[orgId].timestamp) < CACHE_TTL_MS) {
+    return membersCache[orgId].data;
+  }
+  const members = await getOrganizationMembers(orgId);
+  membersCache[orgId] = { data: members, timestamp: nowMs };
+  return members;
+}
+
 export function useTodayDashboard(targetDate: Date = new Date()) {
   const { userData } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
@@ -51,7 +64,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
         getClassMatchings(userData.organizationId, yearMonthStr),
         fetchPublicHolidays(targetYear),
         getDailyPlanTemplates(userData.organizationId),
-        getOrganizationMembers(userData.organizationId),
+        getCachedMembers(userData.organizationId),
         getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonthStr)
       ]);
 

@@ -92,8 +92,9 @@ export async function bulkAddPrograms(
     return { addedCount: 0, skippedCount: rows.length };
   }
 
-  // Firestore writeBatch 최대 500건 제한 처리
-  const BATCH_SIZE = 499;
+  // Firestore writeBatch 보수적 제한 처리
+  const BATCH_SIZE = 250;
+  const totalChunks = Math.ceil(toAdd.length / BATCH_SIZE);
   for (let i = 0; i < toAdd.length; i += BATCH_SIZE) {
     const batch = writeBatch(db);
     const chunk = toAdd.slice(i, i + BATCH_SIZE);
@@ -102,6 +103,7 @@ export async function bulkAddPrograms(
       const ref = doc(collection(db, COL));
       batch.set(ref, { ...parsedData, orgId, createdAt: serverTimestamp() });
     });
+    logger.info(`[Batch] Committing programs upload chunk ${Math.floor(i / BATCH_SIZE) + 1}/${totalChunks}...`);
     await batch.commit();
   }
 

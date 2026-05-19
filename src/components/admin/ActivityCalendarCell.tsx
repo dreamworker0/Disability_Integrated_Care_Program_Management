@@ -189,4 +189,45 @@ function ActivityCalendarCell({
   );
 }
 
-export default React.memo(ActivityCalendarCell);
+function areEqual(prevProps: ActivityCalendarCellProps, nextProps: ActivityCalendarCellProps) {
+  if (
+    prevProps.isCurrentMonth !== nextProps.isCurrentMonth ||
+    prevProps.isToday !== nextProps.isToday ||
+    prevProps.dateStr !== nextProps.dateStr ||
+    prevProps.isHoliday !== nextProps.isHoliday ||
+    prevProps.holidayName !== nextProps.holidayName
+  ) {
+    return false;
+  }
+
+  if (
+    prevProps.orgSettings.excludeHolidays !== nextProps.orgSettings.excludeHolidays ||
+    prevProps.orgSettings.excludeWeekends !== nextProps.orgSettings.excludeWeekends
+  ) {
+    return false;
+  }
+
+  if (prevProps.filterTypes.join(',') !== nextProps.filterTypes.join(',')) {
+    return false;
+  }
+
+  if (prevProps.dynamicSlots.join(',') !== nextProps.dynamicSlots.join(',')) {
+    return false;
+  }
+
+  if (prevProps.activeClients.map(c => c.id).join(',') !== nextProps.activeClients.map(c => c.id).join(',')) {
+    return false;
+  }
+
+  const prevRecordsHash = prevProps.dayRecords.map(r => `${r.id}_${r.status}_${r.timeSlot}`).join(',');
+  const nextRecordsHash = nextProps.dayRecords.map(r => `${r.id}_${r.status}_${r.timeSlot}`).join(',');
+  if (prevRecordsHash !== nextRecordsHash) return false;
+
+  const prevPlansHash = prevProps.dayPlans.map(p => p.id).join(',');
+  const nextPlansHash = nextProps.dayPlans.map(p => p.id).join(',');
+  if (prevPlansHash !== nextPlansHash) return false;
+
+  return true;
+}
+
+export default React.memo(ActivityCalendarCell, areEqual);
