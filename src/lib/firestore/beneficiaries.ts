@@ -32,7 +32,6 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
     registrationDate: data.registrationDate as string | undefined,
     isActive: (data.isActive as boolean) ?? true,
     assignedStaffUids: (data.assignedStaffUids as string[]) || [],
-    dailyPlanTemplateId: data.dailyPlanTemplateId as string | undefined,
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };
@@ -92,12 +91,7 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
       if (k === 'emoji') cleanData[k] = deleteField();
       continue;
     }
-    // dailyPlanTemplateId가 빈 문자열이면 필드 삭제
-    if (k === 'dailyPlanTemplateId' && v === '') {
-      cleanData[k] = deleteField();
-    } else {
-      cleanData[k] = v;
-    }
+    cleanData[k] = v;
   }
   await updateDoc(doc(db, COL, id), {
     ...cleanData,

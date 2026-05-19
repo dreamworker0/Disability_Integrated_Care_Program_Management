@@ -9,6 +9,7 @@ import { getCustomHolidays } from '../lib/firestore';
 import { getClassMatchings } from '../lib/firestore/classMatchings';
 import { getVoucherPaymentsByMonth } from '../lib/firestore/voucherPayments';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { fetchPublicHolidays } from '../lib/holidayApi';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
@@ -21,6 +22,7 @@ import type { VoucherPayment } from '../types/voucherPayment';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { Organization } from '../types/organization';
 import type { StaffPopoverInfo } from '../components/admin/ActivityCalendarCell';
+import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { logger } from '../lib/logger';
 
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
@@ -48,6 +50,7 @@ export function useActivityRecordManager() {
   const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
   const [voucherPayments, setVoucherPayments] = useState<VoucherPayment[]>([]);
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
+  const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
 
   const yearMonth = format(currentMonth, 'yyyy-MM');
@@ -99,14 +102,16 @@ export function useActivityRecordManager() {
     try {
       setLoading(true);
       const yearMonth = format(currentMonth, 'yyyy-MM');
-      const [planData, voucherData, tmplData] = await Promise.all([
+      const [planData, voucherData, tmplData, monthlyActivitiesData] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonth),
         getVoucherPaymentsByMonth(userData.organizationId, yearMonth),
-        getDailyPlanTemplates(userData.organizationId)
+        getDailyPlanTemplates(userData.organizationId),
+        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth)
       ]);
       
       setVoucherPayments(voucherData);
       setDailyPlanTemplatesData(tmplData);
+      setMonthlyActivities(monthlyActivitiesData);
 
       const matchingData = await getClassMatchings(userData.organizationId, yearMonth);
       setClassMatchings(matchingData);
@@ -355,6 +360,7 @@ export function useActivityRecordManager() {
     handleCellClick,
     handlePrevMonth,
     handleNextMonth,
-    dailyPlanTemplatesData
+    dailyPlanTemplatesData,
+    monthlyActivities
   };
 }

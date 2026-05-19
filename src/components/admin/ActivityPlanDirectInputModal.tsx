@@ -7,6 +7,7 @@ import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
+import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -36,10 +37,11 @@ interface ActivityPlanDirectInputModalProps {
   allTemplates: DailyPlanTemplate[];
   beneficiaries: Beneficiary[];
   classMatchings: ClassMatching[];
+  beneficiaryActivities: BeneficiaryMonthlyActivity[];
 }
 
 function ActivityPlanDirectInputModal({
-  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings
+  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings, beneficiaryActivities
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -112,7 +114,7 @@ function ActivityPlanDirectInputModal({
       // 이용자들이 사용 중인 계획틀 ID들 수집 (중복 제거)
       const usedTemplateIds = Array.from(new Set(
         groupMembers
-          .map(m => beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId)
+          .map(m => beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId)
           .filter(Boolean)
       )) as string[];
 

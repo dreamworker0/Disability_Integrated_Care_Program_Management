@@ -7,11 +7,13 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import { type DailyPlanTemplate, getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../../types/beneficiary';
+import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 
 interface BeneficiaryListProps {
   matchingsByGroup: Record<string, ClassMatching[]>;
   beneficiaries: Record<string, Beneficiary>;
   todayRecords: ActivityRecord[];
+  monthlyActivities: BeneficiaryMonthlyActivity[];
   expandedBenId: string | null;
   setExpandedBenId: React.Dispatch<React.SetStateAction<string | null>>;
   currentUserId: string | undefined;
@@ -42,6 +44,7 @@ export default memo(function BeneficiaryList({
   matchingsByGroup,
   beneficiaries,
   todayRecords,
+  monthlyActivities,
   expandedBenId,
   setExpandedBenId,
   currentUserId,
@@ -96,7 +99,8 @@ export default memo(function BeneficiaryList({
                 const isExpanded = expandedBenId === m.beneficiaryId;
 
                 const benData = beneficiaries[m.beneficiaryId];
-                const tplId = benData?.dailyPlanTemplateId;
+                const monthlyAct = monthlyActivities.find(act => act.beneficiaryId === m.beneficiaryId);
+                const tplId = monthlyAct?.dailyPlanTemplateId;
                 const tpl = tplId ? templates.find(t => t.id === tplId) : null;
                 const allowedSlotNames = tpl ? new Set(tpl.slots.map(s => s.name)) : null;
 

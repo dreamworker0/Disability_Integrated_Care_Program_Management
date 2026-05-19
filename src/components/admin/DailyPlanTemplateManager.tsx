@@ -13,6 +13,8 @@ import {
   getBeneficiaries,
   getOrganization,
 } from '../../lib/firestore';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
+import { format } from 'date-fns';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday, Weekday } from '../../types/dailyPlanTemplate';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, hasWeekdayOverrides } from '../../types/dailyPlanTemplate';
 import DailyPlanTemplateModal, {
@@ -69,10 +71,12 @@ export default function DailyPlanTemplateManager() {
     if (!orgId) return;
     setLoading(true);
     try {
-      const [tmplList, benList, org] = await Promise.all([
+      const currentMonth = format(new Date(), 'yyyy-MM');
+      const [tmplList, benList, org, monthlyActs] = await Promise.all([
         getDailyPlanTemplates(orgId),
         getBeneficiaries(orgId),
         getOrganization(orgId),
+        getBeneficiaryMonthlyActivitiesByMonth(orgId, currentMonth)
       ]);
       setTemplates(tmplList);
       // 기존 organization.dailyPlanTemplate 슬롯 저장
@@ -86,9 +90,10 @@ export default function DailyPlanTemplateManager() {
       // 이용자별 사용 현황 집계
       const map: Record<string, string[]> = {};
       benList.forEach(b => {
-        if (b.dailyPlanTemplateId) {
-          if (!map[b.dailyPlanTemplateId]) map[b.dailyPlanTemplateId] = [];
-          map[b.dailyPlanTemplateId].push(b.name);
+        const act = monthlyActs.find(m => m.beneficiaryId === b.id);
+        if (act?.dailyPlanTemplateId) {
+          if (!map[act.dailyPlanTemplateId]) map[act.dailyPlanTemplateId] = [];
+          map[act.dailyPlanTemplateId].push(b.name);
         }
       });
       setUsageMap(map);

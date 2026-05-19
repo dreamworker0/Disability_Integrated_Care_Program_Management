@@ -77,6 +77,7 @@ export default function ActivityPlanManager() {
             handleEditPlan={state.handleEditPlan}
             handleDeletePlan={state.handleDeletePlan}
             getStaffName={state.getStaffName}
+            beneficiaryActivities={state.beneficiaryActivities}
           />
         </div>
 
@@ -103,6 +104,7 @@ export default function ActivityPlanManager() {
                 handleGroupSubmit={state.handleGroupSubmit}
                 handleGroupClear={state.handleGroupClear}
                 programObjects={state.programObjects}
+                beneficiaryActivities={state.beneficiaryActivities}
               />
 
             </Suspense>
@@ -139,6 +141,7 @@ export default function ActivityPlanManager() {
           allTemplates={state.dailyPlanTemplatesData}
           beneficiaries={state.beneficiaries}
           classMatchings={state.classMatchings}
+          beneficiaryActivities={state.beneficiaryActivities}
         />
       </Suspense>
 

@@ -5,6 +5,7 @@ import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../../types/beneficiary';
+import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import ErrorBoundary from '../../common/ErrorBoundary';
 
 interface ActivityPlanCalendarProps {
@@ -30,6 +31,7 @@ interface ActivityPlanCalendarProps {
   handleEditPlan: (e: React.MouseEvent, plan: ActivityPlan) => void;
   handleDeletePlan: (e: React.MouseEvent, id: string) => void;
   getStaffName: (uid?: string) => string;
+  beneficiaryActivities: BeneficiaryMonthlyActivity[];
 }
 
 export default function ActivityPlanCalendar({
@@ -37,7 +39,7 @@ export default function ActivityPlanCalendar({
   handlePrevMonth, handleNextMonth, displayDays, orgSettings, loading,
   holidays, allGroups, getPlansForDay, classMatchings, REQUIRED_SLOTS,
   dailyPlanTemplatesData, beneficiaries, handleGroupClick, handleEditPlan,
-  handleDeletePlan, getStaffName
+  handleDeletePlan, getStaffName, beneficiaryActivities
 }: ActivityPlanCalendarProps) {
   
   const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
@@ -200,8 +202,8 @@ export default function ActivityPlanCalendar({
                           const members = classMatchings.filter(m => m.group === grp);
                           
                           const hasValidMember = members.some(m => {
-                            const b = beneficiaries.find(x => x.id === m.beneficiaryId);
-                            return !!b?.dailyPlanTemplateId;
+                            const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+                            return !!act?.dailyPlanTemplateId;
                           });
 
                           if (members.length > 0 && !hasValidMember) {
@@ -219,8 +221,8 @@ export default function ActivityPlanCalendar({
                             const legacyPlans = groupPlans.filter(p => !p.beneficiaryId);
                             
                             for (const m of members) {
-                              const b = beneficiaries.find(x => x.id === m.beneficiaryId);
-                              const tmpl = dailyPlanTemplatesData.find(t => t.id === b?.dailyPlanTemplateId);
+                              const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+                              const tmpl = dailyPlanTemplatesData.find(t => t.id === act?.dailyPlanTemplateId);
                               const requiredSlotsForUser = tmpl ? tmpl.slots.map(s => s.name) : REQUIRED_SLOTS;
                               
                               if (requiredSlotsForUser.length === 0) {

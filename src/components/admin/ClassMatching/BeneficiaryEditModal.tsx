@@ -79,7 +79,7 @@ export default function BeneficiaryEditModal({
         } else {
           // 신규 — beneficiary 문서의 기존 값을 기본값으로 사용
           newData = {
-            dailyPlanTemplateId: beneficiary.dailyPlanTemplateId ?? '',
+            dailyPlanTemplateId: '',
             note: beneficiary.note ?? '',
             reducedHoursReason: '',
             cityHoursEnabled: false,
@@ -97,7 +97,7 @@ export default function BeneficiaryEditModal({
       });
 
     return () => { cancelled = true; };
-  }, [beneficiary.id, beneficiary.dailyPlanTemplateId, beneficiary.note, yearMonth, orgId]);
+  }, [beneficiary.id, beneficiary.note, yearMonth, orgId]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
-import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import type { Beneficiary, BeneficiaryFormData } from '../types/beneficiary';
-import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
 import toast from 'react-hot-toast';
@@ -14,7 +12,6 @@ import { logger } from '../lib/logger';
 export function useBeneficiaryManager() {
   const { userData } = useAuth();
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
-  const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [currentCityHoursDefault, setCurrentCityHoursDefault] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +38,6 @@ export function useBeneficiaryManager() {
     registrationDate: today,
     isActive: true,
     assignedStaffUids: [],
-    dailyPlanTemplateId: '',
   });
 
   const confirm = useConfirmStore(state => state.confirm);
@@ -50,14 +46,12 @@ export function useBeneficiaryManager() {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
-      const [benData, tmplData, orgData, cityHoursData] = await Promise.all([
+      const [benData, orgData, cityHoursData] = await Promise.all([
         getBeneficiaries(userData.organizationId),
-        getDailyPlanTemplates(userData.organizationId),
         getOrganization(userData.organizationId),
         getCityHoursSettings(userData.organizationId),
       ]);
       setBeneficiaries(benData);
-      setTemplates(tmplData);
       setOrganization(orgData as Organization | null);
       // 현재 월 기준 적용 중인 시비 시간 계산
       const now = new Date();
@@ -94,7 +88,6 @@ export function useBeneficiaryManager() {
       registrationDate: b.registrationDate || today,
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
-      dailyPlanTemplateId: b.dailyPlanTemplateId || '',
     });
     setShowAddForm(false);
   };
@@ -114,7 +107,6 @@ export function useBeneficiaryManager() {
       registrationDate: today,
       isActive: true,
       assignedStaffUids: [],
-      dailyPlanTemplateId: '',
     });
     setShowAddForm(true);
   };
@@ -185,7 +177,6 @@ export function useBeneficiaryManager() {
   return {
     userData,
     beneficiaries,
-    templates,
     organization,
     currentCityHoursDefault,
     loading,

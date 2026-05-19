@@ -9,6 +9,7 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/dailyPlanTemplate';
 import { getPrograms } from '../../../lib/firestore/programs';
 import type { Program } from '../../../types/program';
+import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 
 export default function GroupActivityPlanPanel({
   group,
@@ -17,6 +18,7 @@ export default function GroupActivityPlanPanel({
   groupMembers,
   beneficiaries,
   templates,
+  monthlyActivities,
   orgId,
   uid,
   onClose,
@@ -27,6 +29,7 @@ export default function GroupActivityPlanPanel({
   groupMembers: ClassMatching[];
   beneficiaries: Beneficiary[];
   templates: DailyPlanTemplate[];
+  monthlyActivities: BeneficiaryMonthlyActivity[];
   orgId: string;
   uid: string;
   onClose: () => void;
@@ -75,7 +78,8 @@ export default function GroupActivityPlanPanel({
       groupMembers.forEach(m => {
         const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
         if (!ben) return;
-        const tmpl = templates.find(t => t.id === ben.dailyPlanTemplateId);
+        const act = monthlyActivities.find(a => a.beneficiaryId === ben.id);
+        const tmpl = templates.find(t => t.id === act?.dailyPlanTemplateId);
         if (!tmpl) return;
         tmpl.slots.forEach((slot: DailyPlanTemplateSlot) => {
           const prog = programs[ben.id]?.[slot.name] || '';
@@ -101,10 +105,10 @@ export default function GroupActivityPlanPanel({
   };
 
   const membersWithTemplate = groupMembers.filter(m =>
-    !!beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId
+    !!monthlyActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId
   );
   const membersWithoutTemplate = groupMembers.filter(m =>
-    !beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId
+    !monthlyActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId
   );
 
   return (
@@ -152,7 +156,8 @@ export default function GroupActivityPlanPanel({
             {membersWithTemplate.map(m => {
               const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
               if (!ben) return null;
-              const tmpl = templates.find(t => t.id === ben.dailyPlanTemplateId);
+              const act = monthlyActivities.find(a => a.beneficiaryId === ben.id);
+              const tmpl = templates.find(t => t.id === act?.dailyPlanTemplateId);
               if (!tmpl) return null;
               const emoji = getBeneficiaryEmoji(ben.id, ben.gender);
               return (

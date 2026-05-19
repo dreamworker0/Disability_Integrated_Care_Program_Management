@@ -11,6 +11,7 @@ import type { ClassMatching } from '../types/classMatching';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { fetchPublicHolidays } from '../lib/holidayApi';
 import { getOrganizationMembers } from '../lib/firestore/users';
 import { toast } from 'react-hot-toast';
@@ -27,6 +28,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   const [employees, setEmployees] = useState<Record<string, string>>({});
+  const [monthlyActivities, setMonthlyActivities] = useState<any[]>([]);
 
   const targetDateStr = format(targetDate, 'yyyy-MM-dd');
 
@@ -43,17 +45,19 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const yearMonthStr = targetDateStr.substring(0, 7);
       
       const targetYear = parseInt(targetDateStr.substring(0, 4), 10);
-      const [allPlans, benList, matchings, holidayMap, templateList, members] = await Promise.all([
+      const [allPlans, benList, matchings, holidayMap, templateList, members, monthlyActs] = await Promise.all([
         getActivityPlansByMonth(userData.organizationId, yearMonthStr),
         getBeneficiaries(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonthStr),
         fetchPublicHolidays(targetYear),
         getDailyPlanTemplates(userData.organizationId),
         getOrganizationMembers(userData.organizationId),
+        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonthStr)
       ]);
 
       setTemplates(templateList);
       setHolidays(holidayMap);
+      setMonthlyActivities(monthlyActs);
 
       const empMap: Record<string, string> = {};
       members.forEach(m => {
@@ -173,5 +177,5 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
     fetchData();
   }, [fetchData]);
 
-  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, refresh: fetchData, fetchedDateStr: targetDateStr };
+  return { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, monthlyActivities, refresh: fetchData, fetchedDateStr: targetDateStr };
 }

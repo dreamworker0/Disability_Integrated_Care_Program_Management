@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization, updateOrganization } from '../lib/firestore';
 import { getClassMatchings, saveClassMatchings, deleteClassMatching } from '../lib/firestore/classMatchings';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import type { Beneficiary } from '../types/beneficiary';
@@ -10,6 +11,7 @@ import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { User } from '../types/user';
 import type { Organization } from '../types/organization';
 import type { ClassMatching } from '../types/classMatching';
+import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import toast from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
@@ -40,6 +42,7 @@ export function useClassMatchingManager() {
   // 당사자 수정 모달
   const [editingBeneficiary, setEditingBeneficiary] = useState<Beneficiary | null>(null);
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
+  const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
 
   // 반별 일정 입력 패널
   const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
@@ -56,12 +59,13 @@ export function useClassMatchingManager() {
       if (prevM === 0) { prevY -= 1; prevM = 12; }
       const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
 
-      const [benData, staffData, orgData, matchingData, prevMatchingData] = await Promise.all([
+      const [benData, staffData, orgData, matchingData, prevMatchingData, monthlyActs] = await Promise.all([
         getBeneficiaries(userData.organizationId),
         getOrganizationMembers(userData.organizationId),
         getOrganization(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonth),
         getClassMatchings(userData.organizationId, prevYearMonth),
+        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth),
       ]);
 
       setBeneficiaries(benData);
@@ -71,6 +75,7 @@ export function useClassMatchingManager() {
       }
       const tmplData = await getDailyPlanTemplates(userData.organizationId);
       setTemplates(tmplData);
+      setMonthlyActivities(monthlyActs);
 
       const activeBeneficiaries = benData.filter(b => {
         if (!b.isActive) return false;
@@ -235,6 +240,7 @@ export function useClassMatchingManager() {
     editingBeneficiary,
     setEditingBeneficiary,
     templates,
+    monthlyActivities,
     selectedGroupForPlan,
     setSelectedGroupForPlan,
     planDate,

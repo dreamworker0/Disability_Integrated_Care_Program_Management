@@ -30,7 +30,7 @@ export default function TodayDashboard() {
   const [showCalendar, setShowCalendar] = useState(false);
   const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
-  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
+  const { isLoading, plans, beneficiaries, myMatchings, myGroups, todayRecords, holidays, templates, employees, monthlyActivities, refresh, fetchedDateStr } = useTodayDashboard(selectedDate);
   const { userData } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -213,6 +213,7 @@ export default function TodayDashboard() {
         matchingsByGroup={matchingsByGroup}
         beneficiaries={beneficiaries}
         todayRecords={todayRecords}
+        monthlyActivities={monthlyActivities}
         expandedBenId={expandedBenId}
         setExpandedBenId={setExpandedBenId}
         currentUserId={userData?.uid || userData?.id}
