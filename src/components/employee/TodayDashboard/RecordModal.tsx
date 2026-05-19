@@ -41,7 +41,7 @@ export default function RecordModal({
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
       <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
-        <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30">
+        <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30 shrink-0">
           <div>
             <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50">
               {isReadOnly ? '활동 일지 확인' : activeModal.mode === 'edit' ? '활동 일지 수정' : '활동 일지 작성'}
@@ -55,8 +55,8 @@ export default function RecordModal({
           </button>
         </div>
         
-        <form id="record-form" onSubmit={onSave} className="flex flex-col h-full">
-          <div className="p-5 flex-1 flex flex-col gap-4 overflow-y-auto">
+        <form id="record-form" onSubmit={onSave} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-5 flex-1 flex flex-col gap-4 overflow-y-auto min-h-0">
             {isReadOnly && (
               <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-xl text-sm text-amber-700 dark:text-amber-400">
                 <Lock className="w-4 h-4 shrink-0" />
@@ -65,8 +65,8 @@ export default function RecordModal({
             )}
 
             {/* 등원 / 하원 시간 */}
-            <div className="flex gap-3">
-              <div className="flex-1">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 min-w-0">
                 <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   🚌 등원 시간
                 </label>
@@ -82,7 +82,7 @@ export default function RecordModal({
                   onChange={e => !isReadOnly && setRecordData({ ...recordData, startTime: e.target.value })}
                 />
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   🏠 하원 시간
                 </label>
@@ -119,7 +119,7 @@ export default function RecordModal({
             </div>
           </div>
 
-          <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 safe-area-pb">
+          <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 safe-area-pb shrink-0 bg-white dark:bg-surface-900 mt-auto">
             <button type="button" onClick={onClose} className="btn btn-outline flex-1 sm:flex-none">
               {isReadOnly ? '닫기' : '취소'}
             </button>
