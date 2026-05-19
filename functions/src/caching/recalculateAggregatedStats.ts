@@ -42,58 +42,77 @@ export const recalculateAggregatedStats = onCall(
 
         let processedCount = 0;
 
-        for (const orgId of orgIds) {
-            // 해당 기관의 모든 운행일지 조회
+        // 기관 ID를 10개씩 청크로 나눔 (in 쿼리는 최대 30개 제한, 안전하게 10개씩)
+        const chunks = [];
+        for (let i = 0; i < orgIds.length; i += 10) {
+            chunks.push(orgIds.slice(i, i + 10));
+        }
+
+        for (const chunk of chunks) {
+            // 청크에 속한 여러 기관의 운행일지를 한 번에 조회
             const logsSnap = await db
                 .collection("driveLogs")
-                .where("organizationId", "==", orgId)
+                .where("organizationId", "in", chunk)
                 .get();
 
-            let totalCount = 0;
-            let totalDistance = 0;
-            const monthlyStats: Record<string, { count: number; totalDistance: number }> = {};
-
+            // 가져온 운행일지를 기관별로 분류
+            const logsByOrg: Record<string, any[]> = {};
+            for (const orgId of chunk) {
+                logsByOrg[orgId] = [];
+            }
             for (const doc of logsSnap.docs) {
                 const data = doc.data();
-                const dist = Math.max(0, (data.endKm || 0) - (data.startKm || 0));
-
-                totalCount++;
-                totalDistance += dist;
-
-                // 월 키 추출
-                let monthKey: string | null = null;
-                const ts = data.timestamp;
-                if (ts && typeof ts.toDate === "function") {
-                    const d = ts.toDate() as Date;
-                    monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                if (data.organizationId && logsByOrg[data.organizationId]) {
+                    logsByOrg[data.organizationId].push(data);
                 }
+            }
 
-                if (monthKey) {
-                    if (!monthlyStats[monthKey]) {
-                        monthlyStats[monthKey] = { count: 0, totalDistance: 0 };
+            // 분류된 데이터를 기반으로 통계 계산 및 저장
+            for (const orgId of chunk) {
+                const logs = logsByOrg[orgId];
+                let totalCount = 0;
+                let totalDistance = 0;
+                const monthlyStats: Record<string, { count: number; totalDistance: number }> = {};
+
+                for (const data of logs) {
+                    const dist = Math.max(0, (data.endKm || 0) - (data.startKm || 0));
+
+                    totalCount++;
+                    totalDistance += dist;
+
+                    // 월 키 추출
+                    let monthKey: string | null = null;
+                    const ts = data.timestamp;
+                    if (ts && typeof ts.toDate === "function") {
+                        const d = ts.toDate() as Date;
+                        monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
                     }
-                    monthlyStats[monthKey].count++;
-                    monthlyStats[monthKey].totalDistance += dist;
+
+                    if (monthKey) {
+                        if (!monthlyStats[monthKey]) {
+                            monthlyStats[monthKey] = { count: 0, totalDistance: 0 };
+                        }
+                        monthlyStats[monthKey].count++;
+                        monthlyStats[monthKey].totalDistance += dist;
+                    }
                 }
-            }
 
-            // 통계 문서에 기록
-            const statsRef = db.collection("organizations").doc(orgId).collection("stats").doc("aggregate");
-            await statsRef.set(
-                {
-                    count: totalCount,
-                    totalDistance,
-                    monthlyStats,
-                    lastUpdatedAt: new Date().toISOString(),
-                    recalculatedAt: new Date().toISOString(),
-                },
-                { merge: false } // 완전 덮어쓰기 (기존 데이터 정리)
-            );
+                // 통계 문서에 기록
+                const statsRef = db.collection("organizations").doc(orgId).collection("stats").doc("aggregate");
+                await statsRef.set(
+                    {
+                        count: totalCount,
+                        totalDistance,
+                        monthlyStats,
+                        lastUpdatedAt: new Date().toISOString(),
+                        recalculatedAt: new Date().toISOString(),
+                    },
+                    { merge: false } // 완전 덮어쓰기 (기존 데이터 정리)
+                );
 
-            processedCount++;
-            if (processedCount % 10 === 0) {
-                console.log(`[recalculateAggregatedStats] 진행: ${processedCount}/${orgIds.length}`);
+                processedCount++;
             }
+            console.log(`[recalculateAggregatedStats] 진행: ${processedCount}/${orgIds.length}`);
         }
 
         console.log(`[recalculateAggregatedStats] 완료: ${processedCount}개 기관 처리됨`);

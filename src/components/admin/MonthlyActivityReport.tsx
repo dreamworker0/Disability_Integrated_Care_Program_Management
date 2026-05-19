@@ -39,7 +39,8 @@ export default function MonthlyActivityReport() {
     employees,
     organization,
     vouchers,
-    dailyPlanTemplatesData
+    dailyPlanTemplatesData,
+    monthlyActivities
   } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
 
   const [selectedGroup, setSelectedGroup] = React.useState<string>('all');
@@ -60,20 +61,25 @@ export default function MonthlyActivityReport() {
         if (matching?.group !== selectedGroup) return false;
       }
       if (selectedTemplate !== 'all') {
-        const clientTemplateId = client.dailyPlanTemplateId || 'default';
+        const clientActivity = monthlyActivities?.find(m => m.beneficiaryId === client.id);
+        const clientTemplateId = clientActivity?.dailyPlanTemplateId || 'default';
         if (clientTemplateId !== selectedTemplate) return false;
       }
       return true;
     });
-  }, [activeClients, classMatchings, selectedGroup, selectedTemplate]);
+  }, [activeClients, classMatchings, selectedGroup, selectedTemplate, monthlyActivities]);
 
   let currentTemplate = organization?.dailyPlanTemplate;
   const editingClient = editingRecordClient 
     ? beneficiaries.find(b => b.id === editingRecordClient) 
     : undefined;
 
-  if (editingClient?.dailyPlanTemplateId) {
-    const customTemplate = dailyPlanTemplatesData?.find(t => t.id === editingClient.dailyPlanTemplateId);
+  const editingClientActivity = editingRecordClient
+    ? monthlyActivities?.find(m => m.beneficiaryId === editingRecordClient)
+    : undefined;
+
+  if (editingClientActivity?.dailyPlanTemplateId) {
+    const customTemplate = dailyPlanTemplatesData?.find(t => t.id === editingClientActivity.dailyPlanTemplateId);
     if (customTemplate && customTemplate.slots) {
       currentTemplate = customTemplate.slots;
     }

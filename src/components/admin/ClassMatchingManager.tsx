@@ -30,6 +30,7 @@ function ClassMatchingManager() {
     editingBeneficiary,
     setEditingBeneficiary,
     templates,
+    monthlyActivities,
     selectedGroupForPlan,
     setSelectedGroupForPlan,
     planDate,
@@ -256,6 +257,7 @@ function ClassMatchingManager() {
                 groupMembers={matchings.filter(m => m.group === selectedGroupForPlan)}
                 beneficiaries={beneficiaries}
                 templates={templates}
+                monthlyActivities={monthlyActivities}
                 orgId={userData?.organizationId || ''}
                 uid={userData?.uid || ''}
                 onClose={() => setSelectedGroupForPlan(null)}

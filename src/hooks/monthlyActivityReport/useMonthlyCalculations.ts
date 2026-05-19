@@ -186,9 +186,9 @@ export function useMonthlyCalculations({
         if ((isWeekend(day) || holidayName) && !hasRealRecord) return;
 
         let clientTemplate = activeTemplate;
-        const beneficiary = beneficiaries.find(b => b.id === clientId);
-        if (beneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiary.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
+        const beneficiaryActivity = monthlyActivities.find(m => m.beneficiaryId === clientId);
+        if (beneficiaryActivity?.dailyPlanTemplateId && dailyPlanTemplatesData) {
+          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiaryActivity.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
           if (customTemplate && customTemplate.slots) {
             clientTemplate = getSlotsForDate(customTemplate, day);
           }
@@ -333,9 +333,9 @@ export function useMonthlyCalculations({
         };
       }
       let clientTemplate = activeTemplate;
-      const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
-      if (selectedBeneficiary?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiary.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
+      const selectedBeneficiaryActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
+      if (selectedBeneficiaryActivity?.dailyPlanTemplateId && dailyPlanTemplatesData) {
+        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiaryActivity.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
         if (customTemplate && customTemplate.slots) {
           clientTemplate = getSlotsForDate(customTemplate, day);
         }

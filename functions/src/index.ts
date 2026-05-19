@@ -7,7 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 // 시스템 전역 옵션 - 유휴 리소스 절감 및 불필요한 과금 방지
 setGlobalOptions({ 
     maxInstances: 50, 
-    memory: "512MiB", 
+    memory: "256MiB", 
     timeoutSeconds: 120, 
     region: "asia-northeast3",
     concurrency: 80

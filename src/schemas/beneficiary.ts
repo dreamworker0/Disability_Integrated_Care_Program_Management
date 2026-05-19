@@ -24,7 +24,6 @@ export const BeneficiarySchema = z.object({
   registrationDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
   isActive: z.boolean().catch(withCatchLog(true)),
   assignedStaffUids: z.array(z.string()).optional().catch(withCatchLog<string[]>([])),
-  dailyPlanTemplateId: z.string().optional().catch(withCatchLog(undefined)),
   createdAt: dateStringOrTimestamp.catch(withCatchLog('')),
   updatedAt: dateStringOrTimestamp.catch(withCatchLog(''))
 });

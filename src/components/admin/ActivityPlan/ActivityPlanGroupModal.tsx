@@ -5,6 +5,7 @@ import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { Program } from '../../../types/program';
+import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 
 interface ActivityPlanGroupModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ interface ActivityPlanGroupModalProps {
   handleGroupSubmit: (e: React.FormEvent) => Promise<void>;
   handleGroupClear: () => Promise<void>;
   programObjects: Program[];
+  beneficiaryActivities: BeneficiaryMonthlyActivity[];
 }
 
 export default function ActivityPlanGroupModal({
@@ -35,14 +37,15 @@ export default function ActivityPlanGroupModal({
   dailyPlanTemplatesData,
   handleGroupSubmit,
   handleGroupClear,
-  programObjects
+  programObjects,
+  beneficiaryActivities
 }: ActivityPlanGroupModalProps) {
   if (!isOpen || !selectedGroupModal) return null;
 
   const grp = selectedGroupModal.group;
   const groupMembers = classMatchings.filter(m => m.group === grp);
   const usedTemplates = dailyPlanTemplatesData.filter(t =>
-    groupMembers.some(m => beneficiaries.find(b => b.id === m.beneficiaryId)?.dailyPlanTemplateId === t.id)
+    groupMembers.some(m => beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId === t.id)
   );
   const hasTmpl = usedTemplates.length > 0;
 
@@ -72,7 +75,7 @@ export default function ActivityPlanGroupModal({
             usedTemplates.map(tmpl => {
               const members = groupMembers
                 .map(m => beneficiaries.find(b => b.id === m.beneficiaryId))
-                .filter(b => b?.dailyPlanTemplateId === tmpl.id);
+                .filter(b => beneficiaryActivities.find(a => a.beneficiaryId === b?.id)?.dailyPlanTemplateId === tmpl.id);
               return (
                 <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
                   <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">
@@ -134,7 +137,7 @@ export default function ActivityPlanGroupModal({
               usedTemplates.map(tmpl => {
                 const members = groupMembers
                   .map(m => beneficiaries.find(b => b.id === m.beneficiaryId))
-                  .filter(b => b?.dailyPlanTemplateId === tmpl.id);
+                  .filter(b => beneficiaryActivities.find(a => a.beneficiaryId === b?.id)?.dailyPlanTemplateId === tmpl.id);
                 return (
                   <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
                     <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">

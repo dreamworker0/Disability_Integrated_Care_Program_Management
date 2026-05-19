@@ -9,7 +9,6 @@ function BeneficiaryManager() {
   const {
     userData,
     beneficiaries,
-    templates,
     organization,
     loading,
     searchTerm,
@@ -189,24 +188,6 @@ function BeneficiaryManager() {
         <textarea id="beneficiary-note" className="input w-full min-h-[60px] resize-none py-1.5 text-sm" value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="복용 약물, 주의사항 등" />
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="beneficiary-daily-plan" className="text-xs font-medium text-surface-700 dark:text-surface-300">하루 계획틀</label>
-        <select
-          id="beneficiary-daily-plan"
-          className="input w-full py-1.5 text-sm"
-          value={formData.dailyPlanTemplateId ?? ''}
-          onChange={e => setFormData({...formData, dailyPlanTemplateId: e.target.value || undefined})}
-        >
-          <option value="">— 미지정 —</option>
-          {templates.map(t => (
-            <option key={t.id} value={t.id}>{t.label}</option>
-          ))}
-        </select>
-        {templates.length === 0 && (
-          <p className="text-xs text-surface-400 mt-0.5">등록된 계획틀이 없습니다. 먼저 '하루 계획틀' 메뉴에서 추가하세요.</p>
-        )}
-      </div>
-
       <div className="flex gap-2 pt-2">
         <button type="button" onClick={handleCancelEdit} className="btn-secondary flex-1 py-1.5 text-sm">취소</button>
         <button type="submit" className="btn-primary flex-1 py-1.5 text-sm">저장</button>
@@ -292,7 +273,6 @@ function BeneficiaryManager() {
                       </div>
                       <p className="text-sm text-surface-500 truncate">
                         {b.birthDate} ({b.gender}) / {b.disabilityType} / {b.allottedHours}시간
-                        {b.dailyPlanTemplateId ? ` / ${templates.find(t => t.id === b.dailyPlanTemplateId)?.label ?? ''}` : ''}
                         {b.registrationDate ? ` / 등록: ${b.registrationDate}` : ''}
                       </p>
                     </div>
@@ -418,14 +398,6 @@ function BeneficiaryManager() {
                               {selectedB.isActive ? '활성' : '비활성'}
                             </p>
                           </div>
-                        </div>
-                        <div>
-                          <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">하루 계획틀</p>
-                          <p className="text-surface-900 dark:text-surface-100 font-medium">
-                            {selectedB.dailyPlanTemplateId
-                              ? (templates.find(t => t.id === selectedB.dailyPlanTemplateId)?.label ?? '알 수 없음')
-                              : <span className="text-surface-400">미지정</span>}
-                          </p>
                         </div>
                         <div className="col-span-2">
                           <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">등록일자</p>

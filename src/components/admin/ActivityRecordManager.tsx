@@ -44,8 +44,10 @@ function ActivityRecordManager() {
                 ? managerState.beneficiaries.find(b => b.id === managerState.selectedClient)
                 : undefined;
               
-              if (matchingBeneficiary?.dailyPlanTemplateId) {
-                const customTemplate = managerState.dailyPlanTemplatesData?.find(t => t.id === matchingBeneficiary.dailyPlanTemplateId);
+              const monthlyActivity = managerState.monthlyActivities?.find(a => a.beneficiaryId === managerState.selectedClient);
+
+              if (monthlyActivity?.dailyPlanTemplateId) {
+                const customTemplate = managerState.dailyPlanTemplatesData?.find(t => t.id === monthlyActivity.dailyPlanTemplateId);
                 if (customTemplate && customTemplate.slots) {
                   currentTemplate = customTemplate.slots;
                 }

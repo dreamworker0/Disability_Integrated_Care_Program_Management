@@ -5,6 +5,7 @@ import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteAct
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getClassMatchings } from '../lib/firestore/classMatchings';
+import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getOrganizationMembers } from '../lib/firestore/users';
 import { getCustomHolidays } from '../lib/firestore';
 import { getOrganization } from '../lib/firestore/organizations';
@@ -22,6 +23,7 @@ import type { Program } from '../types/program';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../types/dailyPlanTemplate';
 import type { ClassMatching } from '../types/classMatching';
+import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
 import { logger } from '../lib/logger';
 
@@ -38,6 +40,7 @@ export function useActivityPlanManager() {
   const [programObjects, setProgramObjects] = useState<Program[]>([]);
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
+  const [beneficiaryActivities, setBeneficiaryActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [orgSettings, setOrgSettings] = useState<{
@@ -120,12 +123,14 @@ export function useActivityPlanManager() {
         dailyPlanTemplate: orgData?.dailyPlanTemplate,
       });
 
-      const [tmplData, matchingData] = await Promise.all([
+      const [tmplData, matchingData, activitiesData] = await Promise.all([
         getDailyPlanTemplates(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonth),
+        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth),
       ]);
       setDailyPlanTemplatesData(tmplData);
       setClassMatchings(matchingData);
+      setBeneficiaryActivities(activitiesData);
 
       const empData = await getOrganizationMembers(userData.organizationId);
       setEmployees((empData as unknown as AppUser[]).filter(e => !e.disabledAt));
@@ -226,8 +231,8 @@ export function useActivityPlanManager() {
     const usedTemplateIds = new Set<string>();
     
     groupMembers.forEach(m => {
-      const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
-      if (ben?.dailyPlanTemplateId) usedTemplateIds.add(ben.dailyPlanTemplateId);
+      const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+      if (act?.dailyPlanTemplateId) usedTemplateIds.add(act.dailyPlanTemplateId);
     });
 
     if (usedTemplateIds.size === 0) {
@@ -244,8 +249,8 @@ export function useActivityPlanManager() {
         initData[tmplId] = {};
         getSlotsForDate(tmpl, date).forEach(slot => {
           const members = groupMembers.filter(m => {
-            const b = beneficiaries.find(b => b.id === m.beneficiaryId);
-            return b?.dailyPlanTemplateId === tmplId;
+            const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+            return act?.dailyPlanTemplateId === tmplId;
           });
           const firstBenId = members[0]?.beneficiaryId;
           let p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
@@ -297,8 +302,8 @@ export function useActivityPlanManager() {
         const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
         if (!tmpl) return;
         const members = groupMembers.filter(m => {
-          const b = beneficiaries.find(b => b.id === m.beneficiaryId);
-          return b?.dailyPlanTemplateId === tmplId;
+          const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+          return act?.dailyPlanTemplateId === tmplId;
         });
         members.forEach(m => {
           getSlotsForDate(tmpl, dateStr).forEach(slot => {
@@ -331,11 +336,11 @@ export function useActivityPlanManager() {
     
     // 선택된 템플릿에 해당하는 당사자만 필터링
     const targetMatchings = classMatchings.filter(m => {
-      const b = beneficiaries.find(ben => ben.id === m.beneficiaryId);
+      const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
       if (templateId === '__fallback__') {
-        return !b?.dailyPlanTemplateId;
+        return !act?.dailyPlanTemplateId;
       }
-      return b?.dailyPlanTemplateId === templateId;
+      return act?.dailyPlanTemplateId === templateId;
     });
 
     if (targetMatchings.length === 0) {
@@ -457,7 +462,7 @@ export function useActivityPlanManager() {
     userData,
     currentMonth, setCurrentMonth,
     plans, beneficiaries, allGroups, employees, programs, programObjects,
-    dailyPlanTemplatesData, classMatchings, loading, holidays, orgSettings,
+    dailyPlanTemplatesData, classMatchings, beneficiaryActivities, loading, holidays, orgSettings,
     filterTypes, toggleFilter, viewType, setViewType,
     isModalOpen, setIsModalOpen, selectedDate, setSelectedDate,
     editingId, setEditingId, planType, setPlanType, formData, setFormData,

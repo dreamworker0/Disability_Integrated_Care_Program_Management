@@ -91,6 +91,7 @@ export function useMonthlyActivityReport(organizationId?: string) {
     employees,
     organization,
     vouchers,
-    dailyPlanTemplatesData
+    dailyPlanTemplatesData,
+    monthlyActivities
   };
 }
