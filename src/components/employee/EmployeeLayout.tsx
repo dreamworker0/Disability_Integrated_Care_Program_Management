@@ -10,6 +10,7 @@ import AdminNotice from '../admin/AdminNotice';
 import IOSInstallPrompt from '../common/IOSInstallPrompt';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
+import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 
 const TodayDashboard = lazyWithRetry(() => import('./TodayDashboard'));
 const ActivityPlanTab = lazyWithRetry(() => import('./ActivityPlanTab'));
@@ -59,6 +60,11 @@ export default function EmployeeLayout() {
     const navigate = useNavigate();
     const [orgName, setOrgName] = useState('');
     useBackButton();
+    const { hasAnyAccess, allowedMenus } = useEmployeeMenuPermissions();
+    const canSwitchToAdmin = userData?.role === 'admin' || isSuperAdmin || hasAnyAccess;
+    const adminLandingPath = (userData?.role === 'admin' || isSuperAdmin)
+        ? '/admin'
+        : (allowedMenus[0]?.to ?? '/admin');
 
     useEffect(() => {
         if (!userData?.organizationId) return;
@@ -93,7 +99,7 @@ export default function EmployeeLayout() {
                             ⚡ 슈퍼관리자
                         </button>
                     )}
-                    {(userData?.role === 'admin' || isSuperAdmin) && (
+                    {canSwitchToAdmin && (
                         <button
                             onClick={() => {
                                 if (isSuperAdmin) {
@@ -101,7 +107,7 @@ export default function EmployeeLayout() {
                                     window.location.href = '/admin';
                                 } else {
                                     startTransition(() => {
-                                        navigate('/admin');
+                                        navigate(adminLandingPath);
                                     });
                                 }
                             }}

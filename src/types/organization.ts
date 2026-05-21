@@ -2,6 +2,7 @@
  * 기관 (Organizations) 타입 정의
  */
 import type { FirestoreDoc, TimestampField } from './common';
+import type { AdminMenuKey, EmployeeMenuPermission } from '../config/adminMenuRegistry';
 
 export type OrgStatus = 'pending' | 'approved' | 'rejected' | 'deleted';
 
@@ -34,6 +35,8 @@ export interface Organization extends FirestoreDoc {
         endTime: string;
     }[];
     cityHoursDefault?: number;
+    /** 직원에게 위임된 관리자 메뉴 권한 (메뉴별 read/write). 키 누락 시 '안 보임'. */
+    employeeMenuPermissions?: Partial<Record<AdminMenuKey, EmployeeMenuPermission>>;
     aiVerified?: boolean;
     aiVerifyDetail?: {
         documentType?: string;
