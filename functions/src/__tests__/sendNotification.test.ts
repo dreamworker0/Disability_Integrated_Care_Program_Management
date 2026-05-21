@@ -34,7 +34,7 @@ import {
     sendPushToOrg,
     createInAppNotification,
     createInAppNotificationForOrg,
-} from '../sendNotification';
+} from '../utils/sendNotification';
 
 describe('sendNotification', () => {
     beforeEach(() => {

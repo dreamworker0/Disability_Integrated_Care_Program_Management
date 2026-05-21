@@ -1,4 +1,4 @@
-import { cleanupExpiredRateLimits } from '../rateLimit';
+import { cleanupExpiredRateLimits } from '../utils/rateLimit';
 
 // Firestore mock
 const mockGet = jest.fn();
