@@ -71,6 +71,7 @@ export const ocrDocument = onCall(
         memory: "512MiB",
         enforceAppCheck: true,
         minInstances: 1,
+        concurrency: 5,
     },
     async (request) => {
         if (!request.auth) {

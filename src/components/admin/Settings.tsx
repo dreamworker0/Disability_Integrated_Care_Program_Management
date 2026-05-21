@@ -2,7 +2,7 @@
  * Settings — 기관 설정 페이지
  * 로직은 useSettings 훅, 공휴일 관리는 HolidayManager 사용
  */
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import useSettings from '../../hooks/useSettings';
 import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
@@ -10,8 +10,9 @@ import useNotification from '../../hooks/useNotification';
 import { useToast } from '../../hooks/useToast';
 
 import HolidayManager from './HolidayManager';
-import ScheduleSettingsManager from './ScheduleSettingsManager';
 import EmployeeMenuPermissionsManager from './EmployeeMenuPermissionsManager';
+
+const ScheduleSettingsManager = lazy(() => import('./ScheduleSettingsManager'));
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
@@ -115,7 +116,9 @@ function Settings() {
             </div>
 
             {/* 활동계획 기본 설정 (이력 관리) */}
-            <ScheduleSettingsManager />
+            <Suspense fallback={<div className="p-4 text-sm text-surface-500 dark:text-surface-400">설정 로드 중...</div>}>
+              <ScheduleSettingsManager />
+            </Suspense>
 
 
 

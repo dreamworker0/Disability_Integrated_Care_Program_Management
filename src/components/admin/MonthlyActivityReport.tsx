@@ -1,12 +1,13 @@
-import React, { useRef } from 'react';
+import React, { lazy, Suspense, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useMonthlyActivityReport } from '../../hooks/useMonthlyActivityReport';
 
 import MonthlyActivityReportHeader from './MonthlyActivity/MonthlyActivityReportHeader';
 import MonthlyActivityClientList from './MonthlyActivity/MonthlyActivityClientList';
-import MonthlyActivityPrintView from './MonthlyActivity/MonthlyActivityPrintView';
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
+
+const MonthlyActivityPrintView = lazy(() => import('./MonthlyActivity/MonthlyActivityPrintView'));
 
 export default function MonthlyActivityReport() {
   const { userData } = useAuth();
@@ -187,17 +188,19 @@ export default function MonthlyActivityReport() {
       {/* Modal Preview */}
       {selectedClient && client && (
         <ErrorBoundary fallback={<div className="p-8 text-center text-red-500 dark:text-red-400">활동 기록지 뷰어 로드 중 문제가 발생했습니다. (PDF/Excel 파싱 오류일 수 있습니다)</div>}>
-          <MonthlyActivityPrintView 
-            client={client}
-            assignedStaff={assignedStaff}
-            currentMonth={currentMonth}
-            reportData={reportData}
-            handlePdfDownload={() => handlePdfDownload(printRef)}
-            onClose={() => setSelectedClient('')}
-            userName={userData?.name}
-            organizationName={organization?.name}
-            printRef={printRef}
-          />
+          <Suspense fallback={<div className="p-8 text-center text-surface-500 dark:text-surface-400">활동 기록지 뷰어 로드 중...</div>}>
+            <MonthlyActivityPrintView
+              client={client}
+              assignedStaff={assignedStaff}
+              currentMonth={currentMonth}
+              reportData={reportData}
+              handlePdfDownload={() => handlePdfDownload(printRef)}
+              onClose={() => setSelectedClient('')}
+              userName={userData?.name}
+              organizationName={organization?.name}
+              printRef={printRef}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
     </div>

@@ -1,6 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { User as UserIcon, Search, Loader2, Plus, Upload, Trash2, Edit2 } from 'lucide-react';
-import BeneficiaryBulkInputModal from './BeneficiaryBulkInputModal';
 import { getBeneficiaryEmoji, FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
+
+const BeneficiaryBulkInputModal = lazy(() => import('./BeneficiaryBulkInputModal'));
 import ErrorBoundary from '../common/ErrorBoundary';
 import { useBeneficiaryManager } from '../../hooks/useBeneficiaryManager';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -431,13 +433,17 @@ function BeneficiaryManager() {
       </div>
 
       {/* Bulk Input Modal */}
-      <BeneficiaryBulkInputModal
-        isOpen={isBulkInputModalOpen}
-        onClose={() => setIsBulkInputModalOpen(false)}
-        existingBeneficiaries={beneficiaries}
-        organizationId={userData?.organizationId || ''}
-        onSuccess={fetchData}
-      />
+      {isBulkInputModalOpen && (
+        <Suspense fallback={null}>
+          <BeneficiaryBulkInputModal
+            isOpen={isBulkInputModalOpen}
+            onClose={() => setIsBulkInputModalOpen(false)}
+            existingBeneficiaries={beneficiaries}
+            organizationId={userData?.organizationId || ''}
+            onSuccess={fetchData}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
