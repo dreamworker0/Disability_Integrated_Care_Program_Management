@@ -63,6 +63,14 @@ export default defineConfig([
         { name: 'alert', message: 'window.alert 금지 → useToast() 훅을 사용하세요.' },
         { name: 'prompt', message: 'window.prompt 금지 → useConfirm() 또는 커스텀 입력 UI를 사용하세요.' },
       ],
+      'no-restricted-imports': ['error', {
+        paths: [
+          {
+            name: 'firebase',
+            message: 'firebase 루트 import 금지 → firebase/app, firebase/firestore, firebase/auth 등 sub-path 를 사용하세요. 트리쉐이킹 손실 방지.',
+          },
+        ],
+      }],
       'jsx-a11y/click-events-have-key-events': 'off',
       'jsx-a11y/no-static-element-interactions': 'off',
       'jsx-a11y/no-noninteractive-element-interactions': 'off',
