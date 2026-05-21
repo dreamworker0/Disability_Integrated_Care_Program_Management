@@ -5,12 +5,13 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 
 // 시스템 전역 옵션 - 유휴 리소스 절감 및 불필요한 과금 방지
-setGlobalOptions({ 
-    maxInstances: 50, 
-    memory: "256MiB", 
-    timeoutSeconds: 120, 
+// concurrency: 가벼운 callable/trigger 기본값. 메모리 무거운 함수(OCR 등)는 개별 override.
+setGlobalOptions({
+    maxInstances: 50,
+    memory: "256MiB",
+    timeoutSeconds: 120,
     region: "asia-northeast3",
-    concurrency: 80
+    concurrency: 15
 });
 
 // Firebase Admin 초기화 (모든 다른 모듈보다 먼저 실행되어야 함)
