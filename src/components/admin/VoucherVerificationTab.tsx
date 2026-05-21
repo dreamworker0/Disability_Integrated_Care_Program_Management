@@ -16,9 +16,9 @@ import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import * as ReactWindowModule from 'react-window';
-const List = (ReactWindowModule as any)['FixedSizeList'] || (ReactWindowModule as any)['default']?.['FixedSizeList'];
+const List = (ReactWindowModule as any)['FixedSizeList'] || (ReactWindowModule as any)['default']?.['FixedSizeList'] || (ReactWindowModule as any)['default'];
 import * as AutoSizerModule from 'react-virtualized-auto-sizer';
-const AutoSizer = (AutoSizerModule as any)['default'] || AutoSizerModule;
+const AutoSizer = (AutoSizerModule as any)['default']?.['default'] || (AutoSizerModule as any)['default'] || AutoSizerModule;
 
 interface VoucherPayment {
     id: string;
