@@ -11,6 +11,7 @@ import { useToast } from '../../hooks/useToast';
 
 import HolidayManager from './HolidayManager';
 import ScheduleSettingsManager from './ScheduleSettingsManager';
+import EmployeeMenuPermissionsManager from './EmployeeMenuPermissionsManager';
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
@@ -117,6 +118,8 @@ function Settings() {
             <ScheduleSettingsManager />
 
 
+
+            <EmployeeMenuPermissionsManager />
 
             <HolidayManager
                 holidayYear={holidayYear}

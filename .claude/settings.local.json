@@ -7,7 +7,8 @@
       "Bash(git -C /d/app/Disability_Weekly_Activity_Record_Management ls-files)",
       "Bash(xargs cat *)",
       "Bash(xargs grep *)",
-      "Bash(grep -r \"// @\\\\|//@\" /d/app/Disability_Weekly_Activity_Record_Management/src --include=\"*.tsx\" --include=\"*.ts\")"
+      "Bash(grep -r \"// @\\\\|//@\" /d/app/Disability_Weekly_Activity_Record_Management/src --include=\"*.tsx\" --include=\"*.ts\")",
+      "PowerShell($file = \"d:\\\\apps\\\\Disability_Weekly_Activity_Record_Management\\\\src\\\\components\\\\admin\\\\AdminLayout.tsx\"; $lines = Get-Content $file; $kept = @\\(\\); for \\($i=0; $i -lt $lines.Length; $i++\\) { if \\($i -ge 100 -and $i -le 115\\) { continue } $kept += $lines[$i] }; Set-Content -Path $file -Value $kept -Encoding utf8)"
     ]
   }
 }
