@@ -59,20 +59,46 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 500,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'firebase-auth': ['firebase/app', 'firebase/auth'],
-          'firebase-db': ['firebase/firestore', 'firebase/storage'],
-          'firebase-messaging': ['firebase/messaging'],
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'ui-vendor': ['lucide-react', 'zustand', 'react-hot-toast', 'react-helmet-async'],
-          'xlsx': ['xlsx'],
-          'sentry': ['@sentry/react'],
-          'date-fns': ['date-fns'],
-          'recharts': ['recharts'],
-          'excel': ['exceljs', 'file-saver'],
-          'pdf': ['html2pdf.js'],
-          'image': ['browser-image-compression'],
-          'zod': ['zod'],
+        manualChunks(id) {
+          if (id.includes('firebase/app') || id.includes('firebase/auth')) {
+            return 'firebase-auth';
+          }
+          if (id.includes('firebase/firestore') || id.includes('firebase/storage')) {
+            return 'firebase-db';
+          }
+          if (id.includes('firebase/messaging')) {
+            return 'firebase-messaging';
+          }
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/react-router-dom/') || id.includes('node_modules/@remix-run/')) {
+            return 'react-vendor';
+          }
+          if (id.includes('lucide-react') || id.includes('zustand') || id.includes('react-hot-toast') || id.includes('react-helmet-async')) {
+            return 'ui-vendor';
+          }
+          if (id.includes('xlsx')) {
+            return 'xlsx';
+          }
+          if (id.includes('@sentry/react') || id.includes('@sentry/core') || id.includes('@sentry/utils') || id.includes('@sentry/browser')) {
+            return 'sentry';
+          }
+          if (id.includes('date-fns')) {
+            return 'date-fns';
+          }
+          if (id.includes('recharts')) {
+            return 'recharts';
+          }
+          if (id.includes('exceljs') || id.includes('file-saver')) {
+            return 'excel';
+          }
+          if (id.includes('html2pdf.js')) {
+            return 'pdf';
+          }
+          if (id.includes('browser-image-compression')) {
+            return 'image';
+          }
+          if (id.includes('zod')) {
+            return 'zod';
+          }
         },
       },
     },
