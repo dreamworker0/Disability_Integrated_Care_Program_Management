@@ -51,8 +51,8 @@ match /collectionName/{docId} {
 
 | 시나리오 | read | create | update | delete |
 |---------|------|--------|--------|--------|
-| 기관 공용 데이터 (차량, 예약 등) | `belongsToMyOrg()` | `newBelongsToMyOrg()` | `belongsToMyOrg()` | `isSuperAdmin()` |
-| 관리자만 관리 (정비기록 등) | `belongsToMyOrg()` | `newBelongsToMyOrg() && isOrgAdmin(...)` | `isOrgAdmin(...)` | `isOrgAdmin(...)` |
+| 기관 공용 데이터 (수급자, 프로그램 등) | `belongsToMyOrg()` | `newBelongsToMyOrg()` | `belongsToMyOrg()` | `isSuperAdmin()` |
+| 관리자만 관리 (기관 설정, 프로그램 정보 등) | `belongsToMyOrg()` | `newBelongsToMyOrg() && isOrgAdmin(...)` | `isOrgAdmin(...)` | `isOrgAdmin(...)` |
 | 개인 데이터 (즐겨찾기 등) | `resource.data.userId == request.auth.uid` | `request.resource.data.userId == request.auth.uid` | 소유자만 | 소유자만 |
 | 시스템 데이터 | `isSignedIn()` | `false` | `false` | `false` |
 

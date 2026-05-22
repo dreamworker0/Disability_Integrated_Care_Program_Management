@@ -112,14 +112,20 @@ export default function DailyPlanTemplateManager() {
       toast.error('가져올 기존 설정이 없습니다.');
       return;
     }
-    if (templates.some(t => t.label === '기본형')) {
-      toast.error("이미 '기본형' 이름의 계획틀이 존재합니다.");
-      return;
+    
+    // 중복되지 않는 고유한 이름 동적 계산
+    const baseLabel = '기본형';
+    let targetLabel = baseLabel;
+    let counter = 1;
+    while (templates.some(t => t.label === targetLabel)) {
+      targetLabel = `${baseLabel}_백업${counter > 1 ? `(${counter})` : ''}`;
+      counter++;
     }
-    if (!window.confirm(`기존에 설정된 ${legacySlots.length}개 항목을 '기본형' 계획틀로 추가할까요?`)) return;
+    
+    if (!window.confirm(`기존에 설정된 ${legacySlots.length}개 항목을 '${targetLabel}' 계획틀로 추가할까요?`)) return;
     try {
-      await addDailyPlanTemplate(orgId, { label: '기본형', slots: legacySlots });
-      toast.success("'기본형' 계획틀이 추가되었습니다.");
+      await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
+      toast.success(`'${targetLabel}' 계획틀이 추가되었습니다.`);
       await load();
     } catch {
       toast.error('가져오기에 실패했습니다.');
@@ -382,7 +388,52 @@ export default function DailyPlanTemplateManager() {
 
                 {/* 슬롯 미리보기 */}
                 <div className="mt-2 relative z-10">
-                  {tmpl.slots.length === 0 ? (
+                  {hasWeekdayOverrides(tmpl) ? (
+                    /* 요일별 override가 있으면 요일 그룹으로 표시 */
+                    <div className="flex flex-col gap-3">
+                      {WEEKDAY_ORDER.map(w => {
+                        const daySlots = tmpl.slotsByWeekday?.[w];
+                        if (!daySlots || daySlots.length === 0) return null;
+                        return (
+                          <div key={w}>
+                            <div className="flex items-center gap-1.5 mb-1.5">
+                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold border bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 border-amber-300 dark:border-amber-700 shrink-0">
+                                {WEEKDAY_LABELS[w]}
+                              </span>
+                              <div className="flex-1 h-px bg-surface-200 dark:bg-surface-700" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                              {daySlots.map((slot, index) => (
+                                <div key={slot.id} className="group flex items-center justify-between text-sm bg-white/60 dark:bg-surface-800/40 backdrop-blur-sm border border-surface-200/60 dark:border-surface-700/60 rounded-xl px-3 py-2.5 hover:bg-white dark:hover:bg-surface-800 hover:border-primary-300/80 dark:hover:border-primary-500/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden">
+                                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-amber-400 to-amber-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                                  <div className="flex items-center gap-3 ml-1">
+                                    <span className="text-[10px] bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 w-6 h-6 rounded-full flex items-center justify-center font-bold shadow-sm border border-amber-100/50 dark:border-amber-800/50 group-hover:scale-110 transition-transform duration-300">
+                                      {index + 1}
+                                    </span>
+                                    <span className="font-bold text-surface-800 dark:text-surface-200 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">{slot.name}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50 group-hover:bg-amber-50 dark:group-hover:bg-amber-900/20 group-hover:border-amber-200 dark:group-hover:border-amber-800/50 transition-colors">
+                                    <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 group-hover:text-amber-500 transition-colors" />
+                                    <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
+                                      {slot.startTime} <span className="text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {/* 공통 시간표를 사용하는 요일이 있는 경우 간략 안내 */}
+                      {tmpl.slots.length > 0 && WEEKDAY_ORDER.some(w => !tmpl.slotsByWeekday?.[w]?.length) && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-medium text-surface-400 dark:text-surface-500 shrink-0">기타 요일</span>
+                          <div className="flex-1 h-px bg-surface-200 dark:bg-surface-700" />
+                          <span className="text-[10px] text-surface-400 dark:text-surface-500">공통 시간표 적용</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : tmpl.slots.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-6 px-4 bg-surface-50 dark:bg-surface-800/30 rounded-xl border border-dashed border-surface-200 dark:border-surface-700">
                       <Clock className="w-6 h-6 text-surface-300 dark:text-surface-600 mb-2" />
                       <p className="text-sm text-surface-500 dark:text-surface-400 text-center">슬롯이 없습니다.<br/>편집 버튼으로 항목을 추가하세요.</p>
@@ -393,14 +444,14 @@ export default function DailyPlanTemplateManager() {
                         <div key={slot.id} className="group flex items-center justify-between text-sm bg-white/60 dark:bg-surface-800/40 backdrop-blur-sm border border-surface-200/60 dark:border-surface-700/60 rounded-xl px-3 py-2.5 hover:bg-white dark:hover:bg-surface-800 hover:border-primary-300/80 dark:hover:border-primary-500/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden">
                           {/* Accent line on hover */}
                           <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary-400 to-primary-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                          
+
                           <div className="flex items-center gap-3 ml-1">
                             <span className="text-[10px] bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 w-6 h-6 rounded-full flex items-center justify-center font-bold shadow-sm border border-primary-100/50 dark:border-primary-800/50 group-hover:scale-110 transition-transform duration-300">
                               {index + 1}
                             </span>
                             <span className="font-bold text-surface-800 dark:text-surface-200 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">{slot.name}</span>
                           </div>
-                          
+
                           <div className="flex items-center gap-1.5 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50 group-hover:bg-primary-50 dark:group-hover:bg-primary-900/20 group-hover:border-primary-200 dark:group-hover:border-primary-800/50 transition-colors">
                             <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 group-hover:text-primary-500 transition-colors" />
                             <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
@@ -421,6 +472,7 @@ export default function DailyPlanTemplateManager() {
       {/* 슬롯 편집 모달 (기존 컴포넌트 재사용) */}
       {editingTemplate && (
         <DailyPlanTemplateModal
+          key={editingTemplate.id || 'new'}
           isOpen={modalOpen}
           onClose={() => { setModalOpen(false); setEditingTemplate(null); }}
           templates={toModalItems(editingTemplate.slots)}

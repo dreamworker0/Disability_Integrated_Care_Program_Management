@@ -147,7 +147,7 @@ export default function useEmployeeManager() {
     };
 
     const handleSaveEdit = async (empId: string) => {
-        const emp = employees.find(e => e.id === empId);
+        const emp = employees.find(e => e.id === empId) || disabledEmployees.find(e => e.id === empId);
         if (!emp) return;
 
         if (editForm.role && editForm.role !== emp.role) {
@@ -197,6 +197,23 @@ export default function useEmployeeManager() {
             }
 
             await updateUser(empId, updates);
+
+            // 상태 변경 시 감사 로그 기록
+            if (emp.status !== editForm.status) {
+                await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+                    employeeId: emp.id,
+                    employeeName: updates.name || emp.name || '',
+                    employeeEmail: emp.email || '',
+                    previousStatus: emp.status || 'active',
+                    newStatus: editForm.status || 'active',
+                    changedByUid: userData?.uid || '',
+                    changedByName: userData?.name || '',
+                    changedByEmail: userData?.email || '',
+                    reason: editForm.status === 'on_leave' ? editForm.leaveReason?.trim() || '' : '',
+                    timestamp: serverTimestamp()
+                });
+            }
+
             setEditingId(null);
             await fetchData();
             showToast('직원 정보가 수정되었습니다.', 'success');
@@ -216,6 +233,21 @@ export default function useEmployeeManager() {
             const functions = getFunctions(undefined, 'asia-northeast3');
             const callable = httpsCallable(functions, 'disableUser');
             await callable({ uid: emp.id });
+
+            // 감사 로그 기록
+            await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+                employeeId: emp.id,
+                employeeName: emp.name || '',
+                employeeEmail: emp.email || '',
+                previousStatus: emp.status || 'active',
+                newStatus: 'disabled' as MemberStatus,
+                changedByUid: userData?.uid || '',
+                changedByName: userData?.name || '',
+                changedByEmail: userData?.email || '',
+                reason: '직원 비활성화 처리',
+                timestamp: serverTimestamp()
+            });
+
             showToast('직원이 비활성화되었습니다.', 'success');
             await fetchData();
         }, {
@@ -252,6 +284,21 @@ export default function useEmployeeManager() {
                 onLeaveAt: null,
                 leaveReason: ''
             });
+
+            // 감사 로그 기록
+            await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+                employeeId: emp.id,
+                employeeName: emp.name || '',
+                employeeEmail: emp.email || '',
+                previousStatus: emp.status || 'disabled',
+                newStatus: 'active' as MemberStatus,
+                changedByUid: userData?.uid || '',
+                changedByName: userData?.name || '',
+                changedByEmail: userData?.email || '',
+                reason: '직원 재활성화 처리',
+                timestamp: serverTimestamp()
+            });
+
             showToast('직원이 활성화되었습니다.', 'success');
             await fetchData();
         }, { errorMessage: '활성화에 실패했습니다.' });

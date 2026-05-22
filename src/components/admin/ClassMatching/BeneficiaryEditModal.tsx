@@ -6,8 +6,10 @@ import {
   upsertBeneficiaryMonthlyActivity,
 } from '../../../lib/firestore/beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from '../../../lib/firestore/cityHoursSettings';
+import { updateBeneficiary } from '../../../lib/firestore/beneficiaries';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { Beneficiary } from '../../../types/beneficiary';
+import type { BeneficiaryHistory } from '../../../schemas/beneficiary';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivityFormData } from '../../../types/beneficiaryMonthlyActivity';
 import { logger } from '../../../lib/logger';
@@ -29,18 +31,23 @@ export default function BeneficiaryEditModal({
   yearMonth,
   orgId,
   onClose,
+  onBeneficiaryUpdated,
 }: {
   beneficiary: Beneficiary;
   templates: DailyPlanTemplate[];
   yearMonth: string;
   orgId: string;
   onClose: () => void;
+  onBeneficiaryUpdated?: (updated: Beneficiary) => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  /** 해당 월의 시비 시간 (null = 설정 없음) */
+  /** 해당 월의 기관 기본 시비 시간 (null = 설정 없음) */
   const [cityHoursForMonth, setCityHoursForMonth] = useState<number | null>(null);
+  /** 당사자 개인 시비 시간 입력값 */
+  const [cityHoursInput, setCityHoursInput] = useState<number | null>(beneficiary.cityHours ?? null);
+
   const [formData, setFormData] = useState<BeneficiaryMonthlyActivityFormData>({
     dailyPlanTemplateId: '',
     note: '',
@@ -53,6 +60,11 @@ export default function BeneficiaryEditModal({
     reducedHoursReason: '',
     cityHoursEnabled: false,
   });
+
+  // beneficiary prop 변경 시 cityHoursInput 동기화 (저장 후 parent가 prop을 업데이트할 때)
+  useEffect(() => {
+    setCityHoursInput(beneficiary.cityHours ?? null);
+  }, [beneficiary.cityHours]);
 
   // 해당 월의 시비 시간 설정 로드
   useEffect(() => {
@@ -77,7 +89,6 @@ export default function BeneficiaryEditModal({
             cityHoursEnabled: existing.cityHoursEnabled ?? false,
           };
         } else {
-          // 신규 — beneficiary 문서의 기존 값을 기본값으로 사용
           newData = {
             dailyPlanTemplateId: '',
             note: beneficiary.note ?? '',
@@ -99,11 +110,46 @@ export default function BeneficiaryEditModal({
     return () => { cancelled = true; };
   }, [beneficiary.id, beneficiary.note, yearMonth, orgId]);
 
+  /** 시비 체크박스 토글: 활성화 시 개인 시비시간이 미설정이면 기관 기본값으로 자동 채움 */
+  const handleCityHoursEnabledChange = (checked: boolean) => {
+    if (checked && cityHoursInput === null && cityHoursForMonth !== null) {
+      setCityHoursInput(cityHoursForMonth);
+    }
+    setFormData(prev => ({ ...prev, cityHoursEnabled: checked }));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      // 1. 월별 활동 정보 저장
       await upsertBeneficiaryMonthlyActivity(orgId, beneficiary.id, yearMonth, formData);
+
+      // 2. 시비 적용 시 당사자 개인 시비시간 업데이트 + 타임라인 추가
+      if (formData.cityHoursEnabled && cityHoursInput !== null) {
+        const originalCityHours = beneficiary.cityHours ?? null;
+        if (cityHoursInput !== originalCityHours) {
+          const newHistoryEntry: BeneficiaryHistory = {
+            appliedYearMonth: yearMonth,
+            allottedHours: beneficiary.allottedHours,
+            cityHours: cityHoursInput,
+            isActive: beneficiary.isActive,
+            updatedAt: new Date().toISOString(),
+            reason: `${yearMonth} 시비 적용 (반별 매칭에서 설정)`,
+          };
+          const existingHistory = beneficiary.history ?? [];
+          const newHistory = [
+            ...existingHistory.filter(h => h.appliedYearMonth !== yearMonth),
+            newHistoryEntry,
+          ];
+          await updateBeneficiary(beneficiary.id, {
+            cityHours: cityHoursInput,
+            history: newHistory,
+          });
+          onBeneficiaryUpdated?.({ ...beneficiary, cityHours: cityHoursInput, history: newHistory });
+        }
+      }
+
       toast.success(`${beneficiary.name}의 ${yearMonth} 활동 정보가 저장되었습니다.`);
       setOriginalData(formData);
       setIsEditing(false);
@@ -117,10 +163,14 @@ export default function BeneficiaryEditModal({
 
   const handleCancel = () => {
     setFormData(originalData);
+    setCityHoursInput(beneficiary.cityHours ?? null);
     setIsEditing(false);
   };
 
   const [year, month] = yearMonth.split('-');
+
+  /** 표시용 시비 시간: 개인 값 우선, 없으면 기관 기본값 */
+  const displayCityHours = beneficiary.cityHours ?? cityHoursForMonth;
 
   return (
     <div className="card overflow-hidden flex flex-col lg:sticky lg:top-4 max-h-[calc(100vh-2rem)] animate-fade-in shadow-glass-lg border-t-4 border-t-primary-500">
@@ -208,7 +258,7 @@ export default function BeneficiaryEditModal({
 
               {/* 시비 적용 — 해당 월 시비 시간 설정이 있을 때만 표시 */}
               {cityHoursForMonth !== null && (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
                     시비(시 추가급여) 적용
                   </label>
@@ -216,18 +266,38 @@ export default function BeneficiaryEditModal({
                     <input
                       type="checkbox"
                       checked={formData.cityHoursEnabled ?? false}
-                      onChange={e =>
-                        setFormData({ ...formData, cityHoursEnabled: e.target.checked })
-                      }
+                      onChange={e => handleCityHoursEnabledChange(e.target.checked)}
                       className="w-4 h-4 rounded border-surface-300 text-blue-600 focus:ring-blue-500"
                     />
                     <span className="text-sm text-blue-700 dark:text-blue-300 font-medium flex-1">
                       이번 달 시비 적용
                     </span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200 shrink-0">
-                      {cityHoursForMonth}시간 / 월
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shrink-0">
+                      기관 기본 {cityHoursForMonth}시간
                     </span>
                   </label>
+
+                  {/* 당사자 개인 시비시간 입력 — 체크 시 표시 */}
+                  {formData.cityHoursEnabled && (
+                    <div className="flex items-center gap-2 px-3 py-2.5 bg-blue-50/60 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-800/50">
+                      <span className="text-xs text-surface-600 dark:text-surface-400 flex-1">
+                        당사자 시비 시간 <span className="text-surface-400">(개인)</span>
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="999"
+                        value={cityHoursInput ?? ''}
+                        onChange={e => {
+                          const v = e.target.value;
+                          setCityHoursInput(v === '' ? null : Math.max(0, parseInt(v) || 0));
+                        }}
+                        className="input w-20 py-1 text-sm text-center"
+                        placeholder={String(cityHoursForMonth)}
+                      />
+                      <span className="text-xs text-surface-500 shrink-0">시간 / 월</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -266,25 +336,48 @@ export default function BeneficiaryEditModal({
                     <p className="text-surface-400">없음</p>
                   )}
                 </div>
-                {/* 시비 적용 — 시비 설정이 있거나 적용 중인 경우에만 표시 */}
+
+                {/* 시비 적용 */}
                 {cityHoursForMonth !== null && (
                   <div>
                     <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">시비 적용</p>
                     {formData.cityHoursEnabled ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-                        <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                        </svg>
-                        시비 적용 중
-                        {cityHoursForMonth !== null && (
-                          <span className="ml-1 font-semibold">&middot; {cityHoursForMonth}시간/월</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                          <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                          </svg>
+                          시비 적용 중
+                          {displayCityHours !== null && (
+                            <span className="ml-1 font-semibold">· {displayCityHours}시간/월</span>
+                          )}
+                        </span>
+                        {beneficiary.cityHours === null && (
+                          <span className="text-xs text-surface-400">(개인 시비시간 미설정)</span>
                         )}
-                      </span>
+                      </div>
                     ) : (
                       <p className="text-surface-400">미적용</p>
                     )}
                   </div>
                 )}
+
+                {/* 당사자 추가 정보 - 시비 시간 */}
+                {cityHoursForMonth !== null && (
+                  <div>
+                    <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">
+                      당사자 시비 시간 <span className="font-normal text-surface-400">(개인)</span>
+                    </p>
+                    {beneficiary.cityHours != null ? (
+                      <p className="text-surface-900 dark:text-surface-100 font-medium">
+                        {beneficiary.cityHours}시간 / 월
+                      </p>
+                    ) : (
+                      <p className="text-surface-400">미신청</p>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">계획시간 축소 사유</p>
                   {formData.reducedHoursReason ? (

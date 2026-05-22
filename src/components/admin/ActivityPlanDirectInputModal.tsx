@@ -4,17 +4,12 @@ import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
 import { TimeSlot, ActivityPlan } from '../../types/activityPlan';
 import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
-import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import type { DailyPlanTemplate, Weekday } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
-import ErrorBoundary from '../common/ErrorBoundary';
-import * as ReactWindowModule from 'react-window';
-const List = (ReactWindowModule as any)['FixedSizeList'] || (ReactWindowModule as any)['default']?.['FixedSizeList'] || (ReactWindowModule as any)['default'];
-import * as AutoSizerModule from 'react-virtualized-auto-sizer';
-const AutoSizer = (AutoSizerModule as any)['default']?.['default'] || (AutoSizerModule as any)['default'] || AutoSizerModule;
 
 interface InputRow {
   id: string;
@@ -44,7 +39,7 @@ interface ActivityPlanDirectInputModalProps {
   beneficiaryActivities: BeneficiaryMonthlyActivity[];
 }
 
-function ActivityPlanDirectInputModal({
+export default function ActivityPlanDirectInputModal({
   isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings, beneficiaryActivities
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
@@ -149,11 +144,30 @@ function ActivityPlanDirectInputModal({
           });
         });
       } else {
-        // 배정된 모든 템플릿에 대해: 템플릿 -> 날짜 -> 슬롯 순으로 생성 (같은 템플릿이 한 덩어리로 보이도록)
+        // 배정된 모든 템플릿에 대해: 템플릿 -> 날짜 -> 슬롯 순으로 생성
+        //
+        // 요일별 설정(slotsByWeekday) 유무에 따라 두 가지 모드:
+        //   - slotsByWeekday 없음: 기본 slots를 전 요일에 적용
+        //   - slotsByWeekday 있음: 명시적으로 설정된 요일만 행 생성 (공통 slots 폴백 없음)
+        //     → 예) 목요일만 설정된 통합돌봄 → 목요일 날짜만 생성
         templatesToUse.forEach(tmpl => {
+          const weekdayMap = tmpl.slotsByWeekday;
+          const isWeekdayTemplate = weekdayMap != null && Object.values(weekdayMap).some(arr => arr && arr.length > 0);
+
           validDays.forEach(day => {
             const dateStr = format(day, 'yyyy-MM-dd');
-            tmpl.slots.forEach(slot => {
+            let daySlots;
+
+            if (isWeekdayTemplate) {
+              const weekday = day.getDay() as Weekday;
+              daySlots = weekdayMap?.[weekday];
+              if (!daySlots || daySlots.length === 0) return; // 이 요일엔 설정 없음 → 건너뜀
+            } else {
+              daySlots = tmpl.slots;
+              if (daySlots.length === 0) return;
+            }
+
+            daySlots.forEach(slot => {
               const existingPlan = existingPlans.find(
                 p => p.date === dateStr && p.group === group && p.timeSlot === slot.name
               );
@@ -351,70 +365,60 @@ function ActivityPlanDirectInputModal({
                   <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
                 </div>
               ) : (
-                <AutoSizer>
-                  {({ height, width }: { height: number; width: number }) => (
-                    <List
-                      height={height}
-                      width={width}
-                      itemCount={rows.length}
-                      itemSize={45}
-                    >
-                      {({ index, style }: { index: number; style: React.CSSProperties }) => {
-                        const row = rows[index];
-                        const dateIndex = uniqueDates.indexOf(row.date);
-                        const isEvenDate = dateIndex % 2 === 0;
-                        const bgClass = isEvenDate ? 'bg-white dark:bg-surface-900' : 'bg-surface-50/80 dark:bg-surface-800/50';
-                        
-                        return (
-                          <div 
-                            style={style}
-                            className={`flex items-center text-sm border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
-                          >
-                            <div className="px-4 w-12 shrink-0 text-center text-surface-400">{index + 1}</div>
-                            <div className="px-4 w-40 shrink-0">
-                              <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
-                                {row.date}
-                                <span className="text-xs text-surface-500">
-                                  ({format(new Date(row.date), 'E', { locale: ko })})
-                                </span>
-                              </div>
-                            </div>
-                            <div className="px-4 w-20 shrink-0 font-medium text-surface-900 dark:text-surface-100">
-                              {row.group}반
-                            </div>
-                            <div className="px-4 w-32 shrink-0 text-surface-600 dark:text-surface-300 text-xs">
-                              <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">
-                                {row.templateName || '기본형'}
-                              </span>
-                            </div>
-                            <div className="px-4 w-28 shrink-0 font-medium text-surface-900 dark:text-surface-100">
-                              {row.timeSlot}
-                            </div>
-                            <div className="px-4 flex-1 min-w-[200px]">
-                              <input
-                                type="text"
-                                value={row.program}
-                                onChange={e => handleChange(row.id, 'program', e.target.value)}
-                                onPaste={(e) => handleProgramPaste(e, index)}
-                                placeholder="프로그램명 입력"
-                                className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                                list="program-suggestions"
-                              />
-                            </div>
-                            <div className="px-4 w-16 shrink-0 text-center">
-                              <button
-                                onClick={() => handleRemoveRow(row.id)}
-                                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
+                <div className="absolute inset-0 overflow-y-auto overflow-x-auto">
+                  {rows.map((row, index) => {
+                    const dateIndex = uniqueDates.indexOf(row.date);
+                    const isEvenDate = dateIndex % 2 === 0;
+                    const bgClass = isEvenDate ? 'bg-white dark:bg-surface-900' : 'bg-surface-50/80 dark:bg-surface-800/50';
+                    return (
+                      <div
+                        key={row.id}
+                        className={`flex items-center text-sm border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
+                        style={{ minHeight: 45 }}
+                      >
+                        <div className="px-4 w-12 shrink-0 text-center text-surface-400">{index + 1}</div>
+                        <div className="px-4 w-40 shrink-0">
+                          <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
+                            {row.date}
+                            <span className="text-xs text-surface-500">
+                              ({format(new Date(row.date), 'E', { locale: ko })})
+                            </span>
                           </div>
-                        );
-                      }}
-                    </List>
-                  )}
-                </AutoSizer>
+                        </div>
+                        <div className="px-4 w-20 shrink-0 font-medium text-surface-900 dark:text-surface-100">
+                          {row.group}반
+                        </div>
+                        <div className="px-4 w-32 shrink-0 text-surface-600 dark:text-surface-300 text-xs">
+                          <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">
+                            {row.templateName || '기본형'}
+                          </span>
+                        </div>
+                        <div className="px-4 w-28 shrink-0 font-medium text-surface-900 dark:text-surface-100">
+                          {row.timeSlot}
+                        </div>
+                        <div className="px-4 flex-1 min-w-[200px]">
+                          <input
+                            type="text"
+                            value={row.program}
+                            onChange={e => handleChange(row.id, 'program', e.target.value)}
+                            onPaste={(e) => handleProgramPaste(e, index)}
+                            placeholder="프로그램명 입력"
+                            className="w-full bg-transparent border-0 focus:ring-0 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+                            list="program-suggestions"
+                          />
+                        </div>
+                        <div className="px-4 w-16 shrink-0 text-center">
+                          <button
+                            onClick={() => handleRemoveRow(row.id)}
+                            className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
               <datalist id="program-suggestions">
                 {programs.map(p => <option key={p} value={p} />)}
@@ -442,10 +446,3 @@ function ActivityPlanDirectInputModal({
 }
 
 
-export default function ActivityPlanDirectInputModalWrapped(props: Parameters<typeof ActivityPlanDirectInputModal>[0]) {
-  return (
-    <ErrorBoundary>
-      <ActivityPlanDirectInputModal {...props} />
-    </ErrorBoundary>
-  );
-}
