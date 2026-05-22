@@ -32,6 +32,7 @@ function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
     registrationDate: data.registrationDate as string | undefined,
     isActive: (data.isActive as boolean) ?? true,
     assignedStaffUids: (data.assignedStaffUids as string[]) || [],
+    history: data.history as any,
     createdAt: toDate(data.createdAt as Timestamp),
     updatedAt: toDate(data.updatedAt as Timestamp),
   };

@@ -9,6 +9,17 @@ const dateStringOrTimestamp = z.union([
   z.date().transform(d => d.toISOString())
 ]);
 
+export const BeneficiaryHistorySchema = z.object({
+  appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다.").catch(withCatchLog('')),
+  allottedHours: z.coerce.number().catch(withCatchLog<132>(132)),
+  cityHours: z.coerce.number().optional().nullable().catch(withCatchLog(undefined)),
+  isActive: z.boolean().catch(withCatchLog(true)),
+  updatedAt: z.string().catch(withCatchLog('')),
+  reason: z.string().catch(withCatchLog(''))
+});
+
+export type BeneficiaryHistory = z.infer<typeof BeneficiaryHistorySchema>;
+
 export const BeneficiarySchema = z.object({
   id: z.string().catch(withCatchLog('')),
   orgId: z.string().catch(withCatchLog('')),
@@ -16,7 +27,7 @@ export const BeneficiarySchema = z.object({
   birthDate: dateStringOrTimestamp.catch(withCatchLog('')),
   gender: z.string().catch(withCatchLog<'남'>('남')),
   allottedHours: z.coerce.number().catch(withCatchLog<132>(132)),
-  cityHours: z.coerce.number().optional().catch(withCatchLog(undefined)),
+  cityHours: z.coerce.number().optional().nullable().catch(withCatchLog(undefined)),
   disabilityType: z.string().catch(withCatchLog('')),
   group: z.string().optional().catch(withCatchLog(undefined)),
   emoji: z.string().optional().catch(withCatchLog(undefined)),
@@ -24,6 +35,7 @@ export const BeneficiarySchema = z.object({
   registrationDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
   isActive: z.boolean().catch(withCatchLog(true)),
   assignedStaffUids: z.array(z.string()).optional().catch(withCatchLog<string[]>([])),
+  history: z.array(BeneficiaryHistorySchema).optional().catch(withCatchLog<BeneficiaryHistory[]>([])),
   createdAt: dateStringOrTimestamp.catch(withCatchLog('')),
   updatedAt: dateStringOrTimestamp.catch(withCatchLog(''))
 });
@@ -39,3 +51,27 @@ export const BeneficiaryFormDataSchema = BeneficiarySchema.omit({
 });
 
 export type BeneficiaryFormData = z.infer<typeof BeneficiaryFormDataSchema>;
+
+export const BeneficiaryBasicFormDataSchema = BeneficiarySchema.pick({
+  name: true,
+  birthDate: true,
+  gender: true,
+  disabilityType: true,
+  emoji: true,
+  note: true
+});
+
+export type BeneficiaryBasicFormData = z.infer<typeof BeneficiaryBasicFormDataSchema>;
+
+export const BeneficiaryAdditionalFormDataSchema = BeneficiarySchema.pick({
+  allottedHours: true,
+  cityHours: true,
+  isActive: true,
+  registrationDate: true
+}).extend({
+  appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다."),
+  changeReason: z.string().min(1, "변경 사유를 입력해주세요.")
+});
+
+export type BeneficiaryAdditionalFormData = z.infer<typeof BeneficiaryAdditionalFormDataSchema>;
+

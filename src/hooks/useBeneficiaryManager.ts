@@ -3,7 +3,7 @@ import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
-import type { Beneficiary, BeneficiaryFormData } from '../types/beneficiary';
+import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
 import toast from 'react-hot-toast';
@@ -25,8 +25,37 @@ export function useBeneficiaryManager() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   
-  const today = new Date().toISOString().split('T')[0];
-  const [formData, setFormData] = useState<BeneficiaryFormData & { assignedStaffUids: string[] }>({
+  // 구획별 수정 상태 추가
+  const [editingBasicId, setEditingBasicId] = useState<string | null>(null);
+  const [editingAdditionalId, setEditingAdditionalId] = useState<string | null>(null);
+
+  const now = new Date();
+  const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const today = now.toISOString().split('T')[0];
+
+  const [basicFormData, setBasicFormData] = useState<BeneficiaryBasicFormData>({
+    name: '',
+    birthDate: '',
+    gender: '남',
+    disabilityType: '지적',
+    emoji: undefined,
+    note: '',
+  });
+
+  const [additionalFormData, setAdditionalFormData] = useState<BeneficiaryAdditionalFormData>({
+    allottedHours: 132,
+    cityHours: null,
+    isActive: true,
+    registrationDate: today,
+    appliedYearMonth: currentYM,
+    changeReason: '',
+  });
+
+  const [formData, setFormData] = useState<BeneficiaryFormData & { 
+    assignedStaffUids: string[];
+    appliedYearMonth: string;
+    changeReason: string;
+  }>({
     name: '',
     birthDate: '',
     gender: '남',
@@ -38,6 +67,8 @@ export function useBeneficiaryManager() {
     registrationDate: today,
     isActive: true,
     assignedStaffUids: [],
+    appliedYearMonth: currentYM,
+    changeReason: '',
   });
 
   const confirm = useConfirmStore(state => state.confirm);
@@ -88,6 +119,8 @@ export function useBeneficiaryManager() {
       registrationDate: b.registrationDate || today,
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
+      appliedYearMonth: currentYM,
+      changeReason: '정책/배정 정보 수정',
     });
     setShowAddForm(false);
   };
@@ -107,6 +140,8 @@ export function useBeneficiaryManager() {
       registrationDate: today,
       isActive: true,
       assignedStaffUids: [],
+      appliedYearMonth: currentYM,
+      changeReason: '',
     });
     setShowAddForm(true);
   };
@@ -116,16 +151,158 @@ export function useBeneficiaryManager() {
     setShowAddForm(false);
   };
 
+  const handleEditBasic = (b: Beneficiary) => {
+    setEditingBasicId(b.id);
+    setEditingAdditionalId(null); // 다른 편집 모드는 닫기
+    setBasicFormData({
+      name: b.name,
+      birthDate: b.birthDate,
+      gender: b.gender,
+      disabilityType: b.disabilityType,
+      emoji: b.emoji || undefined,
+      note: b.note || '',
+    });
+  };
+
+  const handleCancelBasic = () => {
+    setEditingBasicId(null);
+  };
+
+  const handleSaveBasic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userData?.organizationId || !editingBasicId) return;
+
+    try {
+      await updateBeneficiary(editingBasicId, {
+        name: basicFormData.name,
+        birthDate: basicFormData.birthDate,
+        gender: basicFormData.gender,
+        disabilityType: basicFormData.disabilityType,
+        emoji: basicFormData.emoji || undefined,
+        note: basicFormData.note || ''
+      });
+      toast.success('기본 정보가 수정되었습니다.');
+      setEditingBasicId(null);
+      fetchData();
+    } catch (error) {
+      logger.error('Error saving basic info:', error);
+      toast.error('기본 정보 저장에 실패했습니다.');
+    }
+  };
+
+  const handleEditAdditional = (b: Beneficiary) => {
+    setEditingAdditionalId(b.id);
+    setEditingBasicId(null); // 다른 편집 모드는 닫기
+    setAdditionalFormData({
+      allottedHours: b.allottedHours,
+      cityHours: b.cityHours || null,
+      isActive: b.isActive,
+      registrationDate: b.registrationDate || today,
+      appliedYearMonth: currentYM,
+      changeReason: '정책 및 배정 정보 변경',
+    });
+  };
+
+  const handleCancelAdditional = () => {
+    setEditingAdditionalId(null);
+  };
+
+  const handleSaveAdditional = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userData?.organizationId || !editingAdditionalId) return;
+
+    try {
+      const original = beneficiaries.find(b => b.id === editingAdditionalId);
+      if (!original) return;
+
+      let newHistory = original.history || [];
+
+      // 항상 명시적으로 이력 추가
+      const historyItem = {
+        appliedYearMonth: additionalFormData.appliedYearMonth || currentYM,
+        allottedHours: additionalFormData.allottedHours,
+        cityHours: additionalFormData.cityHours || null,
+        isActive: additionalFormData.isActive,
+        updatedAt: new Date().toISOString(),
+        reason: additionalFormData.changeReason || '정책 정보 변경'
+      };
+      
+      newHistory = [
+        ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
+        historyItem
+      ];
+
+      await updateBeneficiary(editingAdditionalId, {
+        allottedHours: additionalFormData.allottedHours,
+        cityHours: additionalFormData.cityHours || null,
+        isActive: additionalFormData.isActive,
+        registrationDate: additionalFormData.registrationDate,
+        history: newHistory
+      });
+
+      toast.success('추가 정보가 수정되었습니다.');
+      setEditingAdditionalId(null);
+      fetchData();
+    } catch (error) {
+      logger.error('Error saving additional info:', error);
+      toast.error('추가 정보 저장에 실패했습니다.');
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId) return;
 
     try {
+      const { appliedYearMonth, changeReason, ...rawFormData } = formData;
+
       if (editingId) {
-        await updateBeneficiary(editingId, formData);
+        const original = beneficiaries.find(b => b.id === editingId);
+        let newHistory = original?.history || [];
+
+        const isPolicyChanged = !original ||
+          original.allottedHours !== formData.allottedHours ||
+          original.cityHours !== formData.cityHours ||
+          original.isActive !== formData.isActive ||
+          original.registrationDate !== formData.registrationDate ||
+          original.note !== formData.note;
+
+        if (isPolicyChanged) {
+          const historyItem = {
+            appliedYearMonth: formData.appliedYearMonth || currentYM,
+            allottedHours: formData.allottedHours,
+            cityHours: formData.cityHours || null,
+            isActive: formData.isActive,
+            updatedAt: new Date().toISOString(),
+            reason: formData.changeReason || '정책 정보 변경'
+          };
+          
+          newHistory = [
+            ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
+            historyItem
+          ];
+        }
+
+        await updateBeneficiary(editingId, {
+          ...rawFormData,
+          history: newHistory
+        });
         toast.success('수정되었습니다.');
       } else {
-        await addBeneficiary(userData.organizationId, formData);
+        const firstYM = formData.registrationDate ? formData.registrationDate.substring(0, 7) : currentYM;
+        const initialHistory = [{
+          appliedYearMonth: firstYM,
+          allottedHours: formData.allottedHours,
+          cityHours: formData.cityHours || null,
+          isActive: formData.isActive,
+          updatedAt: new Date().toISOString(),
+          reason: '최초 시스템 등록'
+        }];
+
+        await addBeneficiary(userData.organizationId, {
+          ...rawFormData,
+          history: initialHistory
+        });
         toast.success('등록되었습니다.');
       }
       handleCancelEdit();
@@ -161,8 +338,29 @@ export function useBeneficiaryManager() {
     if (!userData?.organizationId) return;
     
     try {
-      await updateBeneficiary(b.id, { isActive: !b.isActive });
-      toast.success(b.isActive ? '비활성화 되었습니다.' : '활성화 되었습니다.');
+      const now = new Date();
+      const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const nextActive = !b.isActive;
+      
+      const historyItem = {
+        appliedYearMonth: currentYM,
+        allottedHours: b.allottedHours,
+        cityHours: b.cityHours || null,
+        isActive: nextActive,
+        updatedAt: now.toISOString(),
+        reason: nextActive ? '당사자 이용 재개 (활성화)' : '당사자 이용 일시 중단 (비활성화)'
+      };
+      
+      const newHistory = [
+        ...(b.history || []).filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
+        historyItem
+      ];
+      
+      await updateBeneficiary(b.id, { 
+        isActive: nextActive,
+        history: newHistory
+      });
+      toast.success(nextActive ? '활성화 되었습니다.' : '비활성화 되었습니다.');
       fetchData();
     } catch (error) {
       logger.error('Error toggling active status:', error);
@@ -188,11 +386,25 @@ export function useBeneficiaryManager() {
     setSelectedBeneficiaryId,
     editingId,
     setEditingId,
+    editingBasicId,
+    setEditingBasicId,
+    editingAdditionalId,
+    setEditingAdditionalId,
     showAddForm,
     setShowAddForm,
     formData,
     setFormData,
+    basicFormData,
+    setBasicFormData,
+    additionalFormData,
+    setAdditionalFormData,
     handleEditBeneficiary,
+    handleEditBasic,
+    handleCancelBasic,
+    handleSaveBasic,
+    handleEditAdditional,
+    handleCancelAdditional,
+    handleSaveAdditional,
     handleAddNew,
     handleCancelEdit,
     handleSave,

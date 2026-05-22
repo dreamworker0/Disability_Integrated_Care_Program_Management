@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../lib/firebase';
@@ -16,9 +16,51 @@ import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import * as ReactWindowModule from 'react-window';
-const List = (ReactWindowModule as any)['FixedSizeList'] || (ReactWindowModule as any)['default']?.['FixedSizeList'] || (ReactWindowModule as any)['default'];
-import * as AutoSizerModule from 'react-virtualized-auto-sizer';
-const AutoSizer = (AutoSizerModule as any)['default']?.['default'] || (AutoSizerModule as any)['default'] || AutoSizerModule;
+
+const resolveList = (module: any): any => {
+  if (!module) return null;
+  if (module['FixedSizeList']) return module['FixedSizeList'];
+  if (module['default'] && module['default']['FixedSizeList']) return module['default']['FixedSizeList'];
+  if (module['default'] && module['default']['default'] && module['default']['default']['FixedSizeList']) {
+    return module['default']['default']['FixedSizeList'];
+  }
+  if (typeof module === 'function' || (module && module['$$typeof'])) {
+    return module;
+  }
+  return module['FixedSizeList'] || (module['default'] ? module['default']['FixedSizeList'] : module);
+};
+
+const List = resolveList(ReactWindowModule);
+interface AutoSizerProps {
+  children: (size: { width: number; height: number }) => React.ReactNode;
+}
+
+const AutoSizer: React.FC<AutoSizerProps> = ({ children }) => {
+  const [size, setSize] = React.useState({ width: 0, height: 0 });
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!containerRef.current) return;
+
+    const observer = new ResizeObserver((entries) => {
+      if (!entries || entries.length === 0) return;
+      const { width, height } = entries[0].contentRect;
+      setSize({ width, height });
+    });
+
+    observer.observe(containerRef.current);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} style={{ width: '100%', height: '100%', minHeight: 0 }}>
+      {size.width > 0 && size.height > 0 && children(size)}
+    </div>
+  );
+};
 
 interface VoucherPayment {
     id: string;

@@ -92,18 +92,7 @@ export default function EmployeeDetailPanel({
                                 <label className="label text-xs">이름</label>
                                 <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="이름" />
                             </div>
-                            <div>
-                                <label className="label text-xs">권한</label>
-                                <select 
-                                    value={editForm.role || 'employee'} 
-                                    onChange={e => setEditForm({...editForm, role: e.target.value as UserRole})} 
-                                    className="input w-full py-1.5 text-sm"
-                                    disabled={selectedEmployee.id === selfUid}
-                                >
-                                    <option value="employee">직원</option>
-                                    <option value="admin">관리자</option>
-                                </select>
-                            </div>
+
                             <div>
                                 <label className="label text-xs">직급</label>
                                 <input type="text" value={editForm.position} onChange={e => setEditForm({...editForm, position: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="직급 (예: 사원, 팀장)" />
@@ -187,44 +176,45 @@ export default function EmployeeDetailPanel({
                     )}
                 </div>
                 
-                <div className="space-y-4 border-t border-surface-200 dark:border-surface-700 pt-6">
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
-                            <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                {selectedEmployee.original.position || <span className="text-surface-400 text-sm font-normal">미등록</span>}
-                            </p>
+                {editingId !== selectedEmployee.id && (
+                    <div className="space-y-4 border-t border-surface-200 dark:border-surface-700 pt-6 animate-fade-in">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
+                                <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                    {selectedEmployee.original.position || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
+                                <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                    {selectedEmployee.original.department || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                </p>
+                            </div>
+                            <div className="col-span-2">
+                                <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
+                                <p className="text-surface-900 dark:text-surface-100 font-medium">
+                                    {selectedEmployee.original.providerId || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                </p>
+                            </div>
                         </div>
                         <div>
-                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
-                            <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                {selectedEmployee.original.department || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">상태</p>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium flex items-center gap-2">
+                                <span className={`w-2 h-2 rounded-full ${
+                                    selectedEmployee.memberStatus === 'active' ? 'bg-green-500'
+                                    : selectedEmployee.memberStatus === 'pending' ? 'bg-amber-500'
+                                    : 'bg-red-500'
+                                }`}></span>
+                                {selectedEmployee.memberStatus === 'active' ? '현재 활동 중' : selectedEmployee.memberStatus === 'pending' ? '가입 대기 중' : '비활성 상태'}
                             </p>
                         </div>
-                        <div className="col-span-2">
-                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
-                            <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                {selectedEmployee.original.providerId || <span className="text-surface-400 text-sm font-normal">미등록</span>}
-                            </p>
+                        <div>
+                            <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">이메일 계정</p>
+                            <p className="text-surface-900 dark:text-surface-100 font-medium break-all">{selectedEmployee.email}</p>
                         </div>
                     </div>
-                    <div>
-                        <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">상태</p>
-                        <p className="text-surface-900 dark:text-surface-100 font-medium flex items-center gap-2">
-                            <span className={`w-2 h-2 rounded-full ${
-                                selectedEmployee.memberStatus === 'active' ? 'bg-green-500'
-                                : selectedEmployee.memberStatus === 'pending' ? 'bg-amber-500'
-                                : 'bg-red-500'
-                            }`}></span>
-                            {selectedEmployee.memberStatus === 'active' ? '현재 활동 중' : selectedEmployee.memberStatus === 'pending' ? '가입 대기 중' : '비활성 상태'}
-                        </p>
-                    </div>
-                    <div>
-                        <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">이메일 계정</p>
-                        <p className="text-surface-900 dark:text-surface-100 font-medium break-all">{selectedEmployee.email}</p>
-                    </div>
-
-                </div>
+                )}
             </div>
         </div>
     );

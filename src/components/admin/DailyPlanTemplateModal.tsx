@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Save, Clock, Copy, RotateCcw } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Save, Clock, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -23,9 +23,7 @@ export interface DailyPlanTemplateSaveData {
 interface DailyPlanTemplateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** 기본(공통) 시간표 */
   templates: DailyPlanTemplateItem[];
-  /** 요일별 override (있으면 해당 요일에 적용, 없으면 공통 사용) */
   slotsByWeekday?: SlotsByWeekdayItems;
   onSave: (data: DailyPlanTemplateSaveData) => Promise<void>;
 }
@@ -41,50 +39,72 @@ const DEFAULT_BASE_TEMPLATE = (): DailyPlanTemplateItem[] => [
   { id: generateId(), name: '', placeholderText: '오후송영', startTime: '17:30', endTime: '18:00' },
 ];
 
-type Tab = 'base' | Weekday;
+type Mode = 'common' | 'perday';
+
+/** props로부터 초기 상태를 계산 (lazy init용) */
+function buildInitialState(templates: DailyPlanTemplateItem[], slotsByWeekday: SlotsByWeekdayItems | undefined) {
+  const baseSlots = templates.length > 0 ? [...templates] : DEFAULT_BASE_TEMPLATE();
+  const weekdaySlots: SlotsByWeekdayItems = {};
+  if (slotsByWeekday) {
+    for (const w of WEEKDAY_ORDER) {
+      const arr = slotsByWeekday[w];
+      if (arr && arr.length > 0) weekdaySlots[w] = arr.map(s => ({ ...s }));
+    }
+  }
+  const firstOverride = WEEKDAY_ORDER.find(w => {
+    const arr = slotsByWeekday?.[w];
+    return Array.isArray(arr) && arr.length > 0;
+  });
+  return {
+    mode: (firstOverride !== undefined ? 'perday' : 'common') as Mode,
+    activeTab: (firstOverride ?? 1) as Weekday,
+    baseSlots,
+    weekdaySlots,
+  };
+}
 
 function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, onSave }: DailyPlanTemplateModalProps) {
-  const [baseSlots, setBaseSlots] = useState<DailyPlanTemplateItem[]>([]);
-  // 요일별 override. 키가 존재하면 해당 요일은 별도 시간표 사용. 없으면 공통 상속.
-  const [weekdaySlots, setWeekdaySlots] = useState<SlotsByWeekdayItems>({});
-  const [activeTab, setActiveTab] = useState<Tab>('base');
+  // 마운트 시 props에서 초기 상태 계산 (key 기반 리마운트와 함께 사용)
+  const [mode, setMode] = useState<Mode>(() => buildInitialState(templates, slotsByWeekday).mode);
+  const [baseSlots, setBaseSlots] = useState<DailyPlanTemplateItem[]>(() => buildInitialState(templates, slotsByWeekday).baseSlots);
+  const [weekdaySlots, setWeekdaySlots] = useState<SlotsByWeekdayItems>(() => buildInitialState(templates, slotsByWeekday).weekdaySlots);
+  const [activeTab, setActiveTab] = useState<Weekday>(() => buildInitialState(templates, slotsByWeekday).activeTab);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setBaseSlots(templates.length > 0 ? [...templates] : DEFAULT_BASE_TEMPLATE());
-    // 깊은 복사 (slot 객체도 새 참조로) — 편집해도 prop이 변하지 않도록
-    const cloned: SlotsByWeekdayItems = {};
-    if (slotsByWeekday) {
-      for (const w of WEEKDAY_ORDER) {
-        const arr = slotsByWeekday[w];
-        if (arr && arr.length > 0) cloned[w] = arr.map(s => ({ ...s }));
-      }
-    }
-    setWeekdaySlots(cloned);
-    setActiveTab('base');
-  }, [isOpen, templates, slotsByWeekday]);
-
-  const overriddenWeekdays = useMemo(() => {
-    return WEEKDAY_ORDER.filter(w => {
-      const arr = weekdaySlots[w];
-      return Array.isArray(arr) && arr.length > 0;
-    });
-  }, [weekdaySlots]);
+  const weekdaysWithData = useMemo(
+    () => WEEKDAY_ORDER.filter(w => Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0),
+    [weekdaySlots],
+  );
 
   if (!isOpen) return null;
 
-  /** 현재 탭이 가리키는 슬롯 리스트와 setter */
+  /** 요일별 모드에서 현재 탭의 슬롯 */
   const currentSlots: DailyPlanTemplateItem[] =
-    activeTab === 'base' ? baseSlots : (weekdaySlots[activeTab] ?? []);
-  const isInherited = activeTab !== 'base' && !(activeTab in weekdaySlots);
+    mode === 'common' ? baseSlots : (weekdaySlots[activeTab] ?? []);
+
+  const isDayEmpty = mode === 'perday' && !(activeTab in weekdaySlots);
 
   const setCurrentSlots = (next: DailyPlanTemplateItem[]) => {
-    if (activeTab === 'base') {
+    if (mode === 'common') {
       setBaseSlots(next);
     } else {
       setWeekdaySlots(prev => ({ ...prev, [activeTab]: next }));
     }
+  };
+
+  /** 공통 모드 전환: 요일별 데이터 초기화 */
+  const switchToCommon = () => {
+    setWeekdaySlots({});
+    if (baseSlots.length === 0) setBaseSlots(DEFAULT_BASE_TEMPLATE());
+    setMode('common');
+  };
+
+  /** 요일별 모드 전환: 공통 데이터 초기화 */
+  const switchToPerday = () => {
+    setBaseSlots([]);
+    setMode('perday');
+    const firstWithData = WEEKDAY_ORDER.find(w => Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0);
+    setActiveTab(firstWithData ?? 1);
   };
 
   const handleAdd = () => {
@@ -95,14 +115,22 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
   };
 
   const handleRemove = (id: string) => {
-    setCurrentSlots(currentSlots.filter(t => t.id !== id));
+    const next = currentSlots.filter(t => t.id !== id);
+    if (mode === 'perday' && next.length === 0) {
+      // 모든 항목 삭제 시 해당 요일 override 제거
+      setWeekdaySlots(prev => {
+        const copy = { ...prev };
+        delete copy[activeTab];
+        return copy;
+      });
+    } else {
+      setCurrentSlots(next);
+    }
   };
 
   const handleChange = (index: number, field: keyof DailyPlanTemplateItem, value: string) => {
     const newSlots = [...currentSlots];
     newSlots[index] = { ...newSlots[index], [field]: value };
-
-    // 시간 연속성 보장
     if (field === 'endTime' && index < newSlots.length - 1) {
       newSlots[index + 1] = { ...newSlots[index + 1], startTime: value };
     } else if (field === 'startTime' && index > 0) {
@@ -117,6 +145,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
     [next[index - 1], next[index]] = [next[index], next[index - 1]];
     setCurrentSlots(next);
   };
+
   const handleMoveDown = (index: number) => {
     if (index === currentSlots.length - 1) return;
     const next = [...currentSlots];
@@ -124,25 +153,21 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
     setCurrentSlots(next);
   };
 
-  /** 요일 탭에서 "다르게 설정 시작" — 공통 시간표를 복제해 초기화 */
-  const handleStartOverride = () => {
-    if (activeTab === 'base') return;
-    const cloned = baseSlots.map(s => ({ ...s, id: generateId() }));
+  /** 요일별 모드에서 해당 요일 시간표 시작 (기본 템플릿으로 초기화) */
+  const handleStartDay = () => {
+    const cloned = DEFAULT_BASE_TEMPLATE();
     setWeekdaySlots(prev => ({ ...prev, [activeTab]: cloned }));
   };
 
-  /** 요일 탭에서 "공통과 동일하게(재설정)" — override 제거 */
-  const handleResetOverride = () => {
-    if (activeTab === 'base') return;
-    const wd = activeTab;
+  /** 요일별 모드에서 해당 요일 시간표 삭제 */
+  const handleResetDay = () => {
     setWeekdaySlots(prev => {
-      const next = { ...prev };
-      delete next[wd];
-      return next;
+      const copy = { ...prev };
+      delete copy[activeTab];
+      return copy;
     });
   };
 
-  /** 정규화: 빈 이름은 placeholderText로, 명시 키만 반환 */
   const normalize = (items: DailyPlanTemplateItem[]): DailyPlanTemplateItem[] =>
     items.map(t => ({
       id: t.id,
@@ -152,47 +177,57 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
     }));
 
   const handleSave = async () => {
-    const normalizedBase = normalize(baseSlots).filter(t => t.name !== '');
-    if (normalizedBase.length === 0) {
-      toast.error('공통 시간표에 최소 1개 이상의 항목명을 입력해주세요.');
-      setActiveTab('base');
-      return;
-    }
-    const hasEmptyTime = normalizedBase.some(t => !t.startTime || !t.endTime);
-    if (hasEmptyTime) {
-      toast.error('공통 시간표의 모든 항목에 시작/종료 시간을 입력해주세요.');
-      setActiveTab('base');
-      return;
-    }
-
-    const normalizedWeekday: SlotsByWeekdayItems = {};
-    for (const w of WEEKDAY_ORDER) {
-      const arr = weekdaySlots[w];
-      if (!arr) continue;
-      const cleaned = normalize(arr).filter(t => t.name !== '');
-      if (cleaned.length === 0) continue; // 비어버리면 override를 버린다 (공통 사용)
-      const bad = cleaned.some(t => !t.startTime || !t.endTime);
-      if (bad) {
-        toast.error(`${WEEKDAY_LABELS[w]}요일 시간표의 모든 항목에 시작/종료 시간을 입력해주세요.`);
-        setActiveTab(w);
+    if (mode === 'common') {
+      const normalizedBase = normalize(baseSlots).filter(t => t.name !== '');
+      if (normalizedBase.length === 0) {
+        toast.error('공통 시간표에 최소 1개 이상의 항목명을 입력해주세요.');
         return;
       }
-      normalizedWeekday[w] = cleaned;
-    }
-
-    try {
-      setIsSaving(true);
-      await onSave({
-        slots: normalizedBase,
-        slotsByWeekday: Object.keys(normalizedWeekday).length > 0 ? normalizedWeekday : undefined,
-      });
-      toast.success('하루 계획틀이 저장되었습니다.');
-      onClose();
-    } catch (error) {
-      logger.error(error);
-      toast.error('저장에 실패했습니다.');
-    } finally {
-      setIsSaving(false);
+      if (normalizedBase.some(t => !t.startTime || !t.endTime)) {
+        toast.error('공통 시간표의 모든 항목에 시작/종료 시간을 입력해주세요.');
+        return;
+      }
+      try {
+        setIsSaving(true);
+        await onSave({ slots: normalizedBase, slotsByWeekday: undefined });
+        toast.success('하루 계획틀이 저장되었습니다.');
+        onClose();
+      } catch (error) {
+        logger.error(error);
+        toast.error('저장에 실패했습니다.');
+      } finally {
+        setIsSaving(false);
+      }
+    } else {
+      // perday mode
+      const normalizedWeekday: SlotsByWeekdayItems = {};
+      for (const w of WEEKDAY_ORDER) {
+        const arr = weekdaySlots[w];
+        if (!arr) continue;
+        const cleaned = normalize(arr).filter(t => t.name !== '');
+        if (cleaned.length === 0) continue;
+        if (cleaned.some(t => !t.startTime || !t.endTime)) {
+          toast.error(`${WEEKDAY_LABELS[w]}요일 시간표의 모든 항목에 시작/종료 시간을 입력해주세요.`);
+          setActiveTab(w);
+          return;
+        }
+        normalizedWeekday[w] = cleaned;
+      }
+      if (Object.keys(normalizedWeekday).length === 0) {
+        toast.error('최소 1개 요일의 시간표를 입력해주세요.');
+        return;
+      }
+      try {
+        setIsSaving(true);
+        await onSave({ slots: [], slotsByWeekday: normalizedWeekday });
+        toast.success('하루 계획틀이 저장되었습니다.');
+        onClose();
+      } catch (error) {
+        logger.error(error);
+        toast.error('저장에 실패했습니다.');
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -207,7 +242,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
               하루 계획틀 설정
             </h2>
             <p className="text-sm text-surface-500 mt-1">
-              공통 시간표를 만든 뒤, 요일별로 다른 일정이 필요한 요일만 별도 설정하세요.
+              모든 요일에 같은 시간표를 쓸지, 요일마다 다르게 설정할지 선택하세요.
             </p>
           </div>
           <button
@@ -218,87 +253,104 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
           </button>
         </div>
 
-        {/* Tab bar */}
+        {/* Mode toggle + tab bar */}
         <div className="px-6 pt-3 pb-2 border-b border-surface-200 dark:border-surface-800 bg-surface-50/40 dark:bg-surface-900/40">
-          <div className="flex flex-wrap gap-1.5 items-center">
+          {/* Mode toggle */}
+          <div className="flex items-center gap-1.5 mb-2">
             <button
               type="button"
-              onClick={() => setActiveTab('base')}
+              onClick={switchToCommon}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                activeTab === 'base'
+                mode === 'common'
                   ? 'bg-primary-500 text-white shadow-sm'
-                  : 'bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
+                  : 'bg-white dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
               }`}
             >
-              공통(기본)
+              공통 (모든 요일 동일)
             </button>
-            <span className="text-surface-300 dark:text-surface-700 mx-0.5">|</span>
-            {WEEKDAY_ORDER.map(w => {
-              const isOverridden = overriddenWeekdays.includes(w);
-              const isActive = activeTab === w;
-              return (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => setActiveTab(w)}
-                  className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
-                    isActive
-                      ? 'bg-primary-500 text-white shadow-sm'
-                      : isOverridden
-                        ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50'
-                        : 'bg-white dark:bg-surface-800 text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
-                  }`}
-                  title={isOverridden ? '이 요일은 공통과 다른 시간표를 사용합니다.' : '공통 시간표를 그대로 사용합니다.'}
-                >
-                  {WEEKDAY_LABELS[w]}
-                  {isOverridden && !isActive && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-surface-900" />
-                  )}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={switchToPerday}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                mode === 'perday'
+                  ? 'bg-amber-500 text-white shadow-sm'
+                  : 'bg-white dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
+              }`}
+            >
+              요일별 (요일마다 다르게)
+            </button>
           </div>
+
+          {/* Weekday tabs — only in perday mode */}
+          {mode === 'perday' && (
+            <div className="flex flex-wrap gap-1.5 items-center">
+              {WEEKDAY_ORDER.map(w => {
+                const hasData = Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0;
+                const isActive = activeTab === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setActiveTab(w)}
+                    className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
+                      isActive
+                        ? 'bg-amber-500 text-white shadow-sm'
+                        : hasData
+                          ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                          : 'bg-white dark:bg-surface-800 text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
+                    }`}
+                    title={hasData ? `${WEEKDAY_LABELS[w]}요일: 별도 시간표` : `${WEEKDAY_LABELS[w]}요일: 미설정`}
+                  >
+                    {WEEKDAY_LABELS[w]}
+                    {hasData && !isActive && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-surface-900" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Content */}
         <div className="p-6 overflow-y-auto flex-1">
-          {/* 요일 탭이고 override가 아직 설정되지 않은 상태 */}
-          {isInherited ? (
+          {/* 요일별 모드: 해당 요일 데이터가 없는 경우 */}
+          {mode === 'perday' && isDayEmpty ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
               <div className="w-12 h-12 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-3">
                 <Clock className="w-6 h-6 text-surface-400" />
               </div>
               <p className="text-base font-medium text-surface-800 dark:text-surface-200 mb-1">
-                {WEEKDAY_LABELS[activeTab as Weekday]}요일은 공통 시간표를 사용 중입니다.
+                {WEEKDAY_LABELS[activeTab]}요일 시간표가 없습니다.
               </p>
               <p className="text-sm text-surface-500 dark:text-surface-400 mb-5">
-                이 요일만 다른 일정을 넣고 싶다면 별도 시간표를 설정하세요.
+                이 요일의 시간표를 설정하려면 아래 버튼을 누르세요.
               </p>
               <button
                 type="button"
-                onClick={handleStartOverride}
+                onClick={handleStartDay}
                 className="btn btn-primary flex items-center gap-2"
               >
-                <Copy className="w-4 h-4" />
-                공통 시간표를 복제해서 다르게 설정
+                <Plus className="w-4 h-4" />
+                {WEEKDAY_LABELS[activeTab]}요일 시간표 추가
               </button>
             </div>
           ) : (
             <>
-              {/* 요일 탭일 때 안내 + 되돌리기 */}
-              {activeTab !== 'base' && (
+              {/* 요일별 모드: 해당 요일 데이터가 있는 경우 안내 */}
+              {mode === 'perday' && (
                 <div className="flex items-center justify-between mb-3 px-3 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-lg">
                   <span className="text-sm text-amber-800 dark:text-amber-200">
-                    {WEEKDAY_LABELS[activeTab as Weekday]}요일은 별도 시간표를 사용합니다.
+                    {WEEKDAY_LABELS[activeTab]}요일 전용 시간표
                   </span>
                   <button
                     type="button"
-                    onClick={handleResetOverride}
+                    onClick={handleResetDay}
                     className="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                    title="이 요일을 공통 시간표로 되돌립니다."
+                    title="이 요일 시간표를 삭제합니다."
                   >
                     <RotateCcw className="w-3 h-3" />
-                    공통과 동일하게
+                    이 요일 삭제
                   </button>
                 </div>
               )}
@@ -388,9 +440,11 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
         {/* Footer */}
         <div className="px-6 py-4 border-t border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900/50 flex justify-between items-center gap-3 sticky bottom-0 z-10">
           <div className="text-xs text-surface-500 dark:text-surface-400">
-            {overriddenWeekdays.length > 0
-              ? `요일별 시간표: ${overriddenWeekdays.map(w => WEEKDAY_LABELS[w]).join(', ')}`
-              : '모든 요일에 공통 시간표가 적용됩니다.'}
+            {mode === 'common'
+              ? '모든 요일에 공통 시간표가 적용됩니다.'
+              : weekdaysWithData.length > 0
+                ? `설정된 요일: ${weekdaysWithData.map(w => WEEKDAY_LABELS[w]).join(', ')}`
+                : '요일 시간표를 최소 1개 설정해주세요.'}
           </div>
           <div className="flex items-center gap-2">
             <button

@@ -15,6 +15,7 @@ function ClassMatchingManager() {
     loading,
     saving,
     beneficiaries,
+    setBeneficiaries,
     staffs,
     groups,
     matchings,
@@ -247,6 +248,10 @@ function ClassMatchingManager() {
                 yearMonth={yearMonth}
                 orgId={userData?.organizationId || ''}
                 onClose={() => setEditingBeneficiary(null)}
+                onBeneficiaryUpdated={(updated) => {
+                  setBeneficiaries(prev => prev.map(b => b.id === updated.id ? updated : b));
+                  setEditingBeneficiary(updated);
+                }}
               />
             ) : selectedGroupForPlan ? (
               <GroupActivityPlanPanel

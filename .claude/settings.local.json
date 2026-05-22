@@ -10,7 +10,9 @@
       "Bash(grep -r \"// @\\\\|//@\" /d/app/Disability_Weekly_Activity_Record_Management/src --include=\"*.tsx\" --include=\"*.ts\")",
       "PowerShell($file = \"d:\\\\apps\\\\Disability_Weekly_Activity_Record_Management\\\\src\\\\components\\\\admin\\\\AdminLayout.tsx\"; $lines = Get-Content $file; $kept = @\\(\\); for \\($i=0; $i -lt $lines.Length; $i++\\) { if \\($i -ge 100 -and $i -le 115\\) { continue } $kept += $lines[$i] }; Set-Content -Path $file -Value $kept -Encoding utf8)",
       "Bash(Find \"d:\\\\apps\\\\Disability_Weekly_Activity_Record_Management\\\\src\\\\components\" -name \"*.tsx\" -type f -exec wc -l {} \\\\;)",
-      "Bash(xargs wc -l)"
+      "Bash(xargs wc -l)",
+      "Bash(node -e \"const m = require\\('./node_modules/react-window/index.js'\\); console.log\\(typeof m.FixedSizeList, typeof m.default?.FixedSizeList, Object.keys\\(m\\).slice\\(0,10\\)\\)\")",
+      "Bash(node -e \"const m = require\\('./node_modules/react-window/dist/react-window.cjs'\\); console.log\\(typeof m.FixedSizeList, typeof m.default, Object.keys\\(m\\)\\)\")"
     ]
   }
 }

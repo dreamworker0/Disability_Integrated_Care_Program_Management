@@ -279,13 +279,13 @@ try {
 | 컴포넌트 파일 | PascalCase | `TodayDashboard.tsx` |
 | 유틸 파일 | camelCase | `firestore.ts`, `holidayApi.ts` |
 | 컴포넌트 함수 | PascalCase | `function TodayDashboard()` |
-| 이벤트 핸들러 | `handle` + 동사 | `handleStartDrive`, `handleSubmit` |
-| 상태 변수 | camelCase | `loading`, `todayReservations` |
-| 상태 setter | `set` + 변수명 | `setLoading`, `setTodayReservations` |
-| 상수 | UPPER_SNAKE_CASE | `VEHICLE_COLORS`, `VEHICLE_TYPE_ICONS` |
-| Firestore 함수 | 동사 + 명사 | `getVehicles`, `createReservation` |
-| CSS 클래스 (커스텀) | kebab-case | `glass-card`, `btn-primary`, `driving-badge` |
-| 한글 주석 | 용도 설명 | `// 운행 시작 (예약에서)` |
+| 이벤트 핸들러 | `handle` + 동사 | `handleSaveRecord`, `handleSubmit` |
+| 상태 변수 | camelCase | `loading`, `activityRecords` |
+| 상태 setter | `set` + 변수명 | `setLoading`, `setActivityRecords` |
+| 상수 | UPPER_SNAKE_CASE | `BENEFICIARY_COLORS`, `ROLE_LABELS` |
+| Firestore 함수 | 동사 + 명사 | `getBeneficiaries`, `createActivityRecord` |
+| CSS 클래스 (커스텀) | kebab-case | `glass-card`, `btn-primary`, `recording-badge` |
+| 한글 주석 | 용도 설명 | `// 활동 기록 저장 (수급자 기준)` |
 
 ---
 
@@ -380,7 +380,7 @@ import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
 - **React**: 함수 컴포넌트 + Hooks만 사용 (클래스 컴포넌트 금지)
 - **TypeScript**: `any` 타입 사용을 엄격히 금지한다. 타입을 구체적으로 정의하거나 `unknown`을 사용 후 타입 단언/타입 가드를 이용해 처리한다 (`@typescript-eslint/no-explicit-any` 경고 제로화 유지).
 - **TailwindCSS v3**: `@apply`, `@layer` 사용 가능, v4 문법 사용 금지
-- **라우팅**: React Router v6 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation`)
+- **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation` 등)
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`)
 - **빌드**: Vite (HMR, ESM)
 - **Node.js**: v22 (Firebase Functions 호환성)

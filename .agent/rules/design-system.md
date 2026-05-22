@@ -1,10 +1,10 @@
 ---
-description: 차량 운행일지 앱 디자인 시스템 규칙. 새 컴포넌트를 만들거나, 기존 UI를 수정할 때 반드시 참고한다.
+description: 장애인 주간 활동 지원 관리 앱 디자인 시스템 규칙. 새 컴포넌트를 만들거나, 기존 UI를 수정할 때 반드시 참고한다.
 ---
 
 # 🎨 디자인 시스템
 
-이 문서는 차량 운행일지 앱의 **디자인 일관성**을 유지하기 위한 규칙이다.
+이 문서는 장애인 주간 활동 지원 관리 앱의 **디자인 일관성**을 유지하기 위한 규칙이다.
 새 컴포넌트를 만들거나 기존 UI를 수정할 때 반드시 따른다.
 
 ---
@@ -16,10 +16,10 @@ description: 차량 운행일지 앱 디자인 시스템 규칙. 새 컴포넌�
 | 토큰 | 용도 | 실제 색상 |
 |------|------|-----------|
 | `primary-*` | 브랜드 색상, 주요 버튼, 활성 상태, 링크 | Blue 계열 (`#2563eb` 기준) |
-| `accent-*` | 성공, 긍정적 상태, 승인 | Green 계열 (`#16a34a` 기준) |
+| `accent-*` | 성공, 긍정적 상태, 승인, 출석 | Green 계열 (`#16a34a` 기준) |
 | `surface-*` | 배경, 텍스트, 보더, 비활성 상태 | Slate 계열 (`#f8fafc` ~ `#0f172a`) |
-| `red-*` | 위험, 삭제, 에러 | Tailwind red (허용 예외) |
-| `amber-*` | 경고, 운행 중 상태 | Tailwind amber (허용 예외) |
+| `red-*` | 위험, 삭제, 에러, 결석 | Tailwind red (허용 예외) |
+| `amber-*` | 경고, 미작성/임시저장 상태 | Tailwind amber (허용 예외) |
 
 ### 주요 사용 패턴
 - **배경**: `bg-surface-50` (앱 전체), `bg-white` (카드, 사이드바)
@@ -56,7 +56,7 @@ description: 차량 운행일지 앱 디자인 시스템 규칙. 새 컴포넌�
 | 용도 | 클래스 |
 |------|--------|
 | 페이지 제목 (관리자) | `text-2xl font-bold text-surface-900` |
-| 페이지 제목 (직원) | `text-xl font-bold text-surface-900` |
+| 페이지 제목 (활동지원사) | `text-xl font-bold text-surface-900` |
 | 섹션 제목 | `text-lg font-semibold text-surface-900` |
 | 소제목/그룹 레이블 | `text-sm font-semibold text-surface-600` |
 | 본문 | `text-sm text-surface-700` |
@@ -74,7 +74,7 @@ description: 차량 운행일지 앱 디자인 시스템 규칙. 새 컴포넌�
 ```
 glass-card     — 기본 카드: 흰 배경 + 블러 + 그림자 + rounded-2xl
 glass-card p-5 — 일반 콘텐츠 카드 (padding 5)
-glass-card p-4 — 콤팩트 카드 (예약 폼 등)
+glass-card p-4 — 콤팩트 카드 (기록 입력 폼 등)
 ```
 - **빈 상태 (Empty State)**: `glass-card p-8 text-center` + 아이콘(text-3xl~4xl) + 설명 텍스트
 - **리스트 아이템**: `glass-card p-4 hover:shadow-glass-lg transition-all`
@@ -138,7 +138,7 @@ badge-neutral  — 중립 (회색)
 - 콘텐츠 최대 폭: `max-w-4xl mx-auto`
 - 사이드바 반응형: 모바일에서 오버레이로 전환 (`lg:static`, `-translate-x-full lg:translate-x-0`)
 
-### 4.2 직원 (모바일 중심)
+### 4.2 활동지원사 (모바일 중심)
 - 상단 헤더: `sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b h-14`
 - 하단 탭 바: `fixed bottom-0 bg-white/90 backdrop-blur-md border-t h-16`
 - 콘텐츠 영역: `p-4 pb-20` (하단 탭 바 여유 공간)
@@ -147,31 +147,31 @@ badge-neutral  — 중립 (회색)
 ### 4.3 그리드
 - **통계 카드**: `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4`
 - **달력 + 사이드 패널**: `grid grid-cols-1 lg:grid-cols-3 gap-6` (달력 2칸, 패널 1칸)
-- **차량 선택**: `grid grid-cols-3 gap-1.5`
+- **수급자 선택**: `grid grid-cols-3 gap-1.5`
 - **시간 입력 2칸**: `grid grid-cols-2 gap-2`
 
 ---
 
 ## 5. 아이콘 규칙
 
-- **라이브러리**: Heroicons (outline, strokeWidth 1.5)
+- **라이브러리**: Lucide React (`lucide-react`)
 - **사이드바/탭 아이콘**: `w-5 h-5` (사이드바), `w-6 h-6` (모바일 탭)
 - **버튼 내 아이콘**: `w-4 h-4` (btn-sm), `w-5 h-5` (기본)
-- **이모지**: 차량 타입 아이콘에만 사용 (🚗🚙🚐🚌), 빈 상태 장식 (📋📅 등)
+- **이모지**: 빈 상태 장식 및 단순 구분용 (📋📅👥♿ 등)
 - **아이콘 컨테이너**: 정사각형 배경 + rounded
   - 대: `w-12 h-12 rounded-xl` (대시보드 통계)
-  - 중: `w-10 h-10 rounded-lg` (예약 카드)
+  - 중: `w-10 h-10 rounded-lg` (활동 기록 카드)
   - 소: `w-8 h-8 rounded-lg` (헤더 로고)
 
-### 차량 색상 시스템
+### 수급자 색상 시스템
 ```js
-const VEHICLE_COLORS = [
+const BENEFICIARY_COLORS = [
     'bg-red-200', 'bg-blue-200', 'bg-yellow-200', 'bg-green-200', 'bg-purple-200',
     'bg-orange-300', 'bg-cyan-200', 'bg-pink-300', 'bg-indigo-300', 'bg-lime-300',
 ];
-// 차량 ID를 해시하여 고유 색상을 배정한다
+// 수급자 ID를 해시하여 고유 색상을 배정한다
 ```
-- 이 색상 배열과 해시 함수(`getVehicleColor`)는 차량을 표시하는 모든 곳에서 동일하게 사용한다.
+- 이 색상 배열과 해시 함수(`getBeneficiaryColor`)는 수급자를 표시하는 모든 곳에서 동일하게 사용한다.
 
 ---
 
@@ -187,13 +187,12 @@ const VEHICLE_COLORS = [
 | `animate-pulse-soft` | 부드러운 강조 |
 
 ### 6.2 CSS 커스텀 애니메이션 (index.css)
-- **운행 중 상태** 전용:
-  - `driving-card` — 운행 중 카드 배경 (amber 그라데이션)
-  - `driving-progress-bar` — 상단 주행 애니메이션 바
-  - `driving-badge` — 운행 중 뱃지
-  - `driving-dot` — 점멸 도트
-  - `@keyframes carDrive` — 차 아이콘 흔들림
-  - `@keyframes drivePulse` — 뱃지 펄스
+- **활동 기록/임시저장 상태** 전용:
+  - `recording-card` — 기록 중 카드 배경 (amber 그라데이션)
+  - `recording-progress-bar` — 진행 애니메이션 바
+  - `recording-badge` — 임시저장/작성 중 뱃지
+  - `recording-dot` — 점멸 도트
+  - `@keyframes pulse` — 뱃지 펄스
 
 ### 6.3 인터랙션
 - **버튼 클릭**: `active:scale-[0.98]` (btn 베이스에 포함)
@@ -235,7 +234,7 @@ const VEHICLE_COLORS = [
 | `sm (640px)` | 통계 카드 | `grid-cols-1` → `grid-cols-2` |
 | `lg (1024px)` | 통계 카드 | → `grid-cols-4` |
 | `lg (1024px)` | 달력 레이아웃 | `grid-cols-1` → `grid-cols-3` |
-| 모바일 전체 | 직원 화면 | 하단 탭 바 + 상단 헤더 |
+| 모바일 전체 | 활동지원사 화면 | 하단 탭 바 + 상단 헤더 |
 
 - **모바일 줌 방지**: `input`, `select`, `textarea`는 `font-size: 16px`로 고정
 - **Safe area**: `safe-top`, `safe-bottom` 유틸리티 사용 (노치 대응)
@@ -244,7 +243,7 @@ const VEHICLE_COLORS = [
 
 ## 9. 차트 스타일 (Recharts)
 
-> `recharts` 라이브러리를 사용할 때의 디자인 규칙이다. `AnalyticsDashboard`, `TrendCharts`, `CostOptimization`, `MonthlyReport` 등에서 공통 적용한다.
+> `recharts` 라이브러리를 사용할 때의 디자인 규칙이다. `AnalyticsDashboard`, `TrendCharts` 등에서 공통 적용한다.
 
 ### 9.1 차트 색상
 
@@ -252,10 +251,10 @@ const VEHICLE_COLORS = [
 
 ```js
 const CHART_COLORS = {
-    primary: '#2563eb',    // primary-600 — 주 데이터, 운행 건수 등
-    accent: '#16a34a',     // accent-600 — 긍정 지표, 효율 등
-    amber: '#d97706',      // amber-600 — 경고, 비용 등
-    red: '#dc2626',        // red-600 — 위험, 이상치 등
+    primary: '#2563eb',    // primary-600 — 주 데이터, 활동 기록 건수 등
+    accent: '#16a34a',     // accent-600 — 긍정 지표, 출석 등
+    amber: '#d97706',      // amber-600 — 경고, 이상 시간 등
+    red: '#dc2626',        // red-600 — 위험, 결석 등
     purple: '#9333ea',     // purple-600 — 보조 데이터
     surface: '#94a3b8',    // surface-400 — 비활성, 그리드 라인
 };

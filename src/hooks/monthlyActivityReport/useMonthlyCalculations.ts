@@ -13,6 +13,7 @@ import type { VoucherPayment } from '../../types/voucherPayment';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
 
 export interface CalculationParams {
   currentMonth: Date;
@@ -527,16 +528,19 @@ export function useMonthlyCalculations({
 
     // === 시비(인천형) 적용자: 슬롯을 국비/시비로 분할 + 카테고리×재원 합계 산출 ===
     const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
-    const nationalCap = selectedBeneficiary?.allottedHours || 132;
+    const ym = format(currentMonth, 'yyyy-MM');
+    const capInfo = selectedBeneficiary
+      ? getBeneficiaryHoursForMonth(selectedBeneficiary, ym)
+      : { allottedHours: 132, cityHours: null, isActive: true };
+    const nationalCap = capInfo.allottedHours;
     // 월별 '이번 달 시비 적용' 토글이 켜져 있으면, 기관 cityHoursSettings 이력에서
     // 현재 월에 적용되는 cityHours 값을 가져온다. 베네피셔리 고정 cityHours는 폴백.
     const cityToggleOn = !!currentMonthlyActivity?.cityHoursEnabled;
-    const ym = format(currentMonth, 'yyyy-MM');
     const applicableCitySetting = cityHoursSettings
       .filter(s => s.effectiveFrom <= ym)
       .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
     const cityHours = cityToggleOn
-      ? (applicableCitySetting?.cityHours ?? selectedBeneficiary?.cityHours)
+      ? (applicableCitySetting?.cityHours ?? capInfo.cityHours)
       : undefined;
     let cityReportData: {
       rows: Array<{
