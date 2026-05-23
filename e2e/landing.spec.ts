@@ -9,7 +9,7 @@ test.describe('랜딩 페이지', () => {
         // 메인 타이틀
         await expect(page.getByRole('heading', { name: /장애인 활동 지원/ })).toBeVisible({ timeout: 10000 });
         // 서브 타이틀
-        await expect(page.getByText('사회복지기관·비영리단체 전용')).toBeVisible();
+        await expect(page.getByText('사회복지기관 · 비영리단체 전용 시스템')).toBeVisible();
         // CTA 버튼 2개
         await expect(page.getByRole('button', { name: '서비스 도입 신청' })).toBeVisible();
         await expect(page.getByRole('button', { name: '직원 로그인' })).toBeVisible();
