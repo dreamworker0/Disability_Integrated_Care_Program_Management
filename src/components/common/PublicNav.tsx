@@ -25,6 +25,7 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
     const [isScrolled, setIsScrolled] = useState(false);
 
     const isOverlay = variant === 'overlay';
+    const isHome = pathname === '/';
 
     // overlay 모드일 때 스크롤 위치에 따라 배경 전환
     useEffect(() => {
@@ -43,9 +44,13 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
 
     return (
         <nav
-            className={`w-full border-b transition-colors duration-300 fixed top-0 z-50 ${
+            className={`w-full border-b transition-all duration-300 fixed top-0 z-50 ${
                 isOverlay
-                    ? isScrolled ? 'bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-surface-200 dark:border-surface-700 shadow-sm' : 'bg-transparent border-transparent'
+                    ? isScrolled
+                        ? isHome
+                            ? 'bg-slate-950/80 backdrop-blur-md border-slate-900/80 shadow-[0_4px_30px_rgba(0,0,0,0.3)]'
+                            : 'bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-surface-200 dark:border-surface-700 shadow-sm'
+                        : 'bg-transparent border-transparent'
                     : 'bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-surface-200 dark:border-surface-700 shadow-sm'
             }`}
             aria-label="메인 메뉴"
@@ -55,7 +60,11 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
                     href="/"
                     className={`text-sm font-semibold tracking-tight transition-colors ${
                         isOverlay
-                            ? isScrolled ? 'text-surface-800 dark:text-surface-200 hover:text-primary-600 dark:hover:text-primary-400' : 'text-white/90 hover:text-white'
+                            ? isScrolled
+                                ? isHome
+                                    ? 'text-slate-100 hover:text-indigo-400'
+                                    : 'text-surface-800 dark:text-surface-200 hover:text-primary-600 dark:hover:text-primary-400'
+                                : 'text-white/90 hover:text-white'
                             : 'text-surface-800 dark:text-surface-200 hover:text-primary-600 dark:hover:text-primary-400'
                     }`}
                 >
@@ -68,12 +77,16 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
                             <a
                                 key={item.href}
                                 href={item.href}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
                                     isOverlay
                                         ? isScrolled
-                                            ? isActive
-                                                ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30'
-                                                : 'text-surface-500 hover:text-surface-800 dark:text-surface-400 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800'
+                                            ? isHome
+                                                ? isActive
+                                                    ? 'text-indigo-400 bg-indigo-500/15 border border-indigo-500/20'
+                                                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                                                : isActive
+                                                    ? 'text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30'
+                                                    : 'text-surface-500 hover:text-surface-800 dark:text-surface-400 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800'
                                             : isActive
                                                 ? 'text-white bg-white/15'
                                                 : 'text-white/80 hover:text-white hover:bg-white/10'
