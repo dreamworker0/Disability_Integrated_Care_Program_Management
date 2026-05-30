@@ -33,18 +33,28 @@ func_logs*.txt
 build-*.txt
 build_*.txt
 eslint-errors*
+eslint-output*
+eslint-report.*
 lint_*.txt
 lint-result.*
 lint-results*
 lint-analysis.*
 lint.json
 lint-text.txt
+errors.txt
 git-diff.txt
 git_log*.txt
 reflog.txt
 test-output.txt
+temp_*.txt
 tsc-*.txt
+tsc_*.log
+tsc_output.txt
 tsc.log
+
+# One-off scripts / scratch space
+scratch/
+fix-imports.cjs
 # Firebase
 .firebase/
 *-adminsdk-*.json
