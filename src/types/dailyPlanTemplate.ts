@@ -1,12 +1,15 @@
 /** 하루 계획틀 타입 */
+import { z } from 'zod';
 
-/** 계획틀의 개별 시간 슬롯 */
-export interface DailyPlanTemplateSlot {
-  id: string;
-  name: string;       // 슬롯 이름 (예: 오전송영, 오전, 점심)
-  startTime: string;  // 'HH:mm'
-  endTime: string;    // 'HH:mm'
-}
+/** 계획틀의 개별 시간 슬롯 — fromDoc 안전 파싱용 .catch 폴백 포함 */
+export const DailyPlanTemplateSlotSchema = z.object({
+  id: z.string().catch(''),
+  name: z.string().catch(''),       // 슬롯 이름 (예: 오전송영, 오전, 점심)
+  startTime: z.string().catch(''),  // 'HH:mm'
+  endTime: z.string().catch(''),    // 'HH:mm'
+});
+
+export type DailyPlanTemplateSlot = z.infer<typeof DailyPlanTemplateSlotSchema>;
 
 /** 요일 (JS Date.getDay() 기준: 0=일 ~ 6=토) */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;

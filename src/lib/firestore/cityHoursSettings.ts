@@ -7,28 +7,24 @@ import {
     collection, query, getDocs,
     addDoc, updateDoc,
     orderBy, serverTimestamp,
-    Timestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
 import type { CityHoursSetting, CityHoursSettingFormData } from '../../types/cityHoursSetting';
+import { CityHoursSettingSchema } from '../../types/cityHoursSetting';
 
 const SUB_COL = 'cityHoursSettings';
 
+// Timestamp→ISO 변환 및 필드별 폴백은 CityHoursSettingSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): CityHoursSetting {
-    const toStr = (v: unknown) => {
-        if (!v) return undefined;
-        if (v instanceof Timestamp) return v.toDate().toISOString();
-        return String(v);
-    };
-
-    return {
-        id,
-        effectiveFrom: data.effectiveFrom as string,
-        cityHours: data.cityHours as number,
-        createdAt: toStr(data.createdAt),
-        updatedAt: toStr(data.updatedAt),
-    };
+    const parsed = CityHoursSettingSchema.safeParse({ ...data, id });
+    if (!parsed.success) {
+        captureError(new Error(`[Zod] CityHoursSetting ${id} 파싱 실패`), {
+            context: 'cityHoursSettings.fromDoc', errors: parsed.error.format(),
+        });
+        return CityHoursSettingSchema.parse({ id });
+    }
+    return parsed.data;
 }
 
 /** 기관의 전체 시비 시간 이력 조회 (effectiveFrom 내림차순) */

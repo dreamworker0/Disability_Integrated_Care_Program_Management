@@ -6,35 +6,25 @@ import {
   query,
   where,
   serverTimestamp,
-  Timestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type {
   BeneficiaryMonthlyActivity,
   BeneficiaryMonthlyActivityFormData,
 } from '../../types/beneficiaryMonthlyActivity';
+import { BeneficiaryMonthlyActivitySchema } from '../../types/beneficiaryMonthlyActivity';
 import { logger } from '../logger';
 
 const COL = 'beneficiaryMonthlyActivities';
 
-function toDateStr(v: Timestamp | string | undefined): string {
-  if (!v) return new Date().toISOString();
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// Timestamp→ISO 변환 및 필드별 폴백은 BeneficiaryMonthlyActivitySchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): BeneficiaryMonthlyActivity {
-  return {
-    id,
-    orgId: (data.orgId as string) || '',
-    beneficiaryId: (data.beneficiaryId as string) || '',
-    yearMonth: (data.yearMonth as string) || '',
-    dailyPlanTemplateId: (data.dailyPlanTemplateId as string | undefined) || undefined,
-    note: (data.note as string | undefined) || undefined,
-    reducedHoursReason: (data.reducedHoursReason as string | undefined) || undefined,
-    cityHoursEnabled: (data.cityHoursEnabled as boolean | undefined) ?? false,
-    updatedAt: toDateStr(data.updatedAt as Timestamp | string | undefined),
-  };
+  const parsed = BeneficiaryMonthlyActivitySchema.safeParse({ ...data, id });
+  if (!parsed.success) {
+    logger.error(`[Zod Validation Error] BeneficiaryMonthlyActivity ID: ${id}`, parsed.error.format());
+    return BeneficiaryMonthlyActivitySchema.parse({ id });
+  }
+  return parsed.data;
 }
 
 /**
