@@ -5,10 +5,11 @@ import {
     doc, updateDoc,
     collection, query, where, getDocs, addDoc, deleteDoc,
     orderBy, limit, serverTimestamp, onSnapshot,
-    type DocumentData,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
+import { NotificationSchema, type Notification } from '../../types/notification';
+import { fromFirestore } from '../../schemas/common';
 
 // 알림 생성
 export const createNotification = async (data: Record<string, unknown>) => {
@@ -34,7 +35,7 @@ export const getNotifications = async (uid: string, limitCount = 20) => {
             limit(limitCount)
         );
         const snap = await getDocs(q);
-        return snap.docs.map(d => ({ id: d.id, ...d.data() }) as DocumentData & { id: string });
+        return snap.docs.map(d => fromFirestore(d, NotificationSchema));
     } catch (error) {
         captureError(error as Error, { context: 'getNotifications', uid });
         throw error;
@@ -54,7 +55,7 @@ export const markNotificationRead = async (notificationId: string) => {
 };
 
 // 미읽은 알림 실시간 구독
-export const subscribeNotifications = (uid: string, callback: (notifications: (DocumentData & { id: string })[]) => void) => {
+export const subscribeNotifications = (uid: string, callback: (notifications: Notification[]) => void) => {
     const q = query(
         collection(db, 'notifications'),
         where('targetUid', '==', uid),
@@ -63,7 +64,7 @@ export const subscribeNotifications = (uid: string, callback: (notifications: (D
         limit(10)
     );
     return onSnapshot(q, (snap) => {
-        const notifications = snap.docs.map(d => ({ id: d.id, ...d.data() }) as DocumentData & { id: string });
+        const notifications = snap.docs.map(d => fromFirestore(d, NotificationSchema));
         callback(notifications);
     }, (error) => {
         console.error('[Notifications] Snapshot error:', error);

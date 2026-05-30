@@ -1,6 +1,7 @@
 import { collection, doc, getDocs, query, where, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { ClassMatching } from '../../types/classMatching';
+import { ClassMatchingSchema, type ClassMatching } from '../../types/classMatching';
+import { fromFirestore } from '../../schemas/common';
 import { localCache } from '../localCache';
 
 const COLLECTION_NAME = 'classMatchings';
@@ -14,7 +15,7 @@ export async function getClassMatchings(organizationId: string, yearMonth: strin
       where('yearMonth', '==', yearMonth)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassMatching));
+    return snapshot.docs.map(doc => fromFirestore(doc, ClassMatchingSchema));
   }, 60000);
 }
 

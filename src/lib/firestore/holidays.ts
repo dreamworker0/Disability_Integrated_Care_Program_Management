@@ -5,19 +5,20 @@ import {
     doc, deleteDoc,
     collection, query, getDocs, addDoc,
     orderBy, serverTimestamp,
-    type DocumentData,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
+import { CustomHolidaySchema, type CustomHoliday } from '../../types/holiday';
+import { fromFirestore } from '../../schemas/common';
 
 // 기관 커스텀 휴일 목록 조회
-export const getCustomHolidays = async (orgId: string) => {
+export const getCustomHolidays = async (orgId: string): Promise<CustomHoliday[]> => {
     const q = query(
         collection(db, 'organizations', orgId, 'customHolidays'),
         orderBy('date', 'asc')
     );
     const snap = await getDocs(q);
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }) as DocumentData & { id: string });
+    return snap.docs.map(d => fromFirestore(d, CustomHolidaySchema));
 };
 
 // 커스텀 휴일 추가
