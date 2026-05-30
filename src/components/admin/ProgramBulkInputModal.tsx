@@ -3,6 +3,7 @@ import { X, Save, Trash2, Plus, Loader2, Info } from 'lucide-react';
 import type { Program, ProgramFormData } from '../../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { addProgram, updateProgram } from '../../lib/firestore/programs';
+import { useBulkRows } from '../../hooks/useBulkRows';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -31,32 +32,7 @@ function ProgramBulkInputModal({
   organizationId,
   onSuccess,
 }: ProgramBulkInputModalProps) {
-  const [rows, setRows] = useState<ProgramInputRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeRowIndex, setActiveRowIndex] = useState<number>(0);
-  const [activeColIndex, setActiveColIndex] = useState<number>(0);
-  const [, setPastRows] = useState<ProgramInputRow[][]>([]);
-
-  const pushHistory = (currentRows: ProgramInputRow[]) => {
-    setPastRows(prev => [...prev, currentRows]);
-  };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setPastRows(prev => {
-          if (prev.length === 0) return prev;
-          const lastState = prev[prev.length - 1];
-          setRows(lastState);
-          return prev.slice(0, -1);
-        });
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
 
   const createNewRow = (): ProgramInputRow => ({
     id: Math.random().toString(36).substring(2, 9),
@@ -65,6 +41,14 @@ function ProgramBulkInputModal({
     subCategory: '',
     isActive: true,
   });
+
+  const {
+    rows, setRows,
+    setActiveRowIndex,
+    activeRowIndex, activeColIndex, setActiveColIndex,
+    pushHistory,
+    addRow, removeRow, changeRow,
+  } = useBulkRows<ProgramInputRow>(isOpen, createNewRow);
 
   useEffect(() => {
     if (isOpen) {
@@ -82,21 +66,8 @@ function ProgramBulkInputModal({
       }
       setRows(initialRows);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, existingPrograms]);
-
-  const handleAddRow = () => {
-    pushHistory(rows);
-    setRows(prev => [...prev, createNewRow()]);
-  };
-
-  const handleRemoveRow = (id: string) => {
-    pushHistory(rows);
-    setRows(prev => prev.filter(r => r.id !== id));
-  };
-
-  const handleChange = (id: string, field: keyof ProgramInputRow, value: string | boolean) => {
-    setRows(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
-  };
 
   const handlePaste = (e: React.ClipboardEvent) => {
     const text = e.clipboardData.getData('text');
@@ -281,7 +252,7 @@ function ProgramBulkInputModal({
                       <td className="px-2 py-1">
                         <select
                           value={row.mainCategory}
-                          onChange={e => handleChange(row.id, 'mainCategory', e.target.value)}
+                          onChange={e => changeRow(row.id, 'mainCategory', e.target.value)}
                           onFocus={() => setActiveColIndex(0)}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                         >
@@ -294,7 +265,7 @@ function ProgramBulkInputModal({
                         <input
                           type="text"
                           value={row.midCategory}
-                          onChange={e => handleChange(row.id, 'midCategory', e.target.value)}
+                          onChange={e => changeRow(row.id, 'midCategory', e.target.value)}
                           onFocus={() => setActiveColIndex(1)}
                           placeholder="중분류"
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
@@ -304,7 +275,7 @@ function ProgramBulkInputModal({
                         <input
                           type="text"
                           value={row.subCategory}
-                          onChange={e => handleChange(row.id, 'subCategory', e.target.value)}
+                          onChange={e => changeRow(row.id, 'subCategory', e.target.value)}
                           onFocus={() => setActiveColIndex(2)}
                           placeholder="소분류 (필수)"
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
@@ -315,7 +286,7 @@ function ProgramBulkInputModal({
                           <input
                             type="checkbox"
                             checked={row.isActive}
-                            onChange={e => handleChange(row.id, 'isActive', e.target.checked)}
+                            onChange={e => changeRow(row.id, 'isActive', e.target.checked)}
                             onFocus={() => setActiveColIndex(3)}
                             className="w-4 h-4 text-primary-600 rounded border-surface-300"
                           />
@@ -323,7 +294,7 @@ function ProgramBulkInputModal({
                       </td>
                       <td className="px-2 py-1 text-center">
                         <button
-                          onClick={() => handleRemoveRow(row.id)}
+                          onClick={() => removeRow(row.id)}
                           className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
                           title="행 삭제"
                         >
@@ -339,7 +310,7 @@ function ProgramBulkInputModal({
 
           <div className="flex justify-start">
             <button
-              onClick={handleAddRow}
+              onClick={addRow}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
             >
               <Plus className="w-4 h-4" />
