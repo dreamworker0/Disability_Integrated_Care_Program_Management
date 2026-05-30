@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { User as UserIcon, Search, Loader2, Plus, Upload, Trash2 } from 'lucide-react';
-import { getBeneficiaryEmoji, FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
+import { User as UserIcon, Search, Loader2, Plus, Upload } from 'lucide-react';
+import { FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
 
 const BeneficiaryBulkInputModal = lazy(() => import('./BeneficiaryBulkInputModal'));
 import ErrorBoundary from '../common/ErrorBoundary';
 import BeneficiaryFormFields from './Beneficiary/BeneficiaryFormFields';
 import BeneficiaryDetailPanel from './Beneficiary/BeneficiaryDetailPanel';
+import BeneficiaryListItem from './Beneficiary/BeneficiaryListItem';
 import { useBeneficiaryManager } from '../../hooks/useBeneficiaryManager';
 
 function BeneficiaryManager() {
@@ -113,58 +114,14 @@ function BeneficiaryManager() {
           ) : (
             <div className="space-y-3">
               {filtered.map(b => (
-                <div 
-                  key={b.id} 
-                  role="button"
-                  tabIndex={0}
-                  className={`glass-card p-4 hover:shadow-glass-lg transition-all cursor-pointer ${!b.isActive ? 'opacity-80 border-l-4 border-surface-400' : ''} ${selectedBeneficiaryId === b.id ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''}`}
-                  onClick={() => { setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null); }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null);
-                    }
-                  }}
-                  aria-pressed={selectedBeneficiaryId === b.id}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-full ${!b.isActive ? 'bg-surface-100 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-900/20'} flex items-center justify-center text-xl flex-shrink-0`}>
-                      {getBeneficiaryEmoji(b.id, b.gender, b.emoji)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <p className="font-medium text-surface-900 dark:text-surface-100 truncate">{b.name}</p>
-                        {!b.isActive && <span className="badge badge-neutral text-xs">비활성</span>}
-                        {!b.registrationDate && <span className="badge bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 text-xs">등록일자 미설정</span>}
-                      </div>
-                      <p className="text-sm text-surface-500 truncate">
-                        {b.birthDate} ({b.gender}) / {b.disabilityType} / {b.allottedHours}시간
-                        {b.registrationDate ? ` / 등록: ${b.registrationDate}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button
-                        onClick={(e) => handleToggleActive(b, e)}
-                        className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
-                          b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'
-                        }`}
-                        role="switch"
-                        aria-checked={b.isActive}
-                        title={b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                            b.isActive ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                      <button onClick={(e) => { e.stopPropagation(); handleDelete(b); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500" title="삭제">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <BeneficiaryListItem
+                  key={b.id}
+                  b={b}
+                  isSelected={selectedBeneficiaryId === b.id}
+                  onSelect={() => { setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null); }}
+                  onToggleActive={(e) => handleToggleActive(b, e)}
+                  onDelete={() => handleDelete(b)}
+                />
               ))}
             </div>
           )}
