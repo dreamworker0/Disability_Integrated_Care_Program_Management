@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PROGRAM_MAIN_CATEGORIES, ProgramMainCategory } from '../lib/constants';
+import { dateStringOrTimestamp } from './common';
 
 export { PROGRAM_MAIN_CATEGORIES };
 export type { ProgramMainCategory };
@@ -11,7 +12,7 @@ export const ProgramSchema = z.object({
   midCategory: z.string().catch(''),
   mainCategory: z.string().catch('기타'),
   isActive: z.boolean().catch(true),
-  createdAt: z.string().catch('')
+  createdAt: dateStringOrTimestamp.catch('')
 });
 
 /** 프로그램 분류표 타입 */

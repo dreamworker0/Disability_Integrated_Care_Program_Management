@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { dateStringOrTimestamp } from '../schemas/common';
 
 export const VoucherPaymentSchema = z.object({
-  id: z.string(),
-  orgId: z.string(),
+  id: z.string().catch(''),
+  orgId: z.string().catch(''),
   seq: z.coerce.number().catch(0),              // 순번
   approvedAt: z.union([z.string(), z.number()]).transform(v => String(v)).catch(''),  // 승인일시 'YYYY-MM-DD HH:mm:ss' (엑셀 시리얼 숫자 또는 문자열)
   paymentType: z.string().catch(''),      // 결제구분: '정상결제' | '소급결제' | '승인취소' 등
@@ -19,7 +20,7 @@ export const VoucherPaymentSchema = z.object({
   retroReason: z.string().nullish(), // 소급사유
   remarks: z.string().nullish(),     // (정상결제+소급결제)-승인취소-매입취소-인정결제 비고
   uploadedBy: z.string().catch(''),       // uid
-  uploadedAt: z.string().catch(''),       // 업로드일시
+  uploadedAt: dateStringOrTimestamp.catch(''),       // 업로드일시 (Timestamp/문자열 모두 허용)
 });
 
 /** 바우처 결제승인 타입 (엑셀 업로드 원본 컬럼과 동일) */

@@ -1,47 +1,23 @@
 import {
   collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp, deleteField
+  query, where, orderBy, serverTimestamp, deleteField
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/beneficiary';
 import { localCache } from '../localCache';
-import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
 
 const COL = 'beneficiaries';
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// 모든 필드 변환·검증·폴백은 BeneficiarySchema 가 담당한다(Timestamp→ISO 변환,
+// 필드별 .catch 폴백 포함). 여기서는 raw 데이터를 그대로 스키마에 통과시킨다.
 function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
-  const rawData = {
-    id,
-    orgId: data.orgId as string,
-    name: data.name as string,
-    birthDate: data.birthDate as string,
-    gender: data.gender as '남' | '여',
-    allottedHours: data.allottedHours as 132 | 176,
-    disabilityType: data.disabilityType as string,
-    group: data.group as string | undefined,
-    emoji: data.emoji as string | undefined,
-    note: data.note as string | undefined,
-    registrationDate: data.registrationDate as string | undefined,
-    isActive: (data.isActive as boolean) ?? true,
-    assignedStaffUids: (data.assignedStaffUids as string[]) || [],
-    history: data.history as any,
-    createdAt: toDate(data.createdAt as Timestamp),
-    updatedAt: toDate(data.updatedAt as Timestamp),
-  };
-
-  const parsed = BeneficiarySchema.safeParse(rawData);
+  const parsed = BeneficiarySchema.safeParse({ ...data, id });
   if (!parsed.success) {
+    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
     logger.error(`[Zod Validation Error] Beneficiary ID: ${id}`, parsed.error.format());
-    toast.error(`[Zod Validation Error] Beneficiary ID: ${id}`);
-    return rawData as Beneficiary;
+    return BeneficiarySchema.parse({ id });
   }
   return parsed.data;
 }

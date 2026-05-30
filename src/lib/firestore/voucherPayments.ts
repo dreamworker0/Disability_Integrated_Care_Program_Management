@@ -1,39 +1,21 @@
 import {
-  collection, getDocs, addDoc, query, where, orderBy, serverTimestamp, Timestamp
+  collection, getDocs, addDoc, query, where, orderBy, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { VoucherPayment, VoucherPaymentRow } from '../../types/voucherPayment';
+import { VoucherPaymentSchema } from '../../types/voucherPayment';
+import { logger } from '../logger';
 
 const COL = 'voucherPayments';
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): VoucherPayment {
-  return {
-    id,
-    orgId: data.orgId as string,
-    seq: data.seq as number,
-    approvedAt: data.approvedAt as string,
-    paymentType: data.paymentType as string,
-    serviceType: data.serviceType as string,
-    beneficiaryName: data.beneficiaryName as string,
-    headcount: data.headcount as string,
-    staffName: data.staffName as string,
-    amount: data.amount as number,
-    usedHours: data.usedHours as number | undefined,
-    totalMinutes: data.totalMinutes as number,
-    startTime: data.startTime as string,
-    endTime: data.endTime as string,
-    paymentMethod: data.paymentMethod as string,
-    retroReason: data.retroReason as string | undefined,
-    remarks: data.remarks as string | undefined,
-    uploadedBy: data.uploadedBy as string,
-    uploadedAt: toDate(data.uploadedAt as Timestamp),
-  };
+  const parsed = VoucherPaymentSchema.safeParse({ ...data, id });
+  if (!parsed.success) {
+    logger.error(`[Zod Validation Error] VoucherPayment ID: ${id}`, parsed.error.format());
+    return VoucherPaymentSchema.parse({ id });
+  }
+  return parsed.data;
 }
 
 /** 월별 바우처 결제 조회 */
