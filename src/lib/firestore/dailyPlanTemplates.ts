@@ -4,22 +4,23 @@
  */
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField,
-  serverTimestamp, Timestamp, orderBy, query,
+  serverTimestamp, orderBy, query,
 } from 'firebase/firestore';
+import { z } from 'zod';
 import { db } from '../firebase';
 import type { DailyPlanTemplate, DailyPlanTemplateFormData, SlotsByWeekday } from '../../types/dailyPlanTemplate';
-import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
+import { WEEKDAY_ORDER, DailyPlanTemplateSlotSchema } from '../../types/dailyPlanTemplate';
+import { dateStringOrTimestamp } from '../../schemas/common';
 import { localCache } from '../localCache';
 
 function subCol(orgId: string) {
   return collection(db, 'organizations', orgId, 'dailyPlanTemplates');
 }
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
+// fromDoc 안전 파싱용 스키마 조각 — as 캐스팅 대신 Zod 로 검증/변환한다.
+const slotsArraySchema = z.array(DailyPlanTemplateSlotSchema).catch([]);
+const labelSchema = z.string().catch('기본형');
+const dateSchema = dateStringOrTimestamp.catch('');
 
 /** 빈 배열 키는 제거. undefined도 저장하지 않도록 정리한다. */
 function pruneSlotsByWeekday(map: SlotsByWeekday | undefined): SlotsByWeekday | undefined {
@@ -37,14 +38,26 @@ function pruneSlotsByWeekday(map: SlotsByWeekday | undefined): SlotsByWeekday | 
 }
 
 function fromDoc(id: string, orgId: string, data: Record<string, unknown>): DailyPlanTemplate {
+  // slotsByWeekday: 요일별 배열을 각각 Zod 로 검증한 뒤 prune
+  let byWeekday: SlotsByWeekday | undefined;
+  const raw = data.slotsByWeekday;
+  if (raw && typeof raw === 'object') {
+    const acc: SlotsByWeekday = {};
+    const rawMap = raw as Record<number, unknown>;
+    for (const w of WEEKDAY_ORDER) {
+      if (rawMap[w] !== undefined) acc[w] = slotsArraySchema.parse(rawMap[w]);
+    }
+    byWeekday = acc;
+  }
+
   return {
     id,
     orgId,
-    label: (data.label as string) ?? '기본형',
-    slots: (data.slots as DailyPlanTemplate['slots']) ?? [],
-    slotsByWeekday: pruneSlotsByWeekday(data.slotsByWeekday as SlotsByWeekday | undefined),
-    createdAt: toDate(data.createdAt as Timestamp),
-    updatedAt: toDate(data.updatedAt as Timestamp),
+    label: labelSchema.parse(data.label),
+    slots: slotsArraySchema.parse(data.slots),
+    slotsByWeekday: pruneSlotsByWeekday(byWeekday),
+    createdAt: dateSchema.parse(data.createdAt),
+    updatedAt: dateSchema.parse(data.updatedAt),
   };
 }
 

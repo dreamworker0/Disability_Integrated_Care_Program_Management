@@ -7,29 +7,24 @@ import {
     collection, query, getDocs,
     addDoc, updateDoc,
     orderBy, serverTimestamp,
-    Timestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
 import type { ScheduleSetting, ScheduleSettingFormData } from '../../types/scheduleSetting';
+import { ScheduleSettingSchema } from '../../types/scheduleSetting';
 
 const SUB_COL = 'scheduleSettings';
 
+// Timestamp→ISO 변환 및 필드별 폴백은 ScheduleSettingSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): ScheduleSetting {
-    const toStr = (v: unknown) => {
-        if (!v) return undefined;
-        if (v instanceof Timestamp) return v.toDate().toISOString();
-        return String(v);
-    };
-
-    return {
-        id,
-        effectiveFrom: data.effectiveFrom as string,
-        excludeWeekends: data.excludeWeekends as boolean,
-        excludeHolidays: data.excludeHolidays as boolean,
-        createdAt: toStr(data.createdAt),
-        updatedAt: toStr(data.updatedAt),
-    };
+    const parsed = ScheduleSettingSchema.safeParse({ ...data, id });
+    if (!parsed.success) {
+        captureError(new Error(`[Zod] ScheduleSetting ${id} 파싱 실패`), {
+            context: 'scheduleSettings.fromDoc', errors: parsed.error.format(),
+        });
+        return ScheduleSettingSchema.parse({ id });
+    }
+    return parsed.data;
 }
 
 /** 기관의 전체 일정 설정 이력 조회 (effectiveFrom 내림차순) */

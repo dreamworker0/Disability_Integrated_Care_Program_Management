@@ -13,6 +13,9 @@ import {
   ActivityRecordSchema,
   ActivityPlanSchema,
 } from '@/schemas';
+import { CityHoursSettingSchema } from '@/types/cityHoursSetting';
+import { ScheduleSettingSchema } from '@/types/scheduleSetting';
+import { BeneficiaryMonthlyActivitySchema } from '@/types/beneficiaryMonthlyActivity';
 
 type Case<T> = {
   name: string;
@@ -139,6 +142,54 @@ describe('ActivityPlanSchema', () => {
       assertParsed: (ap) => {
         expect(ap.createdAt).toBe('2026-02-02T00:00:00.000Z');
         expect(ap.updatedAt).toBe('2026-02-03T00:00:00.000Z');
+      },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
+});
+
+describe('CityHoursSettingSchema', () => {
+  runTable(CityHoursSettingSchema, [
+    {
+      name: 'cityHours 문자열도 숫자로 coerce, 타입불일치 fallback',
+      input: { id: 'c1', effectiveFrom: '2026-01', cityHours: '40', createdAt: 123 },
+      expectSuccess: true,
+      assertParsed: (s) => { expect(s.cityHours).toBe(40); },
+    },
+    {
+      name: 'createdAt 이 Timestamp 여도 ISO 문자열로 변환',
+      input: { id: 'c2', effectiveFrom: '2026-01', cityHours: 40, createdAt: fakeTimestamp('2026-05-05T00:00:00.000Z') },
+      expectSuccess: true,
+      assertParsed: (s) => { expect(s.createdAt).toBe('2026-05-05T00:00:00.000Z'); },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
+});
+
+describe('ScheduleSettingSchema', () => {
+  runTable(ScheduleSettingSchema, [
+    {
+      name: 'boolean 타입불일치는 false fallback',
+      input: { id: 's1', effectiveFrom: '2026-01', excludeWeekends: 'yes', excludeHolidays: 1 },
+      expectSuccess: true,
+      assertParsed: (s) => {
+        expect(s.excludeWeekends).toBe(false);
+        expect(s.excludeHolidays).toBe(false);
+      },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
+});
+
+describe('BeneficiaryMonthlyActivitySchema', () => {
+  runTable(BeneficiaryMonthlyActivitySchema, [
+    {
+      name: 'cityHoursEnabled 누락 시 false, updatedAt Timestamp 변환',
+      input: { id: 'm1', orgId: 'o1', beneficiaryId: 'b1', yearMonth: '2026-01', updatedAt: fakeTimestamp('2026-06-06T00:00:00.000Z') },
+      expectSuccess: true,
+      assertParsed: (m) => {
+        expect(m.cityHoursEnabled).toBe(false);
+        expect(m.updatedAt).toBe('2026-06-06T00:00:00.000Z');
       },
     },
     { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
