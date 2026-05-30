@@ -75,6 +75,14 @@ export {
     removeSuperAdmin,
 } from './superAdmin';
 
+// 사전 등록 직원 (Pre-registered) / 직원 상태 변경 로그
+export {
+    getPreRegistered,
+    addPreRegistered,
+    deletePreRegistered,
+} from './preRegistered';
+export { addEmployeeStatusLog } from './employeeStatusLogs';
+
 // 장애인주간활동 도메인 Firestore 함수
 export * from './beneficiaries';
 export * from './groups';
