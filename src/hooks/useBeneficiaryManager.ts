@@ -9,6 +9,13 @@ import { useConfirmStore } from '../store/useConfirmStore';
 import toast from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
+/** 신규 등록/편집 폼 상태 — 이력 기록 필드(appliedYearMonth, changeReason)를 포함한다. */
+export type BeneficiaryFormState = BeneficiaryFormData & {
+  assignedStaffUids: string[];
+  appliedYearMonth: string;
+  changeReason: string;
+};
+
 export function useBeneficiaryManager() {
   const { userData } = useAuth();
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
@@ -51,11 +58,7 @@ export function useBeneficiaryManager() {
     changeReason: '',
   });
 
-  const [formData, setFormData] = useState<BeneficiaryFormData & { 
-    assignedStaffUids: string[];
-    appliedYearMonth: string;
-    changeReason: string;
-  }>({
+  const [formData, setFormData] = useState<BeneficiaryFormState>({
     name: '',
     birthDate: '',
     gender: '남',
