@@ -8,7 +8,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
-import type { Feedback, CreateFeedbackData } from '../../types/feedback';
+import { FeedbackSchema, type Feedback, type CreateFeedbackData } from '../../types/feedback';
+import { fromFirestore } from '../../schemas/common';
 
 // 피드백 생성
 export const createFeedback = async (data: CreateFeedbackData) => {
@@ -48,7 +49,7 @@ export const getAllFeedbacks = async (limitCount = 100): Promise<Feedback[]> => 
             limit(limitCount)
         );
         const snap = await getDocs(q);
-        return snap.docs.map(d => ({ id: d.id, ...d.data() }) as Feedback);
+        return snap.docs.map(d => fromFirestore(d, FeedbackSchema));
     } catch (error) {
         captureError(error as Error, { context: 'getAllFeedbacks' });
         throw error;
