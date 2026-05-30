@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Save, Trash2, Plus, Loader2, Info } from 'lucide-react';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { updateBeneficiary, addBeneficiary } from '../../lib/firestore/beneficiaries';
+import { useBulkRows } from '../../hooks/useBulkRows';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -36,32 +37,7 @@ function BeneficiaryBulkInputModal({
   organizationId,
   onSuccess
 }: BeneficiaryBulkInputModalProps) {
-  const [rows, setRows] = useState<BeneficiaryInputRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeRowIndex, setActiveRowIndex] = useState<number>(0);
-  const [activeColIndex, setActiveColIndex] = useState<number>(0);
-  const [, setPastRows] = useState<BeneficiaryInputRow[][]>([]);
-
-  const pushHistory = (currentRows: BeneficiaryInputRow[]) => {
-    setPastRows(prev => [...prev, currentRows]);
-  };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setPastRows(prev => {
-          if (prev.length === 0) return prev;
-          const lastState = prev[prev.length - 1];
-          setRows(lastState);
-          return prev.slice(0, -1);
-        });
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
 
   const today = new Date().toISOString().split('T')[0];
   const createNewRow = (): BeneficiaryInputRow => ({
@@ -78,6 +54,14 @@ function BeneficiaryBulkInputModal({
     assignedStaffUids: [],
   });
 
+  const {
+    rows, setRows,
+    setActiveRowIndex,
+    activeRowIndex, activeColIndex, setActiveColIndex,
+    pushHistory,
+    addRow, removeRow, changeRow,
+  } = useBulkRows<BeneficiaryInputRow>(isOpen, createNewRow);
+
   useEffect(() => {
     if (isOpen) {
       // 기존 데이터를 불러오지 않고 새 입력을 위한 빈 행만 제공
@@ -90,20 +74,6 @@ function BeneficiaryBulkInputModal({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
-
-  const handleAddRow = () => {
-    pushHistory(rows);
-    setRows([...rows, createNewRow()]);
-  };
-
-  const handleRemoveRow = (id: string) => {
-    pushHistory(rows);
-    setRows(rows.filter(r => r.id !== id));
-  };
-
-  const handleChange = (id: string, field: keyof BeneficiaryInputRow, value: string | number | boolean | string[]) => {
-    setRows(rows.map(r => r.id === id ? { ...r, [field]: value } : r));
-  };
 
   const handlePaste = (e: React.ClipboardEvent) => {
     // 엑셀에서 복사한 텍스트 붙여넣기 처리
@@ -284,7 +254,7 @@ function BeneficiaryBulkInputModal({
                         <input
                           type="text"
                           value={row.name}
-                          onChange={e => handleChange(row.id, 'name', e.target.value)}
+                          onChange={e => changeRow(row.id, 'name', e.target.value)}
                           onFocus={() => setActiveColIndex(0)}
                           placeholder="이름"
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
@@ -303,7 +273,7 @@ function BeneficiaryBulkInputModal({
                                 val = parts.join('-');
                               }
                             }
-                            handleChange(row.id, 'birthDate', val);
+                            changeRow(row.id, 'birthDate', val);
                           }}
                           onFocus={() => setActiveColIndex(1)}
                           max={new Date().toISOString().split('T')[0]}
@@ -313,7 +283,7 @@ function BeneficiaryBulkInputModal({
                       <td className="px-2 py-1">
                         <select
                           value={row.gender}
-                          onChange={e => handleChange(row.id, 'gender', e.target.value)}
+                          onChange={e => changeRow(row.id, 'gender', e.target.value)}
                           onFocus={() => setActiveColIndex(2)}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                         >
@@ -324,7 +294,7 @@ function BeneficiaryBulkInputModal({
                       <td className="px-2 py-1">
                         <select
                           value={row.allottedHours}
-                          onChange={e => handleChange(row.id, 'allottedHours', Number(e.target.value))}
+                          onChange={e => changeRow(row.id, 'allottedHours', Number(e.target.value))}
                           onFocus={() => setActiveColIndex(3)}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                         >
@@ -335,7 +305,7 @@ function BeneficiaryBulkInputModal({
                       <td className="px-2 py-1">
                         <select
                           value={row.disabilityType}
-                          onChange={e => handleChange(row.id, 'disabilityType', e.target.value)}
+                          onChange={e => changeRow(row.id, 'disabilityType', e.target.value)}
                           onFocus={() => setActiveColIndex(4)}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
                         >
@@ -351,7 +321,7 @@ function BeneficiaryBulkInputModal({
                         <input
                           type="date"
                           value={row.registrationDate}
-                          onChange={e => handleChange(row.id, 'registrationDate', e.target.value)}
+                          onChange={e => changeRow(row.id, 'registrationDate', e.target.value)}
                           onFocus={() => setActiveColIndex(5)}
                           max={new Date().toISOString().split('T')[0]}
                           className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
@@ -363,7 +333,7 @@ function BeneficiaryBulkInputModal({
                           <input 
                             type="checkbox" 
                             checked={row.isActive} 
-                            onChange={e => handleChange(row.id, 'isActive', e.target.checked)} 
+                            onChange={e => changeRow(row.id, 'isActive', e.target.checked)} 
                             onFocus={() => setActiveColIndex(6)}
                             className="w-4 h-4 text-primary-600 rounded border-surface-300" 
                           />
@@ -371,7 +341,7 @@ function BeneficiaryBulkInputModal({
                       </td>
                       <td className="px-2 py-1 text-center">
                         <button
-                          onClick={() => handleRemoveRow(row.id)}
+                          onClick={() => removeRow(row.id)}
                           className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
                           title="행 삭제"
                         >
@@ -387,7 +357,7 @@ function BeneficiaryBulkInputModal({
 
           <div className="flex justify-start">
             <button
-              onClick={handleAddRow}
+              onClick={addRow}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
             >
               <Plus className="w-4 h-4" />
