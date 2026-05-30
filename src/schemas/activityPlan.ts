@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TIME_SLOTS, TimeSlot } from '../lib/constants';
+import { dateStringOrTimestamp } from './common';
 
 export const ActivityPlanSchema = z.object({
   id: z.string().catch(''),
@@ -31,8 +32,8 @@ export const ActivityPlanSchema = z.object({
   planTitle: z.string().nullish().catch(null), // 구버전 호환용
 
   createdBy: z.string().catch(''),
-  createdAt: z.string().catch(''),
-  updatedAt: z.string().catch(''),
+  createdAt: dateStringOrTimestamp.catch(''),
+  updatedAt: dateStringOrTimestamp.catch(''),
 });
 
 /** 활동계획 타입 (집단 프로그램 및 1:1 활동지원 겸용) */

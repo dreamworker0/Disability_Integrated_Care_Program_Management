@@ -1,36 +1,21 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, serverTimestamp, Timestamp, writeBatch
+  query, where, serverTimestamp, writeBatch
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Program, ProgramFormData } from '../../types/program';
 import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
-import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
 
 const COL = 'programs';
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// Timestamp→ISO 변환 및 필드별 폴백은 ProgramSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): Program {
-  const rawData = {
-    id,
-    orgId: data.orgId as string,
-    subCategory: data.subCategory as string,
-    midCategory: (data.midCategory as string) ?? '',
-    mainCategory: data.mainCategory as string,
-    isActive: (data.isActive as boolean) ?? true,
-    createdAt: toDate(data.createdAt as Timestamp),
-  };
-  const parsed = ProgramSchema.safeParse(rawData);
+  const parsed = ProgramSchema.safeParse({ ...data, id });
   if (!parsed.success) {
+    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
     logger.error(`[Zod Validation Error] Program ID: ${id}`, parsed.error.format());
-    toast.error(`[Zod Validation Error] Program ID: ${id}`);
-    return rawData as Program;
+    return ProgramSchema.parse({ id });
   }
   return parsed.data;
 }

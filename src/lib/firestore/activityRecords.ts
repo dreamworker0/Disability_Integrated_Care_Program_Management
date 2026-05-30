@@ -1,6 +1,7 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot
+  query, where, orderBy, serverTimestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot,
+  writeBatch, type DocumentReference
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -8,48 +9,15 @@ import { ActivityRecordSchema } from '../../types/activityRecord';
 
 const COL = 'activityRecords';
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// Timestamp→ISO 변환 및 필드별 폴백은 ActivityRecordSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
-  const rawData = {
-    id,
-    orgId: data.orgId as string,
-    beneficiaryId: data.beneficiaryId as string,
-    beneficiaryName: data.beneficiaryName as string,
-    date: data.date as string,
-    timeSlot: data.timeSlot as string | undefined,
-    startTime: data.startTime as string | undefined,
-    endTime: data.endTime as string | undefined,
-    programCategory: data.programCategory as string,
-    activityNote: data.activityNote as string | undefined,
-    supportContent: data.supportContent as string,
-    bodyTemp: data.bodyTemp as string | undefined,
-    specialNote: data.specialNote as string | undefined,
-    substituteStaffId: data.substituteStaffId as string | undefined,
-    substituteStaffName: data.substituteStaffName as string | undefined,
-    arrivalTime: data.arrivalTime as string | undefined,
-    departureTime: data.departureTime as string | undefined,
-    activityContent: data.activityContent as string | undefined,
-    observationNote: data.observationNote as string | undefined,
-    paymentApproved: (data.paymentApproved as boolean) ?? false,
-    paymentModified: (data.paymentModified as boolean) ?? false,
-    createdBy: data.createdBy as string,
-    createdAt: toDate(data.createdAt as Timestamp),
-    updatedAt: toDate(data.updatedAt as Timestamp),
-    status: data.status as 'completed' | 'hidden' | 'pending_review' | undefined,
-  };
-
-  const parsed = ActivityRecordSchema.safeParse(rawData);
+  const parsed = ActivityRecordSchema.safeParse({ ...data, id });
   if (!parsed.success) {
+    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
     logger.error(`[Zod Validation Error] ActivityRecord ID: ${id}`, parsed.error.format());
-    toast.error(`[Zod Validation Error] ActivityRecord ID: ${id}`);
-    return rawData as ActivityRecord; // 오류 시 기존 방식으로 반환하여 앱 붕괴 방지
+    return ActivityRecordSchema.parse({ id });
   }
-  return parsed.data as ActivityRecord;
+  return parsed.data;
 }
 
 /** 월별 이용자 활동기록 조회 (기관 전체) */
@@ -127,7 +95,6 @@ export async function getActivityRecordsByBeneficiary(
 }
 
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
-import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
 
 export async function addActivityRecord(
@@ -306,3 +273,50 @@ export async function getActivityRecordsPaginated(
   return { records, lastVisible };
 }
 
+/**
+ * 특정 날짜 + 시간대의 기존 활동기록 programCategory를 일괄 변경하는 배치 함수.
+ * 기존 기록만 수정하며, 기록이 없는 이용자에게 새로 생성하지 않는다.
+ * @returns 업데이트된 기록 수
+ */
+export async function batchUpdateProgramByDateAndSlots(
+  orgId: string,
+  date: string,
+  timeSlots: string[],
+  newProgram: string
+): Promise<number> {
+  if (!timeSlots || timeSlots.length === 0) return 0;
+
+  const refs: DocumentReference[] = [];
+
+  // Firestore 'in' 연산자 최대 10개 제한 → 청크 분할
+  const chunkSize = 10;
+  for (let i = 0; i < timeSlots.length; i += chunkSize) {
+    const slotsChunk = timeSlots.slice(i, i + chunkSize);
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '==', date),
+      where('timeSlot', 'in', slotsChunk)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach(d => refs.push(d.ref));
+  }
+
+  if (refs.length === 0) return 0;
+
+  // 450개씩 배치 처리
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
+    const chunk = refs.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach(ref => {
+      batch.update(ref, {
+        programCategory: newProgram,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  }
+
+  return refs.length;
+}

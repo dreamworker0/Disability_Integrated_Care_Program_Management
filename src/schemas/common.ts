@@ -42,6 +42,18 @@ export const timestampSchema = z.union([
     z.date(),
     z.null(),
 ]).nullable();
+
+/**
+ * 날짜 필드 공통 스키마 — Firestore Timestamp / ISO 문자열 / Date 를 모두 받아
+ * ISO 문자열로 정규화한다. fromDoc 의 수동 toDate() 변환을 대체한다.
+ * (번들 분할 환경에서 instanceof 가 어긋날 수 있어 toDate 메서드 유무로 판별)
+ */
+export const dateStringOrTimestamp = z.union([
+    z.string(),
+    z.custom<Timestamp>((val) => !!val && typeof (val as { toDate?: unknown }).toDate === 'function')
+        .transform((t) => t.toDate().toISOString()),
+    z.date().transform((d) => d.toISOString()),
+]);
 /**
  * Zod 스키마를 이용한 Firestore Converter를 생성합니다.
  * @param schema 변환에 사용할 Zod Object Schema

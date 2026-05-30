@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateStringOrTimestamp } from './common';
 
 export const ActivityRecordSchema = z.object({
   id: z.string().catch(''),
@@ -23,8 +24,8 @@ export const ActivityRecordSchema = z.object({
   paymentApproved: z.boolean().catch(false),
   paymentModified: z.boolean().catch(false),
   createdBy: z.string().catch(''),
-  createdAt: z.string().catch(''),
-  updatedAt: z.string().catch(''),
+  createdAt: dateStringOrTimestamp.catch(''),
+  updatedAt: dateStringOrTimestamp.catch(''),
   status: z.enum(['completed', 'hidden', 'pending_review']).nullish().catch(null),
 });
 

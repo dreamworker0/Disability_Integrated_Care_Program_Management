@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, serverTimestamp, Timestamp,
+  query, where, orderBy, serverTimestamp,
   type DocumentReference
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -9,54 +9,15 @@ import { ActivityPlanSchema } from '../../types/activityPlan';
 
 const COL = 'activityPlans';
 
-function toDate(v: Timestamp | string | undefined): string {
-  if (!v) return '';
-  if (v instanceof Timestamp) return v.toDate().toISOString();
-  return v;
-}
-
+// Timestamp→ISO 변환 및 필드별 폴백은 ActivityPlanSchema 가 담당한다.
 function fromDoc(id: string, data: Record<string, unknown>): ActivityPlan {
-  const rawData = {
-    id,
-    orgId: data.orgId as string,
-    date: data.date as string,
-    
-    // 집단용
-    group: data.group as string | undefined,
-    timeSlot: data.timeSlot as ActivityPlan['timeSlot'],
-    program: data.program as string | undefined,
-    programId: data.programId as string | undefined,
-
-    // 1:1 지원용
-    staffUid: data.staffUid as string | undefined,
-    beneficiaryId: data.beneficiaryId as string | undefined,
-    startTime: data.startTime as string | undefined,
-    endTime: data.endTime as string | undefined,
-    activityType: data.activityType as string | undefined,
-
-    // 활동기록(실적 입력) 필드
-    clientId: data.clientId as string | undefined,
-    clientName: data.clientName as string | undefined,
-    status: data.status as 'planned' | 'completed' | 'absent' | undefined,
-    programCategory: data.programCategory as string | undefined,
-    substituteStaffUid: data.substituteStaffUid as string | undefined,
-    substituteStaffName: data.substituteStaffName as string | undefined,
-    recordDetail: data.recordDetail as string | undefined,
-    note: data.note as string | undefined,
-    planTitle: data.planTitle as string | undefined,
-
-    createdBy: data.createdBy as string,
-    createdAt: toDate(data.createdAt as Timestamp),
-    updatedAt: toDate(data.updatedAt as Timestamp),
-  };
-
-  const parsed = ActivityPlanSchema.safeParse(rawData);
+  const parsed = ActivityPlanSchema.safeParse({ ...data, id });
   if (!parsed.success) {
+    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
     logger.error(`[Zod Validation Error] ActivityPlan ID: ${id}`, parsed.error.format());
-    toast.error(`[Zod Validation Error] ActivityPlan ID: ${id}`);
-    return rawData as ActivityPlan; // 오류 시 기존 방식으로 반환
+    return ActivityPlanSchema.parse({ id });
   }
-  return parsed.data as ActivityPlan;
+  return parsed.data;
 }
 
 /** 월별 활동계획 조회 */
@@ -101,7 +62,6 @@ export async function deleteActivityPlan(id: string): Promise<void> {
 }
 
 import { writeBatch } from 'firebase/firestore';
-import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
 
 /** 특정 날짜 + 특정 반의 활동계획 조회 */

@@ -1,13 +1,5 @@
 import { z } from 'zod';
-import { withCatchLog } from './common';
-
-import { Timestamp } from 'firebase/firestore';
-
-const dateStringOrTimestamp = z.union([
-  z.string(),
-  z.custom<Timestamp>((val) => val && typeof (val as any).toDate === 'function').transform(t => t.toDate().toISOString()),
-  z.date().transform(d => d.toISOString())
-]);
+import { withCatchLog, dateStringOrTimestamp } from './common';
 
 export const BeneficiaryHistorySchema = z.object({
   appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다.").catch(withCatchLog('')),

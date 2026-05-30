@@ -94,20 +94,81 @@ describe('organizationSchema 존재 확인', () => {
   });
 });
 
-describe('ProgramSchema 존재 확인', () => {
-  it('ProgramSchema 는 safeParse 가능해야 함', () => {
-    expect(typeof ProgramSchema.safeParse).toBe('function');
-  });
+/** Firestore Timestamp 를 흉내내는 객체 (toDate 메서드 보유) */
+const fakeTimestamp = (iso: string) => ({ toDate: () => new Date(iso) });
+
+describe('ProgramSchema', () => {
+  runTable(ProgramSchema, [
+    {
+      name: '정상 입력은 통과',
+      input: { id: 'p1', orgId: 'o1', subCategory: '미술', midCategory: '여가', mainCategory: '문화', isActive: true, createdAt: '2026-01-01' },
+      expectSuccess: true,
+    },
+    {
+      name: '타입 불일치도 fallback 으로 통과',
+      input: { id: 1, orgId: null, subCategory: false, mainCategory: undefined, isActive: 'yes', createdAt: 123 },
+      expectSuccess: true,
+      assertParsed: (p) => {
+        expect(p.mainCategory).toBe('기타');
+        expect(p.isActive).toBe(true);
+      },
+    },
+    {
+      name: 'createdAt 이 Firestore Timestamp 여도 ISO 문자열로 변환',
+      input: { id: 'p2', orgId: 'o1', subCategory: 'a', midCategory: 'b', mainCategory: 'c', isActive: true, createdAt: fakeTimestamp('2026-03-01T00:00:00.000Z') },
+      expectSuccess: true,
+      assertParsed: (p) => {
+        expect(p.createdAt).toBe('2026-03-01T00:00:00.000Z');
+      },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
 });
 
-describe('ActivityPlanSchema 존재 확인', () => {
-  it('ActivityPlanSchema 는 safeParse 가능해야 함', () => {
-    expect(typeof ActivityPlanSchema.safeParse).toBe('function');
-  });
+describe('ActivityPlanSchema', () => {
+  runTable(ActivityPlanSchema, [
+    {
+      name: '정상 입력은 통과',
+      input: { id: 'ap1', orgId: 'o1', date: '2026-01-01', createdBy: 'u1', createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+      expectSuccess: true,
+    },
+    {
+      name: 'createdAt/updatedAt 이 Timestamp 여도 ISO 문자열로 변환',
+      input: { id: 'ap2', orgId: 'o1', date: '2026-01-01', createdBy: 'u1', createdAt: fakeTimestamp('2026-02-02T00:00:00.000Z'), updatedAt: fakeTimestamp('2026-02-03T00:00:00.000Z') },
+      expectSuccess: true,
+      assertParsed: (ap) => {
+        expect(ap.createdAt).toBe('2026-02-02T00:00:00.000Z');
+        expect(ap.updatedAt).toBe('2026-02-03T00:00:00.000Z');
+      },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
 });
 
-describe('ActivityRecordSchema 존재 확인', () => {
-  it('ActivityRecordSchema 는 safeParse 가능해야 함', () => {
-    expect(typeof ActivityRecordSchema.safeParse).toBe('function');
-  });
+describe('ActivityRecordSchema', () => {
+  runTable(ActivityRecordSchema, [
+    {
+      name: '정상 입력은 통과',
+      input: { id: 'ar1', orgId: 'o1', beneficiaryId: 'b1', beneficiaryName: '홍길동', date: '2026-01-01', programCategory: '미술', supportContent: '지원', createdBy: 'u1', createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+      expectSuccess: true,
+    },
+    {
+      name: 'createdAt/updatedAt 이 Timestamp 여도 ISO 문자열로 변환',
+      input: { id: 'ar2', orgId: 'o1', beneficiaryId: 'b1', beneficiaryName: '홍길동', date: '2026-01-01', programCategory: '미술', supportContent: '지원', createdBy: 'u1', createdAt: fakeTimestamp('2026-04-04T00:00:00.000Z'), updatedAt: fakeTimestamp('2026-04-05T00:00:00.000Z') },
+      expectSuccess: true,
+      assertParsed: (ar) => {
+        expect(ar.createdAt).toBe('2026-04-04T00:00:00.000Z');
+        expect(ar.updatedAt).toBe('2026-04-05T00:00:00.000Z');
+      },
+    },
+    {
+      name: '타입 불일치도 fallback 으로 통과',
+      input: { id: 1, orgId: null, paymentApproved: 'yes', createdAt: null, updatedAt: null },
+      expectSuccess: true,
+      assertParsed: (ar) => {
+        expect(ar.paymentApproved).toBe(false);
+      },
+    },
+    { name: 'null 전체 입력은 실패', input: null, expectSuccess: false },
+  ]);
 });
