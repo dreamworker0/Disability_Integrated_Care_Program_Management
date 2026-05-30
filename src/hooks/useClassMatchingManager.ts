@@ -147,6 +147,14 @@ export function useClassMatchingManager() {
         beneficiaryGroups: newGroups,
         groupHistory: newHistory
       });
+
+      // 삭제된 반에 속한 이용자를 미배정으로 전환
+      const removedGroups = groups.filter(g => !newGroups.includes(g));
+      if (removedGroups.length > 0) {
+        setMatchings(prev => prev.map(m =>
+          removedGroups.includes(m.group) ? { ...m, group: '', staffId: '', staffIds: [] } : m
+        ));
+      }
       
       setGroups(newGroups);
       setIsGroupManagerOpen(false);

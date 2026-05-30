@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Edit2 } from 'lucide-react';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { Program } from '../../../types/program';
@@ -83,7 +84,7 @@ export default function ActivityPlanGroupModal({
                     <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
                   </div>
                   <div className="divide-y divide-surface-100 dark:divide-surface-700">
-                    {tmpl.slots.map(slot => (
+                    {getSlotsForDate(tmpl, selectedGroupModal.date).map(slot => (
                       <div key={slot.id} className="flex items-center gap-3 px-3 py-2">
                         <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
                           <div>{slot.name}</div>
@@ -145,7 +146,7 @@ export default function ActivityPlanGroupModal({
                       <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
                     </div>
                     <div className="divide-y divide-surface-100 dark:divide-surface-700">
-                      {tmpl.slots.map(slot => (
+                      {getSlotsForDate(tmpl, selectedGroupModal.date).map(slot => (
                         <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
                           <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
                             <div>{slot.name}</div>

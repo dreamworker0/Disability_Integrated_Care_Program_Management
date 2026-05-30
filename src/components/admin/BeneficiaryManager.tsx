@@ -520,10 +520,10 @@ function BeneficiaryManager() {
                       )}
                     </div>
 
-                    {/* 섹션 2: 당사자 추가 정보 */}
+                    {/* 섹션 2: 현재 당사자 추가 정보 */}
                     <div className="space-y-3">
                       <div className="flex justify-between items-center">
-                        <h5 className="font-bold text-xs text-primary-600 dark:text-primary-400 uppercase tracking-wider">당사자 추가 정보</h5>
+                        <h5 className="font-bold text-xs text-primary-600 dark:text-primary-400 uppercase tracking-wider">현재 당사자 추가 정보</h5>
                         {editingAdditionalId !== selectedB.id && (
                           <button
                             onClick={() => handleEditAdditional(selectedB)}
@@ -598,7 +598,18 @@ function BeneficiaryManager() {
                             <button type="submit" className="btn btn-primary flex-1 py-1.5 text-xs">추가 정보 저장</button>
                           </div>
                         </form>
-                      ) : (
+                      ) : (() => {
+                        // 이력에서 현재 월 기준 적용 중인 시비 시간 계산
+                        const now = new Date();
+                        const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                        const sortedHistory = (selectedB.history || [])
+                          .filter(h => h.appliedYearMonth <= currentYM)
+                          .sort((a, b) => b.appliedYearMonth.localeCompare(a.appliedYearMonth));
+                        const currentHistoryCityHours = sortedHistory[0]?.cityHours;
+                        // 이력 기반 값 우선, 없으면 문서 필드 폴백
+                        const effectiveCityHours = currentHistoryCityHours ?? selectedB.cityHours;
+
+                        return (
                         <div className="grid grid-cols-2 gap-4 bg-surface-50/50 dark:bg-surface-900/30 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-800/50">
                           <div>
                             <p className="font-semibold text-surface-400 text-xs mb-0.5">월 배정시간(국비)</p>
@@ -607,8 +618,8 @@ function BeneficiaryManager() {
                           <div>
                             <p className="font-semibold text-surface-400 text-xs mb-0.5">시비 시간</p>
                             <p className="text-surface-800 dark:text-surface-100 font-medium">
-                              {selectedB.cityHours != null
-                                ? <span className="text-orange-600 dark:text-orange-400 font-semibold">{selectedB.cityHours}시간</span>
+                              {effectiveCityHours != null && effectiveCityHours > 0
+                                ? <span className="text-orange-600 dark:text-orange-400 font-semibold">{effectiveCityHours}시간/일</span>
                                 : <span className="text-surface-400">미신청</span>}
                             </p>
                           </div>
@@ -626,7 +637,8 @@ function BeneficiaryManager() {
                             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
                           </div>
                         </div>
-                      )}
+                        );
+                      })()}
                     </div>
 
                     {/* 특이사항 */}
