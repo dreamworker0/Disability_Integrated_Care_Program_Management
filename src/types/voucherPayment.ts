@@ -21,6 +21,7 @@ export const VoucherPaymentSchema = z.object({
   remarks: z.string().nullish(),     // (정상결제+소급결제)-승인취소-매입취소-인정결제 비고
   uploadedBy: z.string().catch(''),       // uid
   uploadedAt: dateStringOrTimestamp.catch(''),       // 업로드일시 (Timestamp/문자열 모두 허용)
+  yearMonth: z.string().optional().catch(undefined), // 'YYYY-MM' (업로드 시 행별로 계산되어 저장됨)
 });
 
 /** 바우처 결제승인 타입 (엑셀 업로드 원본 컬럼과 동일) */

@@ -7,8 +7,12 @@ import { useAuth } from './useAuth';
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import useRetry from './useRetry';
-import { getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser, updateOrganization } from '../lib/firestore';
-import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import {
+    getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser, updateOrganization,
+    getPreRegistered, addPreRegistered, deletePreRegistered, addEmployeeStatusLog,
+} from '../lib/firestore';
+import type { PreRegistered } from '../lib/firestore/preRegistered';
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
@@ -33,7 +37,7 @@ export default function useEmployeeManager() {
     const { runWithRetry } = useRetry();
     const [employees, setEmployees] = useState<User[]>([]);
     const [disabledEmployees, setDisabledEmployees] = useState<User[]>([]);
-    const [preRegisteredEmployees, setPreRegisteredEmployees] = useState<{ id: string; name: string; email: string; createdAt: unknown }[]>([]);
+    const [preRegisteredEmployees, setPreRegisteredEmployees] = useState<PreRegistered[]>([]);
     const [organization, setOrganization] = useState<Organization | null>(null);
     const [loading, setLoading] = useState(true);
     const [showAddForm, setShowAddForm] = useState(false);
@@ -50,10 +54,10 @@ export default function useEmployeeManager() {
         if (!orgId) return;
         setLoading(true);
         try {
-            const [members, org, preRegSnap] = await Promise.all([
+            const [members, org, preRegistered] = await Promise.all([
                 getOrganizationMembers(orgId),
                 getOrganization(orgId),
-                getDocs(collection(db, 'organizations', orgId, 'preRegistered')),
+                getPreRegistered(orgId),
             ]);
             const nonSuperAdmins = members.filter((m) => m.role !== 'superAdmin');
             const activeMembers = nonSuperAdmins.filter((m) => m.status !== 'disabled' && m.status !== 'resigned');
@@ -68,10 +72,7 @@ export default function useEmployeeManager() {
             setDisabledEmployees(
                 disabledMembers.sort((a, b) => (a.name || '').localeCompare(b.name || '')) as User[]
             );
-            setPreRegisteredEmployees(
-                preRegSnap.docs.map(d => ({ id: d.id, ...d.data() } as { id: string; name: string; email: string; createdAt: unknown }))
-                    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-            );
+            setPreRegisteredEmployees(preRegistered);
             setOrganization(org as Organization | null);
         } catch (err) {
             logger.error('데이터 로드 실패:', err);
@@ -89,11 +90,7 @@ export default function useEmployeeManager() {
         e.preventDefault();
         if (!newEmployee.name.trim()) return;
         await runWithRetry('add-emp', async () => {
-            await addDoc(collection(db, 'organizations', orgId!, 'preRegistered'), {
-                name: newEmployee.name.trim(),
-                email: newEmployee.email.trim().toLowerCase(),
-                createdAt: serverTimestamp(),
-            });
+            await addPreRegistered(orgId!, newEmployee);
             setNewEmployee({ name: '', email: '' });
             setShowAddForm(false);
             await fetchData();
@@ -200,7 +197,7 @@ export default function useEmployeeManager() {
 
             // 상태 변경 시 감사 로그 기록
             if (emp.status !== editForm.status) {
-                await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+                await addEmployeeStatusLog(orgId!, {
                     employeeId: emp.id,
                     employeeName: updates.name || emp.name || '',
                     employeeEmail: emp.email || '',
@@ -210,7 +207,6 @@ export default function useEmployeeManager() {
                     changedByName: userData?.name || '',
                     changedByEmail: userData?.email || '',
                     reason: editForm.status === 'on_leave' ? editForm.leaveReason?.trim() || '' : '',
-                    timestamp: serverTimestamp()
                 });
             }
 
@@ -235,17 +231,16 @@ export default function useEmployeeManager() {
             await callable({ uid: emp.id });
 
             // 감사 로그 기록
-            await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+            await addEmployeeStatusLog(orgId!, {
                 employeeId: emp.id,
                 employeeName: emp.name || '',
                 employeeEmail: emp.email || '',
                 previousStatus: emp.status || 'active',
-                newStatus: 'disabled' as MemberStatus,
+                newStatus: 'disabled',
                 changedByUid: userData?.uid || '',
                 changedByName: userData?.name || '',
                 changedByEmail: userData?.email || '',
                 reason: '직원 비활성화 처리',
-                timestamp: serverTimestamp()
             });
 
             showToast('직원이 비활성화되었습니다.', 'success');
@@ -277,8 +272,8 @@ export default function useEmployeeManager() {
             }
 
             // DB 상태 초기화
-            await updateDoc(doc(db, 'users', emp.id), { 
-                status: 'active', 
+            await updateUser(emp.id, {
+                status: 'active',
                 disabledAt: null,
                 resignedAt: null,
                 onLeaveAt: null,
@@ -286,17 +281,16 @@ export default function useEmployeeManager() {
             });
 
             // 감사 로그 기록
-            await addDoc(collection(db, 'organizations', orgId!, 'employeeStatusLogs'), {
+            await addEmployeeStatusLog(orgId!, {
                 employeeId: emp.id,
                 employeeName: emp.name || '',
                 employeeEmail: emp.email || '',
                 previousStatus: emp.status || 'disabled',
-                newStatus: 'active' as MemberStatus,
+                newStatus: 'active',
                 changedByUid: userData?.uid || '',
                 changedByName: userData?.name || '',
                 changedByEmail: userData?.email || '',
                 reason: '직원 재활성화 처리',
-                timestamp: serverTimestamp()
             });
 
             showToast('직원이 활성화되었습니다.', 'success');
@@ -330,7 +324,7 @@ export default function useEmployeeManager() {
         if (!orgId) return;
         if (!await confirm({ message: '사전 등록을 취소하시겠습니까?', confirmColor: 'warning' })) return;
         await runWithRetry(`del-prereg-${preRegId}`, async () => {
-            await deleteDoc(doc(db, 'organizations', orgId, 'preRegistered', preRegId));
+            await deletePreRegistered(orgId, preRegId);
             showToast('사전 등록이 취소되었습니다.', 'success');
             await fetchData();
         }, { errorMessage: '삭제에 실패했습니다.' });
