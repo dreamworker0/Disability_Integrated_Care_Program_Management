@@ -7,6 +7,7 @@ import { useBulkRows } from '../../hooks/useBulkRows';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
+import ModalShell from '../common/ModalShell';
 
 interface ProgramInputRow {
   id: string;           // 로컬 식별용
@@ -184,8 +185,7 @@ function ProgramBulkInputModal({
   const validCount = rows.filter(r => r.subCategory.trim() !== '').length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-5xl overflow-hidden flex flex-col h-[90vh]">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -332,8 +332,7 @@ function ProgramBulkInputModal({
             {loading ? '저장 중...' : '일괄 저장'}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 
