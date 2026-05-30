@@ -215,13 +215,8 @@ export default memo(function FeedbackItem({
                                             </span>
                                         ) : null}
                                         {!fb.aiDraft && (() => {
-                                            const createdMs = fb.createdAt
-                                                ? ('toMillis' in fb.createdAt
-                                                    ? (fb.createdAt as { toMillis: () => number }).toMillis()
-                                                    : 'seconds' in fb.createdAt
-                                                        ? (fb.createdAt as { seconds: number }).seconds * 1000
-                                                        : 0)
-                                                : 0;
+                                            const ms = fb.createdAt ? new Date(fb.createdAt).getTime() : 0;
+                                            const createdMs = isNaN(ms) ? 0 : ms;
                                             const elapsed = new Date().getTime() - createdMs;
                                             const isTimeout = elapsed > 30_000;
 

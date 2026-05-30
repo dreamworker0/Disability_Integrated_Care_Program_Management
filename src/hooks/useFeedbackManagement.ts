@@ -7,11 +7,9 @@ import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
 function getTime(fb: Feedback) {
-    const t = fb.createdAt;
-    if (!t) return 0;
-    if ('toMillis' in t) return (t as { toMillis: () => number }).toMillis();
-    if ('seconds' in t) return (t as { seconds: number }).seconds * 1000;
-    return 0;
+    if (!fb.createdAt) return 0;
+    const ms = new Date(fb.createdAt).getTime();
+    return isNaN(ms) ? 0 : ms;
 }
 
 export default function useFeedbackManagement() {

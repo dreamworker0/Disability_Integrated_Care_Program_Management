@@ -65,10 +65,10 @@ export function formatTimestampTime(ts: TimestampLike) {
 }
 
 /**
- * Firestore Timestamp 또는 Date → 'YYYY.MM.DD HH:MM' 형식
- * OrgCard, FeedbackManagement 등에서 사용
+ * Firestore Timestamp / ISO 문자열 / Date → 'YYYY.MM.DD HH:MM' 형식
+ * OrgCard, FeedbackManagement 등에서 사용 (Zod 정규화로 문자열이 들어올 수 있음)
  */
-export function formatTimestampFull(ts: TimestampLike) {
+export function formatTimestampFull(ts: TimestampLike | string | number | Date | null | undefined) {
     if (!ts) return null;
     const d = (typeof ts === 'object' && 'toDate' in ts && typeof ts.toDate === 'function') ? ts.toDate() : new Date(ts as string | number);
     if (isNaN(d.getTime())) return null;
