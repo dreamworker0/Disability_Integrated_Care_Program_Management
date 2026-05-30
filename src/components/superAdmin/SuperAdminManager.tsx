@@ -22,7 +22,7 @@ export default function SuperAdminManager() {
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            const list = await getSuperAdmins() as SuperAdmin[];
+            const list = await getSuperAdmins();
             setAdmins(list);
         } catch (e: unknown) {
             showToast('목록을 불러오지 못했습니다: ' + (e as Error).message, 'error');
