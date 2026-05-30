@@ -1,7 +1,6 @@
-import type { Program } from '../../types/program';
-import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { Plus, Edit2, Trash2, Loader2, Download, Upload, FileSpreadsheet, X, TableProperties, Search } from 'lucide-react';
 import ProgramBulkInputModal from './ProgramBulkInputModal';
+import ProgramFormFields from './Program/ProgramFormFields';
 import { useProgramFacade } from '../../hooks/programManager/useProgramFacade';
 import ErrorBoundary from '../common/ErrorBoundary';
 
@@ -41,63 +40,6 @@ function ProgramManager() {
     closeBulkModal
   } = useProgramFacade();
 
-  const renderFormFields = () => (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">대분류 *</label>
-        <select
-          className="input w-full py-1.5 text-sm"
-          value={formData.mainCategory}
-          onChange={e => setFormData({ ...formData, mainCategory: e.target.value })}
-        >
-          {PROGRAM_MAIN_CATEGORIES.map(c => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-      </div>
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">중분류</label>
-        <input
-          type="text"
-          className="input w-full py-1.5 text-sm"
-          placeholder="예: 일상, 체육, 미술"
-          value={formData.midCategory}
-          onChange={e => setFormData({ ...formData, midCategory: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">소분류 (프로그램명) *</label>
-        <input
-          required
-          type="text"
-          className="input w-full py-1.5 text-sm"
-          placeholder="예: 요리(간식 및 쿠킹)"
-          value={formData.subCategory}
-          onChange={e => setFormData({ ...formData, subCategory: e.target.value })}
-        />
-      </div>
-      <div className="flex items-center pt-2">
-        <label className="flex items-center gap-2 cursor-pointer p-1.5">
-          <input
-            type="checkbox"
-            checked={formData.isActive}
-            onChange={e => setFormData({ ...formData, isActive: e.target.checked })}
-            className="w-4 h-4 text-primary-600 rounded border-surface-300"
-          />
-          <span className="text-sm font-medium text-surface-700 dark:text-surface-300">활성 상태</span>
-        </label>
-      </div>
-      <div className="flex gap-2 pt-6 mt-6 border-t border-surface-200 dark:border-surface-700">
-        <button type="button" onClick={handleCancelEdit} className="btn btn-outline flex-1">
-          취소
-        </button>
-        <button type="submit" disabled={saving} className="btn btn-primary flex-1">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-          저장
-        </button>
-      </div>
-    </div>
-  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -217,7 +159,7 @@ function ProgramManager() {
                 </button>
               </div>
               <form id="program-add-form" onSubmit={onSaveSubmit}>
-                {renderFormFields()}
+                <ProgramFormFields formData={formData} setFormData={setFormData} saving={saving} onCancel={handleCancelEdit} />
               </form>
             </div>
           ) : selectedProgramId ? (
@@ -249,7 +191,7 @@ function ProgramManager() {
                     </div>
                     {editingId === selectedP.id ? (
                       <form id="program-edit-form" onSubmit={onSaveSubmit} className="w-full mt-2 text-left bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
-                        {renderFormFields()}
+                        <ProgramFormFields formData={formData} setFormData={setFormData} saving={saving} onCancel={handleCancelEdit} />
                       </form>
                     ) : (
                       <>
