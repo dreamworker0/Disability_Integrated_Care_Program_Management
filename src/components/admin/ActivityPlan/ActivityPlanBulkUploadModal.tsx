@@ -6,6 +6,7 @@ import { uploadExcelActivityPlansBatch } from '../../../lib/firestore/activityPl
 import type { ActivityPlanFormData, ActivityPlan, TimeSlot } from '../../../types/activityPlan';
 import toast from 'react-hot-toast';
 import { logger } from '../../../lib/logger';
+import ModalShell from '../../common/ModalShell';
 
 interface ActivityPlanBulkUploadModalProps {
   isOpen: boolean;
@@ -96,8 +97,7 @@ export default function ActivityPlanBulkUploadModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-lg">
         {/* 헤더 */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -277,7 +277,6 @@ export default function ActivityPlanBulkUploadModal({
             {loading ? '업로드 중...' : '업로드'}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
