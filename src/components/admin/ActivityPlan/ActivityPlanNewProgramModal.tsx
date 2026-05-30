@@ -5,6 +5,7 @@ import { addProgram } from '../../../lib/firestore/programs';
 import { PROGRAM_MAIN_CATEGORIES, type ProgramMainCategory } from '../../../types/program';
 import toast from 'react-hot-toast';
 import { logger } from '../../../lib/logger';
+import ModalShell from '../../common/ModalShell';
 
 interface ActivityPlanNewProgramModalProps {
   isOpen: boolean;
@@ -58,8 +59,7 @@ export default function ActivityPlanNewProgramModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <ModalShell isOpen={isOpen} zIndexClass="z-[80]" maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-800">
           <div>
@@ -157,7 +157,6 @@ export default function ActivityPlanNewProgramModal({
             {loading ? '저장 중...' : '저장 및 계속'}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
