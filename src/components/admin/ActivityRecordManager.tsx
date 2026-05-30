@@ -1,6 +1,7 @@
  
 import { lazy, Suspense } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { getSlotsForDate } from '../../types/dailyPlanTemplate';
+import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
 import ActivityRecordCalendar from './ActivityRecord/ActivityRecordCalendar';
 import { StaffRecordPopover } from './ActivityRecord/StaffRecordPopover';
@@ -9,6 +10,7 @@ import ErrorBoundary from '../common/ErrorBoundary';
 
 // ActivityRecordModal is heavy, apply lazy loading
 const ActivityRecordModal = lazy(() => import('./ActivityRecordModal'));
+const ActivityRecordCommonProgramModal = lazy(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
 
 function ActivityRecordManager() {
   const managerState = useActivityRecordManager();
@@ -24,6 +26,15 @@ function ActivityRecordManager() {
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
             활동기록을 조회하고 관리합니다. 빈 날짜를 클릭해 이용자를 추가하세요.
           </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => managerState.setIsCommonProgramModalOpen(true)}
+            className="btn btn-outline shadow-sm flex items-center gap-2 whitespace-nowrap"
+          >
+            <RefreshCw className="w-4 h-4" />
+            공통 프로그램 변경
+          </button>
         </div>
       </div>
 
@@ -48,8 +59,8 @@ function ActivityRecordManager() {
 
               if (monthlyActivity?.dailyPlanTemplateId) {
                 const customTemplate = managerState.dailyPlanTemplatesData?.find(t => t.id === monthlyActivity.dailyPlanTemplateId);
-                if (customTemplate && customTemplate.slots) {
-                  currentTemplate = customTemplate.slots;
+                if (customTemplate) {
+                  currentTemplate = getSlotsForDate(customTemplate, managerState.selectedDate || new Date());
                 }
               }
 
@@ -130,6 +141,22 @@ function ActivityRecordManager() {
           </button>
         </div>
       )}
+
+      {/* 공통 프로그램 변경 모달 */}
+      <Suspense fallback={null}>
+        <ActivityRecordCommonProgramModal
+          isOpen={managerState.isCommonProgramModalOpen}
+          onClose={() => managerState.setIsCommonProgramModalOpen(false)}
+          onSubmit={managerState.handleCommonProgramSubmit}
+          fallbackSlots={
+            managerState.orgSettings.dailyPlanTemplate
+              ? managerState.orgSettings.dailyPlanTemplate.map(s => s.name)
+              : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영']
+          }
+          templates={managerState.dailyPlanTemplatesData || []}
+          programs={managerState.programNames}
+        />
+      </Suspense>
 
       {/* 직원 기록 팝오버 (상세 정보 스타일) */}
       {managerState.staffPopover && (() => {

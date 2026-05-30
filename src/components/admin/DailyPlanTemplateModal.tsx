@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Save, Clock, RotateCcw } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Save, Clock, RotateCcw, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -168,6 +168,20 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
     });
   };
 
+  /** 다른 요일에서 일정 가져오기 */
+  const handleCopyFromDay = (sourceDay: Weekday) => {
+    const sourceSlots = weekdaySlots[sourceDay];
+    if (!sourceSlots || sourceSlots.length === 0) return;
+    const cloned = sourceSlots.map(s => ({ ...s, id: generateId() }));
+    setWeekdaySlots(prev => ({ ...prev, [activeTab]: cloned }));
+    toast.success(`${WEEKDAY_LABELS[sourceDay]}요일 일정을 가져왔습니다.`);
+  };
+
+  /** 현재 탭 제외, 데이터가 있는 다른 요일 목록 */
+  const copyableDays = WEEKDAY_ORDER.filter(
+    w => w !== activeTab && Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0
+  );
+
   const normalize = (items: DailyPlanTemplateItem[]): DailyPlanTemplateItem[] =>
     items.map(t => ({
       id: t.id,
@@ -324,16 +338,42 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
                 {WEEKDAY_LABELS[activeTab]}요일 시간표가 없습니다.
               </p>
               <p className="text-sm text-surface-500 dark:text-surface-400 mb-5">
-                이 요일의 시간표를 설정하려면 아래 버튼을 누르세요.
+                새로 추가하거나, 다른 요일에서 가져올 수 있어요.
               </p>
-              <button
-                type="button"
-                onClick={handleStartDay}
-                className="btn btn-primary flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                {WEEKDAY_LABELS[activeTab]}요일 시간표 추가
-              </button>
+              <div className="flex flex-col sm:flex-row items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleStartDay}
+                  className="btn btn-primary flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  기본 시간표로 시작
+                </button>
+                {copyableDays.length > 0 && (
+                  <div className="relative group">
+                    <button
+                      type="button"
+                      className="btn btn-outline flex items-center gap-2 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                    >
+                      <Copy className="w-4 h-4" />
+                      다른 요일에서 가져오기
+                    </button>
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg py-1.5 min-w-[200px] z-20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
+                      {copyableDays.map(w => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => handleCopyFromDay(w)}
+                          className="w-full text-left px-4 py-2 text-sm text-surface-700 dark:text-surface-200 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex items-center gap-2 whitespace-nowrap"
+                        >
+                          <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">{WEEKDAY_LABELS[w]}</span>
+                          {weekdaySlots[w]!.length}개 항목
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <>
@@ -343,15 +383,42 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
                   <span className="text-sm text-amber-800 dark:text-amber-200">
                     {WEEKDAY_LABELS[activeTab]}요일 전용 시간표
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleResetDay}
-                    className="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                    title="이 요일 시간표를 삭제합니다."
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    이 요일 삭제
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {copyableDays.length > 0 && (
+                      <div className="relative group/copy">
+                        <button
+                          type="button"
+                          className="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                          title="다른 요일의 일정을 현재 요일에 덮어씁니다."
+                        >
+                          <Copy className="w-3 h-3" />
+                          일정 가져오기
+                        </button>
+                        <div className="absolute top-full right-0 mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg py-1.5 min-w-[200px] z-20 opacity-0 invisible group-hover/copy:opacity-100 group-hover/copy:visible transition-all duration-150">
+                          {copyableDays.map(w => (
+                            <button
+                              key={w}
+                              type="button"
+                              onClick={() => handleCopyFromDay(w)}
+                              className="w-full text-left px-4 py-2 text-sm text-surface-700 dark:text-surface-200 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex items-center gap-2 whitespace-nowrap"
+                            >
+                              <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">{WEEKDAY_LABELS[w]}</span>
+                              {weekdaySlots[w]!.length}개 항목
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleResetDay}
+                      className="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                      title="이 요일 시간표를 삭제합니다."
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      이 요일 삭제
+                    </button>
+                  </div>
                 </div>
               )}
 

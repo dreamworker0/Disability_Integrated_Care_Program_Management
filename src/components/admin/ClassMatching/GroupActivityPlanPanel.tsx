@@ -7,6 +7,7 @@ import type { ActivityPlan } from '../../../types/activityPlan';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/dailyPlanTemplate';
+import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import { getPrograms } from '../../../lib/firestore/programs';
 import type { Program } from '../../../types/program';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
@@ -81,7 +82,7 @@ export default function GroupActivityPlanPanel({
         const act = monthlyActivities.find(a => a.beneficiaryId === ben.id);
         const tmpl = templates.find(t => t.id === act?.dailyPlanTemplateId);
         if (!tmpl) return;
-        tmpl.slots.forEach((slot: DailyPlanTemplateSlot) => {
+        getSlotsForDate(tmpl, date).forEach((slot: DailyPlanTemplateSlot) => {
           const prog = programs[ben.id]?.[slot.name] || '';
           if (prog) {
             plans.push({
@@ -168,7 +169,7 @@ export default function GroupActivityPlanPanel({
                     <span className="text-xs text-surface-400 bg-surface-100 dark:bg-surface-700 px-1.5 py-0.5 rounded-full ml-auto">{tmpl.label}</span>
                   </div>
                   <div className="divide-y divide-surface-100 dark:divide-surface-700">
-                    {tmpl.slots.map((slot: DailyPlanTemplateSlot) => (
+                    {getSlotsForDate(tmpl, date).map((slot: DailyPlanTemplateSlot) => (
                       <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
                         <div className="min-w-[72px]">
                           <span className="text-xs font-medium text-surface-600 dark:text-surface-300">{slot.name}</span>

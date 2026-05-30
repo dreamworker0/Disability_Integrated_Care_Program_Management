@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Calendar as CalendarIcon, Clock, BookOpen, AlertCircle, LayoutTemplate } from 'lucide-react';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 
 interface Props {
   isOpen: boolean;
@@ -25,13 +26,17 @@ export default function ActivityPlanCommonInputModal({
   const [program, setProgram] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 템플릿이 바뀌면 선택 가능한 슬롯 목록(availableSlots)을 계산
   const availableSlots = React.useMemo(() => {
     if (selectedTemplateId === '__fallback__') return fallbackSlots;
     const tmpl = templates.find(t => t.id === selectedTemplateId);
-    if (tmpl) return tmpl.slots.map(s => s.name);
+    if (tmpl) {
+      if (date) {
+        return getSlotsForDate(tmpl, date).map(s => s.name);
+      }
+      return tmpl.slots.map(s => s.name);
+    }
     return fallbackSlots;
-  }, [selectedTemplateId, templates, fallbackSlots]);
+  }, [selectedTemplateId, templates, fallbackSlots, date]);
 
   useEffect(() => {
     if (isOpen) {

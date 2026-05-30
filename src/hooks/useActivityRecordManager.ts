@@ -13,7 +13,7 @@ import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/benefic
 import { fetchPublicHolidays } from '../lib/holidayApi';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
-import { confirmActivityRecord, unconfirmActivityRecord } from '../lib/firestore/activityRecords';
+import { confirmActivityRecord, unconfirmActivityRecord, batchUpdateProgramByDateAndSlots } from '../lib/firestore/activityRecords';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ClassMatching } from '../types/classMatching';
@@ -85,6 +85,9 @@ export function useActivityRecordManager() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
+
+  // 공통 프로그램 변경 모달
+  const [isCommonProgramModalOpen, setIsCommonProgramModalOpen] = useState(false);
 
   // 이용자 선택 팝오버
   const [popoverDate, setPopoverDate] = useState<string | null>(null);
@@ -197,6 +200,34 @@ export function useActivityRecordManager() {
     else if (viewType === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
     else setCurrentMonth(addDays(currentMonth, 1));
   };
+
+  /** 공통 프로그램 일괄 변경 핸들러 */
+  const handleCommonProgramSubmit = async (date: string, timeSlots: string[], program: string) => {
+    if (!userData?.organizationId) return;
+    try {
+      const count = await batchUpdateProgramByDateAndSlots(
+        userData.organizationId,
+        date,
+        timeSlots,
+        program
+      );
+      if (count === 0) {
+        toast.error('해당 날짜/시간대에 변경할 기록이 없습니다.');
+      } else {
+        toast.success(`${count}건의 활동기록 프로그램이 변경되었습니다.`);
+        setIsCommonProgramModalOpen(false);
+        // records 실시간 리스너가 자동으로 갱신하므로 별도 fetch 불필요
+      }
+    } catch (error) {
+      logger.error('공통 프로그램 변경 오류:', error);
+      toast.error('프로그램 변경에 실패했습니다.');
+    }
+  };
+
+  /** 기존 기록에서 프로그램명 고유 목록 추출 (자동완성용) */
+  const programNames = Array.from(
+    new Set(records.filter(r => r.programCategory).map(r => r.programCategory))
+  );
 
   const displayDays = useMemo(() => {
     let startDay, endDay;
@@ -361,6 +392,10 @@ export function useActivityRecordManager() {
     handlePrevMonth,
     handleNextMonth,
     dailyPlanTemplatesData,
-    monthlyActivities
+    monthlyActivities,
+    isCommonProgramModalOpen,
+    setIsCommonProgramModalOpen,
+    handleCommonProgramSubmit,
+    programNames
   };
 }

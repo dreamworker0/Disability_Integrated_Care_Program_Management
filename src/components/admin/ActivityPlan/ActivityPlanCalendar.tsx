@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Trash2 } from 'luc
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
+import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import ErrorBoundary from '../../common/ErrorBoundary';
@@ -223,7 +224,7 @@ export default function ActivityPlanCalendar({
                             for (const m of members) {
                               const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
                               const tmpl = dailyPlanTemplatesData.find(t => t.id === act?.dailyPlanTemplateId);
-                              const requiredSlotsForUser = tmpl ? tmpl.slots.map(s => s.name) : REQUIRED_SLOTS;
+                              const requiredSlotsForUser = tmpl ? getSlotsForDate(tmpl, day).map(s => s.name) : REQUIRED_SLOTS;
                               
                               if (requiredSlotsForUser.length === 0) {
                                 isOk = false;
