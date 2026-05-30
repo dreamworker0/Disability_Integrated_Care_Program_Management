@@ -3,6 +3,7 @@ import { X, Plus, Save, Clock, RotateCcw, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
+import ModalShell from '../common/ModalShell';
 import DailyPlanSlotList from './DailyPlanTemplate/DailyPlanSlotList';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, type Weekday } from '../../types/dailyPlanTemplate';
 
@@ -247,8 +248,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between sticky top-0 bg-white dark:bg-surface-900 z-10">
           <div>
@@ -473,8 +473,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 
