@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { X, Plus, Save, Clock, RotateCcw, Copy } from 'lucide-react';
+import { X, Plus, Save, Clock, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import ModalShell from '../common/ModalShell';
 import DailyPlanSlotList from './DailyPlanTemplate/DailyPlanSlotList';
+import CopyFromDayDropdown from './DailyPlanTemplate/CopyFromDayDropdown';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, type Weekday } from '../../types/dailyPlanTemplate';
 
 export interface DailyPlanTemplateItem {
@@ -351,28 +352,15 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
                   기본 시간표로 시작
                 </button>
                 {copyableDays.length > 0 && (
-                  <div className="relative group">
-                    <button
-                      type="button"
-                      className="btn btn-outline flex items-center gap-2 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20"
-                    >
-                      <Copy className="w-4 h-4" />
-                      다른 요일에서 가져오기
-                    </button>
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg py-1.5 min-w-[200px] z-20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150">
-                      {copyableDays.map(w => (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={() => handleCopyFromDay(w)}
-                          className="w-full text-left px-4 py-2 text-sm text-surface-700 dark:text-surface-200 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex items-center gap-2 whitespace-nowrap"
-                        >
-                          <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">{WEEKDAY_LABELS[w]}</span>
-                          {weekdaySlots[w]!.length}개 항목
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <CopyFromDayDropdown
+                    copyableDays={copyableDays}
+                    weekdaySlots={weekdaySlots}
+                    onCopy={handleCopyFromDay}
+                    triggerClassName="btn btn-outline flex items-center gap-2 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                    triggerLabel="다른 요일에서 가져오기"
+                    iconClassName="w-4 h-4"
+                    menuClassName="top-full left-1/2 -translate-x-1/2 mt-1.5"
+                  />
                 )}
               </div>
             </div>
@@ -386,29 +374,16 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
                   </span>
                   <div className="flex items-center gap-1">
                     {copyableDays.length > 0 && (
-                      <div className="relative group/copy">
-                        <button
-                          type="button"
-                          className="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                          title="다른 요일의 일정을 현재 요일에 덮어씁니다."
-                        >
-                          <Copy className="w-3 h-3" />
-                          일정 가져오기
-                        </button>
-                        <div className="absolute top-full right-0 mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg py-1.5 min-w-[200px] z-20 opacity-0 invisible group-hover/copy:opacity-100 group-hover/copy:visible transition-all duration-150">
-                          {copyableDays.map(w => (
-                            <button
-                              key={w}
-                              type="button"
-                              onClick={() => handleCopyFromDay(w)}
-                              className="w-full text-left px-4 py-2 text-sm text-surface-700 dark:text-surface-200 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-700 dark:hover:text-primary-300 transition-colors flex items-center gap-2 whitespace-nowrap"
-                            >
-                              <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">{WEEKDAY_LABELS[w]}</span>
-                              {weekdaySlots[w]!.length}개 항목
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <CopyFromDayDropdown
+                        copyableDays={copyableDays}
+                        weekdaySlots={weekdaySlots}
+                        onCopy={handleCopyFromDay}
+                        triggerClassName="text-xs flex items-center gap-1 px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                        triggerTitle="다른 요일의 일정을 현재 요일에 덮어씁니다."
+                        triggerLabel="일정 가져오기"
+                        iconClassName="w-3 h-3"
+                        menuClassName="top-full right-0 mt-1"
+                      />
                     )}
                     <button
                       type="button"
