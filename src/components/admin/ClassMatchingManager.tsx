@@ -1,4 +1,3 @@
-import React from 'react';
 import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
 import StaffMultiSelect from './ClassMatching/StaffMultiSelect';

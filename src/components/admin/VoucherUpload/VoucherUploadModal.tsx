@@ -1,8 +1,8 @@
 import { useState, useRef } from 'react';
-import * as XLSX from 'xlsx';
 import { db } from '../../../lib/firebase';
 import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore';
-import { VoucherRow, parseAmount, parseUsedHours, parseDateString, detectYearMonth, getRowYearMonth, formatYearMonth } from '../../../hooks/useVoucherUpload';
+import { VoucherRow, getRowYearMonth } from '../../../utils/voucherParserUtils';
+import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 
 import type { User } from '../../../types/user';
 import { toast } from 'react-hot-toast';
@@ -22,6 +22,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
     const [detectedYearMonth, setDetectedYearMonth] = useState('');
     const [fileName, setFileName] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [parsing, setParsing] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
 
@@ -32,43 +33,41 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         setErrorMsg('');
         setPreview([]);
         setDetectedYearMonth('');
+        setParsing(true);
 
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            try {
-                const data = new Uint8Array(evt.target?.result as ArrayBuffer);
-                const wb = XLSX.read(data, { type: 'array' });
-                const sheetName = wb.SheetNames.find(n => n.includes('결제승인')) || wb.SheetNames[0];
-                const ws = wb.Sheets[sheetName];
-                const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+        file.arrayBuffer()
+            .then((arrayBuffer) => {
+                const worker = new Worker(
+                    new URL('../../../utils/voucherParser.worker.ts', import.meta.url),
+                    { type: 'module' }
+                );
 
-                const parsed: VoucherRow[] = rows
-                    .map((r, i) => ({
-                        seq: i + 1,
-                        approvedAt: parseDateString(r['승인일시'] || r['결제일시']),
-                        paymentType: String(r['결제구분'] || ''),
-                        businessType: String(r['사업유형'] || ''),
-                        serviceType: String(r['서비스유형'] || r['서비스종류'] || r['서비스명'] || '주간활동'),
-                        beneficiaryName: String(r['대상자명'] || r['이용자명'] || r['성명'] || r['수급자명'] || ''),
-                        targetPersonnel: String(r['대상자 인원'] || ''),
-                        providerName: String(r['제공인력명'] || ''),
-                        amount: parseAmount(r['총금액'] || r['결제금액'] || r['금액']),
-                        usedHours: parseUsedHours(r['총시간'] || r['이용시간'] || r['시간']),
-                        startTime: String(r['시작시간'] || ''),
-                        endTime: String(r['종료시간'] || ''),
-                        paymentMethod: String(r['결제방식'] || ''),
-                        retroactiveReason: String(r['소급사유'] || ''),
-                    }))
-                    .filter(r => r.beneficiaryName);
+                worker.postMessage({ arrayBuffer }, [arrayBuffer]);
 
-                const detected = detectYearMonth(parsed);
-                setPreview(parsed);
-                setDetectedYearMonth(detected);
-            } catch {
-                setErrorMsg('엑셀 파일을 읽는 중 오류가 발생했습니다. 형식을 확인해주세요.');
-            }
-        };
-        reader.readAsArrayBuffer(file);
+                worker.onmessage = (evt) => {
+                    const { success, parsed, detectedYearMonth, error } = evt.data;
+                    if (success) {
+                        setPreview(parsed);
+                        setDetectedYearMonth(detectedYearMonth);
+                    } else {
+                        setErrorMsg(error || '엑셀 파일을 읽는 중 오류가 발생했습니다. 형식을 확인해주세요.');
+                    }
+                    setParsing(false);
+                    worker.terminate();
+                };
+
+                worker.onerror = (err) => {
+                    logger.error('[VoucherUpload] Web Worker Error:', err);
+                    setErrorMsg('엑셀 파일을 읽는 중 오류가 발생했습니다. (Worker Error)');
+                    setParsing(false);
+                    worker.terminate();
+                };
+            })
+            .catch((err) => {
+                logger.error('[VoucherUpload] Read file arrayBuffer error:', err);
+                setErrorMsg('엑셀 파일을 읽어들이는 중 오류가 발생했습니다.');
+                setParsing(false);
+            });
     };
 
     const handleUpload = async () => {
@@ -138,19 +137,31 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
 
                     <label
                         htmlFor="voucher-file-input"
-                        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${fileName ? 'border-primary-400 bg-primary-50/50 dark:bg-primary-900/20' : 'border-surface-300 dark:border-surface-600 hover:border-primary-400 hover:bg-primary-50/30 dark:hover:bg-primary-900/10'}`}
+                        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${parsing ? 'border-primary-300 bg-primary-50/10 pointer-events-none' : fileName ? 'border-primary-400 bg-primary-50/50 dark:bg-primary-900/20' : 'border-surface-300 dark:border-surface-600 hover:border-primary-400 hover:bg-primary-50/30 dark:hover:bg-primary-900/10'}`}
                     >
-                        <svg className={`w-8 h-8 mb-2 ${fileName ? 'text-primary-500' : 'text-surface-400'}`} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                            {fileName ? (
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                            ) : (
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                            )}
-                        </svg>
-                        <p className={`text-sm font-medium ${fileName ? 'text-primary-700 dark:text-primary-300' : 'text-surface-500'}`}>
-                            {fileName || '클릭하여 파일 선택'}
-                        </p>
-                        {!fileName && <p className="text-xs text-surface-400 mt-1">.xlsx, .xls 파일 지원</p>}
+                        {parsing ? (
+                            <>
+                                <div className="w-8 h-8 mb-2 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                                <p className="text-sm font-medium text-primary-700 dark:text-primary-300">
+                                    엑셀 데이터를 분석 및 정제하는 중...
+                                </p>
+                                <p className="text-xs text-surface-400 mt-1">대용량 파일도 프리징 없이 백그라운드에서 안전하게 처리됩니다.</p>
+                            </>
+                        ) : (
+                            <>
+                                <svg className={`w-8 h-8 mb-2 ${fileName ? 'text-primary-500' : 'text-surface-400'}`} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                    {fileName ? (
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                    ) : (
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                    )}
+                                </svg>
+                                <p className={`text-sm font-medium ${fileName ? 'text-primary-700 dark:text-primary-300' : 'text-surface-500'}`}>
+                                    {fileName || '클릭하여 파일 선택'}
+                                </p>
+                                {!fileName && <p className="text-xs text-surface-400 mt-1">.xlsx, .xls 파일 지원</p>}
+                            </>
+                        )}
                     </label>
                     <input
                         id="voucher-file-input"
@@ -159,7 +170,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                         accept=".xlsx,.xls"
                         onChange={handleFileChange}
                         className="hidden"
-                        disabled={uploading}
+                        disabled={uploading || parsing}
                     />
 
                     {/* 감지 결과 표시 */}
@@ -212,14 +223,14 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                 <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 bg-surface-50 dark:bg-surface-800/30 rounded-b-2xl">
                     <button 
                         onClick={onClose} 
-                        disabled={uploading}
+                        disabled={uploading || parsing}
                         className="px-4 py-2 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors disabled:opacity-50"
                     >
                         취소
                     </button>
                     <button 
                         onClick={handleUpload} 
-                        disabled={uploading || preview.length === 0} 
+                        disabled={uploading || parsing || preview.length === 0} 
                         className="btn-primary flex items-center gap-2"
                     >
                         {uploading && <div className="w-4 h-4 spinner" />}

@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, AlertCircle, ChevronRight } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 

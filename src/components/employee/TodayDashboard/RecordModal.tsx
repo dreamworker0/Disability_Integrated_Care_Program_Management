@@ -1,4 +1,3 @@
-import React from 'react';
 import { X, Lock } from 'lucide-react';
 
 export type ModalState = {

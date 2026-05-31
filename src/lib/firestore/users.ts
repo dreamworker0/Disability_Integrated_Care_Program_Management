@@ -102,3 +102,20 @@ export const getOrgMemberCounts = async (): Promise<Record<string, number>> => {
         throw error;
     }
 };
+
+// 기관의 특정 역할을 가진 멤버 조회
+export const getOrganizationMembersByRole = async (orgId: string, role: string) => {
+    try {
+        const q = query(
+            collection(db, 'users').withConverter(userConverter),
+            where('organizationId', '==', orgId),
+            where('role', '==', role)
+        );
+        const snap = await getDocs(q);
+        return snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    } catch (error) {
+        captureError(error, { context: 'getOrganizationMembersByRole', orgId, role });
+        throw error;
+    }
+};
+

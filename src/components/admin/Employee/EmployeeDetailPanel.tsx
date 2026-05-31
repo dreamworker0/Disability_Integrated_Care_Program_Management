@@ -1,4 +1,3 @@
-import React from 'react';
 import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { Organization } from '../../../types/organization';
 import type { User, UserRole } from '../../../types/user';

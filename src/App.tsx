@@ -1,16 +1,13 @@
-import { Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import ConfirmModal from './components/common/ConfirmModal';
 import { useConfirmStore } from './store/useConfirmStore';
-import { useThemeStore } from './store/useThemeStore';
-import { useFontSizeStore } from './store/useFontSizeStore';
 import { lazyWithRetry } from './lib/lazyWithRetry';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
-import { useOrientationLock } from './hooks/useOrientationLock';
 import { AuthGuard } from './components/auth/AuthGuard';
-import { updateUser } from './lib/firestore/users';
-import { logger } from './lib/logger';
+import NetworkStatusManager from './components/common/NetworkStatusManager';
+import { useAppInitialization } from './hooks/useAppInitialization';
 
 // 레이아웃 (기존)
 const SuperAdminLayout = lazyWithRetry(() => import('./components/superAdmin/SuperAdminLayout'));
@@ -86,59 +83,10 @@ const legalRoutes = [
   <Route key="faq" path="/faq" element={<FAQPage />} />,
 ];
 
-import { mountOfflineQueueProcessor } from './lib/offlineSyncProcessor';
-import { toast } from 'react-hot-toast';
-import NetworkStatusManager from './components/common/NetworkStatusManager';
+
 
 export default function App() {
-  const theme = useThemeStore(state => state.theme);
-  const setTheme = useThemeStore(state => state.setTheme);
-  const fontSize = useFontSizeStore(state => state.fontSize);
-
-  // <html>에 dark 클래스 토글 + theme-color 메타 태그 동기화
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-
-    // Android 상태바 색상을 테마 배경색과 통일
-    const themeColor = theme === 'dark' ? '#020617' : '#f8fafc';
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', themeColor);
-    }
-  }, [theme]);
-
-  // 시스템 설정 변경 감지 (사용자가 수동 설정한 경우 무시)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => {
-      const stored = localStorage.getItem('theme-preference');
-      if (!stored) {
-        setTheme(e.matches ? 'dark' : 'light');
-      }
-    };
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, [setTheme]);
-
-  // <html>에 font-size class 적용
-  useEffect(() => {
-    const root = document.documentElement;
-    // 이전 class 제거
-    root.classList.remove('font-small', 'font-normal', 'font-large');
-    // 새 class 추가
-    root.classList.add(`font-${fontSize}`);
-  }, [fontSize]);
-
-  useEffect(() => {
-    // 앱 전역 단위에서 마운트하여 네트워크가 연결될 때마다 오프라인 큐 처리
-    const cleanup = mountOfflineQueueProcessor();
-    return cleanup;
-  }, []);
+  useAppInitialization();
 
   const open = useConfirmStore(state => state.open);
   const options = useConfirmStore(state => state.options);
@@ -164,52 +112,7 @@ export default function App() {
 }
 
 function AppContent() {
-  const { user, userData, loading } = useAuth();
-  useOrientationLock();
-  const theme = useThemeStore(state => state.theme);
-  const setTheme = useThemeStore(state => state.setTheme);
-
-  // Firestore DB <-> 로컬 테마 상태 양방향 동기화
-  const isThemeFirstSynced = useRef(false);
-
-  useEffect(() => {
-    if (!user || !userData) {
-      isThemeFirstSynced.current = false;
-      return;
-    }
-
-    // 1. 로그인 직후(초기 1회): DB 테마 정보가 있다면 로컬 스토어에 반영
-    if (!isThemeFirstSynced.current && userData.theme) {
-      if (userData.theme !== theme) {
-        setTheme(userData.theme as 'light' | 'dark');
-      }
-      isThemeFirstSynced.current = true;
-      return;
-    }
-
-    // 2. 초기 동기화 이후: 로컬 테마 변경 시 DB에 업데이트
-    if (isThemeFirstSynced.current || !userData.theme) {
-      if (userData.theme !== theme) {
-        updateUser(user.uid, { theme }).catch(err => {
-          logger.error('테마 설정 DB 동기화 실패:', err);
-        toast.error('테마 설정 DB 동기화 실패:');});
-        // 테마가 없던 사용자가 처음 설정한 경우에도 이후엔 동기화된 것으로 간주
-        if (!isThemeFirstSynced.current) isThemeFirstSynced.current = true;
-      }
-    }
-  }, [user, userData, theme, setTheme]);
-
-
-  // 서비스 워커의 알림 클릭 postMessage 수신 → 네비게이션
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      if (event.data?.type === 'NOTIFICATION_CLICK' && event.data?.url) {
-        window.location.href = event.data.url;
-      }
-    };
-    navigator.serviceWorker?.addEventListener('message', handler);
-    return () => navigator.serviceWorker?.removeEventListener('message', handler);
-  }, []);
+  const { loading } = useAuth();
 
   if (loading) {
     return <LoadingScreen />;
