@@ -14,6 +14,12 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authReady } from './lib/firebaseAuth';
 import './index.css';
 
+// PWA beforeinstallprompt 이벤트 전역 캡처
+window.addEventListener('beforeinstallprompt', (e: any) => {
+  e.preventDefault();
+  window.deferredPrompt = e;
+});
+
 // --- 앱 진입점: 초대 코드 등 중요 URL 파라미터 우선 캡처 ---
 // React Router나 기타 로직이 실행되어 URL이 변경되기 전에 가장 먼저 가로채어 보관함
 const params = new URLSearchParams(window.location.search);
