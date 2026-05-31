@@ -13,6 +13,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
+import InstallGuideModal from '../common/InstallGuideModal';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
@@ -21,6 +22,7 @@ export default function MorePage() {
     const [showFeedback, setShowFeedback] = useState(false);
     const [showManual, setShowManual] = useState(false);
     const [showAskAI, setShowAskAI] = useState(false);
+    const [showInstallGuide, setShowInstallGuide] = useState(false);
     const { permission, requestPermission } = useNotification();
     const { isDark, toggleTheme } = useTheme();
     const { fontSize, setSize } = useFontSize();
@@ -53,6 +55,14 @@ export default function MorePage() {
                 <button onClick={() => setShowManual(true)} className="w-full flex items-center gap-3 p-4 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors text-left">
                     <svg className="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" /></svg>
                     <span className="text-sm text-blue-600 dark:text-blue-400">사용 설명서</span>
+                </button>
+                {/* 앱 설치 가이드 */}
+                <button onClick={() => setShowInstallGuide(true)} className="w-full flex items-center gap-3 p-4 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors text-left">
+                    <svg className="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H18a2.25 2.25 0 0 1 2.25 2.25v16.5A2.25 2.25 0 0 1 18 22.5h-7.5A2.25 2.25 0 0 1 8.25 20.25V3.75A2.25 2.25 0 0 1 10.5 1.5Z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75h3" />
+                    </svg>
+                    <span className="text-sm text-indigo-600 dark:text-indigo-400">홈 화면에 앱 설치하기 (PWA)</span>
                 </button>
                 {/* AI 도우미 */}
                 <button onClick={() => setShowAskAI(true)} className="w-full flex items-center gap-3 p-4 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors text-left">
@@ -137,6 +147,7 @@ export default function MorePage() {
             {showFeedback && <FeedbackForm onClose={() => setShowFeedback(false)} />}
             {showManual && <UserManual role="employee" onClose={() => setShowManual(false)} />}
             <AskAIModal isOpen={showAskAI} onClose={() => setShowAskAI(false)} />
+            <InstallGuideModal isOpen={showInstallGuide} onClose={() => setShowInstallGuide(false)} />
         </div>
     );
 }

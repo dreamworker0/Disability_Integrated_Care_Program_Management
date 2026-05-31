@@ -17,3 +17,7 @@ interface BeforeInstallPromptEvent extends Event {
 interface WindowEventMap {
     beforeinstallprompt: BeforeInstallPromptEvent;
 }
+
+interface Window {
+    deferredPrompt?: BeforeInstallPromptEvent | null;
+}

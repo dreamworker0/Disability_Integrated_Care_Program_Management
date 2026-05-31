@@ -16,6 +16,7 @@ const ScheduleSettingsManager = lazy(() => import('./ScheduleSettingsManager'));
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
+import InstallGuideModal from '../common/InstallGuideModal';
 import ErrorBoundary from '../common/ErrorBoundary';
 
 function Settings() {
@@ -33,6 +34,7 @@ function Settings() {
     const [showFeedback, setShowFeedback] = useState(false);
     const [showManual, setShowManual] = useState(false);
     const [showAskAI, setShowAskAI] = useState(false);
+    const [showInstallGuide, setShowInstallGuide] = useState(false);
     const { permission, requestPermission } = useNotification();
     const { showToast } = useToast();
     const notifApiAvailable = typeof window !== 'undefined' && 'Notification' in window;
@@ -257,6 +259,28 @@ function Settings() {
 
                 <div className="border-t border-surface-100 dark:border-surface-700 my-3" />
 
+                {/* 앱 설치 가이드 */}
+                <button
+                    onClick={() => setShowInstallGuide(true)}
+                    className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors text-left"
+                >
+                    <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/40 rounded-full flex items-center justify-center flex-shrink-0">
+                        <svg className="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H18a2.25 2.25 0 0 1 2.25 2.25v16.5A2.25 2.25 0 0 1 18 22.5h-7.5A2.25 2.25 0 0 1 8.25 20.25V3.75A2.25 2.25 0 0 1 10.5 1.5Z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75h3" />
+                        </svg>
+                    </div>
+                    <div className="flex-1">
+                        <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">앱 설치 가이드 (PWA)</p>
+                        <p className="text-xs text-surface-400">스마트폰 홈 화면에 앱 설치 및 바로가기 생성</p>
+                    </div>
+                    <svg className="w-4 h-4 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
+                </button>
+
+                <div className="border-t border-surface-100 dark:border-surface-700 my-3" />
+
                 {/* AI에게 물어보기 */}
                 <button
                     onClick={() => setShowAskAI(true)}
@@ -321,6 +345,7 @@ function Settings() {
             {showFeedback && <FeedbackForm onClose={() => setShowFeedback(false)} />}
             {showManual && <UserManual role="admin" onClose={() => setShowManual(false)} />}
             <AskAIModal isOpen={showAskAI} onClose={() => setShowAskAI(false)} />
+            <InstallGuideModal isOpen={showInstallGuide} onClose={() => setShowInstallGuide(false)} />
 
 
         </div>
