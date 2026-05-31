@@ -7,6 +7,8 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendApprovalAlimtalk } from "./sendAlimtalk";
+import { sendApprovalEmailHelper } from "./sendApprovalEmail";
+import { captureError, captureWarning } from "./sentry";
 
 export const sendManualApprovalAlimtalk = onCall(
     { region: "asia-northeast3" },
@@ -51,9 +53,56 @@ export const sendManualApprovalAlimtalk = onCall(
         console.log(`[ManualApproval] 알림톡 발송 시작: ${centerName} (${orgId})`);
         const result = await sendApprovalAlimtalk(phone, name, centerName, inviteCode);
 
+        if (!result.success) {
+            // Sentry 경고 로깅
+            captureWarning("Alimtalk delivery failed - triggering email fallback", {
+                orgId,
+                centerName,
+                applicantPhone: phone,
+                applicantEmail: org.applicantEmail || "N/A",
+                alimtalkErrorCode: result.code,
+                alimtalkErrorMessage: result.message,
+            });
+
+            // 이메일 Fallback
+            if (org.applicantEmail) {
+                console.log(`[ManualApproval] 알림톡 실패 -> 백업 이메일 발송: ${org.applicantEmail}`);
+                const emailResult = await sendApprovalEmailHelper(
+                    org.applicantEmail,
+                    centerName,
+                    inviteCode,
+                    name
+                );
+
+                if (emailResult.success) {
+                    return {
+                        success: true,
+                        message: "알림톡 발송은 실패했으나, 신청자 이메일로 성공적으로 승인 이메일을 발송했습니다.",
+                        fallbackUsed: "email",
+                    };
+                } else {
+                    captureError(new Error("Alimtalk and Email Fallback both failed"), {
+                        orgId,
+                        centerName,
+                        applicantEmail: org.applicantEmail,
+                        emailErrorMessage: emailResult.message,
+                    });
+                    return {
+                        success: false,
+                        message: `알림톡 및 백업 이메일 전송에 모두 실패했습니다. (이메일 에러: ${emailResult.message})`,
+                    };
+                }
+            } else {
+                return {
+                    success: false,
+                    message: "알림톡 전송에 실패했으며, 이메일 백업을 발송할 신청자 이메일 정보가 없습니다.",
+                };
+            }
+        }
+
         return {
-            success: result.success,
-            message: result.message,
+            success: true,
+            message: result.message || "알림톡이 성공적으로 발송되었습니다.",
         };
     }
 );

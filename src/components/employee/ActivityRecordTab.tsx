@@ -3,12 +3,11 @@
  */
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { db } from '../../lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import { getBeneficiaries, getPrograms, getTodayActivities, addActivityRecord } from '../../lib/firestore';
 
 interface Beneficiary { id: string; name: string; }
 interface Program { id: string; subCategory: string; midCategory: string; }
-interface ActivityRecord { id: string; beneficiaryName: string; date: string; timeSlot: string; programName: string; note?: string; }
+interface LocalActivityRecord { id: string; beneficiaryName: string; date: string; timeSlot: string; programCategory: string; supportContent: string; note?: string; }
 
 function getTodayStr() {
     const d = new Date();
@@ -40,16 +39,16 @@ export default function ActivityRecordTab() {
     const [errorMsg, setErrorMsg] = useState('');
     const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
     const [programs, setPrograms] = useState<Program[]>([]);
-    const [recentRecords, setRecentRecords] = useState<ActivityRecord[]>([]);
+    const [recentRecords, setRecentRecords] = useState<LocalActivityRecord[]>([]);
     const [loadingRecords, setLoadingRecords] = useState(false);
 
     useEffect(() => {
         if (!orgId) return;
-        getDocs(query(collection(db, 'beneficiaries'), where('orgId', '==', orgId), orderBy('name')))
-            .then(s => setBeneficiaries(s.docs.map(d => ({ id: d.id, name: (d.data() as { name: string }).name }))))
+        getBeneficiaries(orgId)
+            .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name }))))
             .catch(console.error);
-        getDocs(query(collection(db, 'programs'), where('orgId', '==', orgId), orderBy('subCategory')))
-            .then(s => setPrograms(s.docs.map(d => ({ id: d.id, ...d.data() } as Program))))
+        getPrograms(orgId)
+            .then(res => setPrograms(res as Program[]))
             .catch(console.error);
         fetchRecent();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,8 +58,17 @@ export default function ActivityRecordTab() {
         if (!orgId) return;
         setLoadingRecords(true);
         try {
-            const s = await getDocs(query(collection(db, 'activityRecords'), where('orgId', '==', orgId), where('date', '==', getTodayStr()), orderBy('createdAt', 'desc')));
-            setRecentRecords(s.docs.map(d => ({ id: d.id, ...d.data() } as ActivityRecord)));
+            const res = await getTodayActivities(orgId);
+            const mapped: LocalActivityRecord[] = res.map(r => ({
+                id: r.id,
+                beneficiaryName: r.beneficiaryName,
+                date: r.date,
+                timeSlot: r.timeSlot || '오전',
+                programCategory: r.programCategory,
+                supportContent: r.supportContent,
+                note: r.specialNote || undefined
+            }));
+            setRecentRecords(mapped);
         } catch { /* noop */ } finally { setLoadingRecords(false); }
     };
 
@@ -73,10 +81,16 @@ export default function ActivityRecordTab() {
         setSubmitting(true);
         setErrorMsg('');
         try {
-            await addDoc(collection(db, 'activityRecords'), {
-                orgId, beneficiaryId, beneficiaryName, date, timeSlot, programName, note,
-                staffId: user?.uid || '', staffName: userData?.name || '',
-                createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+            await addActivityRecord(orgId, user?.uid || '', {
+                beneficiaryId,
+                beneficiaryName,
+                date,
+                timeSlot,
+                programCategory: programName,
+                supportContent: programName, // 필수 값인 supportContent에 프로그램명 대입
+                specialNote: note || null,   // specialNote로 타입 매핑
+                paymentApproved: false,
+                paymentModified: false,
             });
             setSuccessMsg('저장되었습니다!');
             setBeneficiaryId(''); setBeneficiaryName(''); setTimeSlot('오전'); setProgramName(''); setNote('');
@@ -141,7 +155,7 @@ export default function ActivityRecordTab() {
                     <span className={`px-2 py-0.5 rounded-md text-xs font-semibold flex-shrink-0 ${slotColors[rec.timeSlot] || 'bg-surface-100 text-surface-600'}`}>{rec.timeSlot}</span>
                     <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">{rec.beneficiaryName}</p>
-                        <p className="text-xs text-surface-500 truncate">{rec.programName}</p>
+                        <p className="text-xs text-surface-500 truncate">{rec.programCategory}</p>
                     </div>
                     <span className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center">
                         <svg className="w-3 h-3 text-emerald-600" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">

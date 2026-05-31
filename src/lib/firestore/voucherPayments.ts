@@ -48,3 +48,20 @@ export async function uploadVoucherPayments(
   }
   return count;
 }
+
+/** 월별 바우처 결제 조회 (yearMonth 필드 기준) */
+export async function getVoucherPaymentsByYearMonth(orgId: string, yearMonth: string): Promise<VoucherPayment[]> {
+  try {
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('yearMonth', '==', yearMonth)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
+  } catch (error) {
+    logger.error('[voucherPayments] getVoucherPaymentsByYearMonth error:', error);
+    throw error;
+  }
+}
+

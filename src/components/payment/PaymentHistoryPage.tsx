@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { getUserPayments } from '../../lib/firestore';
 import { useAuth } from '../../hooks/useAuth';
 import { format } from 'date-fns';
 import { Receipt, CreditCard, AlertCircle, Plus, Loader2 } from 'lucide-react';
@@ -33,18 +32,7 @@ export default function PaymentHistoryPage() {
     const fetchPayments = async () => {
       try {
         setLoading(true);
-        // confirmPayment에서 uid로 저장됨
-        const q = query(
-          collection(db, 'payments'),
-          where('uid', '==', user.uid),
-          orderBy('createdAt', 'desc')
-        );
-        
-        const snapshot = await getDocs(q);
-        const fetched = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as PaymentData[];
+        const fetched = await getUserPayments(user.uid);
         
         setPayments(fetched);
       } catch (err) {

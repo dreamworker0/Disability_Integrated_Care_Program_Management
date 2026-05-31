@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { db } from '../../lib/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { getVoucherPaymentsByYearMonth } from '../../lib/firestore';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
@@ -209,12 +208,7 @@ function VoucherVerificationTab() {
         setLoading(true);
         try {
             // 1. 바우처 데이터 로드
-            const vSnap = await getDocs(query(
-                collection(db, 'voucherPayments'),
-                where('orgId', '==', orgId),
-                where('yearMonth', '==', yearMonth)
-            ));
-            const vouchers = vSnap.docs.map(d => ({ id: d.id, ...d.data() } as VoucherPayment));
+            const vouchers = await getVoucherPaymentsByYearMonth(orgId, yearMonth);
 
             // 2. Activity Plans 기반 데이터 로드
             const yYear = parseInt(yearMonth.split('-')[0]);

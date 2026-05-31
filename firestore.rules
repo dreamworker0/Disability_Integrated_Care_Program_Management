@@ -136,6 +136,13 @@ service cloud.firestore {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
       allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+
+      // 변경 이력 (서브컬렉션)
+      match /hourHistories/{historyId} {
+        allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+        allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
+        allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+      }
     }
 
     // === 이용자 월별 활동 정보 ===

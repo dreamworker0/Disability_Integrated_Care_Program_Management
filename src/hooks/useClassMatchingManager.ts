@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization, updateOrganization } from '../lib/firestore';
-import { getClassMatchings, saveClassMatchings, deleteClassMatching } from '../lib/firestore/classMatchings';
+import { getClassMatchings, saveClassMatchingsAndGroups, deleteClassMatching } from '../lib/firestore/classMatchings';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
@@ -23,6 +23,8 @@ export function useClassMatchingManager() {
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [staffs, setStaffs] = useState<User[]>([]);
   const [groups, setGroups] = useState<string[]>([]);
+  const [organization, setOrganization] = useState<Organization | null>(null);
+  const [groupHistory, setGroupHistory] = useState<{ yearMonth: string; groups: string[] }[]>([]);
   const [matchings, setMatchings] = useState<ClassMatching[]>([]);
   const [savedMatchings, setSavedMatchings] = useState<ClassMatching[]>([]); // 저장된 스냅샷
   const [deletedMatchingIds, setDeletedMatchingIds] = useState<string[]>([]);
@@ -71,7 +73,9 @@ export function useClassMatchingManager() {
       setBeneficiaries(benData);
       setStaffs(staffData.filter(s => s.role !== 'superAdmin' && s.status !== 'disabled') as User[]);
       if (orgData) {
+        setOrganization(orgData as Organization);
         setGroups(getGroupsForYearMonth(orgData as Organization, yearMonth));
+        setGroupHistory((orgData as Organization).groupHistory || []);
       }
       const tmplData = await getDailyPlanTemplates(userData.organizationId);
       setTemplates(tmplData);
@@ -113,66 +117,68 @@ export function useClassMatchingManager() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchData(); }, [userData?.organizationId, yearMonth]);
 
-  const handleSaveGroups = async () => {
+  const handleSaveGroups = () => {
     if (!userData?.organizationId) return;
 
-    try {
-      const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
-      const orgData = await getOrganization(userData.organizationId) as Organization;
-      const history = orgData?.groupHistory || [];
-      const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
-      const newHistory = [...history];
+    const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
+    const history = [...groupHistory];
+    const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
+    const newHistory = [...history];
+    
+    // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
+    if (history.length === 0 && organization?.beneficiaryGroups) {
+      const [y, m] = yearMonth.split('-');
+      let prevY = parseInt(y);
+      let prevM = parseInt(m) - 1;
+      if (prevM === 0) { prevY -= 1; prevM = 12; }
+      const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
       
-      // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
-      if (history.length === 0 && orgData?.beneficiaryGroups) {
-        const [y, m] = yearMonth.split('-');
-        let prevY = parseInt(y);
-        let prevM = parseInt(m) - 1;
-        if (prevM === 0) { prevY -= 1; prevM = 12; }
-        const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
-        
-        newHistory.push({ yearMonth: prevYearMonth, groups: orgData.beneficiaryGroups });
-      }
+      newHistory.push({ yearMonth: prevYearMonth, groups: organization.beneficiaryGroups });
+    }
 
-      if (existingIdx >= 0) {
-        newHistory[existingIdx] = { yearMonth, groups: newGroups };
-      } else {
-        newHistory.push({ yearMonth, groups: newGroups });
-      }
+    if (existingIdx >= 0) {
+      newHistory[existingIdx] = { yearMonth, groups: newGroups };
+    } else {
+      newHistory.push({ yearMonth, groups: newGroups });
+    }
 
-      // 내림차순 정렬
-      newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
+    // 내림차순 정렬
+    newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
 
-      await updateOrganization(userData.organizationId, { 
-        beneficiaryGroups: newGroups,
-        groupHistory: newHistory
-      });
-
-      // 삭제된 반에 속한 이용자를 미배정으로 전환
-      const removedGroups = groups.filter(g => !newGroups.includes(g));
-      if (removedGroups.length > 0) {
-        setMatchings(prev => prev.map(m =>
-          removedGroups.includes(m.group) ? { ...m, group: '', staffId: '', staffIds: [] } : m
-        ));
-      }
-      
-      setGroups(newGroups);
-      setIsGroupManagerOpen(false);
-      toast.success('반 목록이 저장되었습니다.');
-    } catch { toast.error('저장에 실패했습니다.'); }
+    // 삭제된 반에 속한 이용자를 미배정으로 전환 (로컬 상태만)
+    const removedGroups = groups.filter(g => !newGroups.includes(g));
+    if (removedGroups.length > 0) {
+      setMatchings(prev => prev.map(m =>
+        removedGroups.includes(m.group) ? { ...m, group: '', staffId: '', staffIds: [] } : m
+      ));
+    }
+    
+    setGroups(newGroups);
+    setGroupHistory(newHistory);
+    setIsGroupManagerOpen(false);
+    toast.success('반 목록이 변경되었습니다 (저장 버튼을 누르면 적용됩니다).');
   };
 
   const handleSaveAll = async () => {
     if (!userData?.organizationId) return;
     setSaving(true);
     try {
-      for (const delId of deletedMatchingIds) await deleteClassMatching(delId);
       const toSave = matchings.map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
-      await saveClassMatchings(userData.organizationId, toSave);
-      toast.success('저장되었습니다.');
+      await saveClassMatchingsAndGroups(
+        userData.organizationId,
+        toSave,
+        deletedMatchingIds,
+        groups,
+        groupHistory
+      );
+      toast.success('모든 변경사항이 저장되었습니다.');
       fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
-    } catch { toast.error('저장에 실패했습니다.'); }
-    finally { setSaving(false); }
+    } catch (err) {
+      logger.error('Error in handleSaveAll transaction', err);
+      toast.error('저장에 실패했습니다.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getGroupStaffIds = (group: string): string[] => {

@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, where, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, query, where, deleteDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ClassMatchingSchema, type ClassMatching } from '../../types/classMatching';
 import { fromFirestore } from '../../schemas/common';
@@ -37,6 +37,45 @@ export async function saveClassMatchings(organizationId: string, matchings: Clas
 
   await wb.commit();
   localCache.invalidatePrefix(`${COLLECTION_NAME}_${organizationId}`);
+}
+
+export async function saveClassMatchingsAndGroups(
+  organizationId: string,
+  matchings: ClassMatching[],
+  deletedMatchingIds: string[],
+  groups: string[],
+  groupHistory: { yearMonth: string; groups: string[] }[]
+): Promise<void> {
+  const orgRef = doc(db, 'organizations', organizationId);
+
+  await runTransaction(db, async (transaction) => {
+    // 1. 반 정보 업데이트 (organizations 문서)
+    transaction.update(orgRef, {
+      beneficiaryGroups: groups,
+      groupHistory: groupHistory,
+      updatedAt: serverTimestamp(),
+    });
+
+    // 2. 삭제 대상 매칭 제거
+    for (const delId of deletedMatchingIds) {
+      const docRef = doc(db, COLLECTION_NAME, delId);
+      transaction.delete(docRef);
+    }
+
+    // 3. 신규 및 수정 매칭 저장
+    for (const match of matchings) {
+      let matchId = match.id;
+      if (!matchId || matchId.startsWith('temp-')) {
+        matchId = doc(collection(db, COLLECTION_NAME)).id;
+      }
+      const docRef = doc(db, COLLECTION_NAME, matchId);
+      const toSave = { ...match, id: matchId };
+      transaction.set(docRef, toSave);
+    }
+  });
+
+  localCache.invalidatePrefix(`${COLLECTION_NAME}_${organizationId}`);
+  localCache.invalidatePrefix(`organizations_${organizationId}`);
 }
 
 export async function deleteClassMatching(id: string): Promise<void> {

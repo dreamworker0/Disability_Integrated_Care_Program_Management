@@ -47,6 +47,16 @@ export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): 
   const cleanData = Object.fromEntries(
     Object.entries(parsedData).filter(([, v]) => v !== undefined)
   );
+
+  const fullHistory = data.history || [];
+  const sortedHistory = [...fullHistory].sort((a, b) => {
+    const monthCompare = b.appliedYearMonth.localeCompare(a.appliedYearMonth);
+    if (monthCompare !== 0) return monthCompare;
+    return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+  });
+  const cachedHistory = sortedHistory.slice(0, 5);
+  cleanData.history = cachedHistory;
+
   const ref = await addDoc(collection(db, COL), {
     ...cleanData,
     orgId,
@@ -54,6 +64,16 @@ export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): 
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+
+  // 서브컬렉션 hourHistories에 전체 이력 저장
+  const { writeBatch } = await import('firebase/firestore');
+  const batch = writeBatch(db);
+  for (const h of sortedHistory) {
+    const docRef = doc(db, `${COL}/${ref.id}/hourHistories`, h.appliedYearMonth);
+    batch.set(docRef, { ...h, orgId });
+  }
+  await batch.commit();
+
   localCache.invalidatePrefix(`${COL}_${orgId}`);
   return ref.id;
 }
@@ -70,6 +90,32 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
     }
     cleanData[k] = v;
   }
+
+  // history 필드가 수정 사항에 있으면 최신 5개 캐싱 및 서브컬렉션 동기화
+  if (data.history) {
+    const sortedHistory = [...data.history].sort((a, b) => {
+      const monthCompare = b.appliedYearMonth.localeCompare(a.appliedYearMonth);
+      if (monthCompare !== 0) return monthCompare;
+      return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+    });
+    const cachedHistory = sortedHistory.slice(0, 5);
+    cleanData.history = cachedHistory;
+
+    // 서브컬렉션용 orgId 획득
+    const benDoc = await getDoc(doc(db, COL, id));
+    const orgId = benDoc.exists() ? benDoc.data().orgId : '';
+
+    if (orgId) {
+      const { writeBatch } = await import('firebase/firestore');
+      const batch = writeBatch(db);
+      for (const h of sortedHistory) {
+        const docRef = doc(db, `${COL}/${id}/hourHistories`, h.appliedYearMonth);
+        batch.set(docRef, { ...h, orgId });
+      }
+      await batch.commit();
+    }
+  }
+
   await updateDoc(doc(db, COL, id), {
     ...cleanData,
     updatedAt: serverTimestamp(),
@@ -78,6 +124,15 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
 }
 
 export async function deleteBeneficiary(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
+  const subColRef = collection(db, `${COL}/${id}/hourHistories`);
+  const snapshot = await getDocs(subColRef);
+  const { writeBatch } = await import('firebase/firestore');
+  const batch = writeBatch(db);
+  snapshot.docs.forEach(doc => {
+    batch.delete(doc.ref);
+  });
+  batch.delete(doc(db, COL, id));
+  await batch.commit();
   localCache.invalidatePrefix(`${COL}_`);
 }

@@ -13,7 +13,9 @@ export {
     updateUser,
     getOrganizationMembers,
     getOrgMemberCounts,
+    getOrganizationMembersByRole,
 } from './users';
+
 
 // 기관 (Organizations)
 export {
@@ -90,3 +92,6 @@ export * from './programs';
 export * from './activityPlans';
 export * from './activityRecords';
 export * from './dailyPlanTemplates';
+export * from './payments';
+export * from './voucherPayments';
+
