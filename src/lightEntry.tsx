@@ -21,6 +21,8 @@ import TermsPage from './components/auth/TermsPage';
 import PrivacyPage from './components/auth/PrivacyPage';
 import ReleaseNotesPage from './components/auth/ReleaseNotesPage';
 import FAQPage from './components/auth/FAQPage';
+import InstallPrompt from './components/common/InstallPrompt';
+import IOSInstallPrompt from './components/common/IOSInstallPrompt';
 
 export function renderLightApp() {
     const rootEl = document.getElementById('root')!;
@@ -53,6 +55,8 @@ export function renderLightApp() {
                     <Route path="/faq" element={<FAQPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
+                <InstallPrompt />
+                <IOSInstallPrompt />
             </BrowserRouter>
         </StrictMode>,
     );
