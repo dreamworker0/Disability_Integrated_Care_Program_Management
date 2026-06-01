@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
-import { TimeSlot, ActivityPlan } from '../../types/activityPlan';
+import { TimeSlot, ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
 import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
 import type { DailyPlanTemplate, Weekday } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -17,6 +17,7 @@ interface InputRow {
   date: string;
   group: string;
   templateName?: string;
+  templateId?: string;
   timeSlot: TimeSlot | '';
   program: string;
 }
@@ -177,6 +178,7 @@ export default function ActivityPlanDirectInputModal({
                 date: dateStr,
                 group,
                 templateName: tmpl.label,
+                templateId: tmpl.id,
                 timeSlot: slot.name as TimeSlot,
                 program: existingPlan?.program || ''
               });
@@ -250,15 +252,32 @@ export default function ActivityPlanDirectInputModal({
 
     try {
       setLoading(true);
-      const plansToUpload = validRows.map(r => ({
-        date: r.date,
-        group: r.group,
-        timeSlot: r.timeSlot as TimeSlot,
-        program: r.program.trim()
-      }));
+      // 계획틀이 지정된 행은 같은 반·같은 계획틀에 속한 이용자 각각에게 fan-out 저장한다.
+      // (직원 화면·그룹 편집과 동일한 이용자 단위 형식으로 통일 — beneficiaryId 포함)
+      // 계획틀 미지정 행, 또는 해당 계획틀 멤버가 없는 행은 반(group) 공통으로 저장한다.
+      const plansToUpload: ActivityPlanFormData[] = [];
+      validRows.forEach(r => {
+        const base = {
+          date: r.date,
+          group: r.group,
+          timeSlot: r.timeSlot as TimeSlot,
+          program: r.program.trim(),
+        };
+        const members = r.templateId
+          ? classMatchings.filter(m =>
+              m.group === r.group &&
+              beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId === r.templateId
+            )
+          : [];
+        if (members.length > 0) {
+          members.forEach(m => plansToUpload.push({ ...base, beneficiaryId: m.beneficiaryId }));
+        } else {
+          plansToUpload.push(base);
+        }
+      });
 
       await uploadExcelActivityPlansBatch(organizationId, userId, plansToUpload);
-      toast.success(`${plansToUpload.length}건의 일정이 일괄 저장되었습니다.`);
+      toast.success(`${validRows.length}건의 일정이 일괄 저장되었습니다.`);
       onSuccess();
       onClose();
     } catch (err) {

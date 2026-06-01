@@ -226,6 +226,7 @@ export default function TodayDashboard() {
         employees={employees}
         isTodayDate={isTodayDate}
         currentMinutes={currentMinutes}
+        targetDateStr={selectedDateStr}
       />
 
       {activeModal && (

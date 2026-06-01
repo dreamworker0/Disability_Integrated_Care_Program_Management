@@ -53,16 +53,36 @@ export default function GroupActivityPlanPanel({
     getActivityPlansByDateAndGroup(orgId, date, group)
       .then((existing: ActivityPlan[]) => {
         const map: Record<string, Record<string, string>> = {};
+        // '일괄 입력' 등은 beneficiaryId 없이 반 단위(반 공통)로 저장한다.
+        // 이용자 미지정 문서는 슬롯별로 따로 모아 두었다가 폴백으로 사용한다.
+        const commonBySlot: Record<string, string> = {};
         existing.forEach(plan => {
-          if (plan.beneficiaryId && plan.timeSlot) {
+          if (!plan.timeSlot) return;
+          if (plan.beneficiaryId) {
             if (!map[plan.beneficiaryId]) map[plan.beneficiaryId] = {};
             map[plan.beneficiaryId][plan.timeSlot] = plan.program || '';
+          } else {
+            commonBySlot[plan.timeSlot] = plan.program || '';
           }
         });
+        // 이용자별 값이 없는 슬롯은 반 공통 값으로 폴백해 모든 멤버에 펼친다.
+        // (렌더가 아닌 map 자체에 채워 넣어, 저장 시 이용자 단위로 정착되게 한다.)
+        if (Object.keys(commonBySlot).length > 0) {
+          groupMembers.forEach(m => {
+            if (!map[m.beneficiaryId]) map[m.beneficiaryId] = {};
+            Object.entries(commonBySlot).forEach(([slot, prog]) => {
+              if (map[m.beneficiaryId][slot] === undefined) {
+                map[m.beneficiaryId][slot] = prog;
+              }
+            });
+          });
+        }
         setPrograms(map);
       })
       .catch(() => toast.error('기존 일정을 불러오지 못했습니다.'))
       .finally(() => setLoading(false));
+    // group+date 가 바뀌면 부모에서 key로 재마운트되므로 groupMembers 는 deps 에서 제외한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, date, group]);
 
   const handleChange = (beneficiaryId: string, slotName: string, value: string) => {
