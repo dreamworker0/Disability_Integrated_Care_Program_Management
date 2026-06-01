@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { doc, onSnapshot, Unsubscribe, clearIndexedDbPersistence } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { refreshTokenSilently, refreshToken } from '../../lib/tokenRefresh';
 import { logout } from '../../lib/auth';
@@ -52,6 +52,20 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             retryTimers.add(timer);
         };
 
+        const handleForceRecovery = async () => {
+            try {
+                if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
+                if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
+                
+                await clearIndexedDbPersistence(db);
+                console.info('[Auth] Firestore 로컬 캐시(IndexedDB) 비우기 완료');
+            } catch (clearErr) {
+                console.warn('[Auth] Firestore 캐시 비우기 실패:', clearErr);
+            } finally {
+                logout();
+            }
+        };
+
         const startUserWatch = (retryCount = 0) => {
             if (cancelled) return;
             unsubscribeUser = onSnapshot(
@@ -101,8 +115,8 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                                     .catch(() => {}) // 토큰 갱신 실패해도 재시도
                                                     .then(() => scheduleRetry(() => startOrgWatch(orgRetryCount + 1), waitMs));
                                             } else if (errCode === 'permission-denied') {
-                                                console.warn('[Auth] 기관 상태 감시 — 재시도 소진, 로그아웃');
-                                                logout();
+                                                console.warn('[Auth] 기관 상태 감시 — 재시도 소진, 자동 복구(캐시 비우기) 진행');
+                                                handleForceRecovery();
                                             } else {
                                                 logger.error('기관 상태 감시 실패:', err);
                                             }
@@ -160,11 +174,11 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                 scheduleRetry(() => startUserWatch(retryCount + 1), waitMs);
                             });
                     } else if (err?.code === 'permission-denied') {
-                        // 재시도 소진 → 로그아웃
-                        console.warn('[Auth] 사용자 데이터 접근 — 재시도 소진, 로그아웃');
+                        // 재시도 소진 → 자동 복구 진행
+                        console.warn('[Auth] 사용자 데이터 접근 — 재시도 소진, 자동 복구(캐시 비우기) 진행');
                         setUserData(null);
                         setLoading(false);
-                        logout();
+                        handleForceRecovery();
                     } else {
                         logger.error('사용자 데이터 실시간 감시 실패:', err);
                         setUserData(null);
