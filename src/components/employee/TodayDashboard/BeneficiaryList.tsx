@@ -26,6 +26,7 @@ interface BeneficiaryListProps {
   employees: Record<string, string>;
   isTodayDate: boolean;
   currentMinutes: number;
+  targetDateStr: string;
 }
 
 const getTimeSlotDefault = (timeSlot?: string) => {
@@ -57,6 +58,7 @@ export default memo(function BeneficiaryList({
   employees,
   isTodayDate,
   currentMinutes,
+  targetDateStr,
 }: BeneficiaryListProps) {
   if (Object.keys(matchingsByGroup).length === 0) {
     return (
@@ -102,7 +104,9 @@ export default memo(function BeneficiaryList({
                 const monthlyAct = monthlyActivities.find(act => act.beneficiaryId === m.beneficiaryId);
                 const tplId = monthlyAct?.dailyPlanTemplateId;
                 const tpl = tplId ? templates.find(t => t.id === tplId) : null;
-                const allowedSlotNames = tpl ? new Set(tpl.slots.map(s => s.name)) : null;
+                // 요일별 슬롯(slotsByWeekday)을 쓰는 계획틀은 공통 slots가 비어 있을 수 있으므로
+                // 반드시 해당 날짜의 적용 슬롯을 기준으로 허용 슬롯명을 계산한다.
+                const allowedSlotNames = tpl ? new Set(getSlotsForDate(tpl, targetDateStr).map(s => s.name)) : null;
 
                 const personalPlans = filteredPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
                 const coveredSlots = new Set(personalPlans.map(p => p.timeSlot ?? ''));
