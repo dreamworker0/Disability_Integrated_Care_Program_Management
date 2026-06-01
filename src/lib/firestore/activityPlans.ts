@@ -175,8 +175,10 @@ export async function uploadExcelActivityPlansBatch(
   }
 }
 
-/** 
- * 특정 날짜의 특정 시간대(timeSlot)를 모든 반과 모든 당사자에게 공통으로 덮어씌우는 배치 함수 
+/**
+ * 특정 날짜의 특정 시간대(timeSlot)에 공통 프로그램을 적용하는 배치 함수.
+ * 대상 당사자(classMatchings)별 이용자 단위 문서로만 저장한다.
+ * (반 공통(beneficiaryId 없음) 중복 문서는 만들지 않음 — 이용자 단위 모델로 통일)
  */
 export async function upsertCommonSlotActivityPlansBatch(
   orgId: string,
@@ -184,31 +186,41 @@ export async function upsertCommonSlotActivityPlansBatch(
   timeSlots: string[],
   program: string,
   uid: string,
-  groups: string[],
   classMatchings: { group: string; beneficiaryId: string }[]
 ): Promise<void> {
   if (!timeSlots || timeSlots.length === 0) return;
 
   const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: any }[] = [];
 
-  // 1. 기존의 해당 날짜, 선택된 시간대들의 일정 조회 후 삭제 (덮어쓰기)
-  // Firestore의 'in' 연산자는 최대 10개의 요소만 허용하므로, 10개씩 분할하여 쿼리
-  const chunkSize = 10;
-  for (let i = 0; i < timeSlots.length; i += chunkSize) {
-    const slotsChunk = timeSlots.slice(i, i + chunkSize);
-    const q = query(
-      collection(db, COL),
-      where('orgId', '==', orgId),
-      where('date', '==', date),
-      where('timeSlot', 'in', slotsChunk)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach(d => {
-      operations.push({ type: 'delete', ref: d.ref });
-    });
-  }
+  // 1. 기존의 해당 날짜 모든 일정 조회
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '==', date)
+  );
+  const snap = await getDocs(q);
 
-  // 2. 신규 생성 대상 구성 (당사자별 x 선택한 슬롯별)
+  const targetBenIds = new Set(classMatchings.map(m => m.beneficiaryId));
+  const targetGroups = new Set(classMatchings.map(m => m.group));
+
+  // 2. 삭제 대상 필터링 (선택된 시간대 + 대상 당사자 또는 해당 반 공통 일정)
+  snap.docs.forEach(d => {
+    const data = d.data();
+    const slot = data.timeSlot;
+    const benId = data.beneficiaryId;
+    const grp = data.group;
+
+    if (timeSlots.includes(slot)) {
+      const isTargetBeneficiary = benId && targetBenIds.has(benId);
+      const isTargetCommonGroup = !benId && grp && targetGroups.has(grp);
+
+      if (isTargetBeneficiary || isTargetCommonGroup) {
+        operations.push({ type: 'delete', ref: d.ref });
+      }
+    }
+  });
+
+  // 3. 신규 생성 대상 구성 (당사자별 x 선택한 슬롯별 — 이용자 단위 문서만 생성)
   classMatchings.forEach(m => {
     timeSlots.forEach(slot => {
       operations.push({
@@ -221,27 +233,6 @@ export async function upsertCommonSlotActivityPlansBatch(
           timeSlot: slot,
           program,
           beneficiaryId: m.beneficiaryId,
-          createdBy: uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        }
-      });
-    });
-  });
-
-  // 3. 신규 생성 대상 구성 (그룹 공통 일정 x 선택한 슬롯별 - beneficiaryId가 없는 문서)
-  groups.forEach(g => {
-    timeSlots.forEach(slot => {
-      operations.push({
-        type: 'set',
-        ref: doc(collection(db, COL)),
-        data: {
-          orgId,
-          date,
-          group: g,
-          timeSlot: slot,
-          program,
-          beneficiaryId: '',
           createdBy: uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()

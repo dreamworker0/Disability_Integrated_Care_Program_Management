@@ -349,8 +349,6 @@ export function useActivityPlanManager() {
       return;
     }
 
-    const targetGroups = Array.from(new Set(targetMatchings.map(m => m.group)));
-
     const exec = async () => {
       try {
         await upsertCommonSlotActivityPlansBatch(
@@ -359,7 +357,6 @@ export function useActivityPlanManager() {
           timeSlots,
           program,
           userData.id!,
-          targetGroups,
           targetMatchings.map(m => ({ group: m.group, beneficiaryId: m.beneficiaryId }))
         );
         toast.success(`${dateStr}의 ${timeSlots.length}개 슬롯에 일정이 공통 적용되었습니다.`);
