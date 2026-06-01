@@ -6,7 +6,6 @@ import { logout } from '../../lib/auth';
 import { setSentryUser } from '../../lib/sentry';
 import type { User as UserDoc } from '../../types/user';
 import { User as FirebaseUser } from 'firebase/auth';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 export function useUserSync(firebaseUser: FirebaseUser | null) {
@@ -41,8 +40,20 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
 
         let unsubscribeUser: Unsubscribe | null = null;
         let unsubscribeOrg: Unsubscribe | null = null;
+        let cancelled = false;
+        // 재시도 타이머를 추적해 cleanup(로그아웃/언마운트) 시 모두 취소한다.
+        // 그렇지 않으면 좀비 타이머가 만료되며 옛 사용자로 재구독해 권한 에러가 무한 반복된다.
+        const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+        const scheduleRetry = (fn: () => void, ms: number) => {
+            const timer = setTimeout(() => {
+                retryTimers.delete(timer);
+                if (!cancelled) fn();
+            }, ms);
+            retryTimers.add(timer);
+        };
 
         const startUserWatch = (retryCount = 0) => {
+            if (cancelled) return;
             unsubscribeUser = onSnapshot(
                 doc(db, 'users', firebaseUser.uid),
                 (docSnap) => {
@@ -70,6 +81,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                 if (unsubscribeOrg) unsubscribeOrg();
 
                                 const startOrgWatch = (orgRetryCount = 0) => {
+                                    if (cancelled) return;
                                     unsubscribeOrg = onSnapshot(
                                         doc(db, 'organizations', data.organizationId!),
                                         (orgSnap) => {
@@ -80,19 +92,19 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                             }
                                         },
                                         (err) => {
-                                            logger.error('기관 상태 감시 실패:', err); 
-                                            toast.error('기관 상태 감시 실패:');
-                                            
                                             const errCode = (err as { code?: string })?.code;
                                             if (errCode === 'permission-denied' && orgRetryCount < 2) {
+                                                // 낡은 토큰일 수 있음 → 조용히 토큰 갱신 후 재시도
                                                 if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
                                                 const waitMs = 1000 * 2 ** orgRetryCount;
                                                 refreshToken(firebaseUser)
                                                     .catch(() => {}) // 토큰 갱신 실패해도 재시도
-                                                    .then(() => setTimeout(() => startOrgWatch(orgRetryCount + 1), waitMs));
+                                                    .then(() => scheduleRetry(() => startOrgWatch(orgRetryCount + 1), waitMs));
                                             } else if (errCode === 'permission-denied') {
                                                 console.warn('[Auth] 기관 상태 감시 — 재시도 소진, 로그아웃');
                                                 logout();
+                                            } else {
+                                                logger.error('기관 상태 감시 실패:', err);
                                             }
                                         }
                                     );
@@ -106,7 +118,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                 const isNewlyCreated = createdMillis > 0 && (Date.now() - createdMillis) < 5000;
 
                                 if (isNewlyCreated) {
-                                    setTimeout(startOrgWatch, 500);
+                                    scheduleRetry(() => startOrgWatch(), 500);
                                 } else {
                                     startOrgWatch();
                                 }
@@ -142,10 +154,10 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                         if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
                         const waitMs = 1000 * 2 ** retryCount;
                         refreshToken(firebaseUser)
-                            .then(() => { setTimeout(() => startUserWatch(retryCount + 1), waitMs); })
+                            .then(() => { scheduleRetry(() => startUserWatch(retryCount + 1), waitMs); })
                             .catch(() => {
                                 // 토큰 갱신 실패해도 재시도
-                                setTimeout(() => startUserWatch(retryCount + 1), waitMs);
+                                scheduleRetry(() => startUserWatch(retryCount + 1), waitMs);
                             });
                     } else if (err?.code === 'permission-denied') {
                         // 재시도 소진 → 로그아웃
@@ -154,8 +166,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                         setLoading(false);
                         logout();
                     } else {
-                        logger.error('사용자 데이터 실시간 감시 실패:', err); 
-                        toast.error('사용자 데이터 실시간 감시 실패:');
+                        logger.error('사용자 데이터 실시간 감시 실패:', err);
                         setUserData(null);
                         setLoading(false);
                     }
@@ -166,6 +177,9 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
         startUserWatch();
 
         return () => {
+            cancelled = true;
+            retryTimers.forEach(clearTimeout);
+            retryTimers.clear();
             if (unsubscribeUser) unsubscribeUser();
             if (unsubscribeOrg) unsubscribeOrg();
         };
