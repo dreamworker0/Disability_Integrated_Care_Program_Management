@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(git ls-files*)",
+      "Bash(npx firebase emulators:*)",
+      "PowerShell(npm run type-check*)",
+      "PowerShell(npm run lint*)",
+      "PowerShell(npm test*)",
+      "PowerShell(npm run check:*)",
+      "PowerShell(npx eslint*)",
+      "PowerShell(npx vitest run*)",
+      "PowerShell(npx firebase emulators:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/agent-hooks/post-edit-check.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}
