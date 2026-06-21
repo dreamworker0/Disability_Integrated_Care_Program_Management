@@ -36,6 +36,7 @@ const warnings: string[] = [];
 const SKILLS_DIR = path.join(root, '.agent', 'skills');
 const CLAUDE_SKILLS_DIR = path.join(root, '.claude', 'skills');
 const CLAUDE_MD = path.join(root, 'CLAUDE.md');
+const AGENTS_SHARED_MD = path.join(root, 'AGENTS_SHARED.md');
 const RULES_DIR = path.join(root, '.agent', 'rules');
 
 /** 디렉터리 하위의 직속 스킬 폴더명 목록 (_archive 등 _ 접두 폴더 제외) */
@@ -111,6 +112,33 @@ for (const ref of referenced) {
 for (const name of activeSkills) {
     if (!referenced.has(name)) {
         errors.push(`활성 스킬이 CLAUDE.md 표에서 누락됨: ${name} (표에 행을 추가하세요)`);
+    }
+}
+
+// ── 2b. AGENTS_SHARED.md 스킬 표가 아카이브된 스킬을 가리키지 않는지 ───────
+// AGENTS_SHARED.md §6 은 CLAUDE.md 와 달리 백틱으로 스킬명만 적는 큐레이션 부분집합이라
+// "모든 활성 스킬 존재"는 요구하지 않는다. 다만 _archive 로 옮겨진 스킬을 계속
+// 가리키는 드리프트(check-agent-docs 가 CLAUDE.md 만 봐서 과거에 새던 사각지대)만 잡는다.
+const archivedSkills = new Set(
+    fs.existsSync(path.join(SKILLS_DIR, '_archive'))
+        ? fs
+              .readdirSync(path.join(SKILLS_DIR, '_archive'), { withFileTypes: true })
+              .filter(d => d.isDirectory())
+              .map(d => d.name)
+        : []
+);
+if (fs.existsSync(AGENTS_SHARED_MD)) {
+    const sharedText = fs.readFileSync(AGENTS_SHARED_MD, 'utf8');
+    const flagged = new Set<string>();
+    for (const m of sharedText.matchAll(/`([A-Za-z0-9_-]+)`/g)) {
+        const token = m[1];
+        if (archivedSkills.has(token) && !flagged.has(token)) {
+            flagged.add(token);
+            errors.push(
+                `AGENTS_SHARED.md 가 아카이브된 스킬을 가리킴: ${token} ` +
+                `(표에서 제거하거나 _archive 에서 복구하세요)`
+            );
+        }
     }
 }
 

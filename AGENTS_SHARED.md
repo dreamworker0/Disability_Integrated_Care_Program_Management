@@ -3,7 +3,7 @@
 > 이 문서는 **Antigravity**와 **Claude Code** 양쪽 에이전트가 모두 참조하는 공유 규칙이다.
 > 각 에이전트의 전용 설정은 별도로 관리된다:
 > - **Antigravity**: `.agent/agents.md` → `.agent/rules/` → `.agent/skills/`
-> - **Claude Code**: `CLAUDE.md` → `.claude/memory/`
+> - **Claude Code**: `CLAUDE.md` → `~/.claude/projects/.../memory/` (user-level, 저장소 밖)
 
 ---
 
@@ -90,13 +90,11 @@ React 컴포넌트
 | | 서브컬렉션 추가 | `handle-firestore-subcollection` |
 | | 쿼리 최적화 | `firestore-query-optimization` |
 | **UI** | 다크 모드 점검 | `dark-mode-audit` |
-| | 대시보드 패턴 | `dashboard-ui-pattern` |
 | | 설정 UI 패턴 | `settings-ui` |
 | | 인쇄 뷰 추가 | `add-print-view` |
 | **데이터** | 데이터 마이그레이션 | `data-migration-script` |
 | | Excel/PDF 내보내기 | `add-export-feature` |
-| **인프라** | 인앱 브라우저 대응 | `handle-inapp-browser` |
-| | Sentry/AppCheck 필터 | `handle-sentry-and-appcheck` |
+| **인프라** | Sentry/AppCheck 필터 | `handle-sentry-and-appcheck` |
 | | Auth 안정성 | `handle-firebase-auth-stability` |
 | | 카카오 알림톡 | `add-alimtalk-template` |
 
