@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
 import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
+import ReleaseUpdateBanner from '../common/ReleaseUpdateBanner';
 import AdminNotice from './AdminNotice';
 import { useTheme } from '../../hooks/useTheme';
 import useBackButton from '../../hooks/useBackButton';
@@ -212,6 +213,7 @@ export default function AdminLayout() {
           </div>
         </header>
         <div className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
+          <ReleaseUpdateBanner />
           <ErrorBoundary
             fallback={(error, resetError) => (
               <div className="flex flex-col items-center justify-center py-20 text-center">

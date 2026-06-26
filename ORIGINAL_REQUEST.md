@@ -77,3 +77,33 @@ Integrity mode: development
 - [ ] 불필요한 렌더링 방지 처리 및 쿼리 최적화 내용이 PR이나 워크스루에 명시됨
 - [ ] 수정된 파일들 내에서 명시적인 'any' 타입이 제거되거나 구체적인 타입으로 대체됨
 - [ ] 수정된 UI 요소에 대해 다크 모드(dark:) 클래스와 모바일 터치 타겟(48px)이 적용됨
+
+## Follow-up — 2026-06-21T14:47:28+09:00
+
+장애인활동지원앱 프로젝트의 소스 코드(React, Vite, Capacitor, Firebase Functions, Security Rules 등)를 전반적으로 분석하고, 항목별로 점수를 매겨 개선이 필요한 세부 내용을 정리한 종합 평가 보고서를 작성합니다. 특히 **Firebase 보안 규칙(Security Rules) 및 API 권한 검증 수준**을 최우선으로 검증해야 합니다.
+
+Working directory: d:/apps/Disability_Weekly_Activity_Record_Management
+Integrity mode: development
+
+### Requirements
+
+#### R1. 종합 평가 보고서 작성 (`EVALUATION_REPORT.md`)
+- 프로젝트의 전체 아키텍처 및 폴더 구조, 프론트엔드 코드 품질, Capacitor/PWA 설정 등을 골고루 분석하되, **Firebase 보안 규칙(Firestore/Storage Rules)과 Cloud Functions 권한 검증 수준**을 가장 비중 있게 평가해야 합니다.
+- 각 평가 항목에 대한 정량적 점수(예: 항목당 25점 만점, 총 100점)를 부여하고 구체적인 산정 근거를 설명해야 합니다.
+- 분석 결과는 가독성이 좋은 Markdown 보고서 `EVALUATION_REPORT.md` 파일로 프로젝트 루트 폴더에 작성합니다.
+
+#### R2. 빌드 적합성 검증
+- 에이전트 팀은 해당 작업 공간에서 `npm run build`를 실행하여 실제로 빌드 시 빌드 경고나 컴파일 에러가 발생하지 않는지 검증하고, 그 결과를 보고서에 기술해야 합니다.
+
+#### R3. 항목별 개선이 필요한 세부 사항 및 실행 가능한 제안
+- 평가 점수가 감점된 항목들에 대해 구체적인 보완 방안과 코드 수준의 리팩토링/보완안(예시)을 함께 제시해야 합니다.
+- 단순 가이드라인 요약이 아닌, 이 프로젝트에 적용 가능한 실제 변경 사항을 구체적으로 기재해야 합니다.
+
+### Acceptance Criteria
+
+#### 평가 보고서 신뢰성 및 가시성
+- [ ] 프로젝트 루트 폴더에 `EVALUATION_REPORT.md` 파일이 정상적으로 생성되어야 합니다.
+- [ ] 보고서에 **Firebase 보안/인증 및 권한 통제** 항목에 대한 단독 섹션이 포함되고, 해당 섹션의 평점이 25점 만점 기준으로 명시되어야 합니다.
+- [ ] `npm run build` 실행 결과(성공 여부, 주요 Warning 목록 등)가 보고서에 명확히 기록되어야 합니다.
+- [ ] 개선 제안서에는 보안 강화 코드 또는 컴포넌트 리팩토링에 활용할 수 있는 실제 코드 예시(diff 혹은 코드 블록)가 최소 3개 이상 포함되어야 합니다.
+

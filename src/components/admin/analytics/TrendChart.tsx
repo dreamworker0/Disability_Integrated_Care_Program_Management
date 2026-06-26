@@ -16,7 +16,7 @@ export default memo(function TrendChart({ data, isDark, currentYearMonth }: Tren
     const gridColor = isDark ? '#334155' : '#e2e8f0';
 
     return (
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 288 }}>
             <ComposedChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
                 <XAxis

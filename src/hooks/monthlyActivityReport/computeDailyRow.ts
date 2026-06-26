@@ -212,7 +212,9 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
   // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)을 기록 측에 가산
   const consumedRecordIds = new Set(sortedSlots.map(s => s.record?.id).filter(Boolean) as string[]);
   const extraRecords = dayRecords.filter(r =>
-    r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타'
+    r.beneficiaryId === selectedClient && r.status !== 'hidden'
+    // timeSlot 없는(하루 단위 출결/등하원) 레코드와 '기타'(종합 특이사항)는 슬롯 합계에서 제외
+    && !!r.timeSlot && r.timeSlot !== '기타'
     && r.id && !consumedRecordIds.has(r.id)
   );
   extraRecords.forEach(r => {

@@ -233,6 +233,104 @@ export async function unconfirmActivityRecord(id: string): Promise<void> {
 }
 
 
+export interface SetDayAttendanceParams {
+  beneficiaryId: string;
+  beneficiaryName: string;
+  date: string;              // 'yyyy-MM-dd'
+  attendance: 'absent' | 'present';
+  reason?: string;           // 결석 사유 (attendance==='absent')
+  arrival?: string;          // 등원 'HH:mm' (attendance==='present')
+  departure?: string;        // 하원 'HH:mm'
+}
+
+/**
+ * 하루 단위(daily) 출결 레코드를 1건으로 set/recreate 한다.
+ * - daily 레코드 = `timeSlot` 없는(null) 레코드. 직원 모바일 '하루 활동 기록'과 동일한 모델로,
+ *   status==='absent' 면 결석(사유 specialNote), 'completed' 면 등하원(startTime/endTime).
+ * - 슬롯(timeSlot 있는) 기록은 건드리지 않는다.
+ * - (date,beneficiary)에 daily 레코드가 2건 이상이면 최신 1건만 남기고 정리한다(직원이 이미 넣은 날 중복 방지).
+ * 성공 시 갱신된 레코드 id 와 updatedAt(ISO)을 반환한다.
+ */
+export async function setDayAttendance(
+  orgId: string, uid: string, params: SetDayAttendanceParams, expectedUpdatedAt?: string
+): Promise<{ id: string; updatedAt: string }> {
+  const { beneficiaryId, beneficiaryName, date, attendance, reason, arrival, departure } = params;
+
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('beneficiaryId', '==', beneficiaryId),
+    where('date', '==', date),
+  );
+  const snap = await getDocs(q);
+  // timeSlot 없는(null/'') 레코드만 daily 로 본다.
+  let dailyDocs = snap.docs.filter(d => !d.data().timeSlot);
+
+  const isAbsent = attendance === 'absent';
+  // 출결이 소유하는 필드만. 업데이트 시 supportContent/programCategory(직원이 입력한 활동내용 등)는 보존한다.
+  const owned: Partial<ActivityRecordFormData> = {
+    timeSlot: null,
+    startTime: isAbsent ? '' : (arrival || ''),
+    endTime: isAbsent ? '' : (departure || ''),
+    status: isAbsent ? 'absent' : 'completed',
+    specialNote: isAbsent ? (reason?.trim() || '결석') : '',
+  };
+
+  // 중복 정리: 최신(updatedAt) 1건만 남기고 나머지 삭제
+  let deduped = false;
+  if (dailyDocs.length > 1) {
+    const sorted = [...dailyDocs].sort((a, b) =>
+      toIsoOrEmpty(b.data().updatedAt).localeCompare(toIsoOrEmpty(a.data().updatedAt)));
+    await Promise.all(sorted.slice(1).map(d => deleteDoc(doc(db, COL, d.id))));
+    dailyDocs = [sorted[0]];
+    deduped = true;
+  }
+
+  if (dailyDocs.length === 1) {
+    const existingId = dailyDocs[0].id;
+    // dedup 직후엔 충돌검사를 생략(이미 서버 상태를 정리했으므로 false-conflict 방지)
+    const token = deduped ? undefined : expectedUpdatedAt;
+    const newUpdatedAt = await updateActivityRecord(existingId, owned, token);
+    if (typeof newUpdatedAt === 'string' && newUpdatedAt) {
+      return { id: existingId, updatedAt: newUpdatedAt };
+    }
+    const after = await getDoc(doc(db, COL, existingId));
+    return { id: existingId, updatedAt: toIsoOrEmpty(after.data()?.updatedAt) };
+  }
+
+  // 신규 daily 레코드 생성 (소유 필드 + 식별/기본 필드)
+  const createData: ActivityRecordFormData = {
+    date,
+    beneficiaryId,
+    beneficiaryName,
+    programCategory: '',
+    supportContent: '',
+    paymentApproved: false,
+    paymentModified: false,
+    ...owned,
+  };
+  const id = await addActivityRecord(orgId, uid, createData);
+  const after = await getDoc(doc(db, COL, id));
+  return { id, updatedAt: toIsoOrEmpty(after.data()?.updatedAt) };
+}
+
+/** 하루 단위(daily, timeSlot 없는) 출결 레코드를 삭제(되돌리기). 슬롯 기록은 보존한다. */
+export async function clearDayAttendance(
+  orgId: string, beneficiaryId: string, date: string
+): Promise<void> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('beneficiaryId', '==', beneficiaryId),
+    where('date', '==', date),
+  );
+  const snap = await getDocs(q);
+  const dailyDocs = snap.docs.filter(d => !d.data().timeSlot);
+  if (dailyDocs.length === 0) return;
+  await Promise.all(dailyDocs.map(d => deleteDoc(doc(db, COL, d.id))));
+  localCache.invalidatePrefix('activityRecords_');
+}
+
 /** 오늘 등록된 활동기록 건수 조회 (쿼리 최적화) */
 export async function getTodayActivityCount(orgId: string): Promise<number> {
   const today = new Date();

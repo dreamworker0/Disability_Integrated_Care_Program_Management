@@ -12,6 +12,8 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 export const withdrawOrganization = onCall(
     {
@@ -24,6 +26,9 @@ export const withdrawOrganization = onCall(
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
         const uid = request.auth.uid;
+
+        // Rate Limiting: 반복 호출 방지
+        await checkRateLimitByUid("withdrawOrganization", uid, RATE_LIMITS.withdrawOrganization.max, RATE_LIMITS.withdrawOrganization.windowSec);
 
         // 2. 파라미터 검증 (사유 카테고리 필수, 자유 텍스트 선택)
         const { reason, reasonDetail } = request.data as {

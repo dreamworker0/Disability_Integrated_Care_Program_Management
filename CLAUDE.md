@@ -96,6 +96,7 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 | Print view (A4/PDF) | `.agent/skills/add-print-view/SKILL.md` |
 | Dark mode audit | `.agent/skills/dark-mode-audit/SKILL.md` |
 | Settings UI pattern | `.agent/skills/settings-ui/SKILL.md` |
+| Design plan review (pre-impl) | `.agent/skills/design-plan-review/SKILL.md` |
 | Data migration script | `.agent/skills/data-migration-script/SKILL.md` |
 | Firestore query optimization | `.agent/skills/firestore-query-optimization/SKILL.md` |
 | Zustand store optimization | `.agent/skills/zustand-store-optimization/SKILL.md` |

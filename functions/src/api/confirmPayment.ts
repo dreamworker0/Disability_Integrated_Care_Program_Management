@@ -18,6 +18,8 @@ import { defineSecret } from "firebase-functions/params";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import type { OrderDoc } from "../utils/payment";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 // 결제 비밀키 — Secret Manager 로 관리. 배포 전 `firebase functions:secrets:set TOSS_SECRET_KEY` 필요.
 const TOSS_SECRET_KEY = defineSecret("TOSS_SECRET_KEY");
@@ -54,6 +56,9 @@ export const confirmPayment = onCall(
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
         const uid = request.auth.uid;
+
+        // Rate Limiting: 결제 남용 방지
+        await checkRateLimitByUid("confirmPayment", uid, RATE_LIMITS.confirmPayment.max, RATE_LIMITS.confirmPayment.windowSec);
 
         const { paymentKey, orderId, amount } = request.data as ConfirmPaymentRequest;
 

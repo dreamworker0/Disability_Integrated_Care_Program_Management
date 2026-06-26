@@ -81,6 +81,45 @@ const db = getFirestore();
 - **트랜잭션(Transaction) 필수 적용**: `createActivityRecordSafe` 등 데이터 정합성이 중요하거나, 동시에 여러 접근이 일어나 중복/충돌 오류(Race Condition)가 발생할 가능성이 있는 데이터 기능(예: 중복 활동 기록 작성 방지, 활동 시간 합산 계산 등)은 반드시 `db.runTransaction` 내부에서 락(Lock)을 획득하고 업데이트 해야 한다.
 - **예외 처리와 Lock**: Transaction 실패나 무한 재시도 시의 회피를 대비하여, 트랜잭션 구문 내부에서 최신 문서를 읽고 조건(잔여 수량, 기 예약 여부 등)을 검증하는 로직을 반드시 포함한다.
 
+### 3.5 Rate Limiting 필수 적용
+
+사용자가 직접 호출 가능한 모든 `onCall` / `onRequest` 함수에는 **Rate Limiting을 필수 적용**한다.
+
+```ts
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
+
+// 인증 확인 직후, 비즈니스 로직 직전에 호출
+await checkRateLimitByUid(
+    "functionName",
+    request.auth.uid,
+    RATE_LIMITS.functionName.max,
+    RATE_LIMITS.functionName.windowSec
+);
+```
+
+| 규칙 | 내용 |
+|------|------|
+| **한도 정의** | `utils/constants.ts`의 `DEFAULT_RATE_LIMITS`에 항목 추가 |
+| **uid 기반** | 인증된 사용자 → `checkRateLimitByUid` |
+| **IP 기반** | 비인증 엔드포인트 → `checkRateLimitByIp` |
+| **Remote Config 연동** | 운영 중 한도를 즉시 변경 가능 (fallback: DEFAULT_RATE_LIMITS) |
+| **제외 대상** | Firestore 트리거, 스케줄러, admin/superAdmin 전용 관리 함수 |
+
+> ⚠️ Rate Limiting 없이 배포하면 결제 남용, AI API 비용 폭증, 알림톡 스팸 등의 위험이 있다.
+> 상세 패턴은 [add-rate-limiting 스킬](../skills/add-rate-limiting/SKILL.md) 참고.
+
+### 3.6 App Check 필수 적용
+
+사용자 호출 가능한 모든 `onCall` 함수에는 `enforceAppCheck: true`를 설정한다.
+
+```ts
+export const myFunction = onCall(
+    { region: "asia-northeast3", enforceAppCheck: true },
+    async (request) => { ... }
+);
+```
+
 ---
 
 ## 4. 에러 처리
@@ -104,24 +143,50 @@ try {
 
 ---
 
-## 5. 환경변수
+## 5. 환경변수 및 Secret Manager
+
+### 5.1 일반 환경변수 (`.env`)
 
 ```bash
 # functions/.env (배포 시 자동 적용)
 HOLIDAY_API_KEY=...
-ALIMTALK_PROXY_TOKEN=...
+ALIMTALK_PROXY_URL=...
 ```
 
 ```ts
-// 사용
 const apiKey = process.env.HOLIDAY_API_KEY;
 ```
 
-> ⚠️ Secret Manager(defineSecret)로 이전된 키(GEMINI_API_KEY, TOSS_SECRET_KEY)는 `.env`에 두면
-> 배포 시 "Secret environment variable overlaps non secret environment variable" 에러가 난다.
-> 에뮬레이터용 값은 `functions/.secret.local`에 둔다.
-
 > ⚠️ `.env` 파일은 `.gitignore`에 등록되어 있다. 새 환경변수 추가 시 팀원에게 공유 필요.
+
+### 5.2 Secret Manager (`defineSecret`)
+
+유출 시 금전적 피해가 예상되는 키(API 키, 결제 시크릿 등)는 반드시 **GCP Secret Manager**에 격리한다.
+
+```ts
+// utils/secretParams.ts
+import { defineSecret } from "firebase-functions/params";
+
+export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+export const TOSS_SECRET_KEY = defineSecret("TOSS_SECRET_KEY");
+export const ALIMTALK_PROXY_TOKEN = defineSecret("ALIMTALK_PROXY_TOKEN");
+```
+
+```ts
+// 함수 옵션에서 secrets 바인딩
+export const myFunction = onCall(
+    { region: "asia-northeast3", secrets: [GEMINI_API_KEY] },
+    async (request) => {
+        const key = GEMINI_API_KEY.value(); // 런타임에 접근
+    }
+);
+```
+
+| 규칙 | 내용 |
+|------|------|
+| **`.env` 중복 금지** | Secret으로 바인딩된 키는 `.env`에서 반드시 제거 ("overlaps" 400 에러 방지) |
+| **에뮬레이터용** | `functions/.secret.local`에 로컬 값 보관 |
+| **IAM** | 배포 계정에 `Secret Manager Viewer` 역할 필요 |
 
 ---
 

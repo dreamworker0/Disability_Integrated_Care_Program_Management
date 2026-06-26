@@ -9,7 +9,7 @@ import ActivityExtraSlotCard from './Editable/ActivityExtraSlotCard';
 import ActivityRestoreSection from './Editable/ActivityRestoreSection';
 import ActivityDailyNoteSection from './Editable/ActivityDailyNoteSection';
 import ActivitySubstituteStaffSection from './Editable/ActivitySubstituteStaffSection';
-import { ActivityStaffDailyRecord } from './ActivityStaffDailyRecord';
+import ActivityDailyAttendanceSection, { type DayAttendanceAction } from './Editable/ActivityDailyAttendanceSection';
 import { Plus, X as XIcon } from 'lucide-react';
 
 interface ActivityRecordEditableProps {
@@ -25,6 +25,7 @@ interface ActivityRecordEditableProps {
   editingSlot: string | null;
   setEditingSlot: React.Dispatch<React.SetStateAction<string | null>>;
   handleAddOrUpdate: (record: ActivityRecord | undefined, plan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => void;
+  handleDayAttendanceChange: (action: DayAttendanceAction) => Promise<void> | void;
   handleSlotDelete: (slot: string, record: ActivityRecord | undefined) => void;
   handleSlotRestore: (slot: string, record: ActivityRecord | undefined) => void;
   handleSubstituteStaffChange: (record: ActivityRecord | undefined, patch: { substituteStaffId?: string; substituteStaffName?: string; substituteStaffNameOverride?: string }) => void;
@@ -45,6 +46,7 @@ export function ActivityRecordEditable({
   editingSlot,
   setEditingSlot,
   handleAddOrUpdate,
+  handleDayAttendanceChange,
   handleSlotDelete,
   handleSlotRestore,
   handleSubstituteStaffChange,
@@ -226,11 +228,12 @@ export function ActivityRecordEditable({
         handleSlotRestore={handleSlotRestore}
       />
       
-      {/* 직원 모바일 '하루 활동 기록'(등하원/결석) — 슬롯에 잡히지 않는 하루 단위 기록 */}
-      <ActivityStaffDailyRecord
+      {/* 출결 · 등하원 (하루 단위 결석/등하원 시간 구조화 입력) */}
+      <ActivityDailyAttendanceSection
         records={records}
         selectedDate={selectedDate}
         selectedClient={selectedClient}
+        onChange={handleDayAttendanceChange}
       />
 
       {/* 일일 종합 특이사항 (결석/조퇴 등) 섹션 */}

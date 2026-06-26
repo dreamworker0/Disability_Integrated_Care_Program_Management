@@ -152,6 +152,11 @@ export function useMonthlyDownloads({ currentMonth, selectedClient, client }: Do
     // 진단용: 이 로그가 안 보이면 브라우저가 수정 전 모듈을 실행 중인 것이다.
     logger.info(`[PDF] 최신 색상 함수 ${colorOverrides.length}건을 rgb로 인라인 변환했습니다.`);
 
+    // 검수 강조(bg-[#ffebee])는 화면 전용 — 캡처 동안 클래스를 제거해 흰색으로 두고
+    // finally 에서 복원한다. (@media print 는 html2canvas 캡처에 적용되지 않으므로 필요)
+    const issueRows = Array.from(element.querySelectorAll<HTMLElement>('[class*="ffebee"]'));
+    issueRows.forEach(el => el.classList.remove('bg-[#ffebee]'));
+
     const opt = {
       margin:       10,
       filename:     `월별활동기록지_${client.name}_${format(currentMonth, 'yyyy-MM')}.pdf`,
@@ -184,6 +189,7 @@ export function useMonthlyDownloads({ currentMonth, selectedClient, client }: Do
       toast.error('PDF 생성에 실패했습니다.', { id: 'pdf-toast' });
     } finally {
       restoreInlineColors(colorOverrides);
+      issueRows.forEach(el => el.classList.add('bg-[#ffebee]'));
       if (zoomContainer && originalTransform) {
         zoomContainer.style.transform = originalTransform;
       }

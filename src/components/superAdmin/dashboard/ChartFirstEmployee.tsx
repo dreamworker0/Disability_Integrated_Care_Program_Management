@@ -64,7 +64,7 @@ function ChartFirstEmployee({ firstEmployeeStats, firstEmployeeDist, firstEmploy
                     {firstEmployeeDist.length > 0 && (
                         <div>
                             <h3 className="text-sm font-medium text-surface-600 dark:text-surface-400 mb-3">📊 소요일 분포</h3>
-                            <ResponsiveContainer minWidth={1} minHeight={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                                 <BarChart data={firstEmployeeDist} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} />
                                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false}
@@ -90,7 +90,7 @@ function ChartFirstEmployee({ firstEmployeeStats, firstEmployeeDist, firstEmploy
                     {firstEmployeeTrend.length > 1 && (
                         <div>
                             <h3 className="text-sm font-medium text-surface-600 dark:text-surface-400 mb-3">📈 월별 평균 소요일 추이</h3>
-                            <ResponsiveContainer minWidth={1} minHeight={1}>
+                            <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                                 <AreaChart data={firstEmployeeTrend} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                                     <defs>
                                         <linearGradient id="colorFirstEmpTrend" x1="0" y1="0" x2="0" y2="1">

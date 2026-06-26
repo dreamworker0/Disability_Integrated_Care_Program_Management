@@ -89,3 +89,6 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         ]
     }
 ];
+
+/** 가장 최신 릴리스 (업데이트 배너 노출 기준). 목록은 최신순(내림차순) 정렬을 전제로 한다. */
+export const LATEST_RELEASE = RELEASE_NOTES[0];

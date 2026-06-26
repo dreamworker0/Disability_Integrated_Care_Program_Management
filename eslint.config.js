@@ -63,7 +63,7 @@ export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'io
   },
   rules: {
     '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_', ignoreRestSiblings: true }],
-    '@typescript-eslint/no-explicit-any': 'warn',
+    '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-empty-object-type': 'off',
     'no-unused-vars': 'off',
     'no-restricted-globals': ['error',

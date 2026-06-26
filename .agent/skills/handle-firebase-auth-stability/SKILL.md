@@ -5,7 +5,20 @@ description: Firebase 좀비 세션 방지, 403 에러 시 강제 로그아웃 �
 
 # Firebase 인증 안정성 (Auth Stability) 가이드
 
-이 가이드는 프로젝트 내에서 발생하는 Firebase 인증 관련 무한 리다이렉트(Zombie Session) 및 App Check 에러를 안정적으로 처리하기 위한 코딩 패턴을 정의합니다.
+이 가이드는 Firebase 인증 관련 무한 리다이렉트(Zombie Session), App Check 에러, 토큰 만료를 안정적으로 처리하기 위한 코딩 패턴을 정의한다.
+
+## 현재 인증 아키텍처
+
+```
+hooks/auth/
+├── useUserSync.ts             ← Firebase Auth ↔ Firestore 사용자 동기화
+└── useVisibilityTokenRefresh.ts ← 탭 활성화 시 토큰 갱신
+
+lib/
+├── firebase.ts                ← Firebase App/Auth/Firestore 초기화
+├── firebaseAuth.ts            ← Auth 헬퍼 (토큰 재발급 등)
+└── tokenRefresh.ts            ← 토큰 갱신 유틸
+```
 
 ## 핵심 원칙
 
@@ -89,3 +102,15 @@ function ActivityList({ orgId }: { orgId: string }) {
 ## 에이전트 지침
 - 데이터 패칭 코드를 작성하거나 수정할 때, **절대 에러 블록 내에서 `window.location.href = '/login'` 등 강제 이동 로직을 삽입하지 마세요.**
 - 인증 및 권한 에러는 상태(state)로 관리하여 컴포넌트가 적절한 Fallback UI를 렌더링하도록 작성하세요.
+
+## 테스트 검증
+
+E2E 에뮬레이터 테스트(`e2e/emulator/`)에서 인증 플로우를 검증할 수 있다:
+
+```bash
+npm run test:e2e:emulator
+```
+
+- `signInAs(page, 'admin')` / `signInAs(page, 'employee')` 헬퍼로 에뮬레이터 인증 테스트
+- 권한 부족 시 Fallback UI 렌더링 검증
+- 토큰 만료 시나리오 테스트 가능

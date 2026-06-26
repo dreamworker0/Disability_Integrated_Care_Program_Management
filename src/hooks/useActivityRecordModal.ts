@@ -1,7 +1,7 @@
  
 import { useState, useMemo, useEffect } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
-import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
+import { addActivityRecord, updateActivityRecord, getActivityRecordById, setDayAttendance, clearDayAttendance, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRecord';
@@ -217,6 +217,78 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     }
   };
 
+  /**
+   * 하루 단위 출결(결석/등하원) 변경. 직원 모바일과 동일한 timeSlot 없는 daily 레코드 1건을 set/clear 한다.
+   * 단일필드 갱신인 handleAddOrUpdate 와 달리 status+시간+사유를 함께 다루므로 별도 핸들러로 둔다.
+   */
+  const handleDayAttendanceChange = async (
+    action:
+      | { type: 'absent'; reason: string }
+      | { type: 'present'; arrival: string; departure: string }
+      | { type: 'clear' }
+  ) => {
+    if (!organizationId || !userId) return;
+    const existing = records.find(
+      r => r.date === selectedDate && r.beneficiaryId === selectedClient && !r.timeSlot && r.id
+    );
+
+    try {
+      if (action.type === 'clear') {
+        if (existing?.id) {
+          setRecords(prev => prev.filter(r => r.id !== existing.id));
+          await clearDayAttendance(organizationId, selectedClient, selectedDate);
+        }
+        toast.success('출결 기록을 지웠습니다.', { id: 'auto-save' });
+        return;
+      }
+
+      const isAbsent = action.type === 'absent';
+      const tempId = existing?.id ?? `temp_att_${new Date().getTime()}`;
+      const optimistic: ActivityRecord = {
+        id: tempId,
+        orgId: organizationId,
+        createdBy: existing?.createdBy ?? userId,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+        updatedAt: existing?.updatedAt ?? new Date().toISOString(),
+        date: selectedDate,
+        beneficiaryId: selectedClient,
+        beneficiaryName: selectedClientName,
+        timeSlot: null,
+        programCategory: '',
+        supportContent: '',
+        status: isAbsent ? 'absent' : 'completed',
+        startTime: isAbsent ? '' : action.arrival,
+        endTime: isAbsent ? '' : action.departure,
+        specialNote: isAbsent ? action.reason : '',
+        paymentApproved: false,
+        paymentModified: false,
+      } as ActivityRecord;
+      setRecords(prev => existing ? prev.map(r => r.id === existing.id ? optimistic : r) : [...prev, optimistic]);
+
+      const params = isAbsent
+        ? { beneficiaryId: selectedClient, beneficiaryName: selectedClientName, date: selectedDate, attendance: 'absent' as const, reason: action.reason }
+        : { beneficiaryId: selectedClient, beneficiaryName: selectedClientName, date: selectedDate, attendance: 'present' as const, arrival: action.arrival, departure: action.departure };
+
+      try {
+        const { id, updatedAt } = await setDayAttendance(organizationId, userId, params, existing?.updatedAt || undefined);
+        setRecords(prev => prev.map(r => r.id === tempId ? { ...r, id, updatedAt } : r));
+        toast.success('저장되었습니다.', { id: 'auto-save' });
+      } catch (err) {
+        if (err instanceof ActivityRecordConflictError) {
+          const fresh = existing?.id ? await getActivityRecordById(organizationId, existing.id).catch(() => null) : null;
+          if (fresh) setRecords(prev => prev.map(r => r.id === existing!.id ? fresh : r));
+          else setRecords(prev => prev.filter(r => r.id !== tempId)); // 임시 레코드 롤백
+          toast.error('다른 사용자가 이 기록을 먼저 수정했어요. 최신 내용으로 새로고침했습니다. 확인 후 다시 저장해 주세요.', { id: 'conflict', duration: 6000 });
+          return;
+        }
+        throw err;
+      }
+    } catch (err) {
+      logger.error(err);
+      toast.error('저장에 실패했습니다.');
+    }
+  };
+
   const handleSubstituteStaffChange = async (
     record: ActivityRecord | undefined,
     patch: { substituteStaffId?: string; substituteStaffName?: string; substituteStaffNameOverride?: string }
@@ -385,6 +457,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     handleSlotDelete,
     handleSlotRestore,
     handleAddOrUpdate,
+    handleDayAttendanceChange,
     handleSubstituteStaffChange,
     handleAddCustomSlot,
     handleSaveAll

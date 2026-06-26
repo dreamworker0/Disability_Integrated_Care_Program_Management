@@ -15,6 +15,12 @@ export const DEFAULT_RATE_LIMITS = {
     ocrDocument: { max: 3, windowSec: 60 },          // uid당 분당 3회
     joinOrganization: { max: 5, windowSec: 3600 },   // uid당 시간당 5회
     sendApprovalEmail: { max: 10, windowSec: 3600 },  // uid당 시간당 10회
+
+    confirmPayment: { max: 5, windowSec: 60 },          // uid당 분당 5회 (결제 남용 방지)
+    createOrder: { max: 5, windowSec: 60 },              // uid당 분당 5회 (주문 폭주 방지)
+    regenerateFeedbackDraft: { max: 5, windowSec: 300 }, // uid당 5분에 5회 (Gemini API 비용)
+    sendBulkReminder: { max: 3, windowSec: 3600 },      // uid당 시간당 3회 (알림톡 스팸 방지)
+    withdrawOrganization: { max: 3, windowSec: 3600 },   // uid당 시간당 3회 (반복 호출 방지)
 } as const;
 
 export type RateLimitKey = keyof typeof DEFAULT_RATE_LIMITS;

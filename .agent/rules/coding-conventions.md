@@ -248,8 +248,7 @@ import { getVehicles, createReservation } from '../../lib/firestore';
 ```
 
 ### 3.2 데이터 비정규화
-- `driveLogs`에는 `driverName`, `vehicleDisplayName` 저장 (JOIN 방지)
-- `reservations`에는 `reservedByName`, `vehicleName` 저장
+- `activityRecords`에는 `beneficiaryName`, `staffName` 저장 (JOIN 방지)
 - 비정규화된 필드는 원본 변경 시 함께 업데이트
 
 ### 3.3 조직 격리
@@ -342,11 +341,11 @@ if (loading) {
 </div>
 ```
 
-### 5.4 확인 다이얼로그 (useConfirm 훅)
+### 5.4 확인 다이얼로그 (useConfirmStore)
 ```tsx
-import { useConfirm } from '../../contexts/ConfirmContext';
+import { useConfirmStore } from '../../store/useConfirmStore';
 
-const { confirm } = useConfirm();
+const confirm = useConfirmStore(state => state.confirm);
 
 // 확인/취소
 const ok = await confirm({
@@ -435,7 +434,7 @@ import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
 ## 7. 기술 스택 제약사항
 
 - **React**: 함수 컴포넌트 + Hooks만 사용 (클래스 컴포넌트 금지)
-- **TypeScript**: `any` 타입 사용을 엄격히 금지한다. 타입을 구체적으로 정의하거나 `unknown`을 사용 후 타입 단언/타입 가드를 이용해 처리한다 (`@typescript-eslint/no-explicit-any` 경고 제로화 유지).
+- **TypeScript**: `any` 타입 사용을 엄격히 금지한다. 타입을 구체적으로 정의하거나 `unknown`을 사용 후 타입 단언/타입 가드를 이용해 처리한다 (`@typescript-eslint/no-explicit-any` **error 레벨** — 빌드 시 차단).
 - **TailwindCSS v4** (`@tailwindcss/vite`): 설정은 CSS-first — `src/index.css`의 `@import "tailwindcss"` + `@theme` 블록(별도 tailwind.config 파일 없음). `@apply`는 계속 사용 가능. **주의**: v4 팔레트 색은 `oklch()`로 출력되므로 html2canvas 기반 DOM 캡처(PDF 생성 등)에서는 색 변환이 필요하다 — `useMonthlyDownloads.ts`의 `inlineModernColors` 패턴 참고.
 - **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation` 등)
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`)
