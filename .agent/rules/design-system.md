@@ -11,7 +11,7 @@ description: 장애인 주간 활동 지원 관리 앱 디자인 시스템 규�
 
 ## 1. 색상 팔레트
 
-> `tailwind.config.js`에 정의된 커스텀 색상만 사용한다. Tailwind 기본 `blue`, `green`, `slate` 등을 직접 쓰지 않는다.
+> `src/index.css`의 `@theme` 블록에 정의된 커스텀 색상 토큰만 사용한다. Tailwind 기본 `blue`, `green`, `slate` 등을 직접 쓰지 않는다.\n> TailwindCSS v4는 **CSS-first 설정** — 별도 `tailwind.config.js`가 없으며, 토큰 정의는 `@theme { ... }` 블록에서 관리한다.\n>\n> ⚠️ v4 팔레트 색은 `oklch()`로 출력되므로, **html2canvas/html2pdf 기반 DOM 캡처(PDF 생성 등)에서는 색 변환이 필요**하다. `useMonthlyDownloads.ts`의 `inlineModernColors` 패턴(1x1 Canvas 픽셀 데이터 읽기 → RGB 인라인 주입) 참고.
 
 | 토큰 | 용도 | 실제 색상 |
 |------|------|-----------|

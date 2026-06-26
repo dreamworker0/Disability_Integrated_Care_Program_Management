@@ -5,80 +5,126 @@ description: Firebase App Check 500 에러 및 Facebook WebView 등에서 발생
 
 # Sentry 및 Firebase App Check 노이즈 필터링 스킬
 
-최근 Sentry 대시보드에 중요하지 않은 인프라성 에러(App Check 500 토큰 발급 에러)나 특정 브라우저(Facebook WebView) 호환성 에러가 다량 발생하여 노이즈를 유발하는 문제를 해결하기 위한 패턴 가이드입니다.
+프로덕션 환경에서 발생하는 인프라성 에러(App Check 토큰, 인앱 브라우저 호환성, 브라우저 확장 충돌 등)가 Sentry 이슈를 오염시키는 것을 방지하기 위한 3중 필터 패턴 가이드.
 
-## 1. Firebase App Check 방어 로직 (초기화)
+## 1. Firebase App Check 방어 로직
 
-App Check는 종종 로컬 환경 또는 특정 앱 환경에서 일시적인 500 에러를 발생시킬 수 있습니다. 이를 애플리케이션 크래시로 이어지지 않게 하고 Sentry 로깅도 최소화해야 합니다.
-
-### 권장 패턴 (`src/lib/firebase.ts`)
+### 프로덕션 (reCAPTCHA v3)
 
 ```typescript
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 
-let appCheck: ReturnType<typeof initializeAppCheck> | null = null;
-
-try {
-  // App Check 초기화 시도
-  if (import.meta.env.PROD) {
-    appCheck = initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider('YOUR_RECAPTCHA_SITE_KEY'),
-      isTokenAutoRefreshEnabled: true
+if (import.meta.env.PROD) {
+    initializeAppCheck(app, {
+        provider: new ReCaptchaV3Provider(import.meta.env.VITE_RECAPTCHA_SITE_KEY),
+        isTokenAutoRefreshEnabled: true
     });
-  }
-} catch (error) {
-  // 500 에러 등 실패 시 Sentry 로깅 제외 및 우회 로직
-  console.warn('[Firebase App Check] 초기화 실패. 일시적 네트워크 또는 환경 문제일 수 있습니다.', error);
-  // 이 에러는 Sentry로 보내지 않습니다 (혹은 매우 낮은 빈도로 샘플링)
 }
 ```
 
-## 2. Sentry `beforeSend` 필터링 (노이즈 차단)
+### 개발 환경 (빈 CustomProvider 우회)
 
-사용자가 통제할 수 없는 인앱 브라우저나 브라우저 플러그인에 의한 에러는 Sentry에서 원천 차단합니다.
+DEV 모드에서는 reCAPTCHA 위젯 생성 오류를 방지하기 위해 빈 `CustomProvider`로 우회한다:
 
-### 권장 패턴 (`src/lib/sentry.ts` 또는 초기화 부분)
+```typescript
+import { initializeAppCheck, CustomProvider } from 'firebase/app-check';
 
-import * as Sentry from '@sentry/react';
-
-Sentry.init({
-  dsn: "YOUR_SENTRY_DSN",
-  integrations: [...],
-  
-  beforeSend(event, hint) {
-    const error = hint.originalException;
-    const errorMessage = typeof error === 'string' ? error : (error as Error)?.message || '';
-
-    // 1. App Check 500 에러 및 Unenforced 모드 경고 필터링
-    // 현재 App Check가 모니터링(Unenforced) 모드이므로 토큰 에러가 발생해도 실제 접근은 차단되지 않음
-    if (
-      errorMessage.includes('AppCheck') && 
-      (errorMessage.includes('500') || errorMessage.includes('403') || errorMessage.includes('permission-denied'))
-    ) {
-      return null; // 이벤트 드랍
-    }
-
-    // 2. Facebook WebView 등 인앱 브라우저 특유의 알 수 없는 에러 무시
-    // 예: mce-autosize-textarea 등 브라우저 확장이 주입한 스크립트 충돌
-    if (errorMessage.includes('mce-autosize-textarea') || errorMessage.includes('fb_xd_fragment')) {
-      return null; 
-    }
-
-    // 3. 브라우저 확장 프로그램 오류 무시
-    if (errorMessage.includes('chrome-extension://')) {
-      return null;
-    }
-
-    return event;
-  },
-});
+if (import.meta.env.DEV) {
+    initializeAppCheck(app, {
+        provider: new CustomProvider({
+            getToken: async () => ({ token: 'dev-token', expireTimeMillis: Date.now() + 3600000 })
+        })
+    });
+}
 ```
 
-## 3. 체크리스트
+## 2. Sentry 3중 필터 아키텍처
 
-1. [ ] Firebase App Check 초기화 구간에 `try-catch`가 안전하게 감싸져 있는가?
-2. [ ] `beforeSend`에서 불필요한 노이즈 문구(에러 메시지 패턴)를 `return null` 처리했는가?
-3. [ ] 중요 에러(사용자 동작 실패, DB 기록 실패)는 여전히 Sentry로 정상 수집되고 있는가?
+현재 `src/lib/sentry.ts`에서 **50+ 패턴**을 필터링한다. 구조:
 
-## 4. 모니터링
-위 로직을 적용한 후 Sentry 대시보드의 'Issues'에서 노이즈 비율이 현저히 떨어지는지 모니터링해야 합니다.
+```
+Sentry.init({
+    ignoreErrors: [...],     // ① 메시지 매칭으로 즉시 드랍
+    denyUrls: [...],         // ② 외부 스크립트 URL 차단
+    beforeSend(event, hint) { // ③ 세밀한 조건부 필터
+        ...
+        return event;  // 또는 null (드랍)
+    }
+})
+```
+
+### ① ignoreErrors (메시지 패턴)
+
+```typescript
+ignoreErrors: [
+    // Firebase / App Check
+    /AppCheck/i,
+    /FirebaseError/i,
+    /Missing or insufficient permissions/,
+    /permission-denied/,
+    // 네트워크
+    /Failed to fetch/i,
+    /Load failed/,
+    /NetworkError/,
+    /AbortError/,
+    /net::ERR_/,
+    // 브라우저 확장/인앱 브라우저
+    /chrome-extension/,
+    /moz-extension/,
+    /fb_xd_fragment/,
+    /ResizeObserver loop/,
+    // 서비스워커
+    /workbox/i,
+    /service.worker/i,
+    // Zod (jitless 모드 관련)
+    /Content Security Policy/,
+    // ... 기타 50+ 패턴
+]
+```
+
+### ② denyUrls (외부 스크립트)
+
+```typescript
+denyUrls: [
+    /extensions\//i,
+    /^chrome:\/\//i,
+    /^chrome-extension:\/\//i,
+    /^moz-extension:\/\//i,
+]
+```
+
+### ③ beforeSend (조건부 필터)
+
+```typescript
+beforeSend(event, hint) {
+    const error = hint.originalException;
+    const msg = typeof error === 'string' ? error : (error as Error)?.message || '';
+
+    // App Check 토큰 에러 (500/403)
+    if (msg.includes('AppCheck') && /500|403|permission/.test(msg)) return null;
+
+    // 인앱 브라우저 호환성
+    if (/mce-autosize|fb_xd_fragment/.test(msg)) return null;
+
+    // Firestore 일시적 연결 에러 (오프라인 → 온라인 복구 시)
+    if (msg.includes('Failed to get document because the client is offline')) return null;
+
+    return event;
+}
+```
+
+## 3. 새 필터 추가 시 체크리스트
+
+1. Sentry 대시보드에서 반복되는 노이즈 이슈의 **에러 메시지 패턴**을 확인
+2. `src/lib/sentry.ts`의 적절한 레이어에 추가:
+   - 메시지만으로 판단 가능 → `ignoreErrors`
+   - 외부 URL 출처 → `denyUrls`
+   - 조건 분기 필요 → `beforeSend`
+3. **중요 에러가 실수로 필터링되지 않는지** 확인 (사용자 동작 실패, DB 기록 실패 등)
+4. 적용 후 1~2일간 Sentry Issues 탭에서 노이즈 감소 모니터링
+
+## 4. 주의사항
+
+- `ignoreErrors`에 너무 넓은 정규식을 넣으면 중요 에러까지 누락될 수 있음
+- 새 Firebase SDK 업데이트 시 에러 메시지 포맷이 바뀔 수 있으므로 정기 점검 필요
+- Sentry 트레이싱(`browserTracingIntegration`) + Web Vitals(CLS/FCP/LCP/TTFB/INP) 수집은 필터링 대상이 아님

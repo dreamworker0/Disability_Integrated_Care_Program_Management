@@ -135,6 +135,7 @@ export function useMonthlyCalculations({
     matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData,
     discrepancies, monthlyActivities, cityHoursSettings, currentMonth,
   }), [daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate, matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData, discrepancies, monthlyActivities, cityHoursSettings, currentMonth]);
+
   return {
     activeClients,
     client,

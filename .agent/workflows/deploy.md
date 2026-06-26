@@ -7,8 +7,17 @@ description: 문서 갱신 및 Firebase 배포 파이프라인 (Hosting, Functio
 
 Hosting (프론트엔드), Functions (백엔드), Firestore Rules (보안 규칙 및 인덱스) 중 배포가 필요한 항목을 선택하여 배포를 진행할 수 있는 대화형 스크립트를 실행합니다.
 
+## 배포 전 점검 (Functions 포함 시)
+
+Functions를 배포할 때는 아래 항목을 **반드시** 사전 확인한다:
+
+1. **Node.js 22 확인**: `fnm use 22 && node --version` (22.x 필수)
+2. **Secret Manager 중복 방지**: `defineSecret`으로 바인딩된 키가 `functions/.env`에 중복 존재하면 "overlaps" 400 에러 발생. `functions/.env`에서 해당 키 라인을 삭제할 것.
+3. **IAM 권한**: 배포 계정에 `Secret Manager Viewer` 역할이 있는지 확인
+4. **에뮬레이터 로컬 값**: `functions/.secret.local`에 Secret 로컬 값이 있는지 확인
+
 ## 대화형 배포 스크립트 실행
-아래 스크립트를 실행하면 CLI 프롬프트가 나타나 어떤 항목을 배포할지 선택할 수 있습니다. 
+아래 스크립트를 실행하면 CLI 프롬프트가 나타나 어떤 항목을 배포할지 선택할 수 있습니다.
 
 // turbo
 ```bash

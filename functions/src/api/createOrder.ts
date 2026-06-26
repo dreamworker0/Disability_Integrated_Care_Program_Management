@@ -20,6 +20,8 @@ import {
     ORDER_EXPIRY_MS,
     type OrderDoc,
 } from "../utils/payment";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 const ORDER_NAME = "활동지원 서비스 이용료";
 
@@ -38,6 +40,9 @@ export const createOrder = onCall(
         }
 
         const uid = request.auth.uid;
+
+        // Rate Limiting: 주문 폭주 방지
+        await checkRateLimitByUid("createOrder", uid, RATE_LIMITS.createOrder.max, RATE_LIMITS.createOrder.windowSec);
         const orgId = request.auth.token.orgId as string | undefined;
         if (!orgId) {
             throw new HttpsError("permission-denied", "소속 기관 정보가 없습니다.");

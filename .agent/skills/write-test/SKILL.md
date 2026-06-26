@@ -149,18 +149,18 @@ vi.mock('../../hooks/useToast', () => ({
 Hook 내부의 `useEffect`가 호출하는 비동기 함수가 mock되지 않으면, Promise가 영원히 미결(pending) 상태로 남는다.
 
 ```ts
-// ❌ BAD — getVehicleEndKmBefore가 mock에 없음 → Promise 미결 → 타임아웃
+// ❌ BAD — getBeneficiaryMonthlyData가 mock에 없음 → Promise 미결 → 타임아웃
 vi.mock('../../lib/firestore', () => ({
-    getVehicles: vi.fn(),
-    getLastVehicleEndKm: vi.fn(),
-    // getVehicleEndKmBefore 누락!
+    getBeneficiaries: vi.fn(),
+    getActivityRecords: vi.fn(),
+    // getBeneficiaryMonthlyData 누락!
 }));
 
 // ✅ GOOD — useEffect가 호출할 수 있는 모든 함수를 mock
 vi.mock('../../lib/firestore', () => ({
-    getVehicles: vi.fn(),
-    getLastVehicleEndKm: vi.fn(),
-    getVehicleEndKmBefore: vi.fn().mockResolvedValue(null),
+    getBeneficiaries: vi.fn(),
+    getActivityRecords: vi.fn(),
+    getBeneficiaryMonthlyData: vi.fn().mockResolvedValue(null),
 }));
 ```
 
@@ -261,3 +261,17 @@ npm run test:e2e     # E2E 테스트
 ```
 
 > 전체 테스트 스위트 실행은 `/test` 워크플로우를 사용한다.
+
+## 6. 커버리지 래쳇 (Ratchet) 임계치
+
+`vitest.config.js`에 설정된 커버리지 임계치를 밑돌면 테스트가 실패한다.
+현재 임계치는 래쳇(래치) 방식으로 관리되며, 실측 커버리지가 입계치를 초과하면 입계치를 상향 조정한다.
+
+| 범위 | lines | statements | functions | branches |
+|------|:-----:|:----------:|:---------:|:--------:|
+| **전역** | 15% | 15% | 11% | 14% |
+| **hooks/** | 16% | 16% | 14% | 20% |
+| **lib/firestore/** | 28% | 28% | 22% | 44% |
+
+> ⚠️ 테스트를 추가하여 커버리지가 오른 경우, **임계치를 실측값 기준으로 상향 조정**하여 커버리지가 하락하지 않도록 방지한다.
+> 이런 래쳇 방식은 코드 품질이 점진적으로만 개선되도록 보장한다.

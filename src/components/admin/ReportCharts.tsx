@@ -95,7 +95,7 @@ export default function ReportCharts({
             <div className="glass-card p-5">
                 <SectionTitle icon="👤" title="활동지원사별 현황" />
                 <div className="w-full">
-                    <ResponsiveContainer minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                         <BarChart data={driverData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
                             <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
@@ -112,7 +112,7 @@ export default function ReportCharts({
             <div className="glass-card p-5">
                 <SectionTitle icon="📋" title="사용목적별 비율" />
                 <div className="w-full flex justify-center">
-                    <ResponsiveContainer minWidth={1} minHeight={1}>
+                    <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                         <PieChart>
                             <Pie
                                 data={purposeData} cx="50%" cy="50%"
@@ -136,7 +136,7 @@ export default function ReportCharts({
                 <div className="glass-card p-5">
                     <SectionTitle icon="📅" title="요일별 활동 패턴" />
                     <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
+                        <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                             <BarChart data={dayOfWeekData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                 <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} />
@@ -159,7 +159,7 @@ export default function ReportCharts({
                 <div className="glass-card p-5">
                     <SectionTitle icon="🕐" title="시간대별 활동 빈도" />
                     <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
+                        <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                             <BarChart data={hourlyData.filter((_, i) => i >= 6 && i <= 22)} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                 <XAxis dataKey="hour" tick={{ fontSize: 10, fill: '#64748b' }} interval={0} />
@@ -185,7 +185,7 @@ export default function ReportCharts({
                 <div className="glass-card p-5">
                     <SectionTitle icon="📈" title="일별 활동 추이" />
                     <div className="w-full">
-                        <ResponsiveContainer minWidth={1} minHeight={1}>
+                        <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
                             <LineChart data={dailyTrendData} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />

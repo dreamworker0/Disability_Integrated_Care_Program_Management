@@ -7,59 +7,103 @@ description: functions/src/ 디렉터리에 새 Cloud Function을 추가하고 i
 
 ## functions/src/ 디렉터리 구조
 
-장애인활동지원앱의 백엔드 로직 처리를 위한 Cloud Functions 구조입니다.
-
 ```
 functions/
 ├── src/
-│   ├── index.ts                     ← 엔트리 (모든 함수를 re-export)
-│   ├── helpers.ts                   ← 공통 유틸 (구조화 로깅, 에러 래퍼)
+│   ├── index.ts                     ← 엔트리 (모든 함수를 re-export, initializeApp)
 │   │
-│   ├── createActivityPlanSafe.ts    ← onCall (서버사이드 활동계획 중복 검증 및 생성)
-│   ├── autoVerifyClient.ts          ← Firestore 트리거 (당사자 자동 승인 로직)
-│   ├── sendAdminNotice.ts           ← onCall (기관 공지 발송)
-│   ├── sendNotification.ts          ← 헬퍼 (FCM 푸시 알림)
-│   ├── notifyNewOrganization.ts     ← Firestore 트리거 (신규 기관 신청 시 슈퍼관리자 푸시)
+│   ├── api/                         ← onCall / onRequest 함수
+│   │   ├── askAI.ts                 ← AI 답변 생성
+│   │   ├── confirmPayment.ts        ← TossPayments 결제 확인
+│   │   ├── createOrder.ts           ← 결제 주문 생성
+│   │   ├── disableUser.ts           ← 사용자 비활성화 (admin)
+│   │   ├── generateFeedbackDraft.ts ← AI 피드백 초안 (Firestore 트리거)
+│   │   ├── holidayProxy.ts          ← 공휴일 API 프록시
+│   │   ├── joinOrganization.ts      ← 초대 코드로 기관 가입
+│   │   ├── ocrDocument.ts           ← OCR 문서 분석
+│   │   ├── regenerateFeedbackDraft.ts ← AI 초안 재생성
+│   │   ├── restoreUser.ts           ← 사용자 복원 (superAdmin)
+│   │   ├── sendBulkReminder.ts      ← 일괄 알림톡 발송
+│   │   ├── submitOrgApplication.ts  ← 기관 사용 신청
+│   │   ├── submitPublicFeedback.ts  ← 공개 피드백 제출
+│   │   └── withdrawOrganization.ts  ← 기관 자진 탈퇴
 │   │
-│   ├── backupFirestore.ts           ← 스케줄 (Firestore 백업)
-│   ├── autoPurgeRecords.ts          ← 스케줄 (오래된 활동기록 데이터 정리)
+│   ├── triggers/                    ← Firestore/Auth 트리거
+│   │   ├── setCustomClaims.ts       ← Custom Claims 자동 동기화
+│   │   ├── trackFirstEmployee.ts    ← 첫 직원 가입 추적
+│   │   ├── notifyRoleChange.ts      ← 역할 변경 알림
+│   │   └── onUserDelete.ts          ← 사용자 삭제 후속 처리
 │   │
-│   ├── disableUser.ts               ← onCall (사용자 비활성화)
-│   ├── setCustomClaims.ts           ← Firestore 트리거 (Custom Claims 자동 동기화)
-│   ├── joinOrganization.ts          ← onCall (초대 코드로 기관 가입)
-│   ├── sendApprovalEmail.ts        ← 헬퍼 (기관 승인 이메일 발송)
+│   ├── scheduler/                   ← 스케줄 함수
+│   │   ├── syncHolidays.ts          ← 공휴일 동기화 (주 1회)
+│   │   ├── backupFirestore.ts       ← Firestore 백업
+│   │   ├── autoPurgeOrgs.ts         ← 미승인/탈퇴 기관 정리
+│   │   ├── cleanupCertificateImages.ts ← 만료 이미지 정리
+│   │   ├── computeDashboardStatsScheduler.ts ← 대시보드 통계 캐싱
+│   │   └── sendInactiveOrgAlimtalkScheduled.ts ← 미활성 기관 알림톡
+│   │
+│   ├── caching/                     ← 대시보드 통계 캐싱 로직
+│   │
+│   ├── utils/                       ← 공통 유틸리티
+│   │   ├── constants.ts             ← 공유 상수 (Rate Limit 한도 포함)
+│   │   ├── rateLimit.ts             ← Rate Limiting (uid/ip 기반)
+│   │   ├── secretParams.ts          ← Secret Manager 키 정의
+│   │   ├── helpers.ts               ← 구조화 로깅, 에러 래퍼
+│   │   ├── sendAlimtalk.ts          ← 카카오 알림톡 발송
+│   │   ├── sendApprovalEmail.ts     ← 기관 승인 이메일
+│   │   ├── sendNotification.ts      ← FCM 푸시 알림
+│   │   ├── sendAdminNotice.ts       ← 기관 공지 발송
+│   │   ├── sendFeedbackReply.ts     ← 피드백 답변
+│   │   ├── sendManualApprovalAlimtalk.ts ← 수동 승인 알림톡
+│   │   ├── notifyNewApplication.ts  ← 신규 신청 알림
+│   │   ├── sentry.ts                ← Sentry 초기화
+│   │   ├── discord.ts               ← Discord 웹훅
+│   │   ├── fetchWithRetry.ts        ← 재시도 fetch
+│   │   ├── createAuthenticatedProxy.ts ← 인증 프록시
+│   │   └── payment.ts               ← 결제 유틸
 │   │
 │   └── __tests__/                   ← Cloud Functions 테스트
-├── package.json                     ← Node 22, firebase-functions v6, TypeScript
+├── package.json                     ← Node 22, firebase-functions v6
 └── tsconfig.json
 ```
 
 ## 함수 유형별 템플릿
 
-### 1. onCall 함수
+### 1. onCall 함수 (사용자 호출)
+
+> ⚠️ 사용자 호출 가능 함수에는 **반드시** `enforceAppCheck`와 `Rate Limiting`을 적용한다.
 
 ```ts
-// newFunction.ts
+// api/newFunction.ts
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-
-const db = getFirestore();
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 export const myFunction = onCall(
     {
         region: "asia-northeast3",
+        enforceAppCheck: true,
         // 필요 시: memory: "512MiB", timeoutSeconds: 60
+        // Secret 사용 시: secrets: [GEMINI_API_KEY]
     },
     async (request) => {
-        // 인증 확인
+        // 1. 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
 
-        const { param1, param2 } = request.data;
+        // 2. Rate Limiting (인증 직후, 로직 직전)
+        await checkRateLimitByUid(
+            "myFunction",
+            request.auth.uid,
+            RATE_LIMITS.myFunction.max,
+            RATE_LIMITS.myFunction.windowSec
+        );
 
+        // 3. 비즈니스 로직
+        const { param1, param2 } = request.data;
         try {
-            // 비즈니스 로직
             return { success: true };
         } catch (err: unknown) {
             console.error("myFunction 실패:", (err as Error).message);
@@ -72,9 +116,9 @@ export const myFunction = onCall(
 ### 2. HTTP 함수 (onRequest)
 
 ```ts
-// newFunction.ts
+// api/newFunction.ts
 import { onRequest } from "firebase-functions/v2/https";
-import { wrapHttps } from "./helpers";
+import { wrapHttps } from "../utils/helpers";
 
 export const myFunction = onRequest(
     {
@@ -91,7 +135,7 @@ export const myFunction = onRequest(
 ### 3. 스케줄 함수 (onSchedule)
 
 ```ts
-// 방법 A: 모듈에서 직접 onSchedule 래핑
+// scheduler/newScheduler.ts
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
 
@@ -103,7 +147,7 @@ export const myScheduledFn = onSchedule(
         timeoutSeconds: 300,
         memory: "512MiB",
     },
-    async (event) => {
+    async () => {
         try {
             logger.info("스케줄러 작업 시작");
             // 비즈니스 로직
@@ -112,20 +156,16 @@ export const myScheduledFn = onSchedule(
         }
     }
 );
-
-// 방법 B: 로직 함수만 export, index.ts에서 onSchedule 래핑
-export async function myScheduledLogic(): Promise<void> {
-    // 비즈니스 로직
-}
+```
 
 > ⚠️ **스케줄러 작성 시 주의사항**
-> - **멱등성(Idempotency)**: 타임아웃이나 재시도 시 동일한 작업이 중복 실행되어도 문제가 없도록(예: 발송 완료 상태 기록 확인 등) 설계하세요.
-> - **공휴일/휴일 예외**: 비즈니스 데스크 업무와 연관된 알림은, 필요시 공휴일을 체크하는 로직을 추가하여 발송을 스킵하거나 익일로 미룹니다.
-```
+> - **멱등성(Idempotency)**: 타임아웃이나 재시도 시 중복 실행되어도 문제 없도록 설계
+> - **공휴일 예외**: 비즈니스 관련 알림은 공휴일 체크 로직 추가 고려
 
 ### 4. Firestore 트리거
 
 ```ts
+// triggers/newTrigger.ts
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
 export const onItemCreated = onDocumentCreated(
@@ -146,49 +186,48 @@ export const onItemCreated = onDocumentCreated(
 );
 ```
 
+## Rate Limiting 설정 추가 절차
+
+새 onCall 함수에 Rate Limiting을 적용할 때:
+
+1. **한도 정의**: `utils/constants.ts`의 `DEFAULT_RATE_LIMITS`에 항목 추가
+```ts
+functionName: { max: 5, windowSec: 60 },  // 분당 5회
+```
+
+2. **import 및 호출**: 위 onCall 템플릿 참조
+
+> 상세한 Rate Limiting 아키텍처는 [add-rate-limiting 스킬](../add-rate-limiting/SKILL.md) 참고.
+
+## Secret Manager 사용
+
+API 키 등 민감한 값은 `utils/secretParams.ts`에 정의하고 함수 옵션에서 바인딩:
+
+```ts
+import { GEMINI_API_KEY } from "../utils/secretParams";
+
+export const myFunction = onCall(
+    { region: "asia-northeast3", enforceAppCheck: true, secrets: [GEMINI_API_KEY] },
+    async (request) => {
+        const key = GEMINI_API_KEY.value();
+    }
+);
+```
+
+> ⚠️ Secret으로 바인딩된 키는 `functions/.env`에 중복으로 넣지 않는다 (400 에러 발생).
+> 에뮬레이터용 값은 `functions/.secret.local`에 보관.
+
 ## index.ts 등록 절차
 
-새 파일을 만들었으면 `index.ts`에서 re-export합니다:
+새 파일을 만들었으면 `index.ts`에서 re-export한다:
 
 ```ts
 // 섹션 주석으로 그룹핑
 // 새 기능 이름
-export { myFunction } from "./newFunction";
+export { myFunction } from "./api/newFunction";
 ```
 
 > ⚠️ `index.ts`에서 export하지 않으면 배포되지 않는다.
-
-## helpers.ts 활용
-
-공통 유틸리티를 적극 활용한다:
-
-```ts
-import { log, wrapHttps, wrapHandler } from "./helpers";
-
-// 구조화 로깅 (Cloud Logging severity 기반 필터링)
-log("INFO", "myFunction", "처리 시작", { userId: "abc" });
-log("ERROR", "myFunction", "실패", { stack: error.stack });
-
-// HTTP 핸들러 에러 자동 래핑
-wrapHttps("myFunction", async (req, res) => { ... });
-
-// onCall/트리거 핸들러 에러 자동 래핑
-wrapHandler("myFunction", async (...args) => { ... });
-```
-
-## 환경변수
-
-API 키 등은 `functions/.env` 파일에 추가합니다:
-
-```bash
-# functions/.env
-MY_API_KEY=abcdef123456
-```
-
-코드에서 사용:
-```ts
-const apiKey = process.env.MY_API_KEY;
-```
 
 ## 주의사항
 
@@ -198,11 +237,13 @@ const apiKey = process.env.MY_API_KEY;
 4. **Firebase Admin**: `index.ts`에서 한 번만 `initializeApp()`. 개별 모듈에서는 `getFirestore()`, `getAuth()` 등만 호출
 5. **에러 타입**: `catch (err: unknown)` → `(err as Error).message` 패턴
 6. **CORS**: HTTP 함수는 `cors: true` 옵션 사용
+7. **App Check**: 사용자 호출 함수에 `enforceAppCheck: true` 필수
+8. **Rate Limiting**: 사용자 호출 함수에 `checkRateLimitByUid` 필수
 
 ## 배포 및 검증
 
 ```bash
-# Functions만 배포 (/deploy-functions 워크플로우 사용)
+# Functions만 배포 (/deploy 워크플로우 사용)
 firebase deploy --only functions
 
 # 로그 확인 (/logs 워크플로우 사용)

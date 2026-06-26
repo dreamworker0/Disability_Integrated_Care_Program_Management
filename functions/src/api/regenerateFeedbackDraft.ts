@@ -3,6 +3,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { buildFaqPromptText } from "../utils/faqData";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -63,6 +65,9 @@ export const regenerateFeedbackDraft = onCall(
         if (request.auth.token.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "시스템 관리자만 권한이 있습니다.");
         }
+
+        // Rate Limiting: Gemini API 비용 방지
+        await checkRateLimitByUid("regenerateFeedbackDraft", request.auth.uid, RATE_LIMITS.regenerateFeedbackDraft.max, RATE_LIMITS.regenerateFeedbackDraft.windowSec);
 
         const { feedbackId } = request.data;
         if (!feedbackId) {

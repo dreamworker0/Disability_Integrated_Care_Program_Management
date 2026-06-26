@@ -7,7 +7,7 @@ interface AnalyticsChartProps {
 
 export default function AnalyticsChart({ chartData, isDark }: AnalyticsChartProps) {
     return (
-        <ResponsiveContainer minWidth={1} minHeight={1}>
+        <ResponsiveContainer minWidth={1} minHeight={1} initialDimension={{ width: 600, height: 300 }}>
             <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--tw-colors-surface-200)" />
                 <XAxis dataKey="name" tick={{ fill: 'var(--tw-colors-surface-500)' }} axisLine={false} tickLine={false} />

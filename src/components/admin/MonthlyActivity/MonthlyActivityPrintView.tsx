@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { format } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
@@ -12,6 +12,7 @@ import {
   CityCategoryHourCells,
   CityTotalsRow,
   PrintFooter,
+  SealToggle,
 } from './printViewParts';
 import {
   fmtHours,
@@ -49,6 +50,8 @@ interface Props {
   onClose: () => void;
   userName?: string;
   organizationName?: string;
+  /** 기관 직인 data URI(PNG) — 있으면 '직인 포함' 토글이 노출되고 푸터에 합성된다. */
+  sealImageDataUrl?: string;
   printRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -61,11 +64,15 @@ export default function MonthlyActivityPrintView({
   handlePdfDownload,
   onClose,
   organizationName,
+  sealImageDataUrl,
   printRef
 }: Props) {
   const { rows, cityReportData } = reportData;
   const isCity = !!cityReportData;
   const staffName = assignedStaffName || assignedStaff?.name || '';
+  // 기본 ON: 직인이 등록돼 있으면 출력물에 포함한다. 체크 해제 시 미표시.
+  const [includeSeal, setIncludeSeal] = useState(true);
+  const effectiveSeal = includeSeal ? sealImageDataUrl : undefined;
 
   return (
     <PrintViewShell
@@ -74,6 +81,7 @@ export default function MonthlyActivityPrintView({
       printRef={printRef}
       onPdfDownload={() => handlePdfDownload(printRef)}
       onClose={onClose}
+      headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
       {isCity && cityReportData ? (
         <CityBody
@@ -82,6 +90,7 @@ export default function MonthlyActivityPrintView({
           staffName={staffName}
           currentMonth={currentMonth}
           organizationName={organizationName}
+          sealImageDataUrl={effectiveSeal}
         />
       ) : (<>
       <h1 className="text-center text-xl font-bold mb-4 tracking-tight">주간활동서비스 월별 활동계획 및 기록지({format(currentMonth, 'yyyy년 MM월')})</h1>
@@ -123,7 +132,7 @@ export default function MonthlyActivityPrintView({
         <tbody>
           {rows.map((r: ReportRow, i: number) => {
             return (
-            <tr key={i} className={`min-h-[28px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
+            <tr key={i} className={`h-[28px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
               <td className="border border-black py-1 align-middle">{r.dayStr}</td>
               <td className="border border-black py-1 align-middle">{r.dayOfWeek}</td>
               <td className="border border-black py-1 align-middle">{r.provider}</td>
@@ -143,6 +152,7 @@ export default function MonthlyActivityPrintView({
         confirmationText="(기관명)은 상기 기록지의 내용대로 서비스를 제공하였음을 확인합니다."
         organizationLabel={organizationName || '경기도지적발달장애인복지협회 파주시지부(파주시 발달장애인 주간활동센터)'}
         clientName={client?.name}
+        sealImageDataUrl={effectiveSeal}
         showPaperSpec
       />
       </>)}
@@ -156,9 +166,10 @@ interface CityBodyProps {
   staffName: string;
   currentMonth: Date;
   organizationName?: string;
+  sealImageDataUrl?: string;
 }
 
-function CityBody({ cityData, client, staffName, currentMonth, organizationName }: CityBodyProps) {
+function CityBody({ cityData, client, staffName, currentMonth, organizationName, sealImageDataUrl }: CityBodyProps) {
   const { rows, totals, programTime, transTime, totalActivityTime, totalPlannedTime, allottedHours, cityHours, reducedHoursReason } = cityData;
   const sumFund = sumFundOf(totals);
   const fmt = fmtHours;
@@ -173,12 +184,12 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
       <table className="w-full border-collapse border text-center text-[10px] mb-2">
         <colgroup>
           <col className="w-[8%]" />
-          <col className="w-[7%]" />
-          <col className="w-[7%]" />
+          <col className="w-[10%]" />
+          <col className="w-[9%]" />
           <col className="w-[12%]" />
-          <col className="w-[8%]" />
-          <col className="w-[8%]" />
-          <col className="w-[18%]" />
+          <col className="w-[3%]" />
+          <col className="w-[5%]" />
+          <col className="w-[21%]" />
           <col className="w-[10%]" />
           <col className="w-[7%]" />
           <col className="w-[7%]" />
@@ -209,14 +220,18 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
           </tr>
           <tr className="h-7">
             <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
-            <td className="border border-black" rowSpan={2}>
-              <div className="text-[9px]">국비</div>
-              <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
-              <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
+            <td className="border border-black py-1.5" rowSpan={2}>
+              <div className="flex flex-col items-center gap-1 leading-tight">
+                <div className="text-[9px] text-gray-500">국비</div>
+                <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
+                <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
+              </div>
             </td>
-            <td className="border border-black" rowSpan={2}>
-              <div className="text-[9px]">시비</div>
-              <div>■ 월 {cityHours}시간</div>
+            <td className="border border-black py-1.5" rowSpan={2}>
+              <div className="flex flex-col items-center gap-1 leading-tight">
+                <div className="text-[9px] text-gray-500">시비</div>
+                <div>■ 월 {cityHours}시간</div>
+              </div>
             </td>
             <th className="border border-black bg-pink-100" colSpan={3} rowSpan={2}>총 활동시간<br/><span className="font-bold">{fmt(totalActivityTime)}</span></th>
             <td className="border border-black text-left pl-1">자체 내부 프로그램 이용시간</td>
@@ -306,7 +321,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
               const p = r.planSlots[j];
               const rec = r.recordSlots[j];
               return (
-                <tr key={`${i}-${j}`} className={`min-h-[24px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
+                <tr key={`${i}-${j}`} className={`h-[31px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
@@ -328,6 +343,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
         confirmationText="(기관명)은 상기 기록지의 내용대로 서비스를 제공하였음을 확인합니다."
         organizationLabel={organizationName || ''}
         clientName={client?.name}
+        sealImageDataUrl={sealImageDataUrl}
       />
     </>
   );

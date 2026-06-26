@@ -53,6 +53,12 @@ export default defineConfig(({ mode }) => ({
           '**/image-*.js',
         ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        rollupFormat: 'es',
+        rollupOptions: {
+          output: {
+            inlineDynamicImports: false,
+          },
+        },
       },
     }),
   ],

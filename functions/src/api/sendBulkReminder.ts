@@ -6,12 +6,17 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendReminderAlimtalk } from "../utils/sendAlimtalk";
 import { ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 
 export const sendBulkReminder = onCall(
     { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN] },
     async (request) => {
         if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         if (request.auth.token.role !== "superAdmin") throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
+
+        // Rate Limiting: 알림톡 스팸 방지
+        await checkRateLimitByUid("sendBulkReminder", request.auth.uid, RATE_LIMITS.sendBulkReminder.max, RATE_LIMITS.sendBulkReminder.windowSec);
         
         const db = getFirestore();
         const orgsSnap = await db.collection("organizations").where("status", "==", "approved").get();
