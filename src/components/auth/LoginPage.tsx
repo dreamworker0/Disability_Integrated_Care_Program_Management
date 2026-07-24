@@ -63,7 +63,7 @@ export default function LoginPage() {
         <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 px-4">
             <SEOHead
                 title="로그인"
-                description="Google 계정으로 장애인 활동 지원 시스템에 로그인하세요."
+                description="Google 계정으로 장애청소년 방과후활동 지원 시스템에 로그인하세요."
                 path="/login"
             />
             {/* 배경 장식 */}
@@ -197,7 +197,7 @@ export default function LoginPage() {
                 </p>
 
                 <p className="text-center text-primary-300/60 text-xs mt-2">
-                    © 2026 장애인 활동 지원 시스템. All rights reserved.
+                    © 2026 장애청소년 방과후활동 지원 시스템. All rights reserved.
                 </p>
             </div>
         </div>

@@ -55,7 +55,7 @@ const getSlotCategory = (program: string) => (program.includes('송영') ? '송�
 
 describe('computeVoucherHours (결제구분 부호)', () => {
   const v = (over: Record<string, unknown>) => ({
-    paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 360, ...over,
+    paymentType: '정상결제', serviceType: '방과후활동', totalMinutes: 360, ...over,
   }) as any;
 
   it('정상결제·소급결제는 +시간', () => {
@@ -88,9 +88,9 @@ describe('월별정산 회귀 스냅샷', () => {
       ...discrepancyCtx,
       vouchers: [
         // D1: 활동기록 있음 → 시작시간 일자 매칭 정상, 플래그 없음
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-01 09:30', approvedAt: '2026-06-01 17:00:00', totalMinutes: 270 },
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동', startTime: '06-01 09:30', approvedAt: '2026-06-01 17:00:00', totalMinutes: 270 },
         // D2: 계획·기록 모두 없음 → 일지누락
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
       ],
     };
     const stats = computeDiscrepancies(ctx);
@@ -105,8 +105,8 @@ describe('월별정산 회귀 스냅샷', () => {
     const ctx = {
       ...discrepancyCtx,
       vouchers: [
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
-        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-03 09:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '방과후활동', startTime: '06-02 09:30', approvedAt: '2026-06-03 09:00:00', totalMinutes: 360 },
       ],
     };
     const stats = computeDiscrepancies(ctx);

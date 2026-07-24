@@ -80,7 +80,7 @@ export default function MonthlyActivityPlanPrintView({
           sealImageDataUrl={effectiveSeal}
         />
       ) : (<>
-      <h1 className="text-center text-xl font-bold mb-4 tracking-tight">주간활동서비스 월별 활동계획지({format(currentMonth, 'yyyy년 MM월')})</h1>
+      <h1 className="text-center text-xl font-bold mb-4 tracking-tight">방과후활동서비스 월별 활동계획지({format(currentMonth, 'yyyy년 MM월')})</h1>
 
       <NationalSummaryTable
         client={client}
@@ -139,7 +139,7 @@ export default function MonthlyActivityPlanPrintView({
       <PrintFooter
         textSizeClass="text-xs"
         confirmationText="(기관명)은 상기 계획지의 내용대로 서비스를 제공할 것을 확인합니다."
-        organizationLabel={organizationName || '경기도지적발달장애인복지협회 파주시지부(파주시 발달장애인 주간활동센터)'}
+        organizationLabel={organizationName || '경기도지적발달장애인복지협회 파주시지부(파주시 발달장애청소년 방과후활동센터)'}
         clientName={client?.name}
         sealImageDataUrl={effectiveSeal}
         showPaperSpec
@@ -167,7 +167,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
   return (
     <>
       <h1 className="text-center text-xl font-bold mb-3 tracking-tight">
-        주간활동서비스 월별 활동계획지 ({format(currentMonth, 'M월')})
+        방과후활동서비스 월별 활동계획지 ({format(currentMonth, 'M월')})
       </h1>
 
       {/* 상단 요약 테이블 — 기존 기록지와 동일 */}

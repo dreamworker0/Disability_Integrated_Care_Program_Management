@@ -73,7 +73,7 @@ describe('computeDiscrepancies — 주말/공휴일 스킵', () => {
 
 describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대조)', () => {
   const monVoucher = (totalMinutes: number) => ({
-    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
     startTime: `${MON} 09:35`, approvedAt: `${MON} 17:00:00`, totalMinutes,
   });
 
@@ -139,7 +139,7 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
     expect(stats.b1.mismatchDates).toEqual([MON]);
   });
 
-  it('송영 결제 취소(금액 다른 취소)는 주간활동 정상결제 시간을 깎지 않는다', () => {
+  it('송영 결제 취소(금액 다른 취소)는 방과후활동 정상결제 시간을 깎지 않는다', () => {
     // 실데이터 회귀(2026-06-26 김기훈): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
     // 30분과 같은 금액의 정상결제가 없어 취소는 무시 → 6.5h. 활동기록 6.5h(09:30~16:00)와 일치.
     // 단순 부호 합산이면 390-30=360분(6.0h)이 되어 거짓 시간다름이 발생했다.
@@ -147,8 +147,8 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
       plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '09:30', '16:00')]]]),
       recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '09:30', endTime: '16:00' })]]]),
       vouchers: [
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 09:54:00`, totalMinutes: 390 },
-        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 16:14:00`, totalMinutes: 30 },
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 09:54:00`, totalMinutes: 390 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '방과후활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 16:14:00`, totalMinutes: 30 },
       ],
     }));
     expect(stats.b1.mismatch).toBe(0);
@@ -161,7 +161,7 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
       recordsByDate: new Map([[MON, [rec(MON, '오전', '미술')]]]),
       vouchers: [{
-        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
         startTime: '2026-06-05 09:30', approvedAt: '2026-06-05 17:00:00', totalMinutes: 150,
       }],
     }));
@@ -269,7 +269,7 @@ describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
     recordsByDate: new Map([[MON, [rec(MON, '오전', '미술')]]]),
   };
   const voucher = (over: Record<string, unknown> = {}) => ({
-    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
     startTime: `${MON} 09:30`, approvedAt: `${MON} 17:00:00`, totalMinutes: 150, ...over,
   });
 
@@ -321,7 +321,7 @@ describe('computeDiscrepancies — 결제누락: 계획만 있는 날 포함 (20
   // (미리보기 양식엔 계획이 기록 자리에 표시되므로 시간다름과 동일하게 빨강 강조 — 81행의
   //  '일지 미작성 원칙'은 바우처 미업로드 달에 한해 유지된다.)
   const otherDayVoucher = {
-    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
     startTime: '2026-06-05 09:30', approvedAt: '2026-06-05 17:00:00', totalMinutes: 150,
   };
 
@@ -362,7 +362,7 @@ describe('computeDiscrepancies — 월 경계', () => {
   it('전월 서비스일자 결제는 이번 달 일지누락으로 잡지 않는다', () => {
     const stats = computeDiscrepancies(makeCtx({
       vouchers: [{
-        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
         startTime: '2026-05-29 09:30', approvedAt: '2026-05-29 17:00:00', totalMinutes: 150,
       }],
     }));
@@ -388,7 +388,7 @@ describe('computeDiscrepancies — 부동소수점 허용오차 비교 (2026-06 
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:00', '09:50')]]]),
       recordsByDate: new Map([[MON, pieces]]),
       vouchers: [{
-        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '방과후활동',
         startTime: `${MON} 09:00`, approvedAt: `${MON} 17:00:00`, totalMinutes: 50,
       }],
     }));
@@ -399,7 +399,7 @@ describe('computeDiscrepancies — 부동소수점 허용오차 비교 (2026-06 
 
 describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', () => {
   const v = (over: Record<string, unknown>) => ({
-    paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 360, ...over,
+    paymentType: '정상결제', serviceType: '방과후활동', totalMinutes: 360, ...over,
   }) as any;
 
   it('정상결제 + 인정결제는 상쇄되어 0 이 된다', () => {
@@ -428,7 +428,7 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
 });
 
 describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 시간)', () => {
-  const v = (paymentType: string, totalMinutes: number, serviceType = '주간활동') =>
+  const v = (paymentType: string, totalMinutes: number, serviceType = '방과후활동') =>
     ({ paymentType, serviceType, totalMinutes }) as any;
 
   it('금액 다른 취소(송영)는 무시 — 정상 390 + 취소 30 = 6.5h', () => {
@@ -457,8 +457,8 @@ describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 �
 
   it('usedHours 부동소수점(10분=10/60h)도 정수 분 반올림으로 totalMinutes 와 짝 상쇄된다', () => {
     // 정상 totalMinutes:10 vs 취소 usedHours:10/60(→9.999…) — 반올림 없으면 짝이 어긋나 10/60h 잔류.
-    const positive = { paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 } as any;
-    const cancel = { paymentType: '승인취소', serviceType: '주간활동', totalMinutes: 0, usedHours: 10 / 60 } as any;
+    const positive = { paymentType: '정상결제', serviceType: '방과후활동', totalMinutes: 10 } as any;
+    const cancel = { paymentType: '승인취소', serviceType: '방과후활동', totalMinutes: 0, usedHours: 10 / 60 } as any;
     expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
   });
 });

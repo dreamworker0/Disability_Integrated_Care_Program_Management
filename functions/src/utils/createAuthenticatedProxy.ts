@@ -10,6 +10,7 @@ import { onRequest } from "firebase-functions/v2/https";
 import { wrapHttps, verifyAuthToken } from "./helpers";
 import { checkRateLimitByIp } from "./rateLimit";
 import { getRateLimits, type RateLimitKey } from "./constants";
+import { getAllowedOrigins } from "./serviceUrls";
 
 /** 인증 완료 후 실행되는 핸들러 (uid가 보장됨) */
 type AuthenticatedHandler = (
@@ -17,11 +18,6 @@ type AuthenticatedHandler = (
     res: Response,
     uid: string
 ) => Promise<void>;
-
-const CORS_ORIGINS = [
-    "https://disability-record-app.web.app",
-    "https://disability-record-app.firebaseapp.com",
-] as const;
 
 /**
  * 인증된 HTTP 프록시 Cloud Function을 생성한다.
@@ -36,7 +32,7 @@ export function createAuthenticatedProxy(
     return onRequest(
         {
             region: "asia-northeast3",
-            cors: [...CORS_ORIGINS] as any,
+            cors: getAllowedOrigins() as any,
         },
         wrapHttps(name, async (req: Request, res: Response) => {
             // 1. Firebase Auth 인증 검증

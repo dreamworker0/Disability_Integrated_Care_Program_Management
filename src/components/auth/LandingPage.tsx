@@ -234,7 +234,7 @@ export default function LandingPage() {
                     <span className="text-slate-800" aria-hidden="true">|</span>
                     <a href="/privacy" className="hover:text-slate-300 underline underline-offset-4 transition-colors">개인정보 처리방침</a>
                 </nav>
-                <p>© 2026 장애인 활동 지원 시스템. All rights reserved.</p>
+                <p>© 2026 장애청소년 방과후활동 지원 시스템. All rights reserved.</p>
             </footer>
             {/* 피드백(문의하기) 모달 */}
             <PublicFeedbackModal 

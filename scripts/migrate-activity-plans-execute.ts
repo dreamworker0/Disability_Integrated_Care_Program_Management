@@ -18,7 +18,7 @@
  *
  * 실행:
  *   # 드라이런(기본) — 특정 기관부터 검증
- *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-record-app \
+ *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=CHANGEME-PROJECT-ID \
  *     npx tsx scripts/migrate-activity-plans-execute.ts --org=<orgId>
  *
  *   # 실제 적용

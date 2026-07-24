@@ -1,5 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import { getServiceUrl } from "./serviceUrls";
 
 const db = getFirestore();
 
@@ -25,7 +26,7 @@ export async function sendPushToUser(uid: string, notification: Notification, da
         if (!fcmToken) return;
 
         // data.link가 있으면 커스텀 URL 사용, 없으면 기본 URL
-        const clickUrl = data.link || "https://disability-record-app.web.app";
+        const clickUrl = data.link || getServiceUrl();
         // link는 FCM data payload에서 제거 (fcmOptions에서 사용)
         const { link, ...restData } = data;
 

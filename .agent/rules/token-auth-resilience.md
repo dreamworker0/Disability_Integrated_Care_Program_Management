@@ -4,7 +4,7 @@ description: Firebase Auth 토큰 만료 및 갱신, 세션 유지와 관련된 
 
 # 🛡️ 인증 토큰 복원력 규칙 (Token Auth Resilience)
 
-장애인 주간 활동 지원 관리 앱은 모바일 브라우저(Samsung Internet, iOS Safari 등)에서 주로 사용되며, 백그라운드로 전환되었다가 돌아올 때 Firebase 인증 토큰이 만료되거나 세션이 유실될 위험이 높다. 이에 대응하기 위해 아래 규칙을 준수한다.
+장애청소년 방과후활동 지원 관리 앱은 모바일 브라우저(Samsung Internet, iOS Safari 등)에서 주로 사용되며, 백그라운드로 전환되었다가 돌아올 때 Firebase 인증 토큰이 만료되거나 세션이 유실될 위험이 높다. 이에 대응하기 위해 아래 규칙을 준수한다.
 
 ---
 

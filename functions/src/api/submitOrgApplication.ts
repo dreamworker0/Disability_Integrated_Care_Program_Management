@@ -49,7 +49,7 @@ export const submitOrgApplication = onCall(
         try {
             const db = getFirestore();
             const storage = getStorage();
-            const bucket = storage.bucket('disability-record-app.firebasestorage.app'); // 기본 버킷
+            const bucket = storage.bucket(); // 프로젝트 기본 버킷 (ID 하드코딩 금지 — utils/serviceUrls.ts 주석 참고)
 
             // 3. 새 기관 문서 ID 생성 (사전 발급)
             const orgRef = db.collection("organizations").doc();

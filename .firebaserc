@@ -1,5 +1,6 @@
 {
+  "_comment": "장애청소년 방과후활동 프로젝트 — 새 Firebase 프로젝트를 만든 뒤 아래 default 값을 실제 프로젝트 ID로 교체하세요. 현재 값은 존재하지 않는 ID이므로 firebase 명령이 즉시 실패합니다(분기 원본인 주간활동 운영 프로젝트로의 오배포 방지).",
   "projects": {
-    "default": "disability-record-app"
+    "default": "changeme-afterschool-project-id"
   }
 }

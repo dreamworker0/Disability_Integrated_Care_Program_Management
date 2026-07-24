@@ -182,7 +182,7 @@ describe('excelExport - downloadMonthlyCityActivityRecordExcel', () => {
 
         // 제목 행이 첫 addRow 로 들어간다
         expect((mockAddRow.mock.calls[0][0] as (string | number)[])[0])
-            .toBe('주간활동서비스 월별 활동계획 및 기록지 (6월)');
+            .toBe('방과후활동서비스 월별 활동계획 및 기록지 (6월)');
 
         // 상세표 본문 행에 슬롯 프로그램이 포함된다 (하루 2슬롯 → e스포츠/오전송영)
         const allRows = mockAddRow.mock.calls.map((c) => (c[0] as (string | number)[]).join('|'));
@@ -244,7 +244,7 @@ describe('excelExport - downloadMonthlyNationalActivityRecordExcel', () => {
 
         // 제목 행이 첫 addRow 로 들어간다
         expect((mockAddRow.mock.calls[0][0] as (string | number)[])[0])
-            .toBe('주간활동서비스 월별 활동계획 및 기록지 (2026년 06월)');
+            .toBe('방과후활동서비스 월별 활동계획 및 기록지 (2026년 06월)');
         // 상세표 머리글이 addRow 로 들어간다 (10열)
         const allRows = mockAddRow.mock.calls.map((c) => (c[0] as (string | number)[]).join('|'));
         expect(allRows.some((line) => line.startsWith('날짜|요일|서비스제공자|활동계획|활동기록'))).toBe(true);

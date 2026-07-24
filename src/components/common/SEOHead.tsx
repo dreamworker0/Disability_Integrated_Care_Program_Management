@@ -5,13 +5,14 @@
  * 선택적으로 JSON-LD 구조화 데이터를 주입할 수 있습니다.
  */
 import { Helmet } from 'react-helmet-async';
+import { SERVICE_BASE_URL } from '../../lib/serviceUrl';
 
-const BASE_URL = 'https://disability-record-app.web.app';
+const BASE_URL = SERVICE_BASE_URL;
 const DEFAULT_OG_IMAGE = `${BASE_URL}/icons/icon-512.png`;
-const SITE_NAME = '장애인 활동 지원 시스템';
+const SITE_NAME = '장애청소년 방과후활동 지원 시스템';
 
 interface SEOHeadProps {
-  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 장애인 활동 지원 시스템" 접미사 추가 */
+  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 장애청소년 방과후활동 지원 시스템" 접미사 추가 */
   title: string;
   /** 메타 설명 */
   description: string;

@@ -1,6 +1,6 @@
 {
     "name": "functions",
-    "description": "Cloud Functions for 장애인 주간 활동 지원 관리",
+    "description": "Cloud Functions for 장애청소년 방과후활동 지원 관리",
     "scripts": {
         "prebuild": "node -e \"require('fs').copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts')\"",
         "build": "tsc",
