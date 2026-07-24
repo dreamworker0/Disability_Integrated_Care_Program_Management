@@ -9,7 +9,7 @@
 ### 1.1 스테이징 프로젝트 생성
 
 1. [Firebase Console](https://console.firebase.google.com/)에서 **새 프로젝트 생성**
-2. 프로젝트 이름: `CHANGEME-PROJECT-ID-staging` (권장)
+2. 프로젝트 이름: `disability-after-school-staging` (권장)
 3. 프로덕션과 동일한 서비스를 활성화:
    - Authentication (동일 Sign-in 제공업체)
    - Cloud Firestore
@@ -22,8 +22,8 @@
 ```json
 {
   "projects": {
-    "default": "CHANGEME-PROJECT-ID",
-    "staging": "CHANGEME-PROJECT-ID-staging"
+    "default": "disability-after-school",
+    "staging": "disability-after-school-staging"
   }
 }
 ```
@@ -56,9 +56,9 @@ firebase use default
 ```env
 # Firebase 스테이징 프로젝트 설정
 VITE_FIREBASE_API_KEY=AIzaSy...staging
-VITE_FIREBASE_AUTH_DOMAIN=CHANGEME-PROJECT-ID-staging.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=CHANGEME-PROJECT-ID-staging
-VITE_FIREBASE_STORAGE_BUCKET=CHANGEME-PROJECT-ID-staging.firebasestorage.app
+VITE_FIREBASE_AUTH_DOMAIN=disability-after-school-staging.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=disability-after-school-staging
+VITE_FIREBASE_STORAGE_BUCKET=disability-after-school-staging.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000
 VITE_FIREBASE_APP_ID=1:000000000000:web:staging_app_id
 VITE_FIREBASE_MEASUREMENT_ID=G-STAGING
@@ -138,7 +138,7 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STAGING }}
           channelId: live
-          projectId: CHANGEME-PROJECT-ID-staging
+          projectId: disability-after-school-staging
 
       - name: Build & Deploy Functions
         env:
@@ -147,7 +147,7 @@ jobs:
           cd functions && npm run build && cd ..
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools deploy --only functions,firestore:rules --force --project CHANGEME-PROJECT-ID-staging
+          npx firebase-tools deploy --only functions,firestore:rules --force --project disability-after-school-staging
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 ```
 
