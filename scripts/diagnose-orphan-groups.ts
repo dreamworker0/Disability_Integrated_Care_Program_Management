@@ -5,7 +5,7 @@
  * 왜 매칭이 없는지(반이 사라졌는지/이름이 바뀌었는지/이용자명인지)를 조사한다. 쓰기 없음.
  *
  * 실행:
- *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=CHANGEME-PROJECT-ID \
+ *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-after-school \
  *     npx tsx scripts/diagnose-orphan-groups.ts [--org=<orgId>]
  */
 import { initializeApp, applicationDefault } from 'firebase-admin/app';

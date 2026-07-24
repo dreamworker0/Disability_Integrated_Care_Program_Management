@@ -8,9 +8,9 @@ importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging-comp
 
 firebase.initializeApp({
     apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
+    authDomain: 'disability-after-school.firebaseapp.com',
+    projectId: 'disability-after-school',
+    storageBucket: 'disability-after-school.firebasestorage.app',
     messagingSenderId: '',
     appId: '',
 });

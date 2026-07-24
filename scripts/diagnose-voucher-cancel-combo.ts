@@ -6,7 +6,7 @@
  * −2×시간이 된다. 이 조합이 실제 업로드된 바우처 데이터에 존재하는지 센다. 쓰기 없음.
  *
  * 실행:
- *   FIREBASE_PROJECT_ID=CHANGEME-PROJECT-ID npx tsx scripts/diagnose-voucher-cancel-combo.ts
+ *   FIREBASE_PROJECT_ID=disability-after-school npx tsx scripts/diagnose-voucher-cancel-combo.ts
  *   (GOOGLE_APPLICATION_CREDENTIALS 또는 gcloud ADC 필요)
  */
 import { initializeApp, applicationDefault } from 'firebase-admin/app';

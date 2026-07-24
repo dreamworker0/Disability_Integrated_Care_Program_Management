@@ -2,7 +2,7 @@
 
 사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
-> **서비스 URL**: [CHANGEME-PROJECT-ID.web.app](https://CHANGEME-PROJECT-ID.web.app) (Firebase 프로젝트: `CHANGEME-PROJECT-ID`)
+> **서비스 URL**: [disability-after-school.web.app](https://disability-after-school.web.app) (Firebase 프로젝트: `disability-after-school`)
 
 ---
 
