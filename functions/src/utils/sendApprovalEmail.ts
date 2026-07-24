@@ -9,8 +9,9 @@ import * as nodemailer from "nodemailer";
 import { checkRateLimitByUid } from "./rateLimit";
 import { RATE_LIMITS } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
+import { getServiceUrl } from "./serviceUrls";
 
-const SERVICE_URL = "https://disability-record-app.web.app";
+const SERVICE_URL = getServiceUrl();
 
 function createTransporter() {
     return nodemailer.createTransport({
@@ -38,9 +39,9 @@ export async function sendApprovalEmailHelper(
     const serviceUrl = `${SERVICE_URL}?code=${inviteCode}`;
 
     const mailOptions = {
-        from: `"장애인 주간활동 기록 시스템" <${process.env.GMAIL_USER}>`,
+        from: `"장애청소년 방과후활동 기록 시스템" <${process.env.GMAIL_USER}>`,
         to: recipientEmail,
-        subject: `[주간활동기록] ${orgName} 기관 승인 완료`,
+        subject: `[방과후활동기록] ${orgName} 기관 승인 완료`,
         html: `
             <div style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                 <div style="background: linear-gradient(135deg, #3B82F6, #2563EB); color: white; padding: 24px; border-radius: 12px 12px 0 0;">
@@ -62,7 +63,7 @@ export async function sendApprovalEmailHelper(
                     </div>
                 </div>
                 <p style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 16px;">
-                    이 메일은 장애인 주간활동 기록 시스템에서 자동 발송되었습니다.
+                    이 메일은 장애청소년 방과후활동 기록 시스템에서 자동 발송되었습니다.
                 </p>
             </div>
         `,

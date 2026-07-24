@@ -223,7 +223,7 @@ describe('resolveVoucherServiceDate (대조 기준 서비스일자)', () => {
 const row = (startTime: string, approvedAt: string): VoucherRow => ({
   seq: 1,
   approvedAt,
-  serviceType: '주간활동',
+  serviceType: '방과후활동',
   beneficiaryName: '홍길동',
   amount: 0,
   usedHours: 0,

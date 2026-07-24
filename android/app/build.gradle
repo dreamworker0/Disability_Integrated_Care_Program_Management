@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.disability.app"
+    namespace = "com.disability.afterschool"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.disability.app"
+        applicationId "com.disability.afterschool"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

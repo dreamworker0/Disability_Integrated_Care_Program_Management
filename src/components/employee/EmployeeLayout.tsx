@@ -87,7 +87,7 @@ export default function EmployeeLayout() {
                             <path d="M10 8.5C10 7.67 10.67 7 11.5 7h1C13.33 7 14 7.67 14 8.5V13h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5H13v3.5c0 .83-.67 1.5-1.5 1.5S10 20.33 10 19.5V14H8.5C7.67 14 7 13.33 7 12.5S7.67 11 8.5 11H10V8.5Z" />
                         </svg>
                     </div>
-                    <span className="font-semibold text-surface-900 dark:text-surface-100 text-sm">{orgName || '주간활동'}</span>
+                    <span className="font-semibold text-surface-900 dark:text-surface-100 text-sm">{orgName || '방과후활동'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                     {isSuperAdmin && (

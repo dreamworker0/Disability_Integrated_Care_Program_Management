@@ -122,6 +122,23 @@ jobs:
       - name: Security audit
         run: npm run audit
 
+      # 배포 대상 프로젝트는 리포 변수(vars.FIREBASE_PROJECT_ID)로만 지정한다.
+      # 하드코딩을 금지하는 이유: 이 코드베이스는 주간활동 리포에서 분기했고, ID가 소스에
+      # 박혀 있으면 방과후 리포에서 실수로 주간활동 운영 프로젝트에 배포될 수 있다.
+      - name: Resolve deploy target
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::리포 변수 FIREBASE_PROJECT_ID 가 설정되지 않았습니다. Settings → Variables 에서 방과후 Firebase 프로젝트 ID를 등록하세요."
+            exit 1
+          fi
+          if [ "$FIREBASE_PROJECT_ID" = "disability-record-app" ]; then
+            echo "::error::FIREBASE_PROJECT_ID 가 주간활동 운영 프로젝트(disability-record-app)를 가리킵니다. 방과후 프로젝트 ID로 교체하세요."
+            exit 1
+          fi
+          echo "배포 대상: $FIREBASE_PROJECT_ID"
+
       - name: Deploy Hosting
         # firebase-tools CLI로 직접 배포한다(아래 Functions 단계와 동일한 검증된 방식).
         # 알려진 무해 오류: 릴리스가 라이브에 실제로 적용된 뒤에도 firebase-tools가
@@ -131,12 +148,13 @@ jobs:
         # 액션(action-hosting-deploy)도 동일 증상이라 액션→CLI 전환만으로는 해결되지 않음.
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
           set +e
-          OUT=$(npx firebase-tools deploy --only hosting --force --project disability-record-app 2>&1)
+          OUT=$(npx firebase-tools deploy --only hosting --force --project "$FIREBASE_PROJECT_ID" 2>&1)
           CODE=$?
           set -e
           echo "$OUT"
@@ -155,11 +173,12 @@ jobs:
       - name: Deploy Functions & Rules & Indexes
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project disability-record-app
+          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
 

@@ -9,6 +9,7 @@ import StaffHandoverModal from './Employee/StaffHandoverModal';
 import EmployeeDetailPanel from './Employee/EmployeeDetailPanel';
 import EmployeeList from './Employee/EmployeeList';
 import ErrorBoundary from '../common/ErrorBoundary';
+import { getAppOrigin } from '../../lib/serviceUrl';
 
 function EmployeeManager() {
     const {
@@ -104,7 +105,7 @@ function EmployeeManager() {
                                 </button>
                             </div>
                             <div className="font-mono text-sm text-surface-700 dark:text-surface-300 break-all select-all pr-2">
-                                https://disability-record-app.web.app?code={organization?.inviteCode || '------'}
+                                {getAppOrigin()}?code={organization?.inviteCode || '------'}
                             </div>
                         </div>
 

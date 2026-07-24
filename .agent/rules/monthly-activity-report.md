@@ -33,7 +33,7 @@ hooks/
 lib/firestore/
 ├── beneficiaryMonthlyActivities.ts      ← 수급자 월별 활동 집계 CRUD (cityHoursEnabled 토글 포함)
 ├── cityHoursSettings.ts                 ← 시비 기본 시간 이력 (서브컬렉션)
-└── activityRecords.ts                   ← 주간 활동 기록 (원본 데이터)
+└── activityRecords.ts                   ← 활동 기록 (원본 데이터)
 ```
 
 ---

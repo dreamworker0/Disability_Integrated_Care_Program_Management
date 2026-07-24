@@ -21,6 +21,7 @@ import { captureError } from '../lib/sentry';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
+import { buildInviteLink } from '../lib/serviceUrl';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
 export interface UnifiedMember {
@@ -107,8 +108,8 @@ export default function useEmployeeManager() {
 
     const handleCopyInviteCode = useCallback(async (type: 'link' | 'code' = 'link') => {
         if (!organization?.inviteCode) return;
-        const textToCopy = type === 'link' 
-            ? `https://disability-record-app.web.app?code=${organization.inviteCode}`
+        const textToCopy = type === 'link'
+            ? buildInviteLink(organization.inviteCode)
             : organization.inviteCode;
             
         try {

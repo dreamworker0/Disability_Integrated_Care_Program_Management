@@ -47,7 +47,7 @@ export function computeVoucherHours(v: VoucherPayment): number {
  * 전자바우처는 한 결제의 '부분취소'가 아니라 항목 단위 '전액취소 후 재결제' 구조다. 따라서
  * 금액(분)이 다른 취소는 그 정상결제를 줄이는 게 아니라 **다른 라인아이템(예: 송영 결제)을
  * 취소**한 것이다. 그 라인아이템(송영 등)은 활동기록 시간에 포함되지 않으므로, 무관한
- * 주간활동 정상결제 시간에서 빼면 안 된다(단순 부호 합산의 거짓 '시간다름' 원인).
+ * 방과후활동 정상결제 시간에서 빼면 안 된다(단순 부호 합산의 거짓 '시간다름' 원인).
  *
  * 예) 6/2 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영) → 30분과 같은 정상결제가 없어
  *     취소를 무시 → 6.5h (활동기록 6.5h와 일치). 단순 합산이면 6.0h 가 되어 거짓 불일치.
@@ -216,7 +216,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
     // 바우처 결제 시간을 (서비스일자 P열 × 이용자)별로 합산한다.
     // 활동 기록지 대조 기준 날짜는 A열(승인일시)이 아니라 P열(시작시간)이다.
     // 합산은 computeVoucherComparisonHours 로 — 취소를 같은 금액 정상결제와 짝지어 상쇄하고
-    // 짝 없는 취소(예: 송영 결제 취소)는 무관한 주간활동 시간을 깎지 않도록 무시한다.
+    // 짝 없는 취소(예: 송영 결제 취소)는 무관한 방과후활동 시간을 깎지 않도록 무시한다.
     const vouchersByKey = new Map<string, VoucherPayment[]>();
     vouchers.forEach(v => {
       const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);

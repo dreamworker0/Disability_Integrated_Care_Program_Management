@@ -124,9 +124,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     },
     {
         date: '2026-05-06',
-        title: '주간 활동 계획 템플릿 기능 및 메뉴 개편 ✨',
+        title: '활동 계획 템플릿 기능 및 메뉴 개편 ✨',
         items: [
-            { type: 'new', text: '이용자별 주간 활동 계획(Daily Plan) 템플릿 기능이 새롭게 추가되었습니다.' },
+            { type: 'new', text: '이용자별 활동 계획(Daily Plan) 템플릿 기능이 새롭게 추가되었습니다.' },
             { type: 'improved', text: '자주 하는 질문(FAQ) 내용이 현장 서비스 환경에 맞게 최신화되었습니다.' },
             { type: 'improved', text: '사이드바 메뉴가 반별 매칭 기능을 중심으로 더욱 직관적이고 편리하게 개편되었습니다.' },
             { type: 'fixed', text: '이용자 상세 화면에서 계획 템플릿 정보가 안정적으로 표시되도록 수정되었습니다.' }

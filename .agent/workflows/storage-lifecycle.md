@@ -18,7 +18,7 @@ gcloud auth login
 gcloud config set project [YOUR_PROJECT_ID]
 ```
 
-2. 루트 경로에 저장된 `storage-lifecycle.json` 파일을 대상 스토리지 버킷에 적용합니다. 이 프로젝트의 버킷은 `disability-record-app.appspot.com` 입니다.
+2. 루트 경로에 저장된 `storage-lifecycle.json` 파일을 대상 스토리지 버킷에 적용합니다. 이 프로젝트의 버킷은 `CHANGEME-PROJECT-ID.appspot.com` 입니다.
 ```bash
 gsutil lifecycle set storage-lifecycle.json gs://[YOUR_BUCKET_NAME]
 ```

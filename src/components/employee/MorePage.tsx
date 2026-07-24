@@ -1,5 +1,5 @@
 /**
- * MorePage — 더보기 페이지 (장애인주간활동 도메인)
+ * MorePage — 더보기 페이지 (장애청소년방과후활동 도메인)
  */
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';

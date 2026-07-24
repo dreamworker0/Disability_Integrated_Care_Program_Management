@@ -56,5 +56,6 @@ jobs:
         uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: disability-record-app
+          # 프로젝트 ID는 리포 변수로만 지정한다(하드코딩 금지 — deploy.yml 주석 참고).
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           # channelId 생략 시 PR 번호 기반 임시 채널 자동 생성
