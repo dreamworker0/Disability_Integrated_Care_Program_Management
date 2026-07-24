@@ -7,12 +7,12 @@ importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-    apiKey: '',
+    apiKey: 'AIzaSyDmbPNYengiRP6MqONcWa30aVe6wCMpSgc',
     authDomain: 'disability-after-school.firebaseapp.com',
     projectId: 'disability-after-school',
     storageBucket: 'disability-after-school.firebasestorage.app',
-    messagingSenderId: '',
-    appId: '',
+    messagingSenderId: '356312465825',
+    appId: '1:356312465825:web:754abbc630f15d9003cbe0',
 });
 
 const messaging = firebase.messaging();
