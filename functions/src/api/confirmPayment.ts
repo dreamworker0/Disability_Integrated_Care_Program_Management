@@ -137,7 +137,10 @@ export const confirmPayment = onCall(
         }
 
         // 4. 토스페이먼츠 결제 승인 API 호출
-        const secretKey = TOSS_SECRET_KEY.value();
+        // trim() 필수: Secret Manager 에 값을 넣을 때 후행 개행이 섞여 들어가기 쉽고
+        // (CLI 파이프·에디터 저장 등), 그대로 Basic 인증에 넣으면 토스가 401 로 거부한다.
+        // 원인이 인증 헤더라는 게 로그에 드러나지 않아 진단이 오래 걸리는 부류의 버그다.
+        const secretKey = TOSS_SECRET_KEY.value().trim();
         const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
 
         let tossResponse: Response;
