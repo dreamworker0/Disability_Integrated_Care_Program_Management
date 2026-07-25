@@ -18,7 +18,7 @@ const FEATURES: Feature[] = [
     {
         icon: '📅',
         title: '활동 계획 수립',
-        desc: '당사자의 일정과 특성에 맞춘 주간/월간 활동 계획을 달력에서 손쉽게 생성하고 관리하세요.',
+        desc: '당사자의 일정과 특성에 맞춘 월간 활동 계획을 달력에서 손쉽게 생성하고 관리하세요.',
     },
     {
         icon: '📝',
@@ -101,8 +101,8 @@ export default function LandingPage() {
     return (
         <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500/30 selection:text-indigo-200 overflow-x-hidden relative">
             <SEOHead
-                title="장애인 활동 지원 앱 - 사회복지기관·비영리단체 전용"
-                description="장애인 당사자의 활동 계획 수립부터 일지 기록까지. 사회복지기관을 위한 활동 지원 관리 서비스."
+                title="장애청소년 방과후활동 앱 - 사회복지기관·비영리단체 전용"
+                description="장애청소년의 방과후활동 계획 수립부터 일지 기록까지. 사회복지기관을 위한 방과후활동 지원 관리 서비스."
                 path="/"
                 isHome
             />
@@ -126,14 +126,14 @@ export default function LandingPage() {
                 </div>
 
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4 animate-fade-in bg-clip-text text-transparent bg-gradient-to-b from-white via-slate-100 to-indigo-200">
-                    장애인 활동 지원
+                    장애청소년 방과후활동
                 </h1>
                 <p className="text-indigo-300 text-lg sm:text-xl font-medium max-w-md mb-3 animate-fade-in">
                     사회복지기관 · 비영리단체 전용 시스템
                 </p>
                 <p className="text-slate-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
                     활동 계획 수립, 담당자 매칭, 실시간 일지 기록까지.<br className="hidden sm:inline" />
-                    당사자 중심의 활동 지원 관리를 하나로 정교하게 해결합니다.
+                    당사자 중심의 방과후활동 지원 관리를 하나로 정교하게 해결합니다.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4 w-full max-w-xs sm:max-w-xl justify-center items-center animate-fade-in z-20">
