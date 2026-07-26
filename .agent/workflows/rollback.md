@@ -15,7 +15,7 @@ description: 배포 장애 시 이전 버전으로 신속 롤백 — 상세 절�
 3. Hosting 롤백                   (프론트엔드 복구)
 ```
 
-> Firebase 프로젝트 ID: `disability-after-school` (`.firebaserc`)
+> Firebase 프로젝트 ID: `disability-integrated-care` (`.firebaserc`)
 
 ## 빠른 참조
 

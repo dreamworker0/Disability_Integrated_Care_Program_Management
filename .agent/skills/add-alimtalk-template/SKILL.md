@@ -47,7 +47,7 @@ export async function sendXxxAlimtalk(
         tpl_code: "UH_XXXX",                            // ③ 승인된 tpl_code
         receiver_1: cleanPhone,
         recvname_1: name,
-        subject_1: "장애청소년방과후활동기록관리",
+        subject_1: "장애인통합돌봄기록관리",
         emtitle_1: "강조 표기 제목",
         message_1: message,
         // 버튼 없는 템플릿은 button_1 미포함 (있는 템플릿만 추가)
