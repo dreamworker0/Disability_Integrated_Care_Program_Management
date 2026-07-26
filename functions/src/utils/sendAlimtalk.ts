@@ -66,7 +66,7 @@ export async function sendApprovalAlimtalk(
         tpl_code: "UH_3879",
         receiver_1: cleanPhone,
         recvname_1: name,
-        subject_1: "장애청소년방과후활동기록관리",
+        subject_1: "장애인통합돌봄기록관리",
         emtitle_1: "기관 신청이 승인됐습니다.",
         message_1: message,
     };
@@ -147,7 +147,7 @@ export async function sendReminderAlimtalk(
         tpl_code: "UH_3883",
         receiver_1: cleanPhone,
         recvname_1: name,
-        subject_1: "장애청소년방과후활동기록관리",
+        subject_1: "장애인통합돌봄기록관리",
         emtitle_1: "기관 관리자 등록해주세요.",
         message_1: message,
     };
