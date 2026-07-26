@@ -1,5 +1,5 @@
 /**
- * AdminDashboard — 관리자 대시보드 (장애청소년방과후활동 도메인)
+ * AdminDashboard — 관리자 대시보드 (장애인통합돌봄 도메인)
  */
 import { useAuth } from '../../hooks/useAuth';
 import { SkeletonStatCard } from '../common/Skeleton';

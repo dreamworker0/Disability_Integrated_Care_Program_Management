@@ -140,7 +140,7 @@ export default function AdminLayout() {
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/40 rounded-xl flex items-center justify-center text-xl">♿</div>
             <div className="min-w-0">
-              <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm truncate">장애청소년방과후활동</p>
+              <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm truncate">장애인통합돌봄</p>
               <p className="text-xs text-surface-400 truncate">{user?.displayName || user?.email}</p>
             </div>
           </div>

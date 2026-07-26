@@ -1,5 +1,5 @@
 /**
- * Firestore 함수 통합 re-export — 장애청소년방과후활동 도메인
+ * Firestore 함수 통합 re-export — 장애인통합돌봄 도메인
  *
  * 모든 Firestore 관련 함수를 컬렉션별 모듈에서 가져와 통합 export합니다.
  * 기존 `import { ... } from '../lib/firestore'` 구문이 그대로 동작합니다.
@@ -87,7 +87,7 @@ export {
 } from './preRegistered';
 export { addEmployeeStatusLog } from './employeeStatusLogs';
 
-// 장애청소년방과후활동 도메인 Firestore 함수
+// 장애인통합돌봄 도메인 Firestore 함수
 export * from './beneficiaries';
 export * from './groups';
 export * from './programs';
