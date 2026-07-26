@@ -1,6 +1,4 @@
 {
-  "_comment": "장애청소년 방과후활동 프로젝트. 분기 원본인 주간활동 운영 프로젝트(disability-record-app)로 절대 되돌리지 말 것.",
-  "projects": {
-    "default": "disability-after-school"
-  }
+  "_comment": "장애인 통합돌봄 프로젝트. 신규 Firebase 프로젝트를 만든 뒤 default 에 그 ID 를 넣을 것. 분기 원본인 방과후활동(disability-after-school)·주간활동(disability-record-app)으로 절대 되돌리지 말 것. 비워둔 상태에서는 firebase CLI 가 --project 없이는 동작하지 않으므로, 원본 운영 프로젝트로의 오배포가 차단된다.",
+  "projects": {}
 }

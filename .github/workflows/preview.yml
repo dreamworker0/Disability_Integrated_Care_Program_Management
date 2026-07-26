@@ -41,6 +41,24 @@ jobs:
       - name: Build
         run: npm run build
 
+      # deploy.yml 과 같은 가드 — 선행 서비스(주간활동·방과후) 운영 프로젝트에
+      # 프리뷰 채널이 생기는 것을 막는다.
+      - name: Resolve deploy target
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::리포 변수 FIREBASE_PROJECT_ID 가 설정되지 않았습니다."
+            exit 1
+          fi
+          case "$FIREBASE_PROJECT_ID" in
+            disability-record-app|disability-after-school)
+              echo "::error::FIREBASE_PROJECT_ID 가 선행 서비스의 운영 프로젝트($FIREBASE_PROJECT_ID)를 가리킵니다."
+              exit 1
+              ;;
+          esac
+          echo "프리뷰 대상: $FIREBASE_PROJECT_ID"
+
       - name: Deploy to Preview Channel
         # FirebaseExtended 액션으로 프리뷰 채널(PR 번호 기반 자동 생성)에 배포한다.
         # raw firebase-tools CLI(hosting:channel:deploy)는 이 버전에서 존재하지 않는 채널에도

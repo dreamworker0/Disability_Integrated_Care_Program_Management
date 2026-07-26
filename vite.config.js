@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // Functions 에뮬레이터 URL에는 프로젝트 ID가 들어간다. 하드코딩하면 주간활동 리포에서
   // 분기한 이 코드베이스가 계속 원본 프로젝트를 가리키므로 .env에서 읽는다.
   const env = loadEnv(mode, __dirname, 'VITE_')
-  const emulatorProjectId = env.VITE_FIREBASE_PROJECT_ID || 'demo-afterschool'
+  const emulatorProjectId = env.VITE_FIREBASE_PROJECT_ID || 'demo-integrated-care'
 
   return {
   resolve: {
