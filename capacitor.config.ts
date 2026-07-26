@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.disability.afterschool',
-  appName: '장애청소년 방과후활동서비스',
+  appId: 'com.disability.integratedcare',
+  appName: '장애인 통합돌봄 서비스',
   webDir: 'dist',
   server: {
     androidScheme: 'https'
