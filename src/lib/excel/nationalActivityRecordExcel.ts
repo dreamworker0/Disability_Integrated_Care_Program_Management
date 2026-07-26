@@ -73,7 +73,7 @@ export async function downloadMonthlyNationalActivityRecordExcel(
         const ORANGE = 'FFFFEDD5';
 
         // ── 제목 ──
-        const T = ws.addRow([`방과후활동서비스 월별 활동계획 및 기록지 (${data.monthLabel})`]).number;
+        const T = ws.addRow([`통합돌봄서비스 월별 활동계획 및 기록지 (${data.monthLabel})`]).number;
         ws.mergeCells(T, 1, T, NCOL);
         ws.getCell(T, 1).font = { bold: true, size: 14 };
         ws.getCell(T, 1).alignment = midCenter;

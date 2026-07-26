@@ -7,7 +7,7 @@ export const ActivityPlanSchema = z.object({
   orgId: z.string().catch(''),
   date: z.string().catch(''),
   
-  // -- (집단) 방과후활동/방과후활동 등의 경우 --
+  // -- (집단) 통합돌봄/통합돌봄 등의 경우 --
   group: z.string().nullish().catch(null),
   dailyPlanTemplateLabel: z.string().nullish().catch(null),  // 엑셀 업로드 시 하루 계획틀 이름 (Firestore 미저장)
   program: z.string().nullish().catch(null),

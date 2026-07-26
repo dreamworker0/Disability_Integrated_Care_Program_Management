@@ -31,7 +31,7 @@ ctx.onmessage = (e: MessageEvent<{ arrayBuffer: ArrayBuffer }>) => {
                 approvedAt: parseDateString(r['승인일시'] || r['결제일시']),
                 paymentType: String(r['결제구분'] || ''),
                 businessType: String(r['사업유형'] || ''),
-                serviceType: String(r['서비스유형'] || r['서비스종류'] || r['서비스명'] || '방과후활동'),
+                serviceType: String(r['서비스유형'] || r['서비스종류'] || r['서비스명'] || '통합돌봄'),
                 beneficiaryName: String(r['대상자명'] || r['이용자명'] || r['성명'] || r['수급자명'] || ''),
                 targetPersonnel: String(r['대상자 인원'] || ''),
                 providerName: String(r['제공인력명'] || ''),

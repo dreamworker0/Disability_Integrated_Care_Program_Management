@@ -354,7 +354,7 @@ export default function ActivityPlanTab() {
                   className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${planType === 'group' ? 'bg-white dark:bg-surface-700 shadow text-amber-600 dark:text-amber-400' : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300'}`}
                   onClick={() => setPlanType('group')}
                 >
-                  집단 방과후활동
+                  집단 통합돌봄
                 </button>
               </div>
 

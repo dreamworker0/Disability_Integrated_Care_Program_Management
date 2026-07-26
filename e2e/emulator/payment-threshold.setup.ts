@@ -48,7 +48,7 @@ async function main() {
         orgId: ORG_ID,
         yearMonth,
         paymentType: '정상결제',
-        serviceType: '방과후활동',
+        serviceType: '통합돌봄',
         approvedAt: `${yearMonth}-05 10:00:00`,
         startTime: `${yearMonth}-05 09:00:00`,
         endTime: `${yearMonth}-05 18:00:00`,
