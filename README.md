@@ -1,8 +1,11 @@
-# 🤝 장애청소년 방과후활동서비스 (장애인활동지원앱)
+# 🤝 장애인 통합돌봄 서비스
 
-사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
+사회복지기관·비영리단체를 위한 **장애인 통합돌봄 프로그램 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
-> **서비스 URL**: [disability-after-school.web.app](https://disability-after-school.web.app) (Firebase 프로젝트: `disability-after-school`)
+> **서비스 URL**: [disability-integrated-care.web.app](https://disability-integrated-care.web.app) (Firebase 프로젝트: `disability-integrated-care`)
+>
+> **분기 이력**: 주간활동(`disability-record-app`) → 방과후활동(`disability-after-school`) → 통합돌봄.
+> 선행 서비스의 운영 프로젝트에 배포·접속하지 않도록 주의할 것 — 절차는 [docs/통합돌봄-분기-체크리스트.md](docs/통합돌봄-분기-체크리스트.md) 참고.
 
 ---
 

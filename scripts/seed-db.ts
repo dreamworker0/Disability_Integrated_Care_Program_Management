@@ -40,7 +40,7 @@ async function seed() {
 
     // 1. 기관 — status: 'approved' 가 아니면 로그인 후 차단 화면으로 빠진다
     await db.collection('organizations').doc(ORG_ID).set({
-        name: '테스트 장애청소년방과후활동센터',
+        name: '테스트 장애인통합돌봄센터',
         status: 'approved',
         applicantUid: USERS[0].uid,
         applicantEmail: USERS[0].email,

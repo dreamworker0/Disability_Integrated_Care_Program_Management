@@ -4,7 +4,7 @@
  * ⚠️ 운영 데이터를 원복합니다. **기본은 DRY-RUN**이며, 실제 쓰기는 `--execute` 플래그가 있을 때만 수행합니다.
  *
  * 실행:
- *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-after-school \
+ *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-integrated-care \
  *     npx tsx scripts/migrate-activity-plans-rollback.ts --file=backups/activity-plans-migration-<TAG>.json
  *
  *   또는 tag로 유추:
