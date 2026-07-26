@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">장애청소년 방과후활동서비스</string>
-    <string name="title_activity_main">장애청소년 방과후활동서비스</string>
-    <string name="package_name">com.disability.afterschool</string>
-    <string name="custom_url_scheme">com.disability.afterschool</string>
+    <string name="app_name">장애인 통합돌봄 서비스</string>
+    <string name="title_activity_main">장애인 통합돌봄 서비스</string>
+    <string name="package_name">com.disability.integratedcare</string>
+    <string name="custom_url_scheme">com.disability.integratedcare</string>
 </resources>

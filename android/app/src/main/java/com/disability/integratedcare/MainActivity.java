@@ -1,4 +1,4 @@
-package com.disability.afterschool;
+package com.disability.integratedcare;
 
 import com.getcapacitor.BridgeActivity;
 

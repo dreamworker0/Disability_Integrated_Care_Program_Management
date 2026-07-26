@@ -1,7 +1,7 @@
 {
-    "name": "장애청소년 방과후활동서비스",
-    "short_name": "장애청소년 방과후활동",
-    "description": "장애청소년 방과후활동서비스 및 일정 관리 시스템",
+    "name": "장애인 통합돌봄 서비스",
+    "short_name": "장애인 통합돌봄",
+    "description": "장애인 통합돌봄 서비스 및 일정 관리 시스템",
     "start_url": "/",
     "id": "/",
     "display": "standalone",
