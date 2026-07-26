@@ -123,20 +123,23 @@ jobs:
         run: npm run audit
 
       # 배포 대상 프로젝트는 리포 변수(vars.FIREBASE_PROJECT_ID)로만 지정한다.
-      # 하드코딩을 금지하는 이유: 이 코드베이스는 주간활동 리포에서 분기했고, ID가 소스에
-      # 박혀 있으면 방과후 리포에서 실수로 주간활동 운영 프로젝트에 배포될 수 있다.
+      # 하드코딩을 금지하는 이유: 이 코드베이스는 주간활동 → 방과후 → 통합돌봄으로 두 번
+      # 분기했고, ID가 소스에 박혀 있으면 통합돌봄 리포에서 실수로 선행 서비스의 운영
+      # 프로젝트에 배포될 수 있다.
       - name: Resolve deploy target
         env:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
           if [ -z "$FIREBASE_PROJECT_ID" ]; then
-            echo "::error::리포 변수 FIREBASE_PROJECT_ID 가 설정되지 않았습니다. Settings → Variables 에서 방과후 Firebase 프로젝트 ID를 등록하세요."
+            echo "::error::리포 변수 FIREBASE_PROJECT_ID 가 설정되지 않았습니다. Settings → Variables 에서 통합돌봄 Firebase 프로젝트 ID를 등록하세요."
             exit 1
           fi
-          if [ "$FIREBASE_PROJECT_ID" = "disability-record-app" ]; then
-            echo "::error::FIREBASE_PROJECT_ID 가 주간활동 운영 프로젝트(disability-record-app)를 가리킵니다. 방과후 프로젝트 ID로 교체하세요."
-            exit 1
-          fi
+          case "$FIREBASE_PROJECT_ID" in
+            disability-record-app|disability-after-school)
+              echo "::error::FIREBASE_PROJECT_ID 가 선행 서비스의 운영 프로젝트($FIREBASE_PROJECT_ID)를 가리킵니다. 통합돌봄 프로젝트 ID로 교체하세요."
+              exit 1
+              ;;
+          esac
           echo "배포 대상: $FIREBASE_PROJECT_ID"
 
       - name: Deploy Hosting
