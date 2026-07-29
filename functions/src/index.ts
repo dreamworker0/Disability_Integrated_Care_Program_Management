@@ -35,6 +35,7 @@ export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
 export { createOrder } from "./api/createOrder";
 export { confirmPayment } from "./api/confirmPayment";
 export { sendBulkReminder } from "./api/sendBulkReminder";
+export { sendRejectionAlimtalk } from "./api/sendRejectionAlimtalk";
 
 // =======================
 // 2. Triggers (Firestore / Auth)

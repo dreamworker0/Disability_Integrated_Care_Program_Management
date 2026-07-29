@@ -14,14 +14,14 @@ description: 카카오 알림톡 신규 템플릿 발송 함수를 추가하거�
 ## 1. 사전 조건 (코드 작업 전)
 
 1. **알리고 콘솔에 템플릿이 먼저 등록·승인**되어 있어야 한다. 템플릿이 없으면 코드만으로는 절대 발송되지 않는다.
-2. 승인된 **`tpl_code`** (예: `UH_3879`)를 확보한다.
+2. 승인된 **`tpl_code`** (예: `UJ_8527`)를 확보한다.
 3. 등록된 **본문 원문**을 그대로 복사해 둔다 (이 문자열이 코드의 기준).
 
 ---
 
 ## 2. 발송 함수 작성 — `sendAlimtalk.ts`에 추가
 
-기존 `sendApprovalAlimtalk`(`tpl_code: "UH_3879"`)를 템플릿으로 삼아 동일 구조로 작성한다.
+기존 `sendApprovalAlimtalk`(`tpl_code: "UJ_8527"`)를 템플릿으로 삼아 동일 구조로 작성한다.
 
 ```ts
 export async function sendXxxAlimtalk(

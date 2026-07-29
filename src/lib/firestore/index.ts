@@ -33,6 +33,7 @@ export {
     getApprovedOrganizations,
     approveOrganization,
     rejectOrganization,
+    sendOrgRejectionAlimtalk,
     generateInviteCode,
     findOrganizationByInviteCode,
     regenerateInviteCode,
