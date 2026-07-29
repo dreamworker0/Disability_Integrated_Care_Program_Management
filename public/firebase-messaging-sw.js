@@ -7,12 +7,12 @@ importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: '',
+    apiKey: 'AIzaSyB_XOOJPXKpxEgWbdXTuv82vN7MVCms2SI',
+    authDomain: 'disability-integrated-care.firebaseapp.com',
+    projectId: 'disability-integrated-care',
+    storageBucket: 'disability-integrated-care.firebasestorage.app',
+    messagingSenderId: '441262600838',
+    appId: '1:441262600838:web:299cb0a535d7447d1e5707',
 });
 
 const messaging = firebase.messaging();
