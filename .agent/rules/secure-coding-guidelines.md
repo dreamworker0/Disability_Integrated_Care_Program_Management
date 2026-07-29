@@ -28,6 +28,7 @@ API 시크릿은 `firebase-functions/params`의 `defineSecret`으로 정의하�
 * **함수 옵션에 선언 필수**: 시크릿은 함수 옵션 `secrets: [...]`에 선언한 함수에만 환경변수로 마운트됩니다. 발송 헬퍼(`sendAlimtalk` 등)를 간접 호출하는 함수도 해당 시크릿을 선언해야 합니다 (누락 시 런타임에 조용히 실패).
 * **`.env` 중복 금지**: 같은 키가 `functions/.env`에 남아 있으면 배포 시 "Secret environment variable overlaps non secret environment variable" 에러로 실패합니다 (2026-06-10 TOSS/GEMINI 전환 때 확인).
 * **로컬/에뮬레이터 값**은 `functions/.secret.local`에 둡니다.
+* **값 오염 방어(`.trim()`)를 제거하지 마세요.** Secret Manager에 값을 넣을 때 눈에 보이지 않는 오염이 섞입니다. 2026-07-29 실측 결과 선행 서비스 두 곳의 `TOSS_SECRET_KEY`가 **둘 다 UTF-8 BOM(`ef bb bf`)으로 시작**했고 한 곳은 후행 CRLF까지 있었습니다. 그럼에도 결제가 동작해 온 것은 `confirmPayment.ts`의 `TOSS_SECRET_KEY.value().trim()` 덕입니다 — JS `trim()`은 U+FEFF를 WhiteSpace로 취급해(ECMAScript WhiteSpace의 `<ZWNBSP>`) BOM과 CR/LF를 함께 떼어냅니다. **이 한 줄은 무의미해 보이지만 실제 방어입니다.** 오염된 값이 Basic 인증 헤더로 들어가면 토스가 401로 거부하는데, 원인이 인증 헤더라는 게 로그에 드러나지 않아 진단이 오래 걸립니다. 시크릿을 HTTP 헤더·인증 문자열에 쓰는 코드를 새로 만들 때도 같은 방어를 넣으세요(`ALIMTALK_PROXY_TOKEN`은 아직 이 방어가 없어 개행이 섞이면 Node fetch가 예외를 던집니다). 등록 후 바이트 검증 절차: [통합돌봄-분기-체크리스트 2-3-1](../../docs/통합돌봄-분기-체크리스트.md).
 
 ### 2-2. 비밀이 아닌 설정 → `functions/.env`
 `GMAIL_USER`, `ALIMTALK_PROXY_URL`, `NEW_ORG_ALERT_EMAIL`, `HOLIDAY_API_KEY` 등 비밀이 아닌 설정값은 기존대로 `functions/.env`에 기록합니다. `.env`는 `.gitignore` 대상이므로 새 키 추가 시 팀원 공유가 필요합니다.

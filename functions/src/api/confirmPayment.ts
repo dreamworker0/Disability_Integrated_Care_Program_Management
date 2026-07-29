@@ -137,9 +137,15 @@ export const confirmPayment = onCall(
         }
 
         // 4. 토스페이먼츠 결제 승인 API 호출
-        // trim() 필수: Secret Manager 에 값을 넣을 때 후행 개행이 섞여 들어가기 쉽고
+        // trim() 필수 — 지우지 말 것. Secret Manager 에 값을 넣을 때 오염이 섞여 들어가기 쉽고
         // (CLI 파이프·에디터 저장 등), 그대로 Basic 인증에 넣으면 토스가 401 로 거부한다.
         // 원인이 인증 헤더라는 게 로그에 드러나지 않아 진단이 오래 걸리는 부류의 버그다.
+        //
+        // 실측(2026-07-29): 선행 서비스 두 곳의 TOSS_SECRET_KEY 가 **둘 다 UTF-8 BOM
+        // (ef bb bf)으로 시작**하고, 주간활동 쪽은 후행 CRLF 까지 있다. 그런데도 결제가
+        // 동작해 온 것은 이 trim() 덕이다 — JS trim() 은 U+FEFF 를 WhiteSpace 로 취급해
+        // (ECMAScript WhiteSpace 의 <ZWNBSP>) BOM 과 CR/LF 를 함께 떼어낸다.
+        // 상세: docs/통합돌봄-분기-체크리스트.md 2-3-1
         const secretKey = TOSS_SECRET_KEY.value().trim();
         const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
 
