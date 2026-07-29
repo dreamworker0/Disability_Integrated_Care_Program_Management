@@ -40,3 +40,25 @@ export const getWithdrawalReasonLabel = (reason?: string): string => {
   if (!reason) return ORG_WITHDRAWAL_REASONS.etc;
   return (ORG_WITHDRAWAL_REASONS as Record<string, string>)[reason] ?? reason;
 };
+
+// 기관 신청 반려 사유 (코드 → 라벨)
+//
+// ⚠️ 이 라벨은 신청자에게 알림톡(UJ_8528)으로 **그대로 발송된다.** 문구를 고칠 때는
+// functions/src/api/sendRejectionAlimtalk.ts 의 REJECTION_REASON_LABELS 도 함께 고쳐야 한다
+// (서버가 발송 문구를 조립하고, 이 맵은 화면 표시·미리보기용이다).
+// 항목은 autoApproveOrgApplication 의 자동 승인 조건(기관명 일치·고유번호·비영리·중복)에서
+// 그대로 뒤집어 만든 것이다.
+export const ORG_REJECTION_REASONS = {
+  document_mismatch: '증빙서류의 기관명이 신청 정보와 일치하지 않습니다.',
+  document_unclear: '증빙서류를 확인할 수 없습니다. (사본이 불명확하거나 일부가 누락됨)',
+  not_nonprofit: '비영리 기관으로 확인되지 않았습니다.',
+  duplicate: '이미 등록된 기관입니다. (중복 신청)',
+  invalid_contact: '신청자 정보 또는 연락처를 확인할 수 없습니다.',
+  etc: '기타 사유',
+} as const;
+export type OrgRejectionReason = keyof typeof ORG_REJECTION_REASONS;
+
+export const getRejectionReasonLabel = (reason?: string): string => {
+  if (!reason) return ORG_REJECTION_REASONS.etc;
+  return (ORG_REJECTION_REASONS as Record<string, string>)[reason] ?? reason;
+};

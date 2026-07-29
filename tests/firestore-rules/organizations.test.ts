@@ -85,6 +85,19 @@ describe('organizations — admin update field guard', () => {
     );
   });
 
+  it('admin CANNOT forge the rejection reason (신청자 알림톡 문구의 근거)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    // 반려 사유는 sendRejectionAlimtalk 가 신청자에게 보낼 문구를 조립하는 근거다.
+    // 테넌트 admin 이 이를 바꿀 수 있으면 임의 문구를 알림톡으로 발송시킬 수 있다.
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { rejectionReasonCode: 'etc' }),
+    );
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { rejectionReasonDetail: '임의 문구' }),
+    );
+  });
+
   it('admin of another org CANNOT update org A', async () => {
     await seedOrg(ORG_A, 'applicant-A');
     const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);

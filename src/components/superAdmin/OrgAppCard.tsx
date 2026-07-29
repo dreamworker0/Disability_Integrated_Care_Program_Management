@@ -4,6 +4,7 @@
  */
 import { memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
+import { getRejectionReasonLabel } from '../../lib/constants';
 import DocumentViewer from '../common/DocumentViewer';
 import type { Organization } from '../../types';
 
@@ -118,6 +119,21 @@ export default memo(function OrgAppCard({
                             </div>
                         )}
                     </div>
+
+                    {/* 반려 사유 — 신청자에게 알림톡으로 발송된 문구와 같다 */}
+                    {tab === 'rejected' && app.rejectionReasonCode && (
+                        <div className="mt-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm">
+                            <span className="text-xs font-medium text-red-500 dark:text-red-400">⛔ 반려 사유 (신청자 안내 발송됨)</span>
+                            <p className="text-surface-700 dark:text-surface-300 mt-0.5">
+                                {getRejectionReasonLabel(app.rejectionReasonCode)}
+                            </p>
+                            {app.rejectionReasonDetail && (
+                                <p className="text-surface-600 dark:text-surface-400 mt-0.5 whitespace-pre-wrap">
+                                    {app.rejectionReasonDetail}
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     {/* 하고 싶은 말 */}
                     {app.message && (

@@ -1,4 +1,5 @@
 import OrgAppCard from './OrgAppCard';
+import RejectOrgModal from './RejectOrgModal';
 import useOrgApplications from '../../hooks/useOrgApplications';
 
 interface OrgApplicationListProps {
@@ -18,11 +19,14 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
         searchQuery,
         setSearchQuery,
         handleApprove,
-        handleReject,
         handleDelete,
         handleMoveToPending,
         handleAiReanalyze,
         currentList,
+        rejectTarget,
+        openRejectModal,
+        closeRejectModal,
+        confirmReject,
     } = useOrgApplications(onCountChange);
 
     if (loading) {
@@ -111,7 +115,7 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
                             actionLoading={actionLoading}
                             selectedApp={selectedApp}
                             onApprove={handleApprove}
-                            onReject={handleReject}
+                            onReject={openRejectModal}
                             onDelete={handleDelete}
                             onMoveToPending={handleMoveToPending}
                             onAiReanalyze={handleAiReanalyze}
@@ -119,6 +123,18 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
                         />
                     ))}
                 </div>
+            )}
+
+            {/* 거절 사유 입력 — 확정 시 반려 안내 알림톡(UJ_8528)까지 발송된다 */}
+            {rejectTarget && (
+                <RejectOrgModal
+                    isOpen
+                    orgName={rejectTarget.name}
+                    applicantPhone={rejectTarget.applicantPhone}
+                    submitting={actionLoading[rejectTarget.id] === 'reject'}
+                    onClose={closeRejectModal}
+                    onSubmit={confirmReject}
+                />
             )}
         </div>
     );

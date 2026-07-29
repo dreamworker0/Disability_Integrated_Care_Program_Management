@@ -3,7 +3,8 @@
  * OrgApplicationList 컴포넌트는 이 훅을 소비하여 프레젠테이션만 담당한다.
  */
 import { useState, useEffect } from 'react';
-import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, deleteOrganization, createNotification, updateOrganization, generateInviteCode, getOrganizationMembersByRole } from '../lib/firestore';
+import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, sendOrgRejectionAlimtalk, deleteOrganization, createNotification, updateOrganization, generateInviteCode, getOrganizationMembersByRole } from '../lib/firestore';
+import type { OrgRejectionReason } from '../lib/constants';
 import { sendApprovalEmail } from '../lib/emailService';
 import { ocrDocumentVerify } from '../lib/ocr';
 import { useToast } from './useToast';
@@ -18,6 +19,8 @@ export default function useOrgApplications(onCountChange?: () => void) {
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState<Record<string, string | null>>({});
     const [selectedApp, setSelectedApp] = useState<string | null>(null);
+    // 거절 사유 모달의 대상. null 이면 모달이 닫힌 상태다.
+    const [rejectTarget, setRejectTarget] = useState<Organization | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -109,12 +112,19 @@ export default function useOrgApplications(onCountChange?: () => void) {
         }
     };
 
-    const handleReject = async (app: Organization) => {
-        if (!await confirm({ message: `${app.name} 기관의 신청을 거절하시겠습니까?`, confirmColor: 'danger' })) return;
+    // 거절은 사유 입력이 필요해 모달을 거친다. 거절 버튼은 대상만 열어두고,
+    // 실제 처리는 모달 확인 시 confirmReject 가 수행한다.
+    const openRejectModal = (app: Organization) => setRejectTarget(app);
+    const closeRejectModal = () => setRejectTarget(null);
+
+    const confirmReject = async (reasonCode: OrgRejectionReason, reasonDetail: string) => {
+        const app = rejectTarget;
+        if (!app) return;
 
         setActionLoading(prev => ({ ...prev, [app.id]: 'reject' }));
         try {
-            await rejectOrganization(app.id);
+            // 사유를 문서에 먼저 기록해야 한다 — 알림톡 문구를 서버가 이 값으로 조립한다.
+            await rejectOrganization(app.id, reasonCode, reasonDetail);
 
             const admins = await getOrganizationMembersByRole(app.id, 'admin');
             for (const admin of admins) {
@@ -127,14 +137,37 @@ export default function useOrgApplications(onCountChange?: () => void) {
                 });
             }
 
+            // 반려 안내 알림톡 (실패해도 거절은 유지)
+            if (app.applicantPhone) {
+                try {
+                    const result = await sendOrgRejectionAlimtalk(app.id);
+                    if (result.success) {
+                        showToast(`${app.name} 기관을 거절하고 신청자에게 안내를 발송했습니다.`, 'success');
+                    } else {
+                        showToast(`거절은 완료됐지만 알림톡 발송에 실패했습니다. 신청자에게 직접 연락해주세요.\n(${result.message ?? '원인 미확인'})`, 'warning');
+                    }
+                } catch (alimtalkErr) {
+                    logger.error('반려 안내 알림톡 발송 실패 (거절은 완료됨):', alimtalkErr);
+                    showToast('거절은 완료됐지만 알림톡 발송에 실패했습니다. 신청자에게 직접 연락해주세요.', 'warning');
+                }
+            } else {
+                showToast(`${app.name} 기관을 거절했습니다. 신청자 전화번호가 없어 알림톡은 발송하지 않았습니다.`, 'warning');
+            }
 
             // 로컬 상태 업데이트
             setApplications(prev => prev.filter(a => a.id !== app.id));
-            setRejectedApps(prev => [{ ...app, status: 'rejected' }, ...prev]);
+            setRejectedApps(prev => [{
+                ...app,
+                status: 'rejected',
+                rejectionReasonCode: reasonCode,
+                rejectionReasonDetail: reasonDetail,
+            }, ...prev]);
             onCountChange?.();
+            setRejectTarget(null);
 
         } catch (err) {
             logger.error('거절 실패:', err);
+            showToast('거절 처리에 실패했습니다. 잠시 후 다시 시도해주세요.', 'error');
         } finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }
@@ -161,13 +194,22 @@ export default function useOrgApplications(onCountChange?: () => void) {
 
         setActionLoading(prev => ({ ...prev, [app.id]: 'moveToPending' }));
         try {
+            // 반려 흔적(사유 포함)을 함께 지운다 — 남겨두면 다음 거절 때 사유를 안 고쳐도
+            // 이전 사유로 알림톡이 나갈 수 있고, 대기중 카드에 거절 사유가 남아 보인다.
             await updateOrganization(app.id, {
                 status: 'pending',
                 rejectedAt: null,
+                rejectionReasonCode: '',
+                rejectionReasonDetail: '',
             } as Record<string, unknown>);
             showToast(`${app.name} 기관이 대기 중으로 이동되었습니다.`, 'success');
             setRejectedApps(prev => prev.filter(a => a.id !== app.id));
-            setApplications(prev => [{ ...app, status: 'pending' }, ...prev]);
+            setApplications(prev => [{
+                ...app,
+                status: 'pending',
+                rejectionReasonCode: undefined,
+                rejectionReasonDetail: undefined,
+            }, ...prev]);
             onCountChange?.();
         } catch (err) {
             logger.error('대기중 이동 실패:', err);
@@ -249,10 +291,14 @@ export default function useOrgApplications(onCountChange?: () => void) {
         searchQuery,
         setSearchQuery,
         handleApprove,
-        handleReject,
         handleDelete,
         handleMoveToPending,
         handleAiReanalyze,
         currentList,
+        // 거절 (사유 모달 경유)
+        rejectTarget,
+        openRejectModal,
+        closeRejectModal,
+        confirmReject,
     };
 }

@@ -365,6 +365,19 @@
 
 ---
 
+### 4.3-1 `sendRejectionAlimtalk`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 신청 반려 시 신청자에게 반려 안내 알림톡 발송 (템플릿 `UJ_8528`) |
+| **필수 파라미터** | `orgId` (string) |
+| **응답 형식** | `{ success: boolean, message: string }` |
+| **권한 요구사항** | `superAdmin` 전용 |
+| **비고** | secrets: `ALIMTALK_PROXY_TOKEN`. 발송 문구는 클라이언트 입력이 아니라 문서의 `rejectionReasonCode`/`rejectionReasonDetail` 로 **서버가 조립**한다 — 호출 전에 `status:"rejected"` + 사유 쓰기가 끝나 있어야 하고, `status` 가 `rejected` 가 아니면 발송을 거부한다. 이메일 폴백 없음. 실패는 예외가 아니라 `{ success: false }` (거절을 되돌리지 않음) + Sentry 경고 |
+
+---
+
 ### 4.4 `notifyNewApplication`
 
 | 항목 | 내용 |
@@ -412,7 +425,7 @@
 |-------------|----------|
 | `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft` |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
-| `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendInactiveOrgAlimtalkScheduled` |
+| `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled`, `autoApproveOrgApplication` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
 | `HOLIDAY_API_KEY` (params) | `holidayProxy`, `syncHolidaysScheduled` |
 
@@ -423,7 +436,7 @@
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
 | **인증 필수** (로그인만) | `ocrDocument`, `holidayProxy`, `joinOrganization`, `askAI`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
-| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
+| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
 | **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |

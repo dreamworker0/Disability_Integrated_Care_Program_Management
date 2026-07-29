@@ -11,6 +11,7 @@ import app, { db } from '../firebase';
 import type { Organization } from '../../types/organization';
 import { createZodConverter, organizationSchema } from '../../schemas';
 import { captureError } from '../sentry';
+import type { OrgRejectionReason } from '../constants';
 
 const orgConverter = createZodConverter(organizationSchema);
 
@@ -298,14 +299,38 @@ export const approveOrganization = async (orgId: string) => {
 };
 
 // 기관 거절
-export const rejectOrganization = async (orgId: string) => {
+//
+// 사유는 신청자에게 발송되는 반려 안내 알림톡(UJ_8528)의 재료다. 발송 문구는
+// sendRejectionAlimtalk Cloud Function 이 여기 기록된 코드로 조립하므로,
+// 알림톡을 보내려면 이 쓰기가 반드시 먼저 끝나야 한다.
+export const rejectOrganization = async (
+    orgId: string,
+    reasonCode: OrgRejectionReason,
+    reasonDetail?: string,
+) => {
     try {
         await updateDoc(doc(db, 'organizations', orgId), {
             status: 'rejected',
             rejectedAt: new Date(),
+            rejectionReasonCode: reasonCode,
+            rejectionReasonDetail: reasonDetail?.trim() || '',
         });
     } catch (error) {
         captureError(error, { context: 'rejectOrganization', orgId });
         throw error;
     }
+};
+
+// 반려 안내 알림톡 발송 (템플릿 UJ_8528) — rejectOrganization 이 성공한 뒤에 호출한다.
+// 서버가 문서의 rejectionReasonCode/Detail 로 문구를 조립하므로 사유를 다시 넘기지 않는다.
+// 발송 실패는 예외가 아니라 { success: false } 로 돌아온다 — 거절은 이미 확정이므로
+// 호출측은 이 결과로 토스트만 바꾸고 거절을 되돌리지 않는다.
+export const sendOrgRejectionAlimtalk = async (orgId: string) => {
+    const functions = getFunctions(app, 'asia-northeast3');
+    const callable = httpsCallable<
+        { orgId: string },
+        { success: boolean; message?: string }
+    >(functions, 'sendRejectionAlimtalk');
+    const result = await callable({ orgId });
+    return result.data;
 };

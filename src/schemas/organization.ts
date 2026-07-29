@@ -46,6 +46,10 @@ export const organizationSchema = z.object({
     createdAt: timestampSchema.optional().catch(undefined),
     approvedAt: timestampSchema.optional().catch(undefined),
     rejectedAt: timestampSchema.optional().catch(undefined),
+    // 반려 사유 — superAdmin 이 거절 시 선택/입력한다. 코드는 lib/constants 의
+    // ORG_REJECTION_REASONS 키이며, 신청자 알림톡(UJ_8528) 문구를 서버가 이 값으로 조립한다.
+    rejectionReasonCode: z.string().optional().catch(undefined),
+    rejectionReasonDetail: z.string().optional().catch(undefined),
     deletedAt: timestampSchema.nullable().optional().catch(null),
     withdrawnAt: timestampSchema.nullable().optional().catch(null),
     withdrawalReason: z.string().optional().catch(undefined),
