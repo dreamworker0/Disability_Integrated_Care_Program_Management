@@ -2,6 +2,16 @@ import * as logger from "firebase-functions/logger";
 
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
 
+/**
+ * 웹훅 메시지에 표시되는 발신자 이름.
+ *
+ * 이 웹훅은 선행 서비스(주간활동·방과후활동)와 **채널을 공용으로 쓴다**(2026-07-29 결정).
+ * 알림 제목에는 서비스명이 없어서("🏢 🆕 새 기관 신청 접수", "🚨 Cloud Function Error: …")
+ * 이 값이 없으면 세 서비스의 알림을 구분할 수 없다. 함수 이름은 세 리포에서 동일하다.
+ * 채널을 분리하게 되면 그때 지워도 된다.
+ */
+const DISCORD_USERNAME = "장애인 통합돌봄";
+
 export interface DiscordAlertOptions {
     title: string;
     description: string;
@@ -32,6 +42,7 @@ export async function sendDiscordAlert({
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
+                username: DISCORD_USERNAME,
                 embeds: [
                     {
                         title,
