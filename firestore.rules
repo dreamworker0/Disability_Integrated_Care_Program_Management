@@ -38,10 +38,9 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/organizations/$(orgId))
         .data.get('employeeMenuPermissions', {});
     }
-    function employeeMenuRead(orgId, menuKey) {
-      return isOrgMember(orgId)
-        && getOrgEmployeePerms(orgId).get(menuKey, '') in ['read', 'write'];
-    }
+    // read 전용 헬퍼는 두지 않는다 — 기관 데이터 읽기는 isOrgMember 만으로 게이팅하므로
+    // employeeMenuPermissions 의 'read' 는 "쓰기 없음"을 뜻할 뿐 별도 검사가 필요 없다.
+    // (연결된 곳 없이 남아 규칙 컴파일 경고를 내던 employeeMenuRead 제거 — 2026-07-30)
     function employeeMenuWrite(orgId, menuKey) {
       return isOrgMember(orgId)
         && getOrgEmployeePerms(orgId).get(menuKey, '') == 'write';
