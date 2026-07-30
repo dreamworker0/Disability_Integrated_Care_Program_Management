@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="a" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><rect width="512" height="512" fill="url(#a)" rx="96"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="16" d="m130 310 25-70c5-15 20-30 45-30h112c25 0 40 15 45 30l25 70"/><rect width="292" height="60" x="110" y="300" fill="#fff" opacity=".95" rx="20"/><path fill="rgba(59,130,246,0.6)" d="m175 250 15-30c2-4 8-7 15-7h43v37Zm89 0v-37h43c7 0 13 3 15 7l15 30Z"/><circle cx="190" cy="345" r="32" fill="#1e40af"/><circle cx="190" cy="345" r="18" fill="#fff"/><circle cx="190" cy="345" r="8" fill="#1e40af"/><circle cx="322" cy="345" r="32" fill="#1e40af"/><circle cx="322" cy="345" r="18" fill="#fff"/><circle cx="322" cy="345" r="8" fill="#1e40af"/><rect width="20" height="14" x="100" y="308" fill="#fbbf24" rx="4"/><rect width="20" height="14" x="392" y="308" fill="#ef4444" rx="4"/><rect width="80" height="100" x="326" y="100" fill="#fff" opacity=".9" rx="10"/><path stroke="#3b82f6" stroke-linecap="round" stroke-width="4" d="M346 125h40"/><path stroke="#93c5fd" stroke-linecap="round" stroke-width="4" d="M346 145h34m-34 20h28"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="장애인 통합돌봄">
+  <!--
+    앱 아이콘 (manifest.json icons: sizes="any"). icon-1024.png 계열과 같은 팔레트를 쓴다.
+    색은 icon-1024.png 에서 실측한 값이다 — 초록 타일 rgb(5,187,138), 밝은 크림 rgb(253,254,240),
+    진한 청색 rgb(16,96,112). 모서리 반경 100 은 PNG 타일의 반경(1024 기준 약 145px, 타일 폭 750 의
+    19.3%)을 512 로 환산한 값이다.
+
+    ⚠️ 3색을 유지할 것. 흰 하트 위에서 인물(진한 청색)과 바퀴 링(초록)이 겹치는데,
+       2색으로 줄이면 겹친 도형이 서로 뭉쳐 얼굴 같은 덩어리로 보인다(실제 시안 v1·v5 실패 사유).
+    ⚠️ 인물을 키우지 말 것. 바퀴 링이 하트 아래쪽 좁아지는 구간을 넘어가면 초록 배경과 겹쳐
+       링이 사라진다.
+  -->
+  <rect width="512" height="512" rx="100" fill="rgb(5,187,138)"/>
+  <path d="M256 414C176 358 106 300 106 231c0-49 39-84 87-84 30 0 55 16 63 40 8-24 33-40 63-40 48 0 87 35 87 84 0 69-70 127-150 183Z" fill="rgb(253,254,240)"/>
+  <circle cx="262" cy="308" r="43" fill="none" stroke="rgb(5,187,138)" stroke-width="17"/>
+  <g fill="none" stroke="rgb(16,96,112)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M234 258l8 36"/>
+    <path d="M240 272l40 18"/>
+    <path d="M242 294h46l10 26"/>
+  </g>
+  <circle cx="230" cy="232" r="21" fill="rgb(16,96,112)"/>
+</svg>
