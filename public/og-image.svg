@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">장애인 통합돌봄</title>
+  <desc id="description">흩어진 계획과 기록을 하나의 흐름으로</desc>
+  <rect width="1200" height="630" fill="#4936C8"/>
+  <path d="M0 476C232 364 419 528 642 424C828 337 958 167 1200 203V630H0Z" fill="#22145F" opacity=".58"/>
+  <circle cx="1100" cy="88" r="166" fill="#7BDDC1" opacity=".16"/>
+  <circle cx="1116" cy="554" r="188" fill="#F5C95B" opacity=".1"/>
+  <rect x="76" y="96" width="276" height="46" rx="23" fill="#F4F1FF"/>
+  <circle cx="106" cy="119" r="8" fill="#F5C95B"/>
+  <text x="126" y="127" fill="#22145F" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="22" font-weight="700">INTEGRATED CARE</text>
+  <text x="76" y="260" fill="#FFFFFF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="68" font-weight="800" letter-spacing="-2">장애인 통합돌봄</text>
+  <text x="76" y="326" fill="#F4F1FF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="30" font-weight="500" letter-spacing="-1">흩어진 계획과 기록을 하나의 흐름으로</text>
+  <rect x="76" y="382" width="278" height="66" rx="33" fill="#F5C95B"/>
+  <text x="215" y="425" text-anchor="middle" fill="#22145F" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="24" font-weight="800">하나로 이어지는 돌봄</text>
+  <circle cx="944" cy="327" r="206" fill="#22145F" opacity=".28"/>
+  <g transform="translate(0 14)" fill="none" stroke="#22145F" stroke-width="68" stroke-linecap="round" opacity=".42">
+    <path d="M880 157A170 170 0 0 1 1008 157"/>
+    <path d="M1049 181A170 170 0 0 1 1112 291"/>
+    <path d="M1112 339A170 170 0 0 1 1049 449"/>
+    <path d="M1008 473A170 170 0 0 1 880 473"/>
+    <path d="M835 449A170 170 0 0 1 772 339"/>
+    <path d="M772 291A170 170 0 0 1 835 181"/>
+  </g>
+  <g fill="none" stroke-width="60" stroke-linecap="round">
+    <path d="M880 157A170 170 0 0 1 1008 157" stroke="#F4F1FF"/>
+    <path d="M1049 181A170 170 0 0 1 1112 291" stroke="#7BDDC1"/>
+    <path d="M1112 339A170 170 0 0 1 1049 449" stroke="#F4F1FF"/>
+    <path d="M1008 473A170 170 0 0 1 880 473" stroke="#F4F1FF"/>
+    <path d="M835 449A170 170 0 0 1 772 339" stroke="#7BDDC1"/>
+    <path d="M772 291A170 170 0 0 1 835 181" stroke="#F4F1FF"/>
+  </g>
+  <circle cx="944" cy="327" r="78" fill="#22145F" opacity=".3"/>
+  <circle cx="944" cy="313" r="78" fill="#F5C95B"/>
+</svg>
