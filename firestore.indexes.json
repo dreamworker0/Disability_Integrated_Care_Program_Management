@@ -653,6 +653,25 @@
       ]
     },
     {
+      "_comment": "sendInactiveOrgAlimtalkScheduled — status==approved + createdAt 범위(암묵적 오름차순 orderBy). 위 DESCENDING 인덱스로는 커버되지 않아 별도 필요.",
+      "collectionGroup": "organizations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "organizations",
       "queryScope": "COLLECTION",
       "fields": [
