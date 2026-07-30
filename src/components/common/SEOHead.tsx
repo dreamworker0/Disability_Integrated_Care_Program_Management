@@ -8,7 +8,8 @@ import { Helmet } from 'react-helmet-async';
 import { SERVICE_BASE_URL } from '../../lib/serviceUrl';
 
 const BASE_URL = SERVICE_BASE_URL;
-const DEFAULT_OG_IMAGE = `${BASE_URL}/icons/icon-512.png`;
+const DEFAULT_OG_IMAGE = `${BASE_URL}/og-image.png`;
+const DEFAULT_OG_ALT = '장애인 통합돌봄 기록관리 서비스';
 // index.html <title>·manifest.json 과 같은 이름을 쓴다 — 세 곳이 어긋나 있던 것을 통일(2026-07-30).
 const SITE_NAME = '통합돌봄 기록관리';
 
@@ -41,7 +42,16 @@ export default function SEOHead({ title, description, path, jsonLd, isHome }: SE
       <meta property="og:url" content={canonicalUrl} />
       <meta property="og:type" content="website" />
       <meta property="og:image" content={DEFAULT_OG_IMAGE} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:type" content="image/png" />
+      <meta property="og:image:alt" content={DEFAULT_OG_ALT} />
       <meta property="og:site_name" content={SITE_NAME} />
+
+      {/* Twitter Card */}
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:image" content={DEFAULT_OG_IMAGE} />
+      <meta name="twitter:image:alt" content={DEFAULT_OG_ALT} />
 
       {/* JSON-LD 구조화 데이터 */}
       {jsonLd && (

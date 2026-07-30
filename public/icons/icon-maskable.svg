@@ -1,25 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="장애인 통합돌봄">
-  <!--
-    maskable 전용 소스 (manifest purpose="maskable"). icon-512.svg 와 같은 그림이지만 두 가지가 다르다:
-
-    1) 배경이 정사각 전면이다(rx 없음). 플랫폼이 자체 마스크 모양(원·스퀴클 등)을 적용하므로
-       모서리를 둥글게 두면 잘린 자리가 투명하게 비어 보인다.
-    2) 그림을 0.88 배로 줄여 안전영역 안에 넣었다. maskable 안전영역은 중앙 80%,
-       즉 (256,256) 기준 반지름 204.8 원이다. 원본 그림은 중심에서 최대 218 까지 뻗어
-       그대로 두면 하트 아래 꼭지가 마스크에 잘린다.
-
-    ⚠️ 배경에 rx 를 넣거나 scale 을 1 로 되돌리지 말 것 — 위 두 이유로 잘림이 발생한다.
-    ⚠️ icon-512.svg 를 수정하면 이 파일의 그림도 같이 맞출 것(두 파일은 같은 그림이어야 한다).
-  -->
-  <rect width="512" height="512" fill="rgb(5,187,138)"/>
-  <g transform="translate(256,256) scale(0.88) translate(-256,-256)">
-    <path d="M256 414C176 358 106 300 106 231c0-49 39-84 87-84 30 0 55 16 63 40 8-24 33-40 63-40 48 0 87 35 87 84 0 69-70 127-150 183Z" fill="rgb(253,254,240)"/>
-    <circle cx="262" cy="308" r="43" fill="none" stroke="rgb(5,187,138)" stroke-width="17"/>
-    <g fill="none" stroke="rgb(16,96,112)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M234 258l8 36"/>
-      <path d="M240 272l40 18"/>
-      <path d="M242 294h46l10 26"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">장애인 통합돌봄</title>
+  <rect width="512" height="512" fill="#4936C8"/>
+  <path d="M0 360C119 294 211 379 318 326C405 283 459 221 512 230V512H0Z" fill="#22145F" opacity=".5"/>
+  <circle cx="422" cy="96" r="58" fill="#7BDDC1" opacity=".24"/>
+  <g transform="translate(256 256) scale(.82) translate(-256 -256)">
+    <g transform="translate(0 12)" fill="none" stroke="#22145F" stroke-width="54" stroke-linecap="round" opacity=".38">
+      <path d="M208 137A128 128 0 0 1 304 137"/>
+      <path d="M335 155A128 128 0 0 1 383 238"/>
+      <path d="M383 274A128 128 0 0 1 335 357"/>
+      <path d="M304 375A128 128 0 0 1 208 375"/>
+      <path d="M176 357A128 128 0 0 1 129 274"/>
+      <path d="M129 238A128 128 0 0 1 176 155"/>
     </g>
-    <circle cx="230" cy="232" r="21" fill="rgb(16,96,112)"/>
+    <g fill="none" stroke-width="48" stroke-linecap="round">
+      <path d="M208 137A128 128 0 0 1 304 137" stroke="#F4F1FF"/>
+      <path d="M335 155A128 128 0 0 1 383 238" stroke="#7BDDC1"/>
+      <path d="M383 274A128 128 0 0 1 335 357" stroke="#F4F1FF"/>
+      <path d="M304 375A128 128 0 0 1 208 375" stroke="#F4F1FF"/>
+      <path d="M176 357A128 128 0 0 1 129 274" stroke="#7BDDC1"/>
+      <path d="M129 238A128 128 0 0 1 176 155" stroke="#F4F1FF"/>
+    </g>
+    <circle cx="256" cy="256" r="60" fill="#22145F" opacity=".28"/>
+    <circle cx="256" cy="244" r="60" fill="#F5C95B"/>
   </g>
 </svg>
