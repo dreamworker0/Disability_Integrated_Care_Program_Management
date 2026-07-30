@@ -2,45 +2,45 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
-  --color-primary-950: #172554;
+  --color-primary-50: #F4F2FF;
+  --color-primary-100: #E8E4FF;
+  --color-primary-200: #D4CCFF;
+  --color-primary-300: #B6A6FF;
+  --color-primary-400: #9277F3;
+  --color-primary-500: #7054E4;
+  --color-primary-600: #5740C8;
+  --color-primary-700: #4632A4;
+  --color-primary-800: #3B2C85;
+  --color-primary-900: #33276D;
+  --color-primary-950: #1D1742;
 
-  --color-accent-50: #f0fdf4;
-  --color-accent-100: #dcfce7;
-  --color-accent-200: #bbf7d0;
-  --color-accent-300: #86efac;
-  --color-accent-400: #4ade80;
-  --color-accent-500: #22c55e;
-  --color-accent-600: #16a34a;
-  --color-accent-700: #15803d;
-  --color-accent-800: #166534;
-  --color-accent-900: #14532d;
+  --color-accent-50: #EEFCF8;
+  --color-accent-100: #D6F7EE;
+  --color-accent-200: #AEEEDC;
+  --color-accent-300: #7DE0C7;
+  --color-accent-400: #4CCBAE;
+  --color-accent-500: #29AF94;
+  --color-accent-600: #137765;
+  --color-accent-700: #105F52;
+  --color-accent-800: #15594F;
+  --color-accent-900: #154A43;
 
-  --color-surface-50: #f8fafc;
-  --color-surface-100: #f1f5f9;
-  --color-surface-200: #e2e8f0;
-  --color-surface-300: #cbd5e1;
-  --color-surface-400: #94a3b8;
-  --color-surface-500: #64748b;
-  --color-surface-600: #475569;
-  --color-surface-700: #334155;
-  --color-surface-800: #1e293b;
-  --color-surface-900: #0f172a;
-  --color-surface-950: #020617;
+  --color-surface-50: #FAF9FF;
+  --color-surface-100: #F2F0FA;
+  --color-surface-200: #E5E1F0;
+  --color-surface-300: #D2CCDF;
+  --color-surface-400: #A79EB8;
+  --color-surface-500: #7A718C;
+  --color-surface-600: #5A526D;
+  --color-surface-700: #433C55;
+  --color-surface-800: #2C273B;
+  --color-surface-900: #1D1929;
+  --color-surface-950: #100D18;
 
   --font-sans: "Pretendard", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   
-  --shadow-glass: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
-  --shadow-glass-lg: 0 16px 48px 0 rgba(31, 38, 135, 0.12);
+  --shadow-glass: 0 10px 32px rgba(51, 39, 109, 0.1);
+  --shadow-glass-lg: 0 18px 48px rgba(51, 39, 109, 0.16);
   --shadow-inner-glow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
   
   --blur-xs: 2px;
@@ -55,6 +55,26 @@
   --text-xs--line-height: 1.125rem;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.375rem;
+}
+
+:root {
+  --app-canvas:
+    radial-gradient(circle at 12% 0%, rgba(112, 84, 228, 0.1), transparent 34%),
+    radial-gradient(circle at 92% 18%, rgba(41, 175, 148, 0.08), transparent 32%);
+  --app-card-bg: rgba(255, 255, 255, 0.84);
+  --app-card-border: rgba(212, 204, 255, 0.7);
+  --app-brand-shadow: 0 5px 16px rgba(87, 64, 200, 0.22);
+  --app-brand-shadow-hover: 0 9px 24px rgba(87, 64, 200, 0.3);
+}
+
+html.dark {
+  --app-canvas:
+    radial-gradient(circle at 12% 0%, rgba(112, 84, 228, 0.18), transparent 36%),
+    radial-gradient(circle at 92% 18%, rgba(41, 175, 148, 0.08), transparent 34%);
+  --app-card-bg: rgba(44, 39, 59, 0.86);
+  --app-card-border: rgba(146, 119, 243, 0.22);
+  --app-brand-shadow: 0 5px 16px rgba(146, 119, 243, 0.16);
+  --app-brand-shadow-hover: 0 9px 24px rgba(146, 119, 243, 0.23);
 }
 
 @keyframes fadeIn {
@@ -97,6 +117,8 @@
 
   body {
     @apply font-sans antialiased text-surface-900 bg-surface-50 dark:text-surface-100 dark:bg-surface-950;
+    background-image: var(--app-canvas);
+    background-attachment: fixed;
     min-height: 100vh;
     min-height: 100dvh;
     overscroll-behavior: none;
@@ -121,6 +143,8 @@
   /* Glass morphism 카드 */
   .glass-card {
     @apply bg-white/80 backdrop-blur-md border border-white/20 rounded-2xl shadow-glass dark:bg-surface-800/80 dark:border-surface-700/50;
+    background-color: var(--app-card-bg);
+    border-color: var(--app-card-border);
   }
 
   .glass-card-dark {
@@ -145,6 +169,11 @@
 
   .btn-primary {
     @apply bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500 shadow-md hover:shadow-lg;
+    box-shadow: var(--app-brand-shadow);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: var(--app-brand-shadow-hover);
   }
 
   .btn-secondary {
