@@ -11,8 +11,12 @@
   <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com" />
   <!-- 본 웹 폰트 로드 (@import 대체로 LCP 성능 최적화) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <!-- 파비콘: 형제 앱(주간활동·방과후)과 탭에서 구분되도록 청록 타일 + '돌' 글자를 벡터로 그린다.
+       ♿ 이모지를 쓰지 않는 이유 — U+267F 는 플랫폼에서 파란 타일이 내장된 컬러 이모지로 렌더링돼
+       fill 로 색을 바꿀 수 없고, 세 앱이 똑같이 보이던 원인이었다. 이모지로 되돌리지 말 것.
+       data URI 안에서 '#' 는 프래그먼트로 해석되므로 색은 rgb() 로 쓴다(%23 인코딩 대안). -->
   <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♿</text></svg>" />
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='rgb(13,148,136)'/><text x='50' y='54' font-size='62' font-family='sans-serif' font-weight='bold' text-anchor='middle' dominant-baseline='central' fill='rgb(255,255,255)'>돌</text></svg>" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="장애인 통합돌봄 서비스 활동계획 및 기록 관리 시스템. 사회복지기관을 위한 통합 활동기록 관리 서비스." />
@@ -45,11 +49,13 @@
     media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)"
     href="/icons/icon-512.png" />
   <!-- Open Graph & Twitter Card -->
-  <meta name="apple-mobile-web-app-title" content="장애인 통합돌봄" />
-  <title>장애인 통합돌봄기록관리 - 스마트한 활동 지원 플랫폼</title>
+  <meta name="apple-mobile-web-app-title" content="통합돌봄" />
+  <!-- 제목은 구분 단어(통합돌봄)를 맨 앞에 둔다 — 형제 앱(주간활동·방과후)이 모두 "장애…"로
+       시작해 브라우저 탭이 잘리면 서로 구분되지 않던 문제 때문. 앞부분 순서를 바꾸지 말 것. -->
+  <title>통합돌봄 기록관리 | 장애인 통합돌봄 지원 플랫폼</title>
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="장애인통합돌봄기록관리" />
-  <meta property="og:title" content="장애인 통합돌봄기록관리 - 스마트한 활동 지원 플랫폼" />
+  <meta property="og:site_name" content="통합돌봄 기록관리" />
+  <meta property="og:title" content="통합돌봄 기록관리 | 장애인 통합돌봄 지원 플랫폼" />
   <meta property="og:description" content="장애인 통합돌봄 서비스의 계획, 기록, 일지 관리를 한 곳에서 편리하게 해결하세요." />
   <!-- og:image와 twitter:image는 외부 크롤러(카카오/페이스북)용 절대 경로 -->
   <meta property="og:image" content="https://vehicle-drive-log.web.app/og-image.png" />

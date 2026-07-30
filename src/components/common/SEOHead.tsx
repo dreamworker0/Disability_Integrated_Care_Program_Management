@@ -9,10 +9,11 @@ import { SERVICE_BASE_URL } from '../../lib/serviceUrl';
 
 const BASE_URL = SERVICE_BASE_URL;
 const DEFAULT_OG_IMAGE = `${BASE_URL}/icons/icon-512.png`;
-const SITE_NAME = '장애인 통합돌봄 지원 시스템';
+// index.html <title>·manifest.json 과 같은 이름을 쓴다 — 세 곳이 어긋나 있던 것을 통일(2026-07-30).
+const SITE_NAME = '통합돌봄 기록관리';
 
 interface SEOHeadProps {
-  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 장애인 통합돌봄 지원 시스템" 접미사 추가 */
+  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 통합돌봄 기록관리" 접미사 추가 */
   title: string;
   /** 메타 설명 */
   description: string;
