@@ -7,11 +7,11 @@
   <circle cx="1116" cy="554" r="188" fill="#F5C95B" opacity=".1"/>
   <rect x="76" y="96" width="276" height="46" rx="23" fill="#F4F1FF"/>
   <circle cx="106" cy="119" r="8" fill="#F5C95B"/>
-  <text x="126" y="127" fill="#22145F" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="22" font-weight="700">INTEGRATED CARE</text>
-  <text x="76" y="260" fill="#FFFFFF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="68" font-weight="800" letter-spacing="-2">장애인 통합돌봄</text>
-  <text x="76" y="326" fill="#F4F1FF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="30" font-weight="500" letter-spacing="-1">흩어진 계획과 기록을 하나의 흐름으로</text>
+  <text x="126" y="127" fill="#22145F" font-family="'Pretendard Variable','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="22" font-weight="700">INTEGRATED CARE</text>
+  <text x="76" y="260" fill="#FFFFFF" font-family="'Pretendard Variable','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="68" font-weight="800" letter-spacing="-2">장애인 통합돌봄</text>
+  <text x="76" y="326" fill="#F4F1FF" font-family="'Pretendard Variable','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="30" font-weight="500" letter-spacing="-1">흩어진 계획과 기록을 하나의 흐름으로</text>
   <rect x="76" y="382" width="278" height="66" rx="33" fill="#F5C95B"/>
-  <text x="215" y="425" text-anchor="middle" fill="#22145F" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="24" font-weight="800">하나로 이어지는 돌봄</text>
+  <text x="215" y="425" text-anchor="middle" fill="#22145F" font-family="'Pretendard Variable','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="24" font-weight="800">하나로 이어지는 돌봄</text>
   <circle cx="944" cy="327" r="206" fill="#22145F" opacity=".28"/>
   <g transform="translate(0 14)" fill="none" stroke="#22145F" stroke-width="68" stroke-linecap="round" opacity=".42">
     <path d="M880 157A170 170 0 0 1 1008 157"/>
