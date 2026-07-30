@@ -6,7 +6,7 @@ test.describe('장애인통합돌봄앱 핵심 워크플로우 E2E', () => {
         await page.goto('/');
 
         // 2. 페이지 타이틀 확인
-        await expect(page).toHaveTitle(/장애인 활동 지원/);
+        await expect(page).toHaveTitle(/통합돌봄/);
 
         // 3. 로딩 인디케이터나 메인 컨텐츠가 뜨는지 확인
         // (로그인 페이지가 나타날 경우를 위한 대기)
