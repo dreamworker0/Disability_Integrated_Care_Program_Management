@@ -29,14 +29,13 @@ description: Firestore & Storage 보안 규칙 수정 가이드. firestore.rules
 | `isOwner(uid)` | 자신의 문서 여부 (`request.auth.uid == uid`) |
 | `userOrgId()` | 현재 사용자의 orgId claim |
 | `getOrgEmployeePerms(orgId)` | 기관 문서의 `employeeMenuPermissions` 맵 조회 (**get() 1회 비용**) |
-| `employeeMenuRead(orgId, menuKey)` | 직원에게 해당 메뉴 read 이상 위임됐는지 |
 | `employeeMenuWrite(orgId, menuKey)` | 직원에게 해당 메뉴 write 위임됐는지 |
 | `canWriteMenu(orgId, menuKey)` | `isOrgAdmin() \|\| isSuperAdmin() \|\| employeeMenuWrite()` — **기관 데이터 쓰기 규칙의 표준 진입점** |
 | `orgFieldUnchanged(field)` | update 시 org 격리 필드가 변경되지 않았는지 |
 
 ### 1.2 직원 메뉴 위임 (employeeMenuPermissions)
 
-`organizations/{orgId}.employeeMenuPermissions: { [menuKey]: 'read' | 'write' }` 맵으로 기관 admin이 employee에게 메뉴별 쓰기 권한을 위임한다. `canWriteMenu(orgId, menuKey)`가 admin/superAdmin fast-path를 먼저 타므로, get() 비용은 employee 요청에서만 발생한다. 기존 menuKey(`beneficiaries`, `activityRecords`, `activityPlans`, `programs`, `vouchers`, `classMatching`, `monthlyActivityReport`, `dailyPlanTemplates` 등)를 재사용하고, 새 메뉴를 만들 때만 키를 추가한다.
+`organizations/{orgId}.employeeMenuPermissions: { [menuKey]: 'read' | 'write' }` 맵으로 기관 admin이 employee에게 메뉴별 쓰기 권한을 위임한다. `canWriteMenu(orgId, menuKey)`가 admin/superAdmin fast-path를 먼저 타므로, get() 비용은 employee 요청에서만 발생한다. **읽기는 위임 대상이 아니다** — 기관 데이터 read 는 `isOrgMember` 만으로 허용되므로 `'read'` 값은 "쓰기 없음"을 뜻할 뿐이고, read 전용 헬퍼는 두지 않는다. 기존 menuKey(`beneficiaries`, `activityRecords`, `activityPlans`, `programs`, `vouchers`, `classMatching`, `monthlyActivityReport`, `dailyPlanTemplates` 등)를 재사용하고, 새 메뉴를 만들 때만 키를 추가한다.
 
 ### 1.3 ⛔ superAdmin 와일드카드는 없다
 
