@@ -154,7 +154,7 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 ### 배포 시
 
 - [ ] 이번 배포에 포함된 업데이트 소식(`src/lib/releaseNotes.ts`)·FAQ(`src/lib/faqData.ts`) 변경사항 반영
-- [ ] `장애인활동지원앱_구현계획서.md` 체크리스트·히스토리 최신 상태로 갱신
+- [ ] `장애인통합돌봄앱_구현계획서.md` 체크리스트·히스토리 최신 상태로 갱신
 - [ ] Git 스테이징 → 커밋 → 푸시 (원격 백업)
 - [ ] Node.js 22 확인: `fnm use 22 && node --version`
 - [ ] 자동 교정 루프 전체 통과 → §2

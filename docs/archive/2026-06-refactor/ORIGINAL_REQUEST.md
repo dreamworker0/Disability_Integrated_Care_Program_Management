@@ -2,7 +2,7 @@
 
 ## Initial Request — 2026-06-08T02:21:16Z
 
-장애인활동지원앱(Disability Weekly Activity Record Management) 프로그램의 데이터 모델 일원화, UI 진입점 정합성 개선, 글로벌 상태관리 최적화 및 정적 코드 클린업을 포함한 리팩토링/최적화 작업
+장애인통합돌봄앱(Disability Weekly Activity Record Management) 프로그램의 데이터 모델 일원화, UI 진입점 정합성 개선, 글로벌 상태관리 최적화 및 정적 코드 클린업을 포함한 리팩토링/최적화 작업
 
 Working directory: d:/apps/Disability_Weekly_Activity_Record_Management
 Integrity mode: development
