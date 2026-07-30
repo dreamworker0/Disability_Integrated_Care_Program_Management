@@ -1,5 +1,5 @@
 ---
-description: 장애인활동지원앱 개발 서버 실행
+description: 장애인통합돌봄앱 개발 서버 실행
 ---
 // turbo-all
 
