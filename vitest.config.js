@@ -12,6 +12,13 @@ export default defineConfig({
   },
   test: {
     pool: 'threads',
+    // 워커 수를 CPU의 절반으로 제한한다. 무제한(기본값)이면 코어가 많은 머신에서 jsdom 워커가
+    // 한꺼번에 뜨다가 기동이 밀려 `[vitest-pool-runner]: Timeout waiting for worker to respond`
+    // → `Failed to start threads worker`로 일부 파일이 아예 시작조차 못 한다.
+    // 2026-08-01 실측(16코어): 기본값은 4회 중 2회 실패(62→47파일, 15개 미기동)에 110~162초,
+    // 절반 제한(=8)은 5회 연속 62파일·572테스트 통과에 69~87초 — 더 안정적이면서 더 빠르다.
+    // 실패 시 파일 수가 62 미만으로 줄어드므로, 결과는 "통과" 여부와 파일 수를 함께 본다.
+    maxWorkers: '50%',
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
