@@ -11,24 +11,31 @@ Firebase 배포(Hosting, Functions, Firestore Rules)가 실패했을 때의 진�
 
 ## 0. 이 저장소의 배포 모델 — 먼저 이해할 것
 
-**master 푸시 = 프로덕션 배포**다. `.github/workflows/deploy.yml`이 Hosting + Functions + Rules + Indexes를 전체 배포한다 (문서/워크플로만 바뀐 커밋은 `paths-ignore: '.github/**', '**.md'`로 제외 — 필요 시 `workflow_dispatch` 수동 실행). 수동 `firebase deploy`는 예외 경로다. 상세 절차: [deploy 워크플로우](../../workflows/deploy.md), 배포 전 검증 규칙: [deploy-guard](../../rules/deploy-guard.md).
+**배포는 로컬 Firebase CLI로만 한다.** `origin`은 Actions가 비활성화된 백업 레포이므로 **master 푸시로는 아무것도 배포되지 않는다** ("푸시함 ≠ 배포됨"). `.github/workflows/*`는 포크에서 물려받은 dormant 파일이라 실행 이력 자체가 없다 — `gh run list`로 진단할 대상이 없다. 상세 절차: [deploy 워크플로우](../../workflows/deploy.md), 배포 전 검증 규칙: [deploy-guard](../../rules/deploy-guard.md).
 
-배포 실패는 **에이전트가 gh CLI로 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
+배포 실패는 **에이전트가 CLI 출력으로 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
 
 ```bash
-gh run list --limit 5                # 최근 실행 상태
-gh run watch <run-id>                # 진행 중 실행 감시
-gh run view <run-id> --log-failed    # 실패 스텝 로그만 출력
+npx firebase-tools deploy --only hosting --project disability-integrated-care --debug
+npx firebase-tools functions:log --limit 20
 ```
 
-### 알려진 반복 이슈 (이미 해결된 것 — 재발 시 참고)
+### ⚠️ 로컬 배포는 deploy.yml의 안전망 3개가 없다
+
+포크 시절 `deploy.yml`이 자동으로 막아 주던 것들이 로컬 배포에는 **없다.** 아래를 사람이 직접 확인한다.
+
+1. **`.env` 검증** — deploy.yml의 "Validate .env" 스텝이 사전 차단하던 항목. 빌드 전 `.env`의 `VITE_FIREBASE_*` 값이 온전한지 확인한다(훼손 시 빌드는 성공하고 라이브에서 `auth/invalid-api-key`가 난다 — 2026-06-10 장애 패턴).
+2. **Secret Manager 키 중복 필터** — deploy.yml이 grep으로 걸러 주던 항목. `functions/.env`에 `TOSS_SECRET_KEY`·`GEMINI_API_KEY`·`GMAIL_APP_PASSWORD`·`ALIMTALK_PROXY_TOKEN`이 남아 있으면 Functions 배포가 400 `"Secret environment variable overlaps non secret environment variable"`로 실패한다.
+3. **무해한 Hosting 400 처리** — deploy.yml이 성공으로 흘려주던 항목. 아래 표 참고.
+
+### 알려진 반복 이슈 (재발 시 참고)
 
 | 증상 | 원인/처리 |
 |------|-----------|
-| Hosting 배포가 400 `"...is the current active version"`으로 exit 1 | firebase-tools의 알려진 무해 오류(콘텐츠 무변경·릴리스 재시도 레이스). 릴리스는 이미 라이브 반영됨. deploy.yml의 Deploy Hosting 스텝이 이 메시지만 성공 처리한다(2026-06-26, 커밋 `60f5e25`·`70d6032`에서 CLI 전환+처리). 그 외 400은 진짜 실패로 취급. |
-| PR 프리뷰 채널 409 `"already exists"` / 'Deploy Preview' 체크런 빨강 | raw CLI `hosting:channel:deploy`의 버그(존재하지 않는 채널에도 409). `preview.yml`은 FirebaseExtended action-hosting-deploy + `continue-on-error` + `repoToken` 생략으로 해결됨(커밋 `73b8ec6`→`9fae896`→`583c557`→`e6b740b`). 프리뷰 URL은 스텝 로그에서 확인. |
-| Functions 배포 400 `"Secret environment variable overlaps non secret environment variable"` | Secret Manager 키(TOSS_SECRET_KEY·GEMINI_API_KEY·GMAIL_APP_PASSWORD·ALIMTALK_PROXY_TOKEN)가 `functions/.env`에 중복 존재. deploy.yml이 항상 걸러내지만, **새 시크릿 추가 시 deploy.yml의 grep 필터 목록에도 추가**해야 한다. |
-| 빌드는 성공했는데 라이브가 `auth/invalid-api-key` | `ENV_FILE` 시크릿 훼손(2026-06-10 장애). deploy.yml의 "Validate .env" 스텝이 사전 차단 — 이 스텝에서 실패하면 GitHub Secrets의 ENV_FILE부터 확인. |
+| Hosting 배포가 400 `"...is the current active version"`으로 exit 1 | firebase-tools의 알려진 **무해** 오류(콘텐츠 무변경·릴리스 재시도 레이스). 릴리스는 이미 라이브 반영됨 — Hosting 콘솔에서 릴리스 시각을 확인하고 성공으로 취급한다. 그 외 400은 진짜 실패. (2026-06-26 커밋 `60f5e25`·`70d6032` 참고) |
+| Functions 배포 400 `"Secret environment variable overlaps non secret environment variable"` | `functions/.env`에서 위 §0-2의 Secret Manager 키를 제거하고 재배포. |
+| 빌드는 성공했는데 라이브가 `auth/invalid-api-key` | `.env`의 Firebase 설정 훼손. 위 §0-1 확인. |
+| PR 프리뷰 채널 409 `"already exists"` | **해당 없음** — `preview.yml`이 dormant이고 이 레포에는 PR 파이프라인이 없다. (과거 해결 이력: 커밋 `73b8ec6`→`9fae896`→`583c557`→`e6b740b`) |
 
 ---
 
@@ -93,36 +100,28 @@ firebase deploy --only firestore:rules 실패?
         └── 중복 인덱스 제거
 ```
 
-## 4. CI/CD (GitHub Actions) 실패
+## 4. 배포 전 로컬 게이트 실패
+
+CI가 없으므로 `.husky` 훅과 로컬 명령이 유일한 게이트다.
 
 ```
-GitHub Actions 워크플로 실패? (gh run view <id> --log-failed 로 스텝 특정)
-├── "secret not found" → GitHub Secrets 설정 확인
-│   └── FIREBASE_SERVICE_ACCOUNT, ENV_FILE 등
-│
-├── "Validate .env" 스텝 실패 → ENV_FILE 시크릿 훼손/누락 (위 §0 표 참고)
-│
-├── "npm ci failed" → package-lock.json 불일치
-│   └── 로컬에서 npm install 후 lock 파일 커밋
-│
-├── "Node version mismatch" → .node-version 또는 워크플로 파일 확인
-│
-├── Unit tests / Security audit 스텝 실패
-│   └── 로컬에서 npx vitest run / npm run audit 재현 후 수정
-│
-└── "firebase deploy failed in CI"
-    ├── SA(서비스 계정) 권한 확인
-    ├── Hosting 400 / Preview 409 → 위 §0 표의 알려진 이슈인지 먼저 대조
-    └── .env 시크릿 값이 올바른지 확인
+pre-push (type-check + build + audit) 실패?
+├── type-check 실패 → npm run type-check로 에러 위치 특정 → 수정
+├── build 실패 → 위 §1 Hosting 플로우차트의 빌드 분기
+├── npm run audit High 검출 → 의존성 bump 또는 예외 근거 기록
+└── 훅 자체를 우회하지 않는다 (--no-verify 금지)
+
+pre-commit (type-check + check:agent-docs + lint-staged) 실패?
+├── check:agent-docs 실패 → .agent/ 문서·스킬 표와 디스크 상태 불일치 → 표 갱신
+└── lint-staged 실패 → ESLint --fix 후에도 남은 에러 수정, vitest related 통과 확인
 ```
+
+> `.github/workflows/*`는 dormant이므로 **GitHub Actions 실패를 진단할 상황은 발생하지 않는다.**
+> Actions를 켜려는 경우의 선행 조건은 [`/deploy-gh-actions`](../../workflows/deploy-gh-actions.md) 참고.
 
 ## 5. 공통 진단 명령어
 
 ```bash
-# CI 배포 상태 (표준 경로)
-gh run list --limit 5
-gh run view <run-id> --log-failed
-
 # Node.js 버전 확인
 fnm use 22 && node --version
 
@@ -143,10 +142,11 @@ firebase firestore:rules:list
 ## 6. 에이전트 체크리스트
 
 배포 실패 시:
-- [ ] 표준 배포(master 푸시)라면 `gh run view --log-failed`로 실패 스텝을 직접 특정한다 — 사용자에게 에러 복사를 요청하지 않는다
-- [ ] §0의 알려진 반복 이슈(무해 400·프리뷰 409·시크릿 overlap)인지 먼저 대조한다
+- [ ] `--debug` 플래그를 붙여 CLI 출력으로 실패 지점을 직접 특정한다 — 사용자에게 에러 복사를 요청하지 않는다
+- [ ] §0의 알려진 반복 이슈(무해 400·시크릿 overlap·`.env` 훼손)인지 먼저 대조한다
+- [ ] 로컬 배포에는 deploy.yml의 안전망 3개가 없다는 점을 기억한다 (§0)
 - [ ] 에러 메시지를 정확히 읽고 위 플로우차트에서 해당 경로를 따라간다
 - [ ] 로컬에서 빌드/린트/타입체크가 통과하는지 먼저 확인한다
 - [ ] Node.js 22 환경인지 확인한다 (`fnm use 22`)
 - [ ] 최근 변경된 파일이 에러의 원인인지 `git diff`로 확인한다
-- [ ] 해결 후 반드시 동일 명령으로 재검증한다 (수정을 master에 올리기 전엔 "수정함 ≠ 배포됨")
+- [ ] 해결 후 반드시 동일 배포 명령으로 재검증한다 (커밋·푸시만으로는 "수정함 ≠ 배포됨")

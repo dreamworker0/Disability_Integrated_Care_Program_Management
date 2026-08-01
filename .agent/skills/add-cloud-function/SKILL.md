@@ -230,9 +230,11 @@ API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cl
 
 ## 배포 및 검증
 
-**표준 경로는 master 푸시 → GitHub Actions 자동 배포**다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 푸시 후 `gh run list` / `gh run watch`로 직접 감시한다.
+**배포는 로컬 Firebase CLI로 직접 수행**한다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 커밋·푸시만으로는 배포되지 않는다 — `origin`은 Actions가 꺼진 백업 레포다.
 
-수동 부분 배포가 필요한 예외 상황:
+**배포 후 Cloud Run invoker 바인딩을 반드시 확인한다** — 새 callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에서 CORS 에러로 나타난다.
+
+배포 명령:
 
 ```bash
 # Functions만 배포 (특정 함수: --only functions:함수명)

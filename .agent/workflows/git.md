@@ -38,5 +38,5 @@ git commit -m "feat: 변경 사항 요약"
 git push
 ```
 
-> ⚠️ **master 푸시는 곧 프로덕션 배포다** (`deploy.yml` 자동 배포, 문서 전용 커밋 제외).
-> 푸시 후 `/deploy-gh-actions` 워크플로우로 Actions를 감시한다.
+> ⚠️ **푸시는 배포가 아니다.** `origin`은 Actions가 꺼진 백업 레포이므로 master 푸시로 프로덕션에
+> 반영되는 것은 없다. 배포는 `/deploy` 워크플로우(로컬 Firebase CLI)로 별도 수행한다.
