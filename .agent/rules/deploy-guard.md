@@ -55,8 +55,8 @@ PREPUSH_FULL=1 sh .husky/pre-push     # 타입검사·빌드·audit·단위·fun
 ```
 Step 1: npm run type-check              # 프론트 (tsconfig가 functions를 제외한다)
 Step 2: npm run lint
-Step 3: npm run build                   # ⚠️ 단위 테스트보다 먼저 — 산출물이 없으면 테스트 15파일이 누락된다
-Step 4: npm test                        # 62파일·572테스트
+Step 3: npm run build
+Step 4: npm test                        # ⚠️ 파일 수가 62인지 확인 — 줄어든 실행은 신뢰하지 않는다(아래 주의)
 Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
 Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일한 자동 검증
 ```
@@ -64,6 +64,8 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
 > **모든 단계를 통과한 경우에만** 배포를 진행한다.
 > 어느 단계라도 실패하면 수정 후 재검증한다.
 > `npm run audit`의 High 검출은 현재 차단이 아니라 권고다 — 배포를 막지 않지만 내용은 확인한다.
+> ⚠️ Step 4는 **파일 수까지 확인**한다. 단위 스위트가 47파일·508테스트로 줄어든 채 끝난 관측이 있다
+> (2026-08-01, 원인 미규명 — [pre-commit 룰](pre-commit.md) 참고). 62파일이 아니면 재실행한다.
 
 ---
 
