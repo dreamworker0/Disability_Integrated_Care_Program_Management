@@ -86,6 +86,7 @@ Desktop.ini
 
 # Agent / AI
 .gemini/
+.superpowers/
 # Multi-agent orchestration scratch (BRIEFING/handoff/progress/etc.) — not project source
 .agents/
 ..agents/
