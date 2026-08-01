@@ -22,6 +22,7 @@ description: 과거 장애·비용 사고로 제거된 것들의 재도입 금�
 | R7 | **functions에 `googleapis` 추가** | 미사용으로 제거됨 (전이 취약점·번들 비대) | 필요한 개별 `@google-cloud/*` 클라이언트만 추가 |
 | R8 | **`computeDashboardStats` 스케줄 빈도 상향** (시간당 등) | 시간당 대시보드 풀스캔이 Firestore 읽기 폭증 주범 → `every 6 hours`로 완화 (`computeDashboardStatsScheduler.ts`) | 현행 스케줄 유지. 실시간성이 필요하면 델타 캐시 방식으로 설계 |
 | R9 | **자체 구현 오프라인 쓰기 큐** | 2026-06-06 죽은 큐(`offlineSync.ts` 등) 제거 — 실사용 경로 없음 | Firestore 네이티브 오프라인 퍼시스턴스 + `useRetry().runWithRetry` + `OfflineBanner` 유지 |
+| R10 | **`.github/dependabot.yml`** | 2026-08-01 제거 — `origin` 백업 레포 생성 직후 Dependabot이 PR 3건(그중 하나는 의존성 40개 일괄 bump)을 자동 생성했으나, **Actions가 비활성화되어 검증할 CI가 없다.** Dependabot은 Actions 설정과 무관하게 동작하므로 설정 파일 제거가 유일한 차단 수단 | 의존성 업데이트는 **로컬에서** `npm run audit` → bump → `npm run type-check` + `npm test` + `cd functions && npm test` + `npm run build` 전 과정을 돌려 진행한다. 포크 원본(주간활동 레포)에는 이 파일이 살아 있으니 upstream 머지 시 딸려오지 않도록 주의. CI를 먼저 켠 뒤라면 재도입 가능 → [deploy-gh-actions](../workflows/deploy-gh-actions.md) |
 
 ---
 

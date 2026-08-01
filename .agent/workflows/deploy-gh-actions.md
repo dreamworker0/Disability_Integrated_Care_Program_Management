@@ -21,6 +21,9 @@ gh api repos/dreamworker0/Disability_Integrated_Care_Program_Management/actions/
   실행 이력 자체가 생기지 않는다.
 - `.github/workflows/*`(`ci.yml`·`deploy.yml`·`preview.yml`·`lighthouse.yml`·`pr-review-gemini.yml`)는
   전부 포크에서 물려받은 **dormant** 파일이다. 배포 경로로 취급하지 않는다.
+- `.github/dependabot.yml`은 **제거했다.** Dependabot은 Actions 설정과 무관하게 동작해서, 레포 생성
+  직후 검증 불가능한 의존성 PR 3건을 열었다 (재도입 금지 [R10](../rules/do-not-reintroduce.md)).
+  의존성 업데이트는 로컬에서 전체 테스트를 돌려 진행한다.
 
 ## 배포하려면
 
