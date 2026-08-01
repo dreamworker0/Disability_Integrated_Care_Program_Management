@@ -41,7 +41,7 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 `FAQ_ITEMS`와 `buildFaqPromptText()`는 Cloud Functions에서도 쓰인다 — `functions/src/api/askAI.ts`(AI에게 물어보기), `functions/src/api/generateFeedbackDraft.ts`·`functions/src/api/regenerateFeedbackDraft.ts`. 따라서:
 
 - FAQ 수정이 **웹 FAQ 페이지에는 프론트 배포만으로** 반영되지만, **AI 답변에는 functions 빌드+배포가 되어야** 반영된다.
-- master push 시 `deploy.yml`이 프론트·functions를 함께 배포하므로 보통 자동 해결되지만, `--only hosting` 수동 배포 등 부분 배포 시 AI FAQ가 낡은 채 남는다 — FAQ를 고쳤으면 functions도 배포됐는지 확인.
+- 배포는 로컬 CLI로 대상별로 나눠 실행하므로 `--only hosting`만 돌리면 **AI FAQ가 낡은 채 남는다** — FAQ를 고쳤으면 `--only functions`도 반드시 배포한다.
 - `cd functions && npm run build`가 prebuild 복사를 수행한다 (cwd가 `functions/`여야 상대경로가 맞는다).
 
 ---
@@ -77,10 +77,10 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 
 ---
 
-## 4. 배포 트리거 주의
+## 4. 배포 주의
 
-- **master push = 프로덕션 배포**다 (`deploy.yml`). 단 `paths-ignore: ['.github/**', '**.md']` — **`.md`만 바꾼 커밋은 배포를 건너뛴다.**
-- 이 스킬이 다루는 파일(`faqData.ts`, `releaseNotes.ts`, `LandingPage.tsx`)은 전부 **코드(.ts/.tsx)라서 배포가 돈다.** "문서만 고쳤으니 배포 안 되겠지"라고 착각하지 말 것 — 콘텐츠 커밋도 일반 릴리스와 동일하게 CI를 통과해야 하고, push 후 `gh run watch`로 감시한다.
+- **커밋·푸시로는 아무것도 배포되지 않는다.** 배포는 로컬 Firebase CLI로 직접 실행해야 한다 ([`/deploy`](../../workflows/deploy.md)).
+- 이 스킬이 다루는 파일(`faqData.ts`, `releaseNotes.ts`, `LandingPage.tsx`)은 전부 **코드(.ts/.tsx)라서 실제 배포가 필요하다.** "콘텐츠만 고쳤으니 배포는 필요 없겠지"라고 착각하지 말 것 — 일반 릴리스와 동일하게 배포 전 검증(type-check·lint·build)을 거친다.
 - 반대로 릴리스노트만 `.md`로 옮기자는 제안은 하지 말 것 — 소식 페이지는 TS 데이터에서 렌더링되는 현 구조가 정본.
 
 ---
@@ -94,4 +94,4 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 - [ ] 랜딩 문구(요금·기능 주장)가 현실과 일치 — 요금 변경은 랜딩+FAQ 동시 수정
 - [ ] 경량 엔트리에 무거운 의존성 미추가 (번들 사이즈 게이트 통과)
 - [ ] `npm run type-check` + 로컬에서 `/`·`/faq`·`/release-notes` 눈으로 확인 (비로그인 화면이므로 mock E2E/로컬 dev로 충분)
-- [ ] push 후 Actions 감시 (`gh run list` / `gh run watch`) — 콘텐츠 커밋도 배포를 돌린다
+- [ ] 커밋 후 **실제 배포 실행** — `--only hosting`(+ FAQ 변경 시 `--only functions`). 푸시만으로는 반영되지 않는다

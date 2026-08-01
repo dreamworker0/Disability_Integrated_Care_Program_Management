@@ -96,7 +96,8 @@ firebase deploy --only storage --project disability-integrated-care
 - [ ] `npx tsc --noEmit` 타입 체크 통과
 - [ ] Firestore Rules 변경 시 → `firebase deploy --only firestore:rules` 먼저 단독 배포
 
-> **💡 Tip**: 표준 배포는 master 푸시 → GitHub Actions(`deploy.yml`) 자동 배포다. `/deploy` 워크플로우 참고.
+> **💡 Tip**: 표준 배포는 **로컬 Firebase CLI**다 (`origin` 푸시로는 배포되지 않는다). `/deploy` 워크플로우 참고.
+> 롤백도 같다 — 되돌린 커밋을 푸시하는 것만으로는 프로덕션이 복구되지 않으므로 반드시 배포 명령까지 실행한다.
 
 ---
 

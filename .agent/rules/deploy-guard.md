@@ -13,20 +13,34 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 
 ---
 
-## 2. 표준 배포 경로 — master 푸시 (GitHub Actions)
+## 2. 표준 배포 경로 — 로컬 Firebase CLI
 
-**표준 배포는 `master` 푸시 → `deploy.yml`이 Hosting+Functions+Rules를 자동 배포**한다.
-로컬 `firebase deploy`는 rules-only 핫픽스 등 예외 상황에만 쓴다.
+**표준 배포는 로컬에서 Firebase CLI로 직접 수행**한다. 이 프로젝트에 GitHub Actions 자동 배포 경로는 **없다**.
 
-- **"수정함 ≠ 배포됨"**: 브랜치에만 있는 수정은 프로덕션에 반영되지 않는다 (`deploy.yml`은 master push에만 반응).
-  master 머지까지 확인해야 배포가 완료된 것이다.
-- `deploy.yml`은 `paths-ignore: ['.github/**', '**.md']` — 문서 전용 커밋은 배포를 유발하지 않는다.
-- **푸시 후 감시**: 사용자에게 결과를 묻지 말고 `gh run list` / `gh run watch <run-id>`로 Actions를 직접 감시하고,
-  실패 시 `gh run view <run-id> --log-failed`로 원인을 진단한다.
+- **"푸시함 ≠ 배포됨"**: `origin` 푸시는 백업일 뿐 프로덕션에 아무 영향이 없다.
+  아래 배포 명령을 직접 실행해야 배포가 완료된 것이다.
+- `origin`(`dreamworker0/Disability_Integrated_Care_Program_Management`, PRIVATE, `master`만)은 **백업용**이며
+  레포 단위로 **Actions가 비활성화**되어 있다(`gh api repos/.../actions/permissions` → `enabled: false`).
+  master 푸시로 `deploy.yml`이 실행되는 일은 없으므로 `gh run list` / `gh run watch`를 기다리지 않는다.
+- `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
+- `.github/workflows/*`는 포크에서 물려받은 **dormant** 파일이다. **Actions를 다시 켜지 말 것** —
+  시크릿이 없어 `ci.yml`은 실패하고, `deploy.yml`은 `workflow_dispatch`가 열려 있어
+  실수로 프로덕션(`disability-integrated-care`)에 배포될 수 있다.
+
+### 배포 명령
+
+```bash
+npm run build
+npx firebase-tools deploy --only hosting,firestore:indexes --project disability-integrated-care
+npx firebase-tools deploy --only functions --project disability-integrated-care
+```
+
+`--only functions` 배포 후에는 **Cloud Run invoker 바인딩을 반드시 재확인**한다 —
+callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에서 CORS 에러로 보인다.
 
 ---
 
-## 3. 배포(푸시) 전 필수 검증 순서
+## 3. 배포 전 필수 검증 순서
 
 ```
 Step 1: TypeScript 타입 검사
@@ -62,9 +76,9 @@ Step 4: (Functions 포함 시) Functions 빌드 확인
 
 | 배포 대상 | 사전 검증 | 배포 방법 |
 |----------|----------|----------|
-| 전체 (표준) | 모든 단계 통과 | **master 푸시 → GH Actions 자동 배포 + `gh run watch` 감시** |
-| Hosting만 (수동 예외) | tsc + lint + build | `firebase deploy --only hosting` |
-| Functions만 (수동 예외) | functions tsc + lint + build | `firebase deploy --only functions[:함수명]` |
+| 전체 (표준) | 모든 단계 통과 | `npm run build` → `--only hosting,firestore:indexes` → `--only functions` (위 §2 명령) |
+| Hosting만 | tsc + lint + build | `npx firebase-tools deploy --only hosting` |
+| Functions만 | functions tsc + lint + build | `npx firebase-tools deploy --only functions[:함수명]` (배포 후 invoker 재확인) |
 | Firestore/Storage Rules만 | `--dry-run` 문법 검증 | `/deploy-rules` 워크플로우 |
 
 ---

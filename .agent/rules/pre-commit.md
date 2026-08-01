@@ -25,7 +25,7 @@ Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + 
 | `commit-msg` | `npx --no -- commitlint --edit "$1"` | 커밋 메시지를 Conventional Commits 형식으로 강제 (`commitlint.config.js` — `@commitlint/config-conventional`). `feat(scope): ...`, `fix: ...` 등 |
 | `pre-push` | `npm run type-check` → `npm run build` → `npm run audit` | 커밋에서 생략한 **전체 빌드**를 푸시 전에 수행 + 커스텀 audit 스크립트. 실패 시 푸시 중단 |
 
-> pre-push의 빌드가 마지막 로컬 방어선이다 — **master 푸시 = 프로덕션 배포**(`deploy.yml`)이므로 pre-push 실패를 우회하지 않는다.
+> pre-push의 빌드가 **유일한 자동 방어선**이다 — 이 프로젝트에는 CI가 없고(`origin`은 Actions 비활성화) 배포는 로컬 CLI로 하므로, 여기서 막히지 않은 것은 어디서도 막히지 않는다. `--no-verify`로 우회하지 않는다.
 
 ## 3. `/git` 워크플로우와의 관계
 

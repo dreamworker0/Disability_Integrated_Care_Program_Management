@@ -178,7 +178,7 @@ useEffect(() => {
    const token = await auth.currentUser?.getIdTokenResult();
    console.log(token?.claims);  // orgId, role 값 확인
    ```
-4. **배포 여부 확인**: 규칙 변경 후 배포했는가? (master 푸시 시 deploy.yml이 rules를 함께 배포; 수동은 `firebase deploy --only firestore:rules`)
+4. **배포 여부 확인**: 규칙 변경 후 배포했는가? (`firebase deploy --only firestore:rules` — 커밋·푸시로는 배포되지 않는다)
 5. **SuperAdmin 우회 테스트**: SuperAdmin 계정으로 접근 시 성공하면 일반 규칙 문제
 
 ---
@@ -187,4 +187,4 @@ useEffect(() => {
 
 - 서브컬렉션 규칙을 작성할 때 **반드시** 부모 `match` 블록 내부에 중첩시킨다.
 - 서브컬렉션 권한 오류가 발생하면 **배포 여부**를 먼저 확인한다 (로컬 규칙 변경 후 미배포가 흔한 원인).
-- 새 서브컬렉션 생성 시: `firestore.rules` 수정 → `npm run test:rules`로 검증(룰 단위 테스트는 `tests/firestore-rules/`에 추가, 에뮬레이터 래핑은 `npm run test:rules:ci`) → 배포(master 푸시 또는 `firebase deploy --only firestore:rules`) 순서를 따른다.
+- 새 서브컬렉션 생성 시: `firestore.rules` 수정 → `npm run test:rules`로 검증(룰 단위 테스트는 `tests/firestore-rules/`에 추가, 에뮬레이터 래핑은 `npm run test:rules:ci`) → 배포(`firebase deploy --only firestore:rules`) 순서를 따른다.

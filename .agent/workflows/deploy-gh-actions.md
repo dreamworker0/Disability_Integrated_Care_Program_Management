@@ -1,39 +1,38 @@
 ---
 name: deploy-gh-actions
-description: GitHub Actions 배포 파이프라인 상태 확인·감시·실패 진단 (gh CLI)
+description: (해당 없음) 이 프로젝트는 GitHub Actions로 배포하지 않는다 — /deploy 워크플로우를 쓸 것
 ---
 
-# GitHub Actions 배포 감시·진단
+# ⛔ GitHub Actions 배포 — 이 프로젝트에는 해당 없음
 
-CI/CD는 **이미 구축되어 있다** (`.github/workflows/`): `ci.yml`(PR 검증), `deploy.yml`(master push 시
-Hosting+Functions+Rules 전체 배포), `preview.yml`, `lighthouse.yml`.
-이 워크플로우는 푸시/머지 후 배포가 실제로 성공했는지 **에이전트가 직접 확인·진단**하는 절차다.
+이 워크플로우는 포크 원본(주간활동 레포)의 흔적이다. **이 프로젝트에서는 사용하지 않는다.**
 
-## 1. 최근 실행 상태 확인
-
-// turbo
-```bash
-gh run list --limit 5
-```
-
-## 2. 진행 중인 배포 실시간 감시
+`origin`(`dreamworker0/Disability_Integrated_Care_Program_Management`, PRIVATE, `master`만)은 **백업용**이며
+레포 단위로 **Actions가 비활성화**되어 있다:
 
 ```bash
-gh run watch <run-id>
+gh api repos/dreamworker0/Disability_Integrated_Care_Program_Management/actions/permissions
+# → {"enabled": false, ...}
 ```
 
-## 3. 실패 시 원인 진단
+따라서:
 
-// turbo
-```bash
-gh run view <run-id> --log-failed
-```
+- master 푸시로 `deploy.yml`이 실행되는 일은 **없다**. `gh run list` / `gh run watch`를 기다리지 말 것 —
+  실행 이력 자체가 생기지 않는다.
+- `.github/workflows/*`(`ci.yml`·`deploy.yml`·`preview.yml`·`lighthouse.yml`·`pr-review-gemini.yml`)는
+  전부 포크에서 물려받은 **dormant** 파일이다. 배포 경로로 취급하지 않는다.
 
-- 원인을 분석해 수정 → 커밋 → 푸시 → 다시 1번부터. 사용자에게 에러 로그 복사를 요청하지 않는다.
+## 배포하려면
 
-## 주의사항
+→ [`/deploy`](deploy.md) 워크플로우 (로컬 Firebase CLI). 선행 규칙은 [deploy-guard](../rules/deploy-guard.md).
 
-- `deploy.yml`은 `paths-ignore: ['.github/**', '**.md']` — **문서 전용 커밋은 배포를 유발하지 않는다.**
-- dependabot 의존성 bump도 master 머지 시 배포를 유발한다 (GH Actions 자체 bump는 제외).
-- 시크릿(`ENV_FILE` 등) 구성이 깨지면 빌드는 성공해도 런타임 장애가 난다 —
-  시크릿 변경은 `docs/decisions/0001-deploy-env-and-secret-hardening.md` 참고.
+## Actions를 켜려고 한다면
+
+**그냥 켜지 말 것.** 먼저 아래를 해결해야 한다.
+
+1. 새 레포에는 시크릿(`ENV_FILE`·`FIREBASE_SERVICE_ACCOUNT` 등)이 없어 `ci.yml`은 전부 실패한다 —
+   시크릿 구성은 `docs/decisions/0001-deploy-env-and-secret-hardening.md` 참고.
+2. `deploy.yml`은 `workflow_dispatch`가 열려 있어 **실수로 프로덕션(`disability-integrated-care`)에
+   배포될 수 있다.** 이 트리거를 어떻게 다룰지 먼저 정해야 한다.
+3. `ci.yml`의 Firestore Rules 스텝은 과거 false-green 이력이 있다(rules 테스트 0건 실행 후 통과).
+   켜기 전에 `npm run test:rules:ci` 경로로 교체되었는지 확인한다.

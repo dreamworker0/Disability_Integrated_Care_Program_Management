@@ -173,7 +173,7 @@ firebase deploy --only firestore:rules,storage
 # 개발 서버 실행
 npm run dev
 
-# 전체 배포 (표준 경로는 master 푸시 → GitHub Actions 자동 배포)
+# 전체 배포 (표준 경로 — 로컬 CLI. 푸시로는 배포되지 않는다)
 fnm use 22 && npm run build && firebase deploy
 
 # Functions만 배포
