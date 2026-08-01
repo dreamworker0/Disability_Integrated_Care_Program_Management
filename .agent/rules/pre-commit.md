@@ -15,17 +15,36 @@ Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + 
       └── vitest related --run  (변경 파일 관련 테스트만)
 ```
 
-> 빌드(`npm run build`)는 속도를 위해 훅에서 실행하지 않는다 — CI(`ci.yml`)와 배포 전 검증에서 수행.
-> CI의 `paths-ignore`가 `.md` 전용 PR을 건너뛰므로, 문서 드리프트는 훅의 `check:agent-docs`가 로컬에서 잡는다.
+> 빌드(`npm run build`)는 속도를 위해 커밋 훅에서는 실행하지 않는다 — pre-push가 담당한다.
+> 문서 드리프트는 훅의 `check:agent-docs`가 로컬에서 잡는다(CI가 없으므로 다른 방어선이 없다).
 
 ## 2. commit-msg / pre-push (`.husky/` 실제 내용 기준)
 
 | 훅 | 실행 내용 | 의미 |
 |----|----------|------|
-| `commit-msg` | `npx --no -- commitlint --edit "$1"` | 커밋 메시지를 Conventional Commits 형식으로 강제 (`commitlint.config.js` — `@commitlint/config-conventional`). `feat(scope): ...`, `fix: ...` 등 |
-| `pre-push` | `npm run type-check` → `npm run build` → `npm run audit` | 커밋에서 생략한 **전체 빌드**를 푸시 전에 수행 + 커스텀 audit 스크립트. 실패 시 푸시 중단 |
+| `commit-msg` | `npx --no -- commitlint --edit "$1"` | 커밋 메시지를 Conventional Commits 형식으로 강제 (`commitlint.config.js` — `@commitlint/config-conventional`). `feat(scope): ...`, `fix: ...` 등. 제목 첫 글자는 **소문자**여야 한다(`subject-case`) |
+| `pre-push` | 타입 검사(항상) → **변경 경로별 선택 실행**: 빌드+audit / 단위 테스트 / functions tsc+Jest / Rules 에뮬레이터 | 이 프로젝트의 **유일한 자동 테스트 게이트**. 실패 시 푸시 중단 |
 
-> pre-push의 빌드가 **유일한 자동 방어선**이다 — 이 프로젝트에는 CI가 없고(`origin`은 Actions 비활성화) 배포는 로컬 CLI로 하므로, 여기서 막히지 않은 것은 어디서도 막히지 않는다. `--no-verify`로 우회하지 않는다.
+### pre-push 의 경로별 선택 실행
+
+CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조건 다 돌리면 푸시마다 6분이라 `--no-verify`로
+우회하게 되므로, 옛 `ci.yml`의 `paths-ignore`처럼 변경 경로에 해당하는 것만 돌린다. **생략은 항상 로그에 남는다.**
+
+| 변경 경로 | 실행되는 검증 |
+|---|---|
+| (항상) | `npm run type-check` — 프론트 전용 |
+| `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
+| `src/` `tests/`(rules 제외) `vitest.config` `package*.json` | `npm test` — 62파일·572테스트, 약 115초 |
+| `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
+| `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 7파일·70테스트, 에뮬레이터 포함 약 90초 |
+
+- **전체 강제**: `PREPUSH_FULL=1 sh .husky/pre-push` (약 4분). 배포 직전에 돌릴 것 — 배포는 푸시와 무관하므로 이 훅을 거치지 않는다.
+- upstream 브랜치가 없으면 변경 범위를 특정할 수 없어 **전체를 실행**한다(보수적 기본값).
+- ⚠️ **순서가 실질적으로 중요하다**: 빌드보다 단위 테스트를 먼저 돌리면 빌드 산출물이 없어 테스트 파일 15개가 로드되지 않고 47파일·508테스트로 줄어든다(2026-08-01 실측).
+- ⚠️ 루트 `type-check`의 tsconfig는 `include: ["src"]` + `exclude: [..., "functions"]`이라 **functions를 보지 않는다** — 그래서 functions는 자체 `tsc --noEmit`을 따로 돌린다.
+- `npm run audit`은 현재 **권고성**이다(High 8건이 있어도 푸시가 통과한다). 차단으로 바꾸려면 먼저 High를 정리해야 한다.
+
+> `--no-verify`로 우회하지 않는다. 여기서 막히지 않은 것은 어디서도 막히지 않는다.
 
 ## 3. `/git` 워크플로우와의 관계
 

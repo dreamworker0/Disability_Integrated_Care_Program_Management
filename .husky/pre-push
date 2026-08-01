@@ -1,3 +1,75 @@
+# 이 프로젝트에는 CI가 없다 — origin은 Actions를 비활성화한 백업 레포다.
+# 따라서 이 훅이 유일한 자동 검증 지점이다. 셋을 무조건 다 돌리면 푸시마다 6분이 걸려
+# --no-verify로 우회하게 되므로, 옛 ci.yml의 paths-ignore처럼 변경 경로에 해당하는
+# 테스트만 선택 실행한다. 생략한 항목은 항상 로그에 남긴다(조용한 축소 금지).
+#
+# 배포는 이 훅과 무관하다 — 푸시는 백업일 뿐이다. 배포 전 검증은 .agent/rules/deploy-guard.md.
+
+set -e
+
+# PREPUSH_FULL=1 로 경로 선택을 끄고 전체 검증을 강제할 수 있다.
+# 배포 직전 전체 확인용: PREPUSH_FULL=1 sh .husky/pre-push
+UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
+if [ "$PREPUSH_FULL" = "1" ]; then
+  echo "▶ PREPUSH_FULL=1 — 경로 선택 없이 전체 검증을 실행한다."
+  CHANGED="ALL"
+elif [ -n "$UPSTREAM" ]; then
+  CHANGED=$(git diff --name-only "$UPSTREAM"...HEAD)
+else
+  echo "⚠️  upstream 브랜치가 없어 변경 범위를 특정할 수 없다 — 전체 검증을 실행한다."
+  CHANGED="ALL"
+fi
+
+# matches <확장정규식> — 변경 목록에 패턴에 걸리는 파일이 있으면 그 목록을 출력한다.
+matches() {
+  printf '%s\n' "$CHANGED" | grep -E "$1" || true
+}
+
+# 프론트 빌드 트리거 — functions/ 는 프론트 번들에 영향이 없으므로 제외한다(아래 별도 블록).
+WEB='^(src/|public/|scripts/|index\.html|package(-lock)?\.json|vite\.config|tsconfig)'
+
+echo "── 타입 검사 (프론트) ──"
 npm run type-check
-npm run build
-npm run audit
+
+if [ "$CHANGED" = "ALL" ] || [ -n "$(matches "$WEB")" ]; then
+  echo "── 프로덕션 빌드 ──"
+  npm run build
+  echo "── 의존성 보안 감사 ──"
+  npm run audit
+else
+  echo "⏭  빌드·감사 생략 — 프론트 코드 변경 없음"
+fi
+
+# ⚠️ 순서 주의: 빌드보다 먼저 단위 테스트를 돌리면 안 된다. 빌드 산출물(prebuild가 생성하는
+#    public/firebase-messaging-sw.js 등)이 없으면 테스트 파일 15개가 로드되지 않아
+#    62파일/572테스트가 47파일/508테스트로 줄어든다(2026-08-01 실측).
+#
+# tests/firestore-rules/ 만 바뀐 경우는 아래 Rules 블록이 담당하므로 단위 테스트에서 제외한다.
+# package-lock 변경도 포함한다 — 의존성 bump가 바로 테스트가 필요한 상황이다.
+UNIT_HITS=$(printf '%s\n' "$CHANGED" | grep -E '^(src/|tests/|vitest\.config|package(-lock)?\.json)' | grep -vE '^tests/firestore-rules/' || true)
+if [ "$CHANGED" = "ALL" ] || [ -n "$UNIT_HITS" ]; then
+  echo "── 단위 테스트 ──"
+  npm test
+else
+  echo "⏭  단위 테스트 생략 — src/·의존성 변경 없음"
+fi
+
+# 루트 type-check(tsc --noEmit)는 functions/ 를 보지 않는다 — 별도로 컴파일까지 확인한다.
+if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^functions/')" ]; then
+  echo "── Functions 타입 검사 ──"
+  (cd functions && npx tsc --noEmit)
+  echo "── Functions 테스트 ──"
+  (cd functions && npm test)
+else
+  echo "⏭  Functions 검사·테스트 생략 — functions/ 변경 없음"
+fi
+
+# Rules 테스트는 다기관 격리의 유일한 자동 검증이다. 에뮬레이터 기동까지 약 90초.
+if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^(firestore\.rules$|storage\.rules$|tests/firestore-rules/)')" ]; then
+  echo "── Firestore Rules 테스트 (에뮬레이터) ──"
+  npm run test:rules:ci
+else
+  echo "⏭  Rules 테스트 생략 — firestore.rules / storage.rules 변경 없음"
+fi
+
+echo "✅ pre-push 검증 통과"
