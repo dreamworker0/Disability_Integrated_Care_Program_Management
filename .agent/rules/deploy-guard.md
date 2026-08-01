@@ -42,22 +42,28 @@ callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에�
 
 ## 3. 배포 전 필수 검증 순서
 
+**배포는 pre-push 훅을 거치지 않는다** — 푸시는 백업이고 배포는 별개 명령이다. 따라서 배포 전에는
+훅과 같은 검증을 손으로 한 번 돌려야 한다. 두 명령이면 된다:
+
+```bash
+npm run lint                          # 훅에 없는 유일한 항목
+PREPUSH_FULL=1 sh .husky/pre-push     # 타입검사·빌드·audit·단위·functions·Rules 전체 (약 4분)
 ```
-Step 1: TypeScript 타입 검사
-  └── npm run type-check
 
-Step 2: ESLint 검사
-  └── npm run lint
+`PREPUSH_FULL=1`은 경로 선택을 끄고 전부 실행한다. 개별로 돌리려면:
 
-Step 3: 프로덕션 빌드 성공 확인
-  └── npm run build
-
-Step 4: (Functions 포함 시) Functions 빌드 확인
-  └── cd functions && npx tsc --noEmit
+```
+Step 1: npm run type-check              # 프론트 (tsconfig가 functions를 제외한다)
+Step 2: npm run lint
+Step 3: npm run build                   # ⚠️ 단위 테스트보다 먼저 — 산출물이 없으면 테스트 15파일이 누락된다
+Step 4: npm test                        # 62파일·572테스트
+Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
+Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일한 자동 검증
 ```
 
 > **모든 단계를 통과한 경우에만** 배포를 진행한다.
 > 어느 단계라도 실패하면 수정 후 재검증한다.
+> `npm run audit`의 High 검출은 현재 차단이 아니라 권고다 — 배포를 막지 않지만 내용은 확인한다.
 
 ---
 
