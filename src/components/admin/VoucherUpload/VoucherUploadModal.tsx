@@ -73,7 +73,9 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         setUploading(true);
         setErrorMsg('');
         try {
-            const uploadedBy = userData?.name || '';
+            // 정본 스키마의 uploadedBy 는 uid 다(표시용 이름이 아니다).
+            // userData.id 는 users 문서 ID = auth uid.
+            const uploadedBy = userData?.id || '';
             const targetYearMonth = detectedYearMonth || monthOptions[0];
 
             // 저장 경로는 도메인 CRUD(saveVoucherRows)로 일원화 — 필드 형상·행별 yearMonth 동일.
