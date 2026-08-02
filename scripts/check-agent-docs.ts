@@ -164,8 +164,12 @@ for (const ref of extractTableSkillRefs(AGENTS_SHARED_MD)) {
 }
 
 // ── 3. 문서 내 코드 파일 참조의 죽은 링크 탐지 (경고) ──────────────────────
-// 확장자 교체는 tsx? 형태로 — ts 가 tsx 보다 먼저 매치돼 .tsx 가 .ts 로 잘리는 걸 방지
-const PATH_RE = /(?:src|functions\/src|scripts|e2e|tests)\/[A-Za-z0-9_./-]+\.(?:tsx?|jsx?|json)/g;
+// ⚠️ 확장자 대안의 순서가 중요하다. 정규식 교체는 먼저 성공한 대안으로 확정되고 더 긴
+//    대안을 찾아 되돌아가지 않는다:
+//      - `tsx?` 를 써서 `ts` 가 `tsx` 를 먹어 .tsx 가 .ts 로 잘리는 것을 막는다
+//      - `json` 을 `jsx?` **앞에** 둔다 — 뒤에 두면 `jsx?` 가 json 의 `js` 를 먼저 먹어
+//        `e2e/tsconfig.json` 이 `e2e/tsconfig.js` 로 잘려 없는 파일로 오탐한다(2026-08-02).
+const PATH_RE = /(?:src|functions\/src|scripts|e2e|tests)\/[A-Za-z0-9_./-]+\.(?:tsx?|json|jsx?)/g;
 // 예시·플레이스홀더로 보이는 토큰은 제외 (오탐 방지)
 const PLACEHOLDER_RE = /[{}<>$]|\.\.\.|example|your|mycomponent|placeholder|xxx|\bfoo\b|\bbar\b|domain\//i;
 
