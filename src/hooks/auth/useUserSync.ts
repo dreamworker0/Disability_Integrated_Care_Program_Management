@@ -46,6 +46,10 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
         // 그렇지 않으면 좀비 타이머가 만료되며 옛 사용자로 재구독해 권한 에러가 무한 반복된다.
         const retryTimers = new Set<ReturnType<typeof setTimeout>>();
         const scheduleRetry = (fn: () => void, ms: number) => {
+            // 이미 정리된 뒤라면 타이머를 만들지 않는다. scheduleRetry 는 refreshToken() 의
+            // .then() 안에서 호출되므로, 언마운트/로그아웃이 그 사이에 끼면 Set 이 비워진
+            // 다음에 등록돼 clearTimeout 대상에서 빠진다 — 컴포넌트보다 오래 사는 타이머가 된다.
+            if (cancelled) return;
             const timer = setTimeout(() => {
                 retryTimers.delete(timer);
                 if (!cancelled) fn();
