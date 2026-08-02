@@ -1,5 +1,6 @@
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
+import { initAdminApp } from './lib/adminApp';
 
 dotenv.config();
 
@@ -26,9 +27,9 @@ if (!admin.apps || admin.apps.length === 0) {
                 process.exit(1);
             }
 
-            admin.initializeApp({
-                credential: admin.credential.applicationDefault(),
-            });
+            // projectId 를 고정하고 자격증명이 다른 프로젝트를 가리키면 중단한다.
+            // (GOOGLE_APPLICATION_CREDENTIALS 만 믿으면 엉뚱한 운영 프로젝트로 간다)
+            initAdminApp();
             console.log('⚠️ [경고] 실제 운영(Production) 데이터베이스에 직접 연결되었습니다!');
         }
     } catch (error) {

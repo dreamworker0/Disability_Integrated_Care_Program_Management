@@ -3,24 +3,18 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { initAdminApp } from './lib/adminApp';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Firebase Admin 초기화
-// gcloud auth application-default login 이 되어 있거나
-// GOOGLE_APPLICATION_CREDENTIALS 환경 변수가 필요합니다.
+// Firebase Admin 초기화 — projectId 를 고정하고 자격증명 불일치를 검사한다.
+// (initAdminApp 이 없으면 GOOGLE_APPLICATION_CREDENTIALS 가 가리키는 다른 프로젝트를
+//  그대로 덤프할 수 있다. scripts/lib/adminApp.ts 주석 참고)
 if (!admin.apps || admin.apps.length === 0) {
-  try {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
-    });
-  } catch (error) {
-    console.error('❌ Firebase Admin 초기화 실패. GCP 인증(gcloud auth)을 확인하세요.', error);
-    process.exit(1);
-  }
+  initAdminApp();
 }
 
 const db = admin.firestore();
