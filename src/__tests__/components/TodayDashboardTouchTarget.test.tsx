@@ -46,11 +46,22 @@ describe('TodayDashboard Touch Target Accessibility (R3)', () => {
 
   describe('BeneficiaryList Component', () => {
     const defaultProps = {
+      // classMatchings 의 조직 격리 필드는 organizationId 다(orgId 가 아니다).
+      // 그룹명은 키(matchingsByGroup 의 'A')로 넘기고, 문서는 group 필드를 쓴다.
       matchingsByGroup: {
-        'A': [{ id: 'm1', beneficiaryId: 'b1', orgId: 'org1', groupName: 'A', staffUids: ['user1'] }]
+        'A': [{
+          id: 'm1', organizationId: 'org1', yearMonth: '2026-06',
+          group: 'A', beneficiaryId: 'b1', staffId: 'user1', staffIds: ['user1'],
+        }]
       },
       beneficiaries: {
-        'b1': { id: 'b1', name: '홍길동', gender: 'M', disabilityType: '발달', orgId: 'org1', assignedStaffUids: ['user1'] }
+        'b1': {
+          id: 'b1', orgId: 'org1', name: '홍길동', birthDate: '1990-01-01',
+          // gender 는 스키마 기본값이 '남' 인 한글 값이다('M' 이 아니다).
+          gender: '남', allottedHours: 132, disabilityType: '발달',
+          isActive: true, createdAt: '2026-01-01', updatedAt: '2026-01-01',
+          assignedStaffUids: ['user1'],
+        }
       },
       todayRecords: [],
       monthlyActivities: [],

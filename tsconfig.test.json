@@ -1,0 +1,29 @@
+{
+    // 테스트 코드 전용 타입 검사 설정.
+    //
+    // 루트 tsconfig 는 `include: ["src"]` + `exclude: ["src/__tests__"]` 라서
+    // 단위 테스트(src/__tests__, 65파일)와 Rules 테스트(tests/firestore-rules, 9파일)가
+    // 어떤 게이트에서도 타입 검사되지 않았다. Vitest 는 esbuild 로 타입을 지우고 실행하므로
+    // 테스트가 초록이어도 타입 오류는 그대로 남는다 — 특히 mock 팩토리의 형상이
+    // 실제 모듈과 어긋나도 런타임까지 안 잡힌다.
+    //
+    // pre-push 에서 테스트 파일 변경 시 `npm run type-check:tests` 로 실행된다.
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        // vitest/globals(describe/it/expect) + Rules 테스트·에뮬레이터 시드의 process/Buffer.
+        // 커스텀 매처(jest-dom·jest-axe) 타입은 src/__tests__/types/vitest-matchers.d.ts 가
+        // vitest 모듈 확장으로 붙인다 — @testing-library/jest-dom 을 여기에 넣으면
+        // jest 전제 선언(types/index.d.ts)이 들어와 vitest 의 expect 와 어긋난다.
+        "types": ["vitest/globals", "node"]
+    },
+    "include": [
+        "src/__tests__/**/*.ts",
+        "src/__tests__/**/*.tsx",
+        "tests/**/*.ts",
+        "src/vite-env.d.ts"
+    ],
+    "exclude": [
+        "node_modules",
+        "dist"
+    ]
+}

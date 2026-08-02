@@ -31,8 +31,9 @@ vi.mock('firebase/firestore', () => ({
     where: (...args: any[]) => mockWhere(...args),
     orderBy: (...args: any[]) => mockOrderBy(...args),
     limit: (...args: any[]) => mockLimit(...args),
-    runTransaction: (...args: any[]) => mockRunTransaction(...args),
-    writeBatch: (...args: any[]) => mockWriteBatch(...args),
+    // 스프레드 대신 인자를 명시한다 — mock 구현의 시그니처와 튜플이 맞아야 타입 검사를 통과한다.
+    runTransaction: (db: any, fn: any) => mockRunTransaction(db, fn),
+    writeBatch: () => mockWriteBatch(),
     serverTimestamp: () => 'mocked-server-timestamp',
     Timestamp: {
         now: () => ({ toDate: () => new Date() }),
@@ -84,6 +85,10 @@ describe('activityRecords lib', () => {
                 date: '2023-05-01',
                 programCategory: '일상생활',
                 supportContent: '지원내용',
+                // 스키마 필수 필드 — `.catch(false)` 라 값이 없어도 런타임은 살지만
+                // 실제 호출부는 모두 명시해 넘기므로 픽스처도 정본 형상을 따른다.
+                paymentApproved: false,
+                paymentModified: false,
             };
 
             const result = await addActivityRecord('org1', 'user1', validData);
