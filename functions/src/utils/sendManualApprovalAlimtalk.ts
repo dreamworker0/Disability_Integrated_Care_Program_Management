@@ -12,8 +12,10 @@ import { captureError, captureWarning } from "./sentry";
 import { ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD } from "./secretParams";
 
 export const sendManualApprovalAlimtalk = onCall(
-    // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
-    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD] },
+    // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요.
+    // enforceAppCheck 는 생략하면 기본값이 false 다 — 반드시 명시한다(2026-08-02 추가).
+    // superAdmin 이 브라우저에서 httpsCallable 로만 호출한다(useOrgApplications).
+    { region: "asia-northeast3", enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD] },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

@@ -81,7 +81,9 @@ export async function sendApprovalEmailHelper(
 }
 
 export const sendApprovalEmail = onCall(
-    { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD] },
+    // enforceAppCheck 는 생략하면 기본값이 false 다 — 반드시 명시한다(2026-08-02 추가).
+    // superAdmin 이 브라우저에서 httpsCallable 로만 호출한다(lib/emailService → useOrgApplications).
+    { region: "asia-northeast3", enforceAppCheck: true, secrets: [GMAIL_APP_PASSWORD] },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

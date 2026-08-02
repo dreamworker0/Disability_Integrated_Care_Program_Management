@@ -57,6 +57,33 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 - **동기 초기화 필수**: App Check를 지연 로딩하면 Firestore WebChannel이 프로바이더를 영원히 기다려 무한 로딩이 발생한다. 초기화 위치를 옮기지 말 것.
 - 초기화는 `try-catch`로 감싸져 있어 실패해도 앱은 뜬다 (`console.warn`만).
 
+### 3.1 서버 쪽 — 모든 callable 은 `enforceAppCheck: true` 다 (불변식)
+
+앱 등록(reCAPTCHA v3)과 **함수별 강제는 별개**다. 등록만 해두면 토큰은 발급되지만
+`enforceAppCheck` 를 켜지 않은 함수는 토큰 없는 호출도 받는다. 2026-08-02 기준
+**callable 19개 전부 `enforceAppCheck: true`** 이며, 이것을 불변식으로 유지한다.
+
+검증은 `api/` 만 보면 안 된다 — callable 은 `caching/`·`utils/` 에도 있다:
+
+```bash
+grep -rn "onCall(" functions/src --include=*.ts | grep -v __tests__ | wc -l   # 19
+grep -rn "enforceAppCheck: true" functions/src --include=*.ts | wc -l         # 19 여야 한다
+```
+
+- `onCall` 옵션에서 **생략하면 기본값이 `false`** 다. 새 callable 을 추가할 때 반드시 명시한다.
+  이 실수가 실제로 4건 있었다 — `sendRejectionAlimtalk`(2026-08-02 수정), 그리고
+  `api/` 밖에 있어 처음 점검에서 누락됐던 `refreshDashboardStats`·`sendApprovalEmail`·
+  `sendManualApprovalAlimtalk`(같은 날 수정). **세 함수 모두 브라우저에서 `httpsCallable` 로만
+  호출되고 서버 간 호출은 없어** 강제해도 깨지는 경로가 없음을 확인한 뒤 켰다.
+- 결제 두 함수(`createOrder`·`confirmPayment`)는 `false` 를 **명시적으로** 적고 있었다.
+  이력을 확인한 결과 사유가 없었다: 최초 구현 커밋(`5f1384f`)에 주석 없이 들어왔고,
+  "DEV 가 CustomProvider" 라는 제약은 이미 강제 중인 나머지 함수에도 동일하게 적용되므로
+  결제만 끈 이유가 될 수 없었다. 운영 `orders`·`payments` 도 0건이었다 → 2026-08-02 에 켰다.
+- **강제를 켜고 나면 실제 브라우저·실제 토큰으로만 검증된다.** Admin SDK 로 토큰을 만들어
+  확인하려 들지 말 것(서비스 계정 권한 문제로 막히고, 프로덕션 IAM 을 건드리게 된다).
+  Cloud Logging 의 호출 로그에서 `"verifications":{"auth":"VALID","app":"VALID"}` 를 본다.
+- 운영에서 실제로 쓰이는 기능인지 먼저 볼 때는 `npm run db-count` (집계 쿼리 — 본문 미조회).
+
 ---
 
 ## 4. 체크리스트 (수정 작업 시)
@@ -65,4 +92,5 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 2. [ ] 새 노이즈 필터에 "왜 앱 버그가 아닌지" 주석을 달았는가?
 3. [ ] `logger.error`와 `captureError`를 같은 에러에 중복 사용하지 않았는가?
 4. [ ] App Check 초기화 코드(위치·프로바이더 분기)를 건드렸다면 Firestore 무한 로딩 회귀를 실기기/에뮬레이터로 확인했는가?
+4-1. [ ] 새 callable 에 `enforceAppCheck: true` 를 **명시**했는가? (생략하면 기본값 `false` — §3.1)
 5. [ ] 필터 적용 후 Sentry Issues에서 노이즈 감소를 확인하되, 실제 버그 리포트가 사라지지 않았는지도 확인했는가?
