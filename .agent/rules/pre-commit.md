@@ -1,6 +1,22 @@
-# Git 훅 (Husky)
+# 검증 게이트 (세션 중 + Git 훅)
 
-Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + `lint-staged` + `commitlint`로 구현하며, `.husky/`에는 훅이 **3개** 있다: `pre-commit`, `commit-msg`, `pre-push`.
+검증은 **세 층**이다: 편집 직후(Claude Code 훅) → 커밋(Husky) → 푸시(Husky). `.husky/`에는 훅이 **3개** 있다: `pre-commit`, `commit-msg`, `pre-push`.
+
+## 0. 세션 중 — PostToolUse 훅 (`scripts/agent-hooks/post-edit-check.mjs`)
+
+`.agent/agents.md` §2 는 "편집 직후 lint → tsc → … 자동 검증"을 선언하지만, 세션 중에는 그 실행이 **모델의 기억에만 의존**했다 — husky(커밋)·pre-push(푸시)와 달리 in-session 단계가 비어 있었다. `.claude/settings.json` 의 `PostToolUse` 훅이 그 빈칸을 결정적으로 메운다(2026-08-02 배선).
+
+| 편집 파일 | 실행 |
+|---|---|
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `npx eslint --max-warnings=0 --no-warn-ignored <file>` (약 3.4초) |
+| `.agent/**` `CLAUDE.md` `AGENTS_SHARED.md` | `npm run check:agent-docs` (약 1.2초) |
+| 그 외(`.md` `.json` `.css` 등) | 생략 |
+
+- **플래그는 lint-staged(커밋 게이트)와 같아야 한다.** 이 저장소의 핵심 규칙인 `no-explicit-any` 등이 `'warn'` 이라, `--max-warnings=0` 이 없으면 eslint 가 0 으로 끝나 **세션 중 게이트가 커밋 게이트보다 약해진다** — 결국 커밋 시점에야 알게 된다. (배선 시 레포 전체 경고 0건을 확인하고 켰다.)
+- 실패 시에만 stderr 로 요약 + `exit 2` → Claude 에게 피드백되어 자동 수정을 유도한다. 성공하면 침묵한다.
+- 도구 오류를 검증 실패로 보고하지 않는다: 저장소 밖 경로·**존재하지 않는 경로**는 통과시킨다(없는 파일을 넘기면 eslint 가 "No files matching the pattern" 으로 죽는다).
+- ⚠️ **`functions/` 는 eslint `globalIgnores` 대상이라 이 훅이 검사하지 않는다.** Cloud Functions 편집은 pre-push 의 `functions tsc + Jest` 가 유일한 자동 방어선이다.
+- 타입 검사는 일부러 넣지 않았다 — 전체 `tsc` 는 수십 초라 편집마다 돌릴 수 없다. 그 층은 pre-commit(`type-check`)·pre-push(`type-check:tests` 등)이 담당한다.
 
 ## 1. pre-commit — 검증 범위 (`.husky/pre-commit` 실제 내용 기준)
 
