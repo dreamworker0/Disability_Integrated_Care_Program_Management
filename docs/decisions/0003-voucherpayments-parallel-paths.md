@@ -1,7 +1,7 @@
 # ADR-0003: voucherPayments 평행 조회 경로·타입 미통합
 
-- **상태**: 부채 (미해결, 의식적으로 안고 감)
-- **날짜**: 기록 2026-06-18
+- **상태**: 부분 해결 — 조회 경로는 일원화 완료(2026-08-02), 타입 3종 통합은 남음
+- **날짜**: 기록 2026-06-18, 조회 경로 일원화 2026-08-02
 
 ## 맥락
 
@@ -34,8 +34,33 @@
   필드명 불일치로 리팩터링 시 사일런트 버그 위험이 있다.
 - 통합은 엑셀 파서→저장 파이프라인 전반을 건드려야 해 범위가 커서, 우선순위에서 밀려 부채로 남았다.
 
-## 남은 작업
+## 진행 상황
 
-- `useVoucherUpload`의 직접 쿼리를 `getVoucherPaymentsByYearMonth`(+ 누적용 쿼리 헬퍼 신설)로 교체.
-- `VoucherRow` 필드명을 `VoucherPayment` 에 맞춰 정규화하고, 파서 출력 → 정본 변환 지점을 한 곳으로.
-- 교체 후 `as` 캐스트 제거(Rule 1 준수).
+### ✅ 완료 — 조회 경로 일원화 (2026-08-02)
+
+`useVoucherUpload` 에서 Firestore 직접 호출을 전부 제거했다. 이제 훅은 도메인 함수만 부른다.
+
+| 이전 (훅 내부 직접 호출) | 이후 (도메인 계층) |
+|---|---|
+| `getDocs(query(…yearMonth…))` + `as SavedVoucher` | `getVoucherPaymentsByYearMonth` (Zod 검증) |
+| `getDocs(query(…orgId…))` + 인라인 집계 + `as` | `getVoucherPaymentStats` |
+| `writeBatch` 직접 생성해 청크 삭제 | `deleteVoucherPaymentsByIds` |
+
+- `SavedVoucher` 는 이제 `VoucherPayment` 별칭이다 — 파서 중간 구조(`VoucherRow`)를 UI 타입으로
+  재사용하던 것을 끊었다.
+- UI 필드 참조를 정본에 맞췄다: `providerName` → `staffName`.
+- 저장 형상이 두 갈래(`totalMinutes` 분 / `usedHours` 시간)인 것은 `getVoucherHours()` 가 흡수한다 —
+  UI 가 형상 차이를 알 필요가 없다. (월간보고서의 `computeVoucherHours` 는 결제구분 부호까지
+  반영하는 별개 함수로 그대로 둔다.)
+- 단위 테스트 10건 추가(`src/__tests__/lib/firestore/voucherPaymentsQueries.test.ts`) — 이 화면은
+  로그인·실데이터가 필요해 mock E2E 로 닿지 않으므로 도메인 계약을 테스트로 고정했다.
+
+### ❌ 남음 — 타입 3종 통합
+
+- `VoucherRow` 필드명을 `VoucherPayment` 에 맞춰 정규화하고(파서 출력 → 정본 변환 지점을 한 곳으로),
+  `saveVoucherRows` 가 정본 형상으로 저장하게 한다. 그 뒤 `getVoucherHours` 의 `usedHours` 폴백과
+  `computeVoucherHours` 의 이중 처리를 제거할 수 있다.
+
+> **지금이 가장 싼 시점이다.** 2026-08-02 확인 결과 운영 `voucherPayments` 컬렉션이 **0건**이다.
+> 즉 두 형상이 섞인 기존 데이터가 없어 **마이그레이션 위험이 0**이다. 데이터가 쌓이기 시작하면
+> 형상 변경에 백필이 필요해지므로, 이 작업은 미룰수록 비싸진다.
