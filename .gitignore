@@ -84,6 +84,10 @@ e2e/emulator/.artifacts/
 Thumbs.db
 Desktop.ini
 
+# db-export 산출물 — 운영 Firestore 덤프(이용자·직원 개인정보)가 그대로 들어간다.
+# scripts/db-export.ts 가 seeds/<타임스탬프>/ 에 쓴다. 절대 커밋하지 않는다.
+seeds/
+
 # Agent / AI
 .gemini/
 .superpowers/

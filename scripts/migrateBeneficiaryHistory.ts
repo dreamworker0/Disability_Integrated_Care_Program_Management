@@ -1,4 +1,7 @@
-import admin from 'firebase-admin';
+// firebase-admin 14 + ESM 에서는 admin.apps / admin.firestore() 가 런타임에 존재하지 않는다 —
+// 모듈러 API 를 쓴다.
+import { initializeApp, getApps, type App } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import dotenv from 'dotenv';
 import { initAdminApp } from './lib/adminApp';
 
@@ -10,24 +13,26 @@ dotenv.config();
 //    그 변수가 머신에 상시 설정돼 있으면 에뮬레이터를 의도했어도 **항상 프로덕션 분기**를 탄다.
 //    에뮬레이터를 원하면 FIRESTORE_EMULATOR_HOST 를 직접 설정하거나 그 변수를 해제한다.
 //    프로덕션 분기는 initAdminApp 이 projectId 를 고정하고 자격증명 불일치 시 중단한다.
-if (!admin.apps || admin.apps.length === 0) {
+function resolveApp(): App {
+  const existing = getApps();
+  if (existing.length) return existing[0];
   try {
-    const hasGcpCreds = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    if (!hasGcpCreds) {
+    if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
       process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
-      admin.initializeApp({ projectId: 'demo-project' });
+      const app = initializeApp({ projectId: 'demo-project' });
       console.log('ℹ️ 로컬 Firestore 에뮬레이터에 연결되었습니다 (demo-project).');
-    } else {
-      initAdminApp();
-      console.log('ℹ️ 프로덕션 Firestore 데이터베이스에 연결되었습니다.');
+      return app;
     }
+    const app = initAdminApp();
+    console.log('ℹ️ 프로덕션 Firestore 데이터베이스에 연결되었습니다.');
+    return app;
   } catch (error) {
     console.error('❌ Firebase Admin 초기화 실패:', error);
     process.exit(1);
   }
 }
 
-const db = admin.firestore();
+const db = getFirestore(resolveApp());
 
 async function main() {
   console.log('🔄 기존 당사자(이용자) 히스토리 데이터 마이그레이션 시작...');

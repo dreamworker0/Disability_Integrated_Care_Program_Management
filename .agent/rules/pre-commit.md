@@ -37,6 +37,7 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
 | `src/` `tests/`(rules 제외) `scripts/` `vitest.config` `package*.json` | `npm test` — 63파일·583테스트, 약 90초 |
 | `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
 | `e2e/` | `npm run type-check:e2e` — E2E 실행은 너무 느려 제외, 타입만 검사(수초) |
+| `scripts/` | `npm run type-check:scripts` — 관리 스크립트는 자동 실행이 불가능하니 타입이 유일한 방어선이다 |
 | `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 7파일·70테스트, 에뮬레이터 포함 약 90초 |
 
 - **전체 강제**: `PREPUSH_FULL=1 sh .husky/pre-push` (약 4분). 배포 직전에 돌릴 것 — 배포는 푸시와 무관하므로 이 훅을 거치지 않는다.
@@ -47,9 +48,11 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
   |---|---|---|
   | `functions/` | — | ✅ 자체 `tsc --noEmit` (pre-push) |
   | `e2e/` | 34 | ✅ `e2e/tsconfig.json` + `npm run type-check:e2e` (2026-08-02 추가, 당시 에러 0건) |
-  | `scripts/` | 29 | ❌ 미검사 — 기존 에러 36건(madge 타입 누락 등)이 있어 정리 필요 |
+  | `scripts/` | 31 | ✅ `scripts/tsconfig.json` + `npm run type-check:scripts` (2026-08-02 추가, 에러 32건 정리 후 0건) |
   | `tests/` | 9 | ❌ 미검사 |
   | `src/__tests__/` | 62 | ❌ 미검사 (tsconfig `exclude`에 명시) — vitest는 타입 검사를 하지 않는다 |
+
+- ⚠️ **`scripts/` 의 타입 에러는 위생 문제가 아니었다.** 32건 중 25건이 firebase-admin 14 + ESM 에서 사라진 구 네임스페이스 API(`admin.firestore()`·`admin.apps`·`admin.auth()`) 사용이었고, 런타임에 전부 `undefined` 라 `db-export`·`db-seed` 등이 **실행 즉시 TypeError 로 죽고 있었다**. 관리 스크립트는 CI 도 없고 자동 실행도 안 되므로 타입 검사가 사실상 유일한 방어선이다.
 - `npm run audit`은 **차단 게이트**다(2026-08-02 전환). 판정은 운영/개발을 나눈다:
   - **운영 의존성(`--omit=dev`)의 Critical·High → exit 1.** 프로덕션에 실제로 나가는 코드다.
   - 개발 전용 High → 경고만. 빌드 체인이라 런타임 노출이 없고, 여기서 막으면 남의 도구 CVE 하나로 모든 푸시가 멈춘다.

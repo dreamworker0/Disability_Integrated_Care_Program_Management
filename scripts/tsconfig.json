@@ -1,0 +1,19 @@
+{
+    // scripts/ 는 루트 tsconfig 의 include: ["src"] 밖이라 어떤 게이트에서도 타입 검사되지 않았다.
+    // 2026-08-02 에 에러 32건을 정리하고 전용 설정을 추가했다 — 그중 25건은 단순 타입 문제가
+    // 아니라 firebase-admin 14 + ESM 에서 사라진 구 네임스페이스 API(admin.firestore() 등)
+    // 사용이었고, db-export·db-seed 등이 실제로 실행 즉시 죽는 상태였다.
+    // pre-push 에서 scripts/ 변경 시 `npm run type-check:scripts` 로 실행된다.
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        // Node 스크립트 환경 — vitest/globals(루트 기본값) 대신 node 타입을 쓴다.
+        // 단위 테스트(scripts/lib/__tests__)는 vitest 에서 import 로 describe/it 을 가져오므로
+        // 전역 타입이 없어도 된다.
+        "types": ["node"],
+        "noEmit": true
+    },
+    "include": [
+        "**/*.ts",
+        "types/**/*.d.ts"
+    ]
+}
