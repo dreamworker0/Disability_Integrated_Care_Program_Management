@@ -8,8 +8,8 @@
  *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-integrated-care \
  *     npx tsx scripts/diagnose-orphan-groups.ts [--org=<orgId>]
  */
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 
 function getArg(name: string): string | undefined {
   const hit = process.argv.find(a => a.startsWith(`--${name}=`));
@@ -17,10 +17,8 @@ function getArg(name: string): string | undefined {
 }
 const ONLY_ORG = getArg('org');
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
-initializeApp({ projectId: PROJECT_ID, credential: applicationDefault() });
-const db = getFirestore();
+// projectId 고정 + 자격증명 프로젝트 대조는 initAdminApp 이 담당한다.
+const db = getFirestore(initAdminApp());
 
 const ymOf = (d: string) => (d || '').slice(0, 7);
 

@@ -29,8 +29,8 @@
  *   --execute  실제 쓰기 수행. 없으면 드라이런.
  *   --tag      생성 문서에 남길 migrationTag. 기본 'migrate-YYYYMMDDTHHmmss'.
  */
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, FieldValue, type DocumentReference } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -46,11 +46,11 @@ const ONLY_MONTH = getArg('month');
 const EXECUTE = hasFlag('execute');
 const TAG = getArg('tag') ?? `migrate-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
-
-initializeApp({ projectId: PROJECT_ID, credential: applicationDefault() });
-const db = getFirestore();
+// projectId 고정 + 자격증명 프로젝트 대조는 initAdminApp 이 담당한다.
+// FIREBASE_PROJECT_ID 로 대상을 바꿀 수 있는 것은 그대로이고, 생략하면 이 저장소의
+// 운영 프로젝트로 간다. 환경변수만 요구하던 이전 방식은 "이름을 적었다"는 것만 확인했고
+// 자격증명이 실제로 어느 프로젝트인지는 보지 않았다 — 쓰기 스크립트에서 특히 위험했다.
+const db = getFirestore(initAdminApp());
 
 const yearMonthOf = (date: string): string => (date || '').slice(0, 7);
 const userDocKey = (date: string, beneficiaryId: string, timeSlot: string): string =>

@@ -9,13 +9,11 @@
  *   FIREBASE_PROJECT_ID=disability-integrated-care npx tsx scripts/diagnose-voucher-cancel-combo.ts
  *   (GOOGLE_APPLICATION_CREDENTIALS 또는 gcloud ADC 필요)
  */
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
-initializeApp({ projectId: PROJECT_ID, credential: applicationDefault() });
-const db = getFirestore();
+// projectId 고정 + 자격증명 프로젝트 대조는 initAdminApp 이 담당한다.
+const db = getFirestore(initAdminApp());
 
 function mask(name: unknown): string {
   const s = String(name ?? '');

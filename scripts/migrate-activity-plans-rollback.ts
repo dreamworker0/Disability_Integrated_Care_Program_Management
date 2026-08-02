@@ -15,8 +15,8 @@
  *   --execute  실제 쓰기 및 삭제 수행. 없으면 드라이런.
  *   --dryrun   명시적 드라이런 지정 (기본값)
  */
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,11 +32,9 @@ const INPUT_TAG = getArg('tag');
 const EXECUTE = hasFlag('execute');
 const DRYRUN = hasFlag('dryrun') || !EXECUTE; // execute가 없거나 dryrun이 명시되면 드라이런
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
-
-initializeApp({ projectId: PROJECT_ID, credential: applicationDefault() });
-const db = getFirestore();
+// 롤백은 삭제·복원을 모두 수행한다 — 대상 프로젝트를 잘못 잡으면 피해가 가장 크다.
+// projectId 고정 + 자격증명 프로젝트 대조는 initAdminApp 이 담당한다.
+const db = getFirestore(initAdminApp());
 
 const BATCH_LIMIT = 450;
 

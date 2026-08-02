@@ -24,8 +24,8 @@
  *   --month    특정 월(YYYY-MM)의 계획만 분석. 생략 시 전체 기간.
  *   --samples  고아(orphan) 문서 샘플 ID 출력 개수. 기본 10.
  */
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 
 // ─────────────────────────────────────────────────────────────
 // 인자 파싱
@@ -40,14 +40,9 @@ const ONLY_ORG = getArg('org');
 const ONLY_MONTH = getArg('month'); // 'YYYY-MM'
 const SAMPLE_LIMIT = Number(getArg('samples') ?? '10');
 
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
-
-initializeApp({
-  projectId: PROJECT_ID,
-  credential: applicationDefault(),
-});
-const db = getFirestore();
+// 읽기 전용이지만 엉뚱한 운영 프로젝트를 읽고 그 숫자로 의사결정하는 것도 위험하다.
+// projectId 고정 + 자격증명 프로젝트 대조는 initAdminApp 이 담당한다.
+const db = getFirestore(initAdminApp());
 
 // ─────────────────────────────────────────────────────────────
 // 키 헬퍼
