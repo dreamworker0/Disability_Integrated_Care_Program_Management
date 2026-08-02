@@ -36,12 +36,20 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
 | `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
 | `src/` `tests/`(rules 제외) `vitest.config` `package*.json` | `npm test` — 62파일·572테스트, 약 115초 |
 | `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
+| `e2e/` | `npm run type-check:e2e` — E2E 실행은 너무 느려 제외, 타입만 검사(수초) |
 | `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 7파일·70테스트, 에뮬레이터 포함 약 90초 |
 
 - **전체 강제**: `PREPUSH_FULL=1 sh .husky/pre-push` (약 4분). 배포 직전에 돌릴 것 — 배포는 푸시와 무관하므로 이 훅을 거치지 않는다.
 - upstream 브랜치가 없으면 변경 범위를 특정할 수 없어 **전체를 실행**한다(보수적 기본값).
 - **단위 스위트 flakiness는 2026-08-01에 해소했다** — `vitest.config.js`의 `maxWorkers: '50%'`. 그 전에는 워커 수 무제한이라 jsdom 워커 기동이 밀려 `Timeout waiting for worker to respond` → `Failed to start threads worker`로 일부 파일이 시작조차 못 했다(16코어 실측: 4회 중 2회 실패, 62→47파일). 제한 후 5회 연속 통과하며 오히려 빨라졌다(110~162초 → 69~87초). **다른 머신에서 파일 수가 62 미만으로 끝나면 이 값을 더 낮춘다.**
-- ⚠️ 루트 `type-check`의 tsconfig는 `include: ["src"]` + `exclude: [..., "functions"]`이라 **functions를 보지 않는다** — 그래서 functions는 자체 `tsc --noEmit`을 따로 돌린다.
+- ⚠️ 루트 `type-check`의 tsconfig는 `include: ["src"]` + `exclude: ["node_modules","dist","functions","src/__tests__"]`이다. 즉 **다음은 루트 타입 검사 대상이 아니다**:
+  | 디렉터리 | TS 파일 | 상태 |
+  |---|---|---|
+  | `functions/` | — | ✅ 자체 `tsc --noEmit` (pre-push) |
+  | `e2e/` | 34 | ✅ `e2e/tsconfig.json` + `npm run type-check:e2e` (2026-08-02 추가, 당시 에러 0건) |
+  | `scripts/` | 29 | ❌ 미검사 — 기존 에러 36건(madge 타입 누락 등)이 있어 정리 필요 |
+  | `tests/` | 9 | ❌ 미검사 |
+  | `src/__tests__/` | 62 | ❌ 미검사 (tsconfig `exclude`에 명시) — vitest는 타입 검사를 하지 않는다 |
 - `npm run audit`은 **차단 게이트**다(2026-08-02 전환). 판정은 운영/개발을 나눈다:
   - **운영 의존성(`--omit=dev`)의 Critical·High → exit 1.** 프로덕션에 실제로 나가는 코드다.
   - 개발 전용 High → 경고만. 빌드 체인이라 런타임 노출이 없고, 여기서 막으면 남의 도구 CVE 하나로 모든 푸시가 멈춘다.

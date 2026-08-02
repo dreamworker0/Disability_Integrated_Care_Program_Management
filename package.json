@@ -13,6 +13,7 @@
     "postbuild": "tsx scripts/check-bundle-size.ts",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
+    "type-check:e2e": "tsc --noEmit -p e2e/tsconfig.json",
     "check:circular": "tsx scripts/check-circular-deps.ts",
     "check:agent-docs": "tsx scripts/check-agent-docs.ts",
     "preview": "vite preview",
