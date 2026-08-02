@@ -46,6 +46,7 @@ export const confirmPayment = onCall(
         region: "asia-northeast3",
         timeoutSeconds: 30,
         memory: "256MiB",
+        // ⚠️ 사유 미기록 — createOrder.ts 의 같은 설정 주석 참고. 켜기 전에 사유부터 확인할 것.
         enforceAppCheck: false,
         cors: true,
         secrets: [TOSS_SECRET_KEY],
