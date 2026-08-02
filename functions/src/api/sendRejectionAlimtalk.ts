@@ -49,7 +49,11 @@ function formatAppliedAt(value: unknown): string {
 }
 
 export const sendRejectionAlimtalk = onCall(
-    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN] },
+    // enforceAppCheck 는 지정하지 않으면 기본값이 false 라, 이 함수만 다른 callable 과 달리
+    // App Check 를 요구하지 않고 있었다(2026-08-02 발견). 프로젝트 App Check 는 등록돼 있고
+    // 프론트엔드도 ReCaptchaV3Provider 로 초기화하므로(src/lib/firebase.ts) 토큰은 정상 발급된다.
+    // httpsCallable 호출이라 토큰은 자동 첨부된다.
+    { region: "asia-northeast3", enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN] },
     async (request) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
