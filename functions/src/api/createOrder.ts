@@ -30,13 +30,15 @@ export const createOrder = onCall(
         region: "asia-northeast3",
         timeoutSeconds: 30,
         memory: "256MiB",
-        // ⚠️ 사유 미기록. 다른 callable 13개 중 12개는 enforceAppCheck: true 인데 결제 두 함수만
-        // 명시적으로 껐다(도입 커밋 5f1384f — 사유 없는 대형 기능 커밋, 주석·ADR 없음).
-        // false 는 어차피 기본값이므로 굳이 적었다는 건 의도적으로 끈 흔적이다.
-        // 켜기 전에 왜 껐는지부터 확인할 것 — 결제는 로컬 재현이 어렵고 잘못 켜면 실결제가 막힌다.
-        // (참고: DEV 는 CustomProvider 라 디버그 토큰 미등록 시 강제하면 로컬 테스트가 막힌다.
-        //  이것이 이유인지는 확인되지 않았다.)
-        enforceAppCheck: false,
+        // 2026-08-02: false → true. "왜 껐는지"를 이력에서 확인한 결과 **사유가 없었다**:
+        //   1) false 는 최초 구현 커밋(5f1384f, 2026-06-03)에 주석 없이 그대로 들어왔다 —
+        //      실패해서 끈 것이 아니라 켜본 적이 없는 것이다.
+        //   2) DEV 가 CustomProvider(디버그 토큰 전용)라는 제약은 이미 강제 중인 callable 11개에도
+        //      똑같이 적용되므로 결제만 끈 이유가 될 수 없다.
+        //   3) 운영 orders·payments 가 각각 0건이라 막힐 실사용이 없다(npm run db-count).
+        // 결제는 남용 표면이 가장 큰 엔드포인트라 강제가 기본이어야 한다.
+        // ⚠️ 결제 기능을 처음 실제로 시험할 때 App Check 토큰 획득까지 함께 확인할 것.
+        enforceAppCheck: true,
         cors: true,
     },
     async (request) => {

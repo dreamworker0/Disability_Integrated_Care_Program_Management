@@ -46,8 +46,11 @@ export const confirmPayment = onCall(
         region: "asia-northeast3",
         timeoutSeconds: 30,
         memory: "256MiB",
-        // ⚠️ 사유 미기록 — createOrder.ts 의 같은 설정 주석 참고. 켜기 전에 사유부터 확인할 것.
-        enforceAppCheck: false,
+        // 2026-08-02: false → true — 근거는 createOrder.ts 의 같은 설정 주석 참고.
+        // 이 함수는 PG 리다이렉트 복귀 페이지(PaymentSuccess)에서 새 페이지 로드 직후 호출된다 —
+        // App Check 초기화가 앱 부팅에 있고 callable 이 토큰을 await 하므로 동작하지만,
+        // 결제 기능 첫 실사용 시 이 경로를 특히 확인할 것.
+        enforceAppCheck: true,
         cors: true,
         secrets: [TOSS_SECRET_KEY],
     },

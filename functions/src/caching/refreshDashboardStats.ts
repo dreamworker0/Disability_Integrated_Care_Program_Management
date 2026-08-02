@@ -7,7 +7,10 @@ import { computeAllDashboardStats } from "./computeDashboardStats";
  * 배포 직후 초기 시딩 또는 대량 작업 후 즉시 반영에 사용.
  */
 export const refreshDashboardStats = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 300, memory: "512MiB" },
+    // enforceAppCheck 는 생략하면 기본값이 false 다 — 반드시 명시한다(2026-08-02 추가).
+    // superAdmin 이 브라우저에서 httpsCallable 로만 호출한다(useServiceDashboard). 서버 간 호출은 없다 —
+    // 스케줄러(computeDashboardStatsScheduler)는 별도로 직접 계산하고 이 함수를 부르지 않는다.
+    { region: "asia-northeast3", timeoutSeconds: 300, memory: "512MiB", enforceAppCheck: true },
     async (request) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");

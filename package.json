@@ -28,6 +28,7 @@
     "analyze": "vite build --mode analyze",
     "audit": "tsx scripts/security-audit.ts",
     "health": "tsx scripts/check-functions-health.ts",
+    "db-count": "tsx scripts/db-count.ts",
     "db-export": "tsx scripts/db-export.ts",
     "db-seed": "tsx scripts/seed-db.ts",
     "test:e2e": "playwright test",
