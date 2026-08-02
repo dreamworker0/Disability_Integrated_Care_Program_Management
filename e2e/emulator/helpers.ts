@@ -20,19 +20,28 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
     const { email, password } = E2E_USERS[role];
     await page.goto('/login');
 
-    // 재시도하는 두 가지 일시적 실패:
+    // 재시도하는 일시적 실패:
     //  - Vite dev 서버 의존성 재최적화로 페이지가 강제 리로드되어 evaluate 컨텍스트 파괴
     //  - 막 기동된 Auth 에뮬레이터에 병렬 워커가 몰리며 발생하는 auth/network-request-failed
+    //  - 리로드 직후 아직 __E2E__ 가 설치되지 않은 컨텍스트에서 evaluate 가 실행된 경우
+    //
+    // ⚠️ 대기(waitForFunction)를 evaluate 앞에 따로 두면 그 사이에 페이지가 리로드될 수 있고,
+    //    그러면 대기는 성공했는데 evaluate 는 __E2E__ 없는 새 컨텍스트에서 돌아
+    //    "Cannot read properties of undefined (reading 'signIn')" 로 죽는다(2026-08-02 실측:
+    //    에뮬레이터 스위트 3회 중 2회 실패). 그래서 대기를 브라우저 컨텍스트 **안으로** 옮겨
+    //    조회와 호출을 같은 컨텍스트에서 원자적으로 수행한다.
     for (let attempt = 1; ; attempt++) {
         try {
-            await page.waitForFunction(
-                () => Boolean((window as E2EWindow).__E2E__),
-                undefined,
-                { timeout: 15000 }
-            );
             await page.evaluate(
                 async ({ email, password }) => {
-                    await (window as E2EWindow).__E2E__!.signIn(email, password);
+                    const deadline = Date.now() + 15000;
+                    let bridge = (window as E2EWindow).__E2E__;
+                    while (!bridge && Date.now() < deadline) {
+                        await new Promise((resolve) => setTimeout(resolve, 100));
+                        bridge = (window as E2EWindow).__E2E__;
+                    }
+                    if (!bridge) throw new Error('__E2E__ bridge not installed');
+                    await bridge.signIn(email, password);
                 },
                 { email, password }
             );
@@ -41,7 +50,9 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
             const msg = err instanceof Error ? err.message : String(err);
             const transient =
                 msg.includes('Execution context was destroyed') ||
-                msg.includes('auth/network-request-failed');
+                msg.includes('auth/network-request-failed') ||
+                msg.includes('__E2E__ bridge not installed') ||
+                msg.includes("reading 'signIn'");
             if (attempt < 3 && transient) {
                 // 백오프는 페이지 상태와 무관하므로 page.waitForTimeout 대신 표준 지연을 쓴다
                 // (goto 실패 직후에도 안전).
@@ -76,9 +87,20 @@ export async function gotoWithRetry(page: Page, path: string): Promise<void> {
     }
 }
 
-/** 현재 페이지 컨텍스트에서 로그아웃 */
+/**
+ * 현재 페이지 컨텍스트에서 로그아웃.
+ * signInAs 와 같은 이유로 브릿지 존재를 컨텍스트 안에서 확인한다 — 리로드 직후 호출되면
+ * __E2E__ 가 아직 없어 non-null 단정이 TypeError 로 터진다.
+ */
 export async function signOut(page: Page): Promise<void> {
     await page.evaluate(async () => {
-        await (window as E2EWindow).__E2E__!.signOut();
+        const deadline = Date.now() + 10000;
+        let bridge = (window as E2EWindow).__E2E__;
+        while (!bridge && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            bridge = (window as E2EWindow).__E2E__;
+        }
+        if (!bridge) throw new Error('__E2E__ bridge not installed');
+        await bridge.signOut();
     });
 }

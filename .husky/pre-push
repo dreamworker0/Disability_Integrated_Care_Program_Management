@@ -63,6 +63,15 @@ else
   echo "⏭  Functions 검사·테스트 생략 — functions/ 변경 없음"
 fi
 
+# e2e/ 는 루트 tsconfig 의 include: ["src"] 밖이라 npm run type-check 가 보지 않는다.
+# E2E 자체는 느려서 훅에서 돌리지 않지만, 타입 검사만이라도 여기서 잡는다(수초).
+if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^e2e/')" ]; then
+  echo "── E2E 타입 검사 ──"
+  npm run type-check:e2e
+else
+  echo "⏭  E2E 타입 검사 생략 — e2e/ 변경 없음"
+fi
+
 # Rules 테스트는 다기관 격리의 유일한 자동 검증이다. 에뮬레이터 기동까지 약 90초.
 if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^(firestore\.rules$|storage\.rules$|tests/firestore-rules/)')" ]; then
   echo "── Firestore Rules 테스트 (에뮬레이터) ──"

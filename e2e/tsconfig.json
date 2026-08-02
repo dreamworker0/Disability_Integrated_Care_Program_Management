@@ -1,0 +1,20 @@
+{
+    // e2e/ 는 루트 tsconfig 의 include: ["src"] 밖이라 어떤 게이트에서도 타입 검사되지 않았다.
+    // 2026-08-02에 전용 설정을 추가했다 — 당시 e2e 34개 파일의 타입 에러는 0건이었으므로
+    // 이 게이트는 새로 들어오는 에러만 잡는다. pre-push 에서 e2e/ 변경 시 실행된다.
+    //
+    // scripts/ (29개) 와 tests/ (9개), src/__tests__ (62개) 는 아직 검사 대상이 아니다 —
+    // scripts/ 는 현재 36건의 기존 에러가 있어 별도 정리가 필요하다.
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        // vitest/globals 대신 Playwright 환경 — describe/it 전역이 없다
+        "types": ["node"],
+        "noEmit": true
+    },
+    "include": [
+        "**/*.ts"
+    ],
+    "exclude": [
+        "../node_modules"
+    ]
+}
