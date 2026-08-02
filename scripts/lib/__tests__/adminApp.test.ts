@@ -101,3 +101,30 @@ describe('DEFAULT_PROJECT_ID', () => {
         expect(DEFAULT_PROJECT_ID).toBe('disability-integrated-care');
     });
 });
+
+// 가드를 만들어도 스크립트가 그것을 경유하지 않으면 의미가 없다. 2026-08-02 에 실제로
+// 6개가 우회하고 있었고 — 그중 셋이 ADR-0002 마이그레이션 3종(쓰기·롤백 포함) 이었다 —
+// projectId 를 FIREBASE_PROJECT_ID 환경변수만으로 정하고 자격증명이 어느 프로젝트인지는
+// 보지 않았다. 손으로 찾아야 하는 검사는 다시 새므로 테스트로 고정한다.
+describe('scripts/ 초기화 경로 위생', () => {
+    const scriptsDir = path.resolve(__dirname, '..', '..');
+
+    it('firebase-admin 을 초기화하는 스크립트는 가드를 경유하거나 에뮬레이터로 고정한다', () => {
+        const offenders: string[] = [];
+
+        for (const name of fs.readdirSync(scriptsDir)) {
+            if (!name.endsWith('.ts')) continue;
+            const source = fs.readFileSync(path.join(scriptsDir, name), 'utf-8');
+            if (!source.includes('firebase-admin/app')) continue;
+
+            const usesGuard = source.includes('initAdminApp');
+            // seed-db 처럼 스스로 FIRESTORE_EMULATOR_HOST 를 설정해 프로덕션에 닿을 수 없는
+            // 스크립트는 예외다 — 대입(=)까지 확인해 단순 참조와 구분한다.
+            const pinsEmulator = /process\.env\.FIRESTORE_EMULATOR_HOST\s*=/.test(source);
+
+            if (!usesGuard && !pinsEmulator) offenders.push(name);
+        }
+
+        expect(offenders).toEqual([]);
+    });
+});
