@@ -14,13 +14,15 @@
  *  3. 해당 기관의 모든 beneficiaries 에 dailyPlanTemplateId 기록
  *  4. 이미 서브컬렉션이 존재하는 기관은 건너뜀
  */
-import * as admin from 'firebase-admin';
+// firebase-admin 14 + ESM 에서는 admin.firestore() 가 런타임에 존재하지 않는다 — 모듈러 API 사용
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, FieldValue, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
 
-admin.initializeApp({ projectId: PROJECT_ID });
-const db = admin.firestore();
+const app = initializeApp({ projectId: PROJECT_ID });
+const db = getFirestore(app);
 
 interface LegacySlot {
   id: string;
@@ -71,8 +73,8 @@ async function migrate() {
       .add({
         label: '기본형',
         slots,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
 
     const templateId = tmplRef.id;
@@ -85,11 +87,11 @@ async function migrate() {
       .get();
 
     const batch = db.batch();
-    benSnap.docs.forEach(benDoc => {
+    benSnap.docs.forEach((benDoc: QueryDocumentSnapshot) => {
       if (!benDoc.data().dailyPlanTemplateId) {
         batch.update(benDoc.ref, {
           dailyPlanTemplateId: templateId,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         });
       }
     });

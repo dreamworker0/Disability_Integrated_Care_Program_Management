@@ -63,6 +63,15 @@ else
   echo "⏭  Functions 검사·테스트 생략 — functions/ 변경 없음"
 fi
 
+# scripts/ 도 루트 tsconfig 밖이다. 여기 타입 에러는 단순 위생 문제가 아니라
+# 실제로 스크립트가 죽는 문제였다(2026-08-02: firebase-admin 14 에서 사라진 구 네임스페이스 API).
+if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^scripts/')" ]; then
+  echo "── scripts 타입 검사 ──"
+  npm run type-check:scripts
+else
+  echo "⏭  scripts 타입 검사 생략 — scripts/ 변경 없음"
+fi
+
 # e2e/ 는 루트 tsconfig 의 include: ["src"] 밖이라 npm run type-check 가 보지 않는다.
 # E2E 자체는 느려서 훅에서 돌리지 않지만, 타입 검사만이라도 여기서 잡는다(수초).
 if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^e2e/')" ]; then

@@ -1,13 +1,14 @@
-import * as admin from 'firebase-admin';
+// firebase-admin 14 + ESM 에서는 admin.firestore() 가 런타임에 존재하지 않는다 — 모듈러 API 사용
+import { getFirestore } from 'firebase-admin/firestore';
 import { initAdminApp } from './lib/adminApp';
 
 // 실행 전 주의: 이 스크립트는 programs 등에 **쓰기**를 수행한다.
 // initAdminApp 이 projectId 를 고정하고, 자격증명이 다른 프로젝트를 가리키면 중단한다.
 
 if (require.main === module) {
-  initAdminApp();
+  const app = initAdminApp();
 
-  const db = admin.firestore();
+  const db = getFirestore(app);
 
   async function migratePrograms() {
     const snap = await db.collection('programs').get();

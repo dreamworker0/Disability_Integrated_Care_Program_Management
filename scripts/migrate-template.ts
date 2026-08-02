@@ -1,4 +1,14 @@
-import admin from 'firebase-admin';
+// firebase-admin 14 + ESM 에서는 admin.apps / admin.firestore() 같은 구 네임스페이스 API 가
+// 런타임에 존재하지 않는다. 모듈러 API 를 쓴다.
+import { initializeApp, getApps, type App } from 'firebase-admin/app';
+import {
+    getFirestore,
+    FieldValue,
+    type DocumentData,
+    type UpdateData,
+    type CollectionReference,
+    type Query,
+} from 'firebase-admin/firestore';
 import dotenv from 'dotenv';
 import { initAdminApp } from './lib/adminApp';
 
@@ -9,13 +19,16 @@ dotenv.config();
 // ==========================================
 const isProduction = !!process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
-if (!admin.apps || admin.apps.length === 0) {
+function resolveApp(): App {
+    const existing = getApps();
+    if (existing.length) return existing[0];
     try {
         if (!isProduction) {
             // 로컬 에뮬레이터 환경 접속
             process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
-            admin.initializeApp({ projectId: 'demo-project' });
+            const app = initializeApp({ projectId: 'demo-project' });
             console.log('ℹ️ 로컬 에뮬레이터에 연결되었습니다 (demo-project).');
+            return app;
         } else {
             // 실제 운영(Production) 환경 접속 시 2중 안전 장치 검증
             const isConfirmed = process.env.FIREBASE_MIGRATION_PROD_CONFIRM === 'YES';
@@ -29,8 +42,9 @@ if (!admin.apps || admin.apps.length === 0) {
 
             // projectId 를 고정하고 자격증명이 다른 프로젝트를 가리키면 중단한다.
             // (GOOGLE_APPLICATION_CREDENTIALS 만 믿으면 엉뚱한 운영 프로젝트로 간다)
-            initAdminApp();
+            const app = initAdminApp();
             console.log('⚠️ [경고] 실제 운영(Production) 데이터베이스에 직접 연결되었습니다!');
+            return app;
         }
     } catch (error) {
         console.error('❌ Firebase Admin 초기화 실패:', error);
@@ -38,17 +52,17 @@ if (!admin.apps || admin.apps.length === 0) {
     }
 }
 
-const db = admin.firestore();
+const db = getFirestore(resolveApp());
 
 // ==========================================
 // 2. 범용 마이그레이션 인터페이스 및 실행 엔진 정의
 // ==========================================
 
-export interface MigrationConfig<T = admin.firestore.DocumentData, R = admin.firestore.UpdateData> {
+export interface MigrationConfig<T = DocumentData, R = UpdateData<DocumentData>> {
     collectionName: string;                                           // 마이그레이션 대상 Firestore 컬렉션
     batchSize?: number;                                               // 1회 배치 Chunking 단위 (Firestore 한도 500개 미만인 450 권장)
     dryRun: boolean;                                                 // 시뮬레이션 모드 여부
-    queryFilter?: (ref: admin.firestore.CollectionReference) => admin.firestore.Query; // 특정 문서만 스캔하고 싶을 때 쓰는 쿼리 필터 (선택)
+    queryFilter?: (ref: CollectionReference) => Query; // 특정 문서만 스캔하고 싶을 때 쓰는 쿼리 필터 (선택)
     transform: (docId: string, data: T) => R | null;                 // 실제 데이터 가공 콜백 (null을 반환하면 변경 불필요로 판별해 스킵됨)
 }
 
@@ -148,7 +162,7 @@ export async function runMigration<T, R>({
 
         chunk.forEach(item => {
             const docRef = colRef.doc(item.docId);
-            batch.update(docRef, item.updateData as admin.firestore.UpdateData);
+            batch.update(docRef, item.updateData as UpdateData<DocumentData>);
         });
 
         try {
@@ -195,7 +209,7 @@ async function main() {
      */
     await runMigration<
         { isActive?: boolean; name?: string; adminMemo?: string }, 
-        { adminMemo: string; updatedAt: admin.firestore.FieldValue }
+        { adminMemo: string; updatedAt: FieldValue }
     >({
         collectionName: 'beneficiaries',
         dryRun: dryRun,
@@ -212,7 +226,7 @@ async function main() {
             // 마이그레이션 적용 대상: Zod 데이터 타입에 맞게 UpdateData 객체 반환
             return {
                 adminMemo: '최초 일괄 안전 데이터 보정 대상 (자동 생성)',
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: FieldValue.serverTimestamp()
             };
         }
     });

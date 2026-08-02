@@ -41,8 +41,9 @@ async function main(): Promise<void> {
     const byType: Record<string, number> = {};
     const byStatus: Record<string, number> = {};
     allDocs.forEach((fb: Record<string, unknown>) => {
-        const type = fb.type || 'other';
-        const status = fb.status || 'pending';
+        // Firestore 문서는 무엇이든 들어올 수 있으므로 인덱스 키로 쓰기 전에 문자열로 좁힌다
+        const type = typeof fb.type === 'string' ? fb.type : 'other';
+        const status = typeof fb.status === 'string' ? fb.status : 'pending';
         byType[type] = (byType[type] || 0) + 1;
         byStatus[status] = (byStatus[status] || 0) + 1;
     });

@@ -2,18 +2,20 @@
 // 스키마 기준은 검증된 E2E 시드(e2e/emulator/seed.ts) — 컬렉션/필드를 바꿀 때 양쪽을 함께 갱신할 것.
 // firestore.rules가 Custom Claims(role/orgId)로 검증하므로 클레임 설정이 필수다.
 // 활동계획/기록은 스키마가 자주 변하므로 시드하지 않는다 — 로그인 후 UI로 생성해서 쓴다.
-import admin from 'firebase-admin';
+// firebase-admin 14 + ESM 에서는 기본 export 에 admin.firestore()/admin.auth() 같은
+// 구 네임스페이스 API 가 존재하지 않는다(런타임 undefined). 모듈러 API 를 쓴다.
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
 
 // 로컬 에뮬레이터 포트 설정 (하드코딩 — 프로덕션에 닿지 않게 하는 안전장치)
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
 
-if (!admin.apps?.length) {
-    admin.initializeApp({ projectId: 'demo-project' });
-}
+const app = getApps().length ? getApps()[0] : initializeApp({ projectId: 'demo-project' });
 
-const db = admin.firestore();
-const auth = admin.auth();
+const db = getFirestore(app);
+const auth = getAuth(app);
 
 const ORG_ID = 'org-demo-123';
 const GROUP_NAME = 'A반';
@@ -36,7 +38,7 @@ async function seed() {
     const now = new Date();
     const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     // useUserSync가 createdAt이 방금이면 신규가입으로 취급하므로 과거 시각 사용 (e2e 시드와 동일한 이유)
-    const createdAt = admin.firestore.Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00'));
+    const createdAt = Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00'));
 
     // 1. 기관 — status: 'approved' 가 아니면 로그인 후 차단 화면으로 빠진다
     await db.collection('organizations').doc(ORG_ID).set({
