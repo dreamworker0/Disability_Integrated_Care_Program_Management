@@ -31,21 +31,24 @@ describe('saveVoucherRows', () => {
   // 이전에는 원본 행을 그대로 펼쳐 저장해, 정본에 없는 키가 그대로 들어가고 필수 필드가 비어 있었다.
   it('행을 정본 형상으로 정규화해 저장한다 (정본 밖 키는 버리고 필수 필드는 기본값으로 채움)', async () => {
     const rows = [{ recipientName: '홍길동', totalMinutes: 270 } as never];
-    const count = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
+    const count = await saveVoucherRows('org-1', rows, { uploadedBy: 'uid-admin-1', fallbackYearMonth: '2026-06' });
 
     expect(count).toBe(1);
     expect(mockSet).toHaveBeenCalledTimes(1);
     const [ref, saved] = mockSet.mock.calls[0] as [unknown, Record<string, unknown>];
     expect(ref).toEqual({ id: 'doc-id' });
 
-    // 서버 확정 필드
+    // 서버 확정 필드 — 감사 필드는 정본 스키마(uploadedBy=uid + uploadedAt)를 따른다.
+    // 2026-08-02 까지는 이름을 uploadedBy 에, 시각을 스키마에 없는 createdAt 에 넣었다.
     expect(saved).toMatchObject({
       orgId: 'org-1',
       yearMonth: '2026-06',
-      uploadedBy: '김관리',
-      createdAt: 'ts',
+      uploadedBy: 'uid-admin-1',
+      uploadedAt: 'ts',
       totalMinutes: 270,
     });
+    // 스키마에 없는 createdAt 은 더 이상 쓰지 않는다 (읽을 때 Zod 가 버리던 쓰기 전용 필드)
+    expect(saved).not.toHaveProperty('createdAt');
     // 정본에 없는 키는 저장되지 않는다
     expect(saved).not.toHaveProperty('recipientName');
     // 필수 필드는 스키마 기본값으로 채워진다 (이전에는 아예 없었다)

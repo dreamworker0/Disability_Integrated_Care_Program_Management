@@ -2,65 +2,34 @@ import {
   collection, getDocs, doc, writeBatch, query, where, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { VoucherPayment, VoucherPaymentRow } from '../../types/voucherPayment';
+import type { VoucherPayment } from '../../types/voucherPayment';
 import { VoucherPaymentSchema, VoucherPaymentRowSchema } from '../../types/voucherPayment';
 import { type VoucherRow, getRowYearMonth } from '../../utils/voucherParserUtils';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
 
 const COL = 'voucherPayments';
-const BATCH_LIMIT = 450; // Firestore writeBatch 상한(500) 여유
 const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기(기존 모달 동작 유지)
 
 // 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
 const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
-/** 엑셀 업로드: 행 배열을 검증 후 청크 배치로 일괄 저장 */
-export async function uploadVoucherPayments(
-  orgId: string, uid: string, rows: VoucherPaymentRow[]
-): Promise<number> {
-  // 각 행을 스키마로 정규화·검증(엑셀 시리얼/타입 보정 포함)한 뒤 저장한다.
-  const validRows = rows.map((row) => {
-    const parsed = VoucherPaymentRowSchema.safeParse(row);
-    return parsed.success ? parsed.data : null;
-  }).filter((r): r is VoucherPaymentRow => r !== null);
-
-  const skipped = rows.length - validRows.length;
-  if (skipped > 0) {
-    logger.warn(`[voucherPayments] uploadVoucherPayments: ${skipped}건 검증 실패로 제외됨`);
-  }
-
-  const now = serverTimestamp();
-  let count = 0;
-  for (let i = 0; i < validRows.length; i += BATCH_LIMIT) {
-    const batch = writeBatch(db);
-    for (const row of validRows.slice(i, i + BATCH_LIMIT)) {
-      batch.set(doc(collection(db, COL)), {
-        ...row,
-        orgId,
-        uploadedBy: uid,
-        uploadedAt: now,
-      });
-      count++;
-    }
-    await batch.commit();
-  }
-  return count;
-}
-
 /**
- * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
+ * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다. **바우처 저장의 유일한 경로다.**
  *
  * ADR-0003 정규화(2026-08-02) 이후 `VoucherRow` 는 정본과 같은 필드명·단위를 쓰므로,
  * 여기가 **파서 출력 → 정본 형상의 단일 변환 지점**이다. 각 행을 `VoucherPaymentRowSchema`
  * 로 검증·정규화한 뒤 저장한다(엑셀 시리얼·문자열 숫자 보정 포함).
  *
- * `uploadedBy`(사용자 이름)·`createdAt` 은 기존 업로드 모달 동작을 그대로 보존한다 —
- * uid + `uploadedAt` 을 쓰는 `uploadVoucherPayments` 와는 필드가 다르다.
+ * 감사 필드는 정본 스키마를 따른다 — `uploadedBy`(uid) + `uploadedAt`.
+ * 2026-08-02 까지는 사용자 **이름**을 `uploadedBy` 에, 시각을 스키마에 없는 `createdAt` 에
+ * 넣고 있었다(ADR-0003). 이름은 어디서도 표시되지 않았고 `createdAt` 은 읽을 때 Zod 가
+ * 버려서 쓰기 전용 죽은 데이터였다. 운영 문서 0건인 시점에 정본으로 맞췄다.
  */
 export async function saveVoucherRows(
   orgId: string,
   rows: VoucherRow[],
+  /** `uploadedBy` 는 **uid** 다(표시용 이름이 아니다 — 정본 스키마 기준). */
   opts: { uploadedBy: string; fallbackYearMonth: string }
 ): Promise<number> {
   let count = 0;
@@ -83,7 +52,7 @@ export async function saveVoucherRows(
         orgId,
         yearMonth,
         uploadedBy: opts.uploadedBy,
-        createdAt: serverTimestamp(),
+        uploadedAt: serverTimestamp(),
       });
       count++;
     }
@@ -172,10 +141,9 @@ export async function deleteVoucherPaymentsByIds(ids: string[]): Promise<number>
 /**
  * 바우처 1건의 시간(시간 단위, 부호 없음).
  *
- * 저장 형상이 두 갈래다 — `uploadVoucherPayments` 는 정본(`totalMinutes`, 분)으로 쓰고,
- * `saveVoucherRows` 는 파서 중간 구조(`usedHours`, 시간)를 그대로 펼쳐 쓴다(ADR-0003).
- * UI 가 그 차이를 알 필요가 없도록 여기서 흡수한다. 결제구분 부호까지 반영한 값이
- * 필요하면 `monthlyReportCalculations.computeVoucherHours` 를 쓴다.
+ * 새로 저장되는 문서는 정본(`totalMinutes`, 분)만 쓴다. `usedHours`(시간)는 2026-08-02
+ * 파서 정규화 이전에 저장된 문서만 갖는 구버전 필드이고, 그 폴백을 여기서 흡수한다(ADR-0003).
+ * 결제구분 부호까지 반영한 값이 필요하면 `monthlyReportCalculations.computeVoucherHours` 를 쓴다.
  */
 export function getVoucherHours(v: Pick<VoucherPayment, 'totalMinutes' | 'usedHours'>): number {
   return (v.totalMinutes || (v.usedHours ?? 0) * 60) / 60;

@@ -79,12 +79,34 @@
   (Zod 가 없는 optional 키를 생략하므로 `undefined` 가 저장되지 않음을 실측 확인했다 —
   `ignoreUndefinedProperties` 미설정 환경이라 중요하다.)
 
-### ❌ 남음 — 구버전 폴백 정리
+### ✅ 완료 — 죽은 경로 제거 + 감사 필드 정본화 (2026-08-02)
+
+`uploadVoucherPayments` 를 삭제했다. 자기 정의와 주석 외에는 참조가 없는 죽은 코드였고
+(`index.ts` 재export 도 없었다), `saveVoucherRows` 와 역할이 겹쳤다. 이제 **바우처 저장 경로는
+`saveVoucherRows` 하나**다.
+
+"어느 쪽을 정본으로 둘지"는 **선택 사항이 아니었다** — 정본 스키마가 이미 답을 갖고 있었다:
+
+```ts
+uploadedBy: z.string().catch(''),   // uid
+uploadedAt: dateStringOrTimestamp.catch(''),
+// createdAt 은 스키마에 없다
+```
+
+즉 죽은 함수가 정본에 맞았고 **살아 있는 경로가 어긋나 있었다**. `saveVoucherRows` 는
+사용자 **이름**을 `uploadedBy`(스키마상 uid)에 넣고, 시각을 스키마에 없는 `createdAt` 에
+넣고 있었다. 결과적으로:
+
+- 이름은 **어디서도 표시되지 않았다**(전수 확인 — 쓰기 전용이었다).
+- `createdAt` 은 읽을 때 Zod 가 버려서 **쓰기 전용 죽은 데이터**였다.
+- `uploadedAt` 은 아무도 채우지 않아 읽으면 항상 `''` 였다.
+
+운영 문서 0건인 시점에 `uploadedBy`=uid + `uploadedAt` 으로 맞췄다(호출부 `VoucherUploadModal`
+은 `userData.id` = auth uid 를 넘긴다). 표시용 이름 필드는 **추가하지 않았다** — 쓰는 곳이 없다.
+
+### ❌ 남음 — 구버전 폴백
 
 - `usedHours` 폴백(`getVoucherHours`, `computeVoucherHours` 의 이중 처리)은 남겼다. 이제 새로
   쓰이지 않지만, 제거하려면 실데이터 관찰에 근거해 작성된 회귀 테스트
   (`monthlyReportRegression`·`computeDiscrepancies`)를 함께 손봐야 한다. 방어 비용이 0이라
   급하지 않다.
-- `uploadVoucherPayments` 는 **호출처가 없는 죽은 코드**다(2026-08-02 확인). `saveVoucherRows` 와
-  역할이 겹치고 서버 필드만 다르다(`uploadedBy` uid + `uploadedAt` vs 이름 + `createdAt`).
-  정리 시 어느 쪽을 정본으로 둘지 결정이 필요하다.
