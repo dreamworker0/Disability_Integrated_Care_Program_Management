@@ -1,7 +1,7 @@
 # ADR-0003: voucherPayments 평행 조회 경로·타입 미통합
 
-- **상태**: 부분 해결 — 조회 경로는 일원화 완료(2026-08-02), 타입 3종 통합은 남음
-- **날짜**: 기록 2026-06-18, 조회 경로 일원화 2026-08-02
+- **상태**: 해결 — 조회 경로 일원화 + 타입 정규화 완료(2026-08-02). 구버전 폴백 정리만 남음
+- **날짜**: 기록 2026-06-18, 해결 2026-08-02
 
 ## 맥락
 
@@ -55,12 +55,36 @@
 - 단위 테스트 10건 추가(`src/__tests__/lib/firestore/voucherPaymentsQueries.test.ts`) — 이 화면은
   로그인·실데이터가 필요해 mock E2E 로 닿지 않으므로 도메인 계약을 테스트로 고정했다.
 
-### ❌ 남음 — 타입 3종 통합
+### ✅ 완료 — 타입 정규화 (2026-08-02)
 
-- `VoucherRow` 필드명을 `VoucherPayment` 에 맞춰 정규화하고(파서 출력 → 정본 변환 지점을 한 곳으로),
-  `saveVoucherRows` 가 정본 형상으로 저장하게 한다. 그 뒤 `getVoucherHours` 의 `usedHours` 폴백과
-  `computeVoucherHours` 의 이중 처리를 제거할 수 있다.
+`VoucherRow` 필드명·단위를 정본에 맞췄다. 운영 `voucherPayments` 가 0건이라 백필이 필요 없는
+시점에 처리했다.
 
-> **지금이 가장 싼 시점이다.** 2026-08-02 확인 결과 운영 `voucherPayments` 컬렉션이 **0건**이다.
-> 즉 두 형상이 섞인 기존 데이터가 없어 **마이그레이션 위험이 0**이다. 데이터가 쌓이기 시작하면
-> 형상 변경에 백필이 필요해지므로, 이 작업은 미룰수록 비싸진다.
+| VoucherRow (이전) | 정본 = 현재 | 엑셀 열 |
+|---|---|---|
+| `targetPersonnel` | `headcount` | 대상자 인원 |
+| `providerName` | `staffName` | 제공인력명 |
+| `retroactiveReason` | `retroReason` | 소급사유 |
+| `usedHours` (시간) | `totalMinutes` (분) | 총시간 |
+| `businessType` | `businessType` (정본에 추가) | 사업유형 |
+
+- **`serviceType` 은 원래부터 같은 필드였다.** 정본 스키마 주석이 `// 사업유형` 으로 잘못 적혀 있어
+  다른 열처럼 보였을 뿐이다 — 테스트 픽스처(`'통합돌봄'`·`'인정결제'`)와 파서 기본값(`'통합돌봄'`),
+  월간보고서의 인정결제 판정이 모두 같은 값을 쓴다. 주석을 고쳤다.
+- 사업유형(`businessType`)은 서비스유형과 **별개 열**이라 정본에 필드를 추가해 보존했다(누락 방지).
+- `parseTotalMinutes` 신설 — 검증된 `parseUsedHours`(HMM 해석·음수 처리)를 재사용해 분으로만
+  환산하고 정수로 반올림한다.
+- `saveVoucherRows` 가 `VoucherPaymentRowSchema` 로 정규화한 뒤 저장한다 —
+  **파서 출력 → 정본의 단일 변환 지점**. 정본 밖 키는 버려지고 필수 필드는 기본값으로 채워진다.
+  (Zod 가 없는 optional 키를 생략하므로 `undefined` 가 저장되지 않음을 실측 확인했다 —
+  `ignoreUndefinedProperties` 미설정 환경이라 중요하다.)
+
+### ❌ 남음 — 구버전 폴백 정리
+
+- `usedHours` 폴백(`getVoucherHours`, `computeVoucherHours` 의 이중 처리)은 남겼다. 이제 새로
+  쓰이지 않지만, 제거하려면 실데이터 관찰에 근거해 작성된 회귀 테스트
+  (`monthlyReportRegression`·`computeDiscrepancies`)를 함께 손봐야 한다. 방어 비용이 0이라
+  급하지 않다.
+- `uploadVoucherPayments` 는 **호출처가 없는 죽은 코드**다(2026-08-02 확인). `saveVoucherRows` 와
+  역할이 겹치고 서버 필드만 다르다(`uploadedBy` uid + `uploadedAt` vs 이름 + `createdAt`).
+  정리 시 어느 쪽을 정본으로 둘지 결정이 필요하다.

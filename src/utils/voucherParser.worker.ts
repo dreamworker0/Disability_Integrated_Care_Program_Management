@@ -3,7 +3,7 @@ import {
     VoucherRow,
     parseDateString,
     parseAmount,
-    parseUsedHours,
+    parseTotalMinutes,
     detectYearMonth
 } from './voucherParserUtils';
 
@@ -33,14 +33,15 @@ ctx.onmessage = (e: MessageEvent<{ arrayBuffer: ArrayBuffer }>) => {
                 businessType: String(r['사업유형'] || ''),
                 serviceType: String(r['서비스유형'] || r['서비스종류'] || r['서비스명'] || '통합돌봄'),
                 beneficiaryName: String(r['대상자명'] || r['이용자명'] || r['성명'] || r['수급자명'] || ''),
-                targetPersonnel: String(r['대상자 인원'] || ''),
-                providerName: String(r['제공인력명'] || ''),
+                headcount: String(r['대상자 인원'] || ''),
+                staffName: String(r['제공인력명'] || ''),
                 amount: parseAmount(r['총금액'] || r['결제금액'] || r['금액']),
-                usedHours: parseUsedHours(r['총시간'] || r['이용시간'] || r['시간']),
+                // 정본이 분 단위다 — 엑셀 HMM 표기를 분으로 환산해 낸다 (ADR-0003)
+                totalMinutes: parseTotalMinutes(r['총시간'] || r['이용시간'] || r['시간']),
                 startTime: String(r['시작시간'] || ''),
                 endTime: String(r['종료시간'] || ''),
                 paymentMethod: String(r['결제방식'] || ''),
-                retroactiveReason: String(r['소급사유'] || ''),
+                retroReason: String(r['소급사유'] || ''),
             }))
             .filter(r => r.beneficiaryName);
 

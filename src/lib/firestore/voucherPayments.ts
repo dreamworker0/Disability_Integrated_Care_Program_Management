@@ -50,9 +50,13 @@ export async function uploadVoucherPayments(
 
 /**
  * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
- * VoucherUploadModal 의 직접 writeBatch 저장을 도메인 계층으로 옮긴 것으로,
- * 필드 형상(orgId·행별 yearMonth·row 스프레드)·uploadedBy(사용자 이름)·createdAt 을
- * 기존 동작 그대로 보존한다. (VoucherPaymentRow 로의 형상 통일은 ADR-0003 별도 과제.)
+ *
+ * ADR-0003 정규화(2026-08-02) 이후 `VoucherRow` 는 정본과 같은 필드명·단위를 쓰므로,
+ * 여기가 **파서 출력 → 정본 형상의 단일 변환 지점**이다. 각 행을 `VoucherPaymentRowSchema`
+ * 로 검증·정규화한 뒤 저장한다(엑셀 시리얼·문자열 숫자 보정 포함).
+ *
+ * `uploadedBy`(사용자 이름)·`createdAt` 은 기존 업로드 모달 동작을 그대로 보존한다 —
+ * uid + `uploadedAt` 을 쓰는 `uploadVoucherPayments` 와는 필드가 다르다.
  */
 export async function saveVoucherRows(
   orgId: string,
@@ -64,12 +68,20 @@ export async function saveVoucherRows(
   for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {
     const batch = writeBatch(db);
     for (const row of rows.slice(i, i + UPLOAD_BATCH_SIZE)) {
-      // ...row 를 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
+      // 행별 yearMonth 는 정규화 전 원본 행에서 계산한다(approvedAt/startTime 기준).
+      const yearMonth = getRowYearMonth(row, opts.fallbackYearMonth);
+      // 스키마로 정규화 — 실패해도 렌더/저장이 죽지 않게 catch 폴백이 걸린 스키마다.
+      const parsed = VoucherPaymentRowSchema.safeParse(row);
+      if (!parsed.success) {
+        logger.warn('[voucherPayments] saveVoucherRows: 행 검증 실패로 제외됨', parsed.error.issues);
+        continue;
+      }
+      // 정규화된 행을 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
       // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
       batch.set(doc(collection(db, COL)), {
-        ...row,
+        ...parsed.data,
         orgId,
-        yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
+        yearMonth,
         uploadedBy: opts.uploadedBy,
         createdAt: serverTimestamp(),
       });

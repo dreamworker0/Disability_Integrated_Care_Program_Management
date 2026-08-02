@@ -27,23 +27,35 @@ import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 describe('saveVoucherRows', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('각 행을 orgId·yearMonth·uploadedBy·createdAt 형상으로 저장한다', async () => {
-    const rows = [{ recipientName: '홍길동', usedHours: 10 } as never];
+  // ADR-0003(2026-08-02) 이후 saveVoucherRows 는 행을 VoucherPaymentRowSchema 로 정규화한다.
+  // 이전에는 원본 행을 그대로 펼쳐 저장해, 정본에 없는 키가 그대로 들어가고 필수 필드가 비어 있었다.
+  it('행을 정본 형상으로 정규화해 저장한다 (정본 밖 키는 버리고 필수 필드는 기본값으로 채움)', async () => {
+    const rows = [{ recipientName: '홍길동', totalMinutes: 270 } as never];
     const count = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
 
     expect(count).toBe(1);
     expect(mockSet).toHaveBeenCalledTimes(1);
-    expect(mockSet).toHaveBeenCalledWith(
-      { id: 'doc-id' },
-      {
-        orgId: 'org-1',
-        yearMonth: '2026-06',
-        recipientName: '홍길동',
-        usedHours: 10,
-        uploadedBy: '김관리',
-        createdAt: 'ts',
-      },
-    );
+    const [ref, saved] = mockSet.mock.calls[0] as [unknown, Record<string, unknown>];
+    expect(ref).toEqual({ id: 'doc-id' });
+
+    // 서버 확정 필드
+    expect(saved).toMatchObject({
+      orgId: 'org-1',
+      yearMonth: '2026-06',
+      uploadedBy: '김관리',
+      createdAt: 'ts',
+      totalMinutes: 270,
+    });
+    // 정본에 없는 키는 저장되지 않는다
+    expect(saved).not.toHaveProperty('recipientName');
+    // 필수 필드는 스키마 기본값으로 채워진다 (이전에는 아예 없었다)
+    expect(saved.beneficiaryName).toBe('');
+    expect(saved.serviceType).toBe('');
+    expect(saved.amount).toBe(0);
+    // undefined 값은 들어가지 않는다 — Firestore 는 undefined 쓰기를 거부한다
+    // (ignoreUndefinedProperties 미설정)
+    expect(Object.values(saved).every((v) => v !== undefined)).toBe(true);
+
     expect(mockCommit).toHaveBeenCalledTimes(1);
   });
 
