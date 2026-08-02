@@ -352,6 +352,35 @@ describe('useUserSync', () => {
             expect(mockRefreshToken).toHaveBeenCalled();
         });
 
+        // 이 훅에는 "좀비 타이머가 만료되며 옛 사용자로 재구독해 권한 에러가 무한 반복된다"는
+        // 방어(retryTimers + cleanup)가 있는데, scheduleRetry 는 refreshToken() 의 .then()
+        // 안에서 호출되므로 언마운트가 그 사이에 끼면 Set 이 비워진 다음에 등록돼
+        // clearTimeout 대상에서 빠졌다. 재시도 지연(1000ms)으로 타이머 등록 여부를 식별한다.
+        it('언마운트가 토큰 갱신 도중에 끼어도 재시도 타이머를 남기지 않는다', async () => {
+            const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+            let resolveRefresh: () => void = () => {};
+            mockRefreshToken.mockImplementationOnce(
+                () => new Promise<void>((resolve) => { resolveRefresh = resolve; })
+            );
+
+            const user = makeFirebaseUser('uid-zombie');
+            const { unmount } = renderHook(() => useUserSync(user as never));
+
+            // 토큰 갱신이 아직 pending 인 상태에서 언마운트
+            captureUserErrCallback({ code: 'permission-denied' });
+            unmount();
+
+            // 이제 갱신이 완료되며 .then(scheduleRetry) 가 실행된다
+            await act(async () => {
+                resolveRefresh();
+                await Promise.resolve();
+            });
+
+            const retryTimers = setTimeoutSpy.mock.calls.filter(([, ms]) => ms === 1000);
+            expect(retryTimers).toHaveLength(0);
+            setTimeoutSpy.mockRestore();
+        });
+
         it('permission-denied가 아닌 에러는 재시도 없이 userData: null로 처리된다', async () => {
             const user = makeFirebaseUser('uid-err');
             const { result } = renderHook(() => useUserSync(user as never));

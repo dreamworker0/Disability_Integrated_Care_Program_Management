@@ -120,6 +120,39 @@ function ActivityList({ orgId }: { orgId: string }) {
 }
 ```
 
+### 재시도 타이머는 cleanup 이후에 등록될 수 있다
+
+권한 에러 재시도는 보통 `refreshToken()` 을 먼저 기다린 뒤 타이머를 잡는다. 그 대기 중에 언마운트/로그아웃이
+끼면 **cleanup 이 먼저 끝난 다음에** 타이머가 등록돼, 정리 대상 목록(`clearTimeout` 대상)에서 빠진다.
+그 좀비 타이머는 만료되며 옛 사용자로 재구독해 권한 에러를 무한 반복시킨다 — `useUserSync` 가 이 실패를
+겪었고 방어를 갖고 있다.
+
+```typescript
+let cancelled = false;
+const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+
+const scheduleRetry = (fn: () => void, ms: number) => {
+    // ① 등록 시점에도 확인한다 — .then() 안에서 호출되므로 cleanup 이 이미 끝났을 수 있다
+    if (cancelled) return;
+    const timer = setTimeout(() => {
+        retryTimers.delete(timer);
+        if (!cancelled) fn();   // ② 만료 시점에도 확인한다
+    }, ms);
+    retryTimers.add(timer);
+};
+
+return () => {
+    cancelled = true;
+    retryTimers.forEach(clearTimeout);
+    retryTimers.clear();
+    // unsubscribe...
+};
+```
+
+**두 지점을 모두 확인해야 한다.** ②만 있으면 타이머가 no-op 으로 끝나긴 하지만 컴포넌트보다 오래 살아남고,
+정리됐다고 집계되지도 않는다. 검증은 `setTimeout` 을 spy 해 재시도 지연(예: 1000ms)으로 식별한다
+(`src/__tests__/hooks/useUserSync.test.ts` — "언마운트가 토큰 갱신 도중에 끼어도…").
+
 ## 에이전트 지침
 
 - 데이터 패칭 코드를 작성하거나 수정할 때, **절대 에러 블록 내에서 `window.location.href = '/login'` 등 강제 이동 로직을 삽입하지 마세요.**
