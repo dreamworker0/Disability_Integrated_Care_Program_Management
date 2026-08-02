@@ -7,25 +7,11 @@
  * 필요 환경변수:
  *   GOOGLE_APPLICATION_CREDENTIALS — Firebase Admin SDK 서비스 계정 키 경로
  */
-import { initializeApp, cert, ServiceAccount } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import * as path from "path";
-import * as fs from "fs";
+import { initAdminApp } from "./lib/adminApp";
 
-// 서비스 계정 키 경로 (프로젝트 루트의 serviceAccountKey.json 또는 환경변수)
-const keyPath =
-    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-    path.resolve(__dirname, "../serviceAccountKey.json");
-
-let app;
-try {
-    const serviceAccountStr = fs.readFileSync(keyPath, "utf-8");
-    const serviceAccount = JSON.parse(serviceAccountStr) as ServiceAccount;
-    app = initializeApp({ credential: cert(serviceAccount) });
-} catch {
-    // 이미 초기화된 경우
-    app = initializeApp();
-}
+// Firebase Admin 초기화 — projectId 고정 + 자격증명 프로젝트 불일치 시 중단
+const app = initAdminApp();
 
 const db = getFirestore(app);
 

@@ -7,23 +7,13 @@
  * 사용법:
  *   npx ts-node scripts/deleteWrongVoucherPayments.ts
  */
-import { initializeApp, cert, ServiceAccount } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import * as path from 'path';
-import * as fs from 'fs';
+import { initAdminApp } from './lib/adminApp';
 
-const keyPath =
-    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-    path.resolve(__dirname, '../serviceAccountKey.json');
-
-let app;
-try {
-    const serviceAccountStr = fs.readFileSync(keyPath, 'utf-8');
-    const serviceAccount = JSON.parse(serviceAccountStr) as ServiceAccount;
-    app = initializeApp({ credential: cert(serviceAccount) });
-} catch {
-    app = initializeApp();
-}
+// Firebase Admin 초기화 — projectId 고정 + 자격증명 프로젝트 불일치 시 중단.
+// 이 스크립트는 **문서를 삭제한다** — 엉뚱한 프로젝트를 향하면 되돌릴 수 없으므로
+// 가드 없이 실행하지 않는다. (이전에는 GOOGLE_APPLICATION_CREDENTIALS 를 그대로 신뢰했다)
+const app = initAdminApp();
 
 const db = getFirestore(app);
 

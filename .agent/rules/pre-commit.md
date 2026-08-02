@@ -34,7 +34,7 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
 |---|---|
 | (항상) | `npm run type-check` — 프론트 전용 |
 | `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
-| `src/` `tests/`(rules 제외) `vitest.config` `package*.json` | `npm test` — 62파일·572테스트, 약 115초 |
+| `src/` `tests/`(rules 제외) `scripts/` `vitest.config` `package*.json` | `npm test` — 63파일·583테스트, 약 90초 |
 | `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
 | `e2e/` | `npm run type-check:e2e` — E2E 실행은 너무 느려 제외, 타입만 검사(수초) |
 | `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 7파일·70테스트, 에뮬레이터 포함 약 90초 |

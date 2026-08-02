@@ -1,12 +1,11 @@
 import * as admin from 'firebase-admin';
+import { initAdminApp } from './lib/adminApp';
 
-// 실행 전 주의: 서비스 계정 키(serviceAccountKey.json) 환경 변수 설정 필요
-// export GOOGLE_APPLICATION_CREDENTIALS="path/to/serviceAccountKey.json"
+// 실행 전 주의: 이 스크립트는 programs 등에 **쓰기**를 수행한다.
+// initAdminApp 이 projectId 를 고정하고, 자격증명이 다른 프로젝트를 가리키면 중단한다.
 
 if (require.main === module) {
-  admin.initializeApp({
-    credential: admin.credential.applicationDefault()
-  });
+  initAdminApp();
 
   const db = admin.firestore();
 

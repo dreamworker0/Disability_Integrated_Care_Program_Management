@@ -13,21 +13,16 @@
  *   또는 Firebase CLI로 인증된 상태여야 합니다.
  */
 
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { initAdminApp } from './lib/adminApp';
 
 // --- 설정 ---
 const LIMIT = parseInt(process.argv.find(a => a.startsWith('--limit='))?.split('=')[1] || '30', 10);
 
-// Firebase Admin 초기화
-try {
-    initializeApp({ credential: applicationDefault() });
-} catch {
-    console.error('❌ Firebase 인증 실패. GOOGLE_APPLICATION_CREDENTIALS를 설정하거나 gcloud auth로 인증하세요.');
-    process.exit(1);
-}
+// Firebase Admin 초기화 — projectId 고정 + 자격증명 프로젝트 불일치 시 중단
+const app = initAdminApp();
 
-const db = getFirestore();
+const db = getFirestore(app);
 
 async function main(): Promise<void> {
     console.log('\n📋 피드백 조회 리포트');

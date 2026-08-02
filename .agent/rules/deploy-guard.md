@@ -56,7 +56,7 @@ PREPUSH_FULL=1 sh .husky/pre-push     # 타입검사·빌드·audit·단위·fun
 Step 1: npm run type-check              # 프론트 (tsconfig가 functions를 제외한다)
 Step 2: npm run lint
 Step 3: npm run build
-Step 4: npm test                        # 62파일·572테스트 — 파일 수가 줄면 워커 기동 실패다
+Step 4: npm test                        # 63파일·583테스트 — 파일 수가 줄면 워커 기동 실패다
 Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
 Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일한 자동 검증
 ```

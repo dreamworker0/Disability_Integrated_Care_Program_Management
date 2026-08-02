@@ -1,21 +1,24 @@
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
+import { initAdminApp } from './lib/adminApp';
 
 dotenv.config();
 
 // Firebase Admin 초기화 (로컬 에뮬레이터 자동 대응)
+//
+// ⚠️ 분기 기준이 GOOGLE_APPLICATION_CREDENTIALS 의 존재 여부라는 점에 주의한다.
+//    그 변수가 머신에 상시 설정돼 있으면 에뮬레이터를 의도했어도 **항상 프로덕션 분기**를 탄다.
+//    에뮬레이터를 원하면 FIRESTORE_EMULATOR_HOST 를 직접 설정하거나 그 변수를 해제한다.
+//    프로덕션 분기는 initAdminApp 이 projectId 를 고정하고 자격증명 불일치 시 중단한다.
 if (!admin.apps || admin.apps.length === 0) {
   try {
-    // GCP 자격증명이 없고 로컬 개발 시에는 에뮬레이터를 기본 탑재
     const hasGcpCreds = process.env.GOOGLE_APPLICATION_CREDENTIALS;
     if (!hasGcpCreds) {
       process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
       admin.initializeApp({ projectId: 'demo-project' });
       console.log('ℹ️ 로컬 Firestore 에뮬레이터에 연결되었습니다 (demo-project).');
     } else {
-      admin.initializeApp({
-        credential: admin.credential.applicationDefault(),
-      });
+      initAdminApp();
       console.log('ℹ️ 프로덕션 Firestore 데이터베이스에 연결되었습니다.');
     }
   } catch (error) {

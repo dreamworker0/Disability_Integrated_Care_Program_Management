@@ -45,7 +45,7 @@ fi
 #
 # tests/firestore-rules/ 만 바뀐 경우는 아래 Rules 블록이 담당하므로 단위 테스트에서 제외한다.
 # package-lock 변경도 포함한다 — 의존성 bump가 바로 테스트가 필요한 상황이다.
-UNIT_HITS=$(printf '%s\n' "$CHANGED" | grep -E '^(src/|tests/|vitest\.config|package(-lock)?\.json)' | grep -vE '^tests/firestore-rules/' || true)
+UNIT_HITS=$(printf '%s\n' "$CHANGED" | grep -E '^(src/|tests/|scripts/|vitest\.config|package(-lock)?\.json)' | grep -vE '^tests/firestore-rules/' || true)
 if [ "$CHANGED" = "ALL" ] || [ -n "$UNIT_HITS" ]; then
   echo "── 단위 테스트 ──"
   npm test
