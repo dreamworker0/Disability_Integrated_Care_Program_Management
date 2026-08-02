@@ -78,9 +78,56 @@ npx firebase-tools functions:log --limit 20
     │   └── functions/package.json의 main 필드 확인 → "main": "lib/index.js"
     ├── "Quota exceeded"
     │   └── Cloud Functions 할당량 확인, 불필요한 함수 정리
-    └── "Precondition check failed"
-        └── Node.js 버전 확인: fnm use 22 && node --version
+    ├── "Precondition check failed"
+    │   └── Node.js 버전 확인: fnm use 22 && node --version
+    └── "User code failed to load. Cannot determine backend specification. Timeout after 10000"
+        └── 대개 코드 문제가 아니다 → 아래 §2.1
 ```
+
+### 2.1 "Cannot determine backend specification. Timeout after 10000"
+
+firebase-tools 가 `functions/lib/index.js` 를 자식 프로세스로 로드해 함수 목록을 뽑는 단계가
+10초 만에 끊긴 것이다. **코드 문제인지부터 가른다** — 직접 로드해 시간을 재본다:
+
+```bash
+cd functions && time node -e "import('./lib/index.js').then(m=>console.log('exports:',Object.keys(m).length))"
+```
+
+- **1초 안에 끝나고 export 수가 정상**이면 코드는 문제없다(2026-08-02 실측: 1.0초·35개).
+  일시적 현상이므로 타임아웃을 올려 재시도하면 통과한다:
+
+  ```bash
+  FUNCTIONS_DISCOVERY_TIMEOUT=120 npx firebase-tools deploy --only functions:<name> --project disability-integrated-care
+  ```
+
+- **로드가 실제로 느리거나 실패**하면 모듈 최상단에서 무거운 초기화·네트워크 호출을 하고 있다는
+  뜻이다. `index.ts` 는 re-export 만 해야 한다(`.agent/rules/cloud-functions.md`).
+
+> 이 저장소의 배포는 이 단계에서 **간헐적으로 실패한다**(2026-08-02 세션에서 2회). 재시도가
+> 정답인 경우가 많으니, 실패 메시지를 보고 코드를 고치기 전에 위 로드 시간을 먼저 재라.
+
+### 2.2 배포 후 필수 확인 — Cloud Run invoker
+
+`--only functions` 계열 배포 뒤에는 callable 이 브라우저에서 CORS 에러로 죽는 실패 모드가 있다.
+원인은 CORS 가 아니라 Cloud Run 의 `allUsers` / `roles/run.invoker` 바인딩 누락이다.
+
+⚠️ **조회 시 서비스명은 전부 소문자다**(`createOrder` → `createorder`). 대소문자를 섞으면 에러가
+아니라 **빈 정책(`etag: ACAB`)이 조용히 반환**돼 "바인딩 없음"으로 오독한다(2026-08-02에 실제로
+오진했다 — 정상 동작 중인 함수까지 비어 보였다. **대조군이 함께 비어 보이면 쿼리를 의심할 것.**)
+
+쿼리 실수에 영향받지 않는 검증은 인증 없이 그냥 호출해 보는 것이다(부수효과 없음 — 인증 검사에서 끊긴다):
+
+```bash
+curl -s -w "%{http_code}" -X POST \
+  https://asia-northeast3-disability-integrated-care.cloudfunctions.net/<functionName> \
+  -H "Content-Type: application/json" -d '{"data":{}}'
+```
+
+- **401 `UNAUTHENTICATED`**(JSON 본문) → 요청이 함수까지 닿았다 = invoker 정상
+- **403**(Cloud Run 인프라) → invoker 누락. 이것이 브라우저에서 CORS 로 보이는 그 응답이다
+
+단 이 검사로 **App Check 강제 여부는 구분되지 않는다** — 토큰이 없으면 강제와 무관하게 401 이다.
+강제는 실제 브라우저 호출로만 검증된다(`handle-sentry-and-appcheck` §3.1).
 
 ## 3. Firestore Rules 배포 실패
 
