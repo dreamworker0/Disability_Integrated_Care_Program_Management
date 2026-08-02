@@ -1,18 +1,33 @@
+/**
+ * 엑셀 파서의 중간 구조.
+ *
+ * ADR-0003 에 따라 **필드명·단위를 정본(`VoucherPayment`)에 맞춰 정규화했다**(2026-08-02).
+ * 이전에는 targetPersonnel/providerName/retroactiveReason/usedHours 처럼 정본과 다른 이름을
+ * 쓰다가 `saveVoucherRows` 가 그대로 펼쳐 저장해, 같은 컬렉션에 두 형상이 생기고 있었다.
+ *
+ * 정본과 다른 점은 하나뿐이다 — 서버가 확정하는 필드(orgId·uploadedBy·yearMonth 등)가 없다.
+ */
 export interface VoucherRow {
     seq: number;
     approvedAt: string;
     paymentType?: string;
+    /** 사업유형 — 정본에도 같은 이름으로 보관한다(서비스유형과 별개 열이다) */
     businessType?: string;
+    /** 서비스유형 ('통합돌봄'·'인정결제' 등). 월간보고서의 인정결제 판정이 이 값을 본다. */
     serviceType: string;
     beneficiaryName: string;
-    targetPersonnel?: string;
-    providerName?: string;
+    /** 대상자 인원 (예: '2인') */
+    headcount?: string;
+    /** 제공인력명 */
+    staffName?: string;
     amount: number;
-    usedHours: number;
+    /** 총시간 — **분 단위**. 엑셀의 HMM 표기(430=4시간30분)는 parseTotalMinutes 가 환산한다. */
+    totalMinutes: number;
     startTime?: string;
     endTime?: string;
     paymentMethod?: string;
-    retroactiveReason?: string;
+    /** 소급사유 */
+    retroReason?: string;
 }
 
 export function parseAmount(val: unknown): number {
@@ -34,6 +49,17 @@ export function parseUsedHours(val: unknown): number {
     const hours = Math.floor(abs / 100);
     const minutes = abs % 100;
     return sign * (hours + minutes / 60);
+}
+
+/**
+ * 430 -> 270분, 600 -> 360분, 30 -> 30분, -430 -> -270분.
+ *
+ * 정본(`VoucherPayment.totalMinutes`)이 분 단위이므로 파서도 분으로 낸다(ADR-0003).
+ * HMM 표기 해석과 음수 처리는 검증된 `parseUsedHours` 를 재사용하고 분으로만 환산한다 —
+ * 시간(소수) 경유로 생기는 부동소수점 오차를 정수 분으로 반올림해 없앤다.
+ */
+export function parseTotalMinutes(val: unknown): number {
+    return Math.round(parseUsedHours(val) * 60);
 }
 
 export function parseDateString(val: unknown): string {

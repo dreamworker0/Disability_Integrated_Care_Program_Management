@@ -9,6 +9,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   parseAmount,
   parseUsedHours,
+  parseTotalMinutes,
   parseDateString,
   resolveVoucherServiceDate,
   detectYearMonth,
@@ -106,6 +107,37 @@ describe('parseUsedHours (HMM 표기 → 시간)', () => {
   it('음수 HMM(취소 행)은 -4.5로 올바르게 환산된다', () => {
     expect(parseUsedHours(-430)).toBe(-4.5);
     expect(parseUsedHours(-30)).toBe(-0.5);
+  });
+});
+
+// ADR-0003(2026-08-02): 정본 VoucherPayment.totalMinutes 가 분 단위이므로 파서도 분으로 낸다.
+describe('parseTotalMinutes (HMM 표기 → 분)', () => {
+  it('HMM 표기를 분으로 환산한다', () => {
+    expect(parseTotalMinutes(430)).toBe(270);  // 4시간 30분
+    expect(parseTotalMinutes(600)).toBe(360);  // 6시간
+    expect(parseTotalMinutes(30)).toBe(30);    // 30분
+    expect(parseTotalMinutes(1030)).toBe(630); // 10시간 30분
+  });
+
+  it('음수 HMM(취소 행)도 부호를 유지한다', () => {
+    expect(parseTotalMinutes(-430)).toBe(-270);
+    expect(parseTotalMinutes(-30)).toBe(-30);
+  });
+
+  it('빈값·비수치 입력은 0', () => {
+    expect(parseTotalMinutes(0)).toBe(0);
+    expect(parseTotalMinutes('')).toBe(0);
+    expect(parseTotalMinutes('시간')).toBe(0);
+    expect(parseTotalMinutes(null)).toBe(0);
+    expect(parseTotalMinutes(undefined)).toBe(0);
+  });
+
+  it('항상 정수 분을 돌려준다 — 시간(소수) 경유의 부동소수점 오차를 남기지 않는다', () => {
+    // 10분은 시간으로 0.1666…이라 *60 하면 9.999…가 될 수 있다. 짝짓기(=== 비교)가
+    // 어긋나지 않도록 반올림한다 (monthlyReportCalculations 의 정수 분 가정과 맞춤).
+    expect(parseTotalMinutes(10)).toBe(10);
+    expect(Number.isInteger(parseTotalMinutes(10))).toBe(true);
+    expect(Number.isInteger(parseTotalMinutes(-10))).toBe(true);
   });
 });
 
