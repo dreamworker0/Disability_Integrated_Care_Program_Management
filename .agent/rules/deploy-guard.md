@@ -63,7 +63,8 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
 
 > **모든 단계를 통과한 경우에만** 배포를 진행한다.
 > 어느 단계라도 실패하면 수정 후 재검증한다.
-> `npm run audit`의 High 검출은 현재 차단이 아니라 권고다 — 배포를 막지 않지만 내용은 확인한다.
+> `npm run audit`은 **운영 의존성의 Critical·High 를 차단**한다(exit 1). 개발 전용은 경고다.
+> 도달 불가능함을 확인한 예외는 `scripts/security-audit.ts`의 `ALLOWLIST`에 근거·검토일과 함께 넣는다.
 > Step 4는 통과 여부와 함께 **파일 수가 62인지** 본다. 줄었다면 회귀가 아니라 vitest 워커 기동
 > 실패이므로 `maxWorkers`를 낮춘다 — [pre-commit 룰](pre-commit.md) 참고.
 
