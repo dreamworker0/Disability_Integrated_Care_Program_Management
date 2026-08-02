@@ -31,6 +31,18 @@ WEB='^(src/|public/|scripts/|index\.html|package(-lock)?\.json|vite\.config|tsco
 echo "── 타입 검사 (프론트) ──"
 npm run type-check
 
+# 테스트 코드는 루트 tsconfig 가 제외한다(exclude: ["src/__tests__"], include: ["src"]).
+# Vitest 는 esbuild 로 타입을 지우고 실행하므로 테스트가 전부 초록이어도 타입 오류는 남는다 —
+# 2026-08-02 에 이 게이트를 켜자 8건이 나왔고, 그중 하나는 정본 리네임(ADR-0003) 때
+# 갱신되지 않은 픽스처였다. src/ 변경이 픽스처를 깨는 경우가 핵심이라 트리거를 넓게 잡는다.
+TESTTYPE_HITS=$(printf '%s\n' "$CHANGED" | grep -E '^(src/|tests/|vitest\.config|tsconfig\.test\.json|package(-lock)?\.json)' || true)
+if [ "$CHANGED" = "ALL" ] || [ -n "$TESTTYPE_HITS" ]; then
+  echo "── 타입 검사 (테스트 코드) ──"
+  npm run type-check:tests
+else
+  echo "⏭  테스트 코드 타입 검사 생략 — src/·tests/ 변경 없음"
+fi
+
 if [ "$CHANGED" = "ALL" ] || [ -n "$(matches "$WEB")" ]; then
   echo "── 프로덕션 빌드 ──"
   npm run build

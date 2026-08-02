@@ -258,7 +258,7 @@ const row = (startTime: string, approvedAt: string): VoucherRow => ({
   serviceType: '통합돌봄',
   beneficiaryName: '홍길동',
   amount: 0,
-  usedHours: 0,
+  totalMinutes: 0,
   startTime,
 });
 

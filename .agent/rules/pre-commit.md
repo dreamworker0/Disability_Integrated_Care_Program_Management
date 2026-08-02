@@ -33,6 +33,7 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
 | 변경 경로 | 실행되는 검증 |
 |---|---|
 | (항상) | `npm run type-check` — 프론트 전용 |
+| `src/` `tests/` `vitest.config` `tsconfig.test.json` `package*.json` | `npm run type-check:tests` — 테스트 코드 타입 검사(수초) |
 | `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
 | `src/` `tests/`(rules 제외) `scripts/` `vitest.config` `package*.json` | `npm test` — 63파일·583테스트, 약 90초 |
 | `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
@@ -49,8 +50,16 @@ CI가 없으므로 여기가 유일한 자동 검증 지점이다. 셋을 무조
   | `functions/` | — | ✅ 자체 `tsc --noEmit` (pre-push) |
   | `e2e/` | 34 | ✅ `e2e/tsconfig.json` + `npm run type-check:e2e` (2026-08-02 추가, 당시 에러 0건) |
   | `scripts/` | 31 | ✅ `scripts/tsconfig.json` + `npm run type-check:scripts` (2026-08-02 추가, 에러 32건 정리 후 0건) |
-  | `tests/` | 9 | ❌ 미검사 |
-  | `src/__tests__/` | 62 | ❌ 미검사 (tsconfig `exclude`에 명시) — vitest는 타입 검사를 하지 않는다 |
+  | `tests/` | 9 | ✅ `tsconfig.test.json` + `npm run type-check:tests` (2026-08-02 추가) |
+  | `src/__tests__/` | 65 | ✅ 같은 설정 — 루트 tsconfig `exclude` 에 남아 있지만 테스트 전용 프로젝트가 덮는다 |
+
+- ⚠️ **테스트 코드도 타입 검사가 필요하다.** Vitest 는 esbuild 로 타입을 지우고 실행하므로 **전부 초록이어도 타입 오류는 그대로 남는다.** 2026-08-02 에 `tsconfig.test.json` 을 켜자 8건이 나왔고, 성격이 서로 달랐다:
+  | 유형 | 실제 위험 |
+  |---|---|
+  | 정본 리네임 누락(`usedHours` → `totalMinutes`) | **높음** — ADR-0003 리네임 때 갱신되지 않은 픽스처. 테스트는 통과했지만 검증 대상이 더 이상 존재하지 않는 형상이었다 |
+  | 픽스처가 실제 타입과 불일치(`orgId`↔`organizationId`, `gender: 'M'`↔`'남'`) | **높음** — 실데이터로는 절대 나올 수 없는 형상으로 컴포넌트를 렌더해 "통과"시키고 있었다 |
+  | mock 팩토리 시그니처 불일치 | 중간 — 실제 모듈과 형상이 어긋나도 런타임까지 안 잡힌다 |
+  | 타입 미제공 패키지(`jest-axe`) | 낮음 — `src/__tests__/types/*.d.ts` 에 사용 표면만 선언(`scripts/types/madge.d.ts` 선례) |
 
 - ⚠️ **`scripts/` 의 타입 에러는 위생 문제가 아니었다.** 32건 중 25건이 firebase-admin 14 + ESM 에서 사라진 구 네임스페이스 API(`admin.firestore()`·`admin.apps`·`admin.auth()`) 사용이었고, 런타임에 전부 `undefined` 라 `db-export`·`db-seed` 등이 **실행 즉시 TypeError 로 죽고 있었다**. 관리 스크립트는 CI 도 없고 자동 실행도 안 되므로 타입 검사가 사실상 유일한 방어선이다.
 - `npm run audit`은 **차단 게이트**다(2026-08-02 전환). 판정은 운영/개발을 나눈다:
