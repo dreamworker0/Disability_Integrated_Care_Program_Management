@@ -1,16 +1,24 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '../lib/firebase';
-import { collection, writeBatch, doc, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
-import { VoucherRow } from '../utils/voucherParserUtils';
+import { collection, query, where, getCountFromServer } from 'firebase/firestore';
+import {
+    getVoucherPaymentsByYearMonth,
+    getVoucherPaymentStats,
+    deleteVoucherPaymentsByIds,
+} from '../lib/firestore/voucherPayments';
+import type { VoucherPayment } from '../types/voucherPayment';
 import { toast } from 'react-hot-toast';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
 
-export interface SavedVoucher extends VoucherRow {
-    id: string;
-    yearMonth: string;
-}
+/**
+ * 업로드 화면이 다루는 저장된 바우처 1건.
+ *
+ * ADR-0003 에 따라 정본 타입(`VoucherPayment`, Zod 검증)을 그대로 쓴다.
+ * 이전에는 파서 중간 구조(`VoucherRow`)를 `as` 캐스트로 재사용해 검증을 건너뛰었다.
+ */
+export type SavedVoucher = VoucherPayment;
 
 export interface AllTimeStats {
     startDate: string;
@@ -94,16 +102,9 @@ export function useVoucherUpload() {
         setLoadingSaved(true);
         setSavedList([]);
         try {
-            const s = await getDocs(query(
-                collection(db, 'voucherPayments'),
-                where('orgId', '==', orgId),
-                where('yearMonth', '==', ym)
-            ));
-            
-            const rawList = s.docs.map(d => ({ id: d.id, ...d.data() } as SavedVoucher));
-            rawList.sort((a, b) => a.seq - b.seq);
-            
-            setSavedList(rawList);
+            // 공식 경로(Zod 검증) 사용 — 직접 쿼리 + as 캐스트를 제거했다 (ADR-0003)
+            const rows = await getVoucherPaymentsByYearMonth(orgId, ym);
+            setSavedList([...rows].sort((a, b) => a.seq - b.seq));
         } catch (err) {
             logger.error('[VoucherUpload] 조회 실패:', err);
         } finally {
@@ -123,26 +124,10 @@ export function useVoucherUpload() {
         const fetchAllTimeStats = async () => {
             setAllTimeStats(prev => ({ ...prev, loading: true }));
             try {
+                // 집계는 도메인 계층으로 이동 — 훅에서 직접 쿼리하지 않는다 (ADR-0003)
                 const stats = await localCache.getOrFetch(
                     `voucherAllTimeStats_${orgId}`,
-                    async () => {
-                        const s = await getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', orgId)));
-                        const docs = s.docs.map(d => d.data() as { approvedAt?: string, beneficiaryName: string });
-
-                        if (docs.length === 0) {
-                            return { startDate: '-', endDate: '-', totalCount: 0, uniqueBeneficiaries: 0 };
-                        }
-
-                        const dates = docs.map(d => d.approvedAt).filter((d): d is string => Boolean(d)).sort();
-                        const uniqueNames = new Set(docs.map(d => d.beneficiaryName).filter(Boolean));
-
-                        return {
-                            startDate: dates.length > 0 ? dates[0] : '-',
-                            endDate: dates.length > 0 ? dates[dates.length - 1] : '-',
-                            totalCount: docs.length,
-                            uniqueBeneficiaries: uniqueNames.size,
-                        };
-                    },
+                    () => getVoucherPaymentStats(orgId),
                     6 * 60 * 60 * 1000
                 );
                 setAllTimeStats({ ...stats, loading: false });
@@ -173,18 +158,8 @@ export function useVoucherUpload() {
         if (!orgId || savedList.length === 0) return;
         setDeleting(true);
         try {
-            const BATCH_SIZE = 250;
-            const totalChunks = Math.ceil(savedList.length / BATCH_SIZE);
-            for (let i = 0; i < savedList.length; i += BATCH_SIZE) {
-                const chunk = savedList.slice(i, i + BATCH_SIZE);
-                const batch = writeBatch(db);
-                chunk.forEach(row => {
-                    const ref = doc(db, 'voucherPayments', row.id);
-                    batch.delete(ref);
-                });
-                logger.info(`[Batch] Committing delete chunk ${Math.floor(i / BATCH_SIZE) + 1}/${totalChunks}...`);
-                await batch.commit();
-            }
+            // 배치 삭제도 도메인 계층으로 이동 — 훅에서 writeBatch 를 직접 만들지 않는다 (ADR-0003)
+            await deleteVoucherPaymentsByIds(savedList.map(row => row.id));
             toast.success('삭제 완료되었습니다. 이제 수정된 방식으로 다시 업로드해주세요.');
             fetchSaved(selectedMonth);
             refreshAllTimeStats();
