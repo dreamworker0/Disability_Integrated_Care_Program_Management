@@ -78,10 +78,14 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
 - **클라우드(웹) 세션에서 배포하지 않는다.** 자격증명이 없고, 환경 수준으로 다른 프로젝트의
   `VITE_FIREBASE_*`가 주입돼 있을 수 있다(2026-08-04 실제로 그 상태였다 — 분기 원본 형제
   프로젝트 값). 클라우드에서 만든 `dist/`는 배포물이 아니다.
-- prebuild(`scripts/generate-sw-config.ts`)는 환경변수의 projectId가 이 저장소와 다르거나
-  비어 있으면 **추적 파일 `public/firebase-messaging-sw.js`를 덮어쓰지 않고 경고만 남긴다**
-  ([swConfigGuard](../../scripts/lib/swConfigGuard.ts)). 빌드 로그에 이 경고가 보이면
-  **그 빌드는 배포하면 안 된다** — 번들에는 이미 남의 설정이 들어갔다는 신호다.
+- prebuild(`scripts/generate-sw-config.ts`)는 환경변수의 projectId가 이 저장소와 다르거나,
+  비어 있거나, **채워져 있지만 값의 형태가 깨져 있으면** — 값이 말줄임표(`...`/`…`)로 끝나거나
+  API 키가 `AIza`+35자(총 39자) 꼴이 아니면 — **추적 파일 `public/firebase-messaging-sw.js`를
+  덮어쓰지 않고 경고만 남긴다** ([swConfigGuard](../../scripts/lib/swConfigGuard.ts)).
+  빌드 로그에 이 경고가 보이면 **그 빌드는 배포하면 안 된다** — 번들에는 이미 잘못된 설정이
+  들어갔다는 신호다. 형태 검사는 2026-08-04에 추가했다: 같은 클라우드 환경의
+  `VITE_FIREBASE_API_KEY`가 콘솔 화면의 말줄임표까지 복사한 42자 잘린 키였는데,
+  projectId가 맞고 필수 키 6개가 다 채워져 있어 앞의 두 검사를 그냥 통과했다.
 - 배포 직전 확인: `git status --short public/`가 깨끗하고, 빌드 로그에
   `✅ firebase-messaging-sw.js generated from template (disability-integrated-care)`가 있는지 본다.
 

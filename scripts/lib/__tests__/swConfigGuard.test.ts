@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
     EXPECTED_PROJECT_ID,
     REQUIRED_SW_ENV_KEYS,
+    malformedSwEnvValues,
     missingSwEnvKeys,
     swConfigDecision,
 } from '../swConfigGuard';
@@ -16,10 +17,16 @@ import { DEFAULT_PROJECT_ID } from '../adminApp';
 import { readFileSync } from 'fs';
 import path from 'path';
 
+/**
+ * 형태 검사를 통과하는 가짜 웹 API 키 — `AIza` + 35자 = 39자.
+ * 실제 키를 픽스처에 두지 않으려고 뒤를 전부 0 으로 채운다.
+ */
+const FAKE_API_KEY = `AIza${'0'.repeat(35)}`;
+
 /** 모든 필수 키가 이 저장소 값으로 채워진 정상 환경. */
 function validEnv(): Record<string, string> {
     return {
-        VITE_FIREBASE_API_KEY: 'test-api-key',
+        VITE_FIREBASE_API_KEY: FAKE_API_KEY,
         VITE_FIREBASE_AUTH_DOMAIN: `${EXPECTED_PROJECT_ID}.firebaseapp.com`,
         VITE_FIREBASE_PROJECT_ID: EXPECTED_PROJECT_ID,
         VITE_FIREBASE_STORAGE_BUCKET: `${EXPECTED_PROJECT_ID}.firebasestorage.app`,
@@ -55,6 +62,74 @@ describe('missingSwEnvKeys', () => {
     });
 });
 
+describe('malformedSwEnvValues', () => {
+    it('정상 환경에서는 문제가 없다', () => {
+        expect(malformedSwEnvValues(validEnv())).toEqual([]);
+    });
+
+    it('말줄임표로 끝나는 값을 잡는다 — 어느 키에서든', () => {
+        // 2026-08-04 클라우드 환경에서 실제로 이 형태로 주입돼 있었다.
+        const problems = malformedSwEnvValues({
+            ...validEnv(),
+            VITE_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000000000...',
+        });
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('VITE_FIREBASE_APP_ID');
+        expect(problems[0]).toContain('말줄임표');
+    });
+
+    it('유니코드 말줄임표도 잡는다(맥에서 자동 치환된다)', () => {
+        const problems = malformedSwEnvValues({
+            ...validEnv(),
+            VITE_FIREBASE_STORAGE_BUCKET: `${EXPECTED_PROJECT_ID}.firebase…`,
+        });
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('VITE_FIREBASE_STORAGE_BUCKET');
+    });
+
+    it('AIza + 35자 형태가 아닌 API 키를 잡는다', () => {
+        for (const badKey of [
+            'test-api-key', // 아예 다른 형태
+            `AIza${'0'.repeat(34)}`, // 한 자 짧다
+            `AIza${'0'.repeat(36)}`, // 한 자 길다
+            `BIza${'0'.repeat(35)}`, // 접두사가 다르다
+            `AIza${'0'.repeat(34)}!`, // 허용되지 않는 문자
+        ]) {
+            const problems = malformedSwEnvValues({ ...validEnv(), VITE_FIREBASE_API_KEY: badKey });
+            expect(problems.join('\n')).toContain('VITE_FIREBASE_API_KEY');
+        }
+    });
+
+    it('잘린 API 키는 두 검사 모두에 걸린다 — 실제 사고 값의 형태', () => {
+        const problems = malformedSwEnvValues({
+            ...validEnv(),
+            VITE_FIREBASE_API_KEY: `${FAKE_API_KEY}...`,
+        });
+        expect(problems).toHaveLength(2);
+        expect(problems.join('\n')).toContain('말줄임표');
+        expect(problems.join('\n')).toContain('형식');
+        // 39자 키에 말줄임표 셋이 붙어 42자 — 사고 당시와 같은 길이다
+        expect(problems.join('\n')).toContain('42자');
+    });
+
+    it('누락은 여기서 보고하지 않는다 — missingSwEnvKeys 의 몫이다', () => {
+        const env: Record<string, string | undefined> = { ...validEnv() };
+        env.VITE_FIREBASE_API_KEY = '';
+        delete env.VITE_FIREBASE_APP_ID;
+        expect(malformedSwEnvValues(env)).toEqual([]);
+    });
+
+    it('사유에 값 자체는 담지 않는다 — 키 이름과 길이만으로 원인이 특정된다', () => {
+        const secretish = 'AIzaSyTHIS_MUST_NOT_APPEAR_IN_LOGS_00';
+        const problems = malformedSwEnvValues({
+            ...validEnv(),
+            VITE_FIREBASE_API_KEY: secretish,
+        });
+        expect(problems).not.toEqual([]);
+        expect(problems.join('\n')).not.toContain(secretish);
+    });
+});
+
 describe('swConfigDecision', () => {
     // 픽스처의 타 프로젝트명은 중립적인 가짜 이름을 쓴다 —
     // serviceIdentityHygiene 테스트가 scripts/ 로 유입되는 타 도메인 용어를 막기 때문이다.
@@ -79,8 +154,10 @@ describe('swConfigDecision', () => {
     });
 
     it('프로젝트 불일치는 값이 모두 채워져 있어도 막는다(그 경우가 더 위험하다)', () => {
+        // 키도 형태가 온전한 값을 쓴다 — 그래야 skip 이 형태 검사가 아니라
+        // 프로젝트 불일치에서 나왔다는 것이 이 테스트로 고정된다.
         const env = {
-            VITE_FIREBASE_API_KEY: 'other-key',
+            VITE_FIREBASE_API_KEY: `AIza${'1'.repeat(35)}`,
             VITE_FIREBASE_AUTH_DOMAIN: `${OTHER_PROJECT}.firebaseapp.com`,
             VITE_FIREBASE_PROJECT_ID: OTHER_PROJECT,
             VITE_FIREBASE_STORAGE_BUCKET: `${OTHER_PROJECT}.firebasestorage.app`,
@@ -108,6 +185,51 @@ describe('swConfigDecision', () => {
         expect(decision.action).toBe('skip');
         if (decision.action !== 'skip') throw new Error('unreachable');
         expect(decision.reason).toContain('VITE_FIREBASE_MESSAGING_SENDER_ID');
+    });
+
+    it('projectId 가 맞고 키가 다 채워져 있어도 잘린 값이면 막는다', () => {
+        // 이 케이스가 2026-08-04 에 가드를 그냥 통과했다 — 회귀 방지의 핵심이다.
+        const env: Record<string, string> = {
+            ...validEnv(),
+            VITE_FIREBASE_API_KEY: `${FAKE_API_KEY}...`,
+        };
+        expect(env.VITE_FIREBASE_PROJECT_ID).toBe(EXPECTED_PROJECT_ID);
+        expect(missingSwEnvKeys(env)).toEqual([]);
+
+        const decision = swConfigDecision({ env, expectedProjectId: EXPECTED_PROJECT_ID });
+        expect(decision.action).toBe('skip');
+        if (decision.action !== 'skip') throw new Error('unreachable');
+        expect(decision.reason).toContain('VITE_FIREBASE_API_KEY');
+        // 빌드는 계속되므로, 이 dist 를 배포하면 안 된다는 경고가 사유에 있어야 한다
+        expect(decision.reason).toContain('배포에 쓰면 안 된다');
+    });
+
+    it('누락과 형태 문제가 겹치면 누락을 먼저 알린다', () => {
+        const env: Record<string, string | undefined> = {
+            ...validEnv(),
+            VITE_FIREBASE_API_KEY: 'not-a-real-key',
+        };
+        delete env.VITE_FIREBASE_APP_ID;
+
+        const decision = swConfigDecision({ env, expectedProjectId: EXPECTED_PROJECT_ID });
+        expect(decision.action).toBe('skip');
+        if (decision.action !== 'skip') throw new Error('unreachable');
+        expect(decision.reason).toContain('VITE_FIREBASE_APP_ID');
+        expect(decision.reason).toContain('.env.local');
+    });
+
+    it('프로젝트 불일치가 형태 문제보다 앞선다 — 더 위험한 원인을 먼저 보여준다', () => {
+        const decision = swConfigDecision({
+            env: {
+                ...validEnv(),
+                VITE_FIREBASE_PROJECT_ID: OTHER_PROJECT,
+                VITE_FIREBASE_API_KEY: `${FAKE_API_KEY}...`,
+            },
+            expectedProjectId: EXPECTED_PROJECT_ID,
+        });
+        expect(decision.action).toBe('skip');
+        if (decision.action !== 'skip') throw new Error('unreachable');
+        expect(decision.reason).toContain(OTHER_PROJECT);
     });
 });
 
