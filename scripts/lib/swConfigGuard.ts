@@ -30,6 +30,7 @@
  * `adminApp.ts` 와 같은 이유로 판정만 순수 함수로 분리했다 — 빌드 스크립트를 직접
  * 실행해 검증하기 어렵기 때문이다.
  */
+import { malformedEnvValues, missingEnvKeys } from './firebaseEnvChecks';
 
 /**
  * 이 저장소의 운영 프로젝트 ID.
@@ -39,6 +40,9 @@
  * 두 상수가 어긋나지 않는 것은 테스트로 고정한다(swConfigGuard.test.ts).
  */
 export const EXPECTED_PROJECT_ID = 'disability-integrated-care';
+
+// 값 위생 검사는 배포 파이프라인과 공유한다 — 두 경로의 기준이 갈라진 적이 있어서다.
+// (firebaseEnvChecks.ts 주석 참고. 그 파일은 순수 함수뿐이라 prebuild 에서 끌어와도 안전하다)
 
 /** SW 템플릿을 채우는 데 필요한 환경변수 키 (템플릿의 플레이스홀더와 1:1). */
 export const REQUIRED_SW_ENV_KEYS = [
@@ -61,52 +65,24 @@ export interface SwConfigInput {
     expectedProjectId: string;
 }
 
-/** 값이 없거나 공백뿐인 필수 키 목록. */
+/**
+ * 값이 없거나 공백뿐인 필수 키 목록.
+ *
+ * 판정 기준은 `firebaseEnvChecks.ts` 에 있다 — 배포 파이프라인과 같은 기준을 써야 하기
+ * 때문이다(그 파일 주석의 "왜 공유해야 하는가" 참고). 여기서는 SW 의 키 목록만 고정한다.
+ */
 export function missingSwEnvKeys(env: Record<string, string | undefined>): string[] {
-    return REQUIRED_SW_ENV_KEYS.filter(key => !env[key]?.trim());
+    return missingEnvKeys(env, REQUIRED_SW_ENV_KEYS);
 }
 
 /**
- * 값이 잘렸다는 신호 — 콘솔·문서의 말줄임표까지 함께 복사한 경우.
- * ASCII 마침표 셋과 유니코드 말줄임표 둘 다 본다(맥에서 자동 치환된다).
- * 어느 키에서든 나올 수 있으므로 키 종류와 무관하게 검사한다.
- */
-const TRUNCATION_SUFFIXES = ['...', '…'] as const;
-
-/**
- * Firebase 웹 API 키 형태: `AIza` + 35자, 총 39자.
- *
- * Google API 키가 오래 유지해 온 형태이고 이 저장소의 실제 키도 여기에 맞는다. 혹시
- * 정상 키를 잘못 걸러도 결과는 **보존(skip)** 이라 빌드는 계속되고 추적 파일은 그대로
- * 남는다 — 조용히 깨진 값을 써 넣는 쪽보다 안전한 실패 방향이다.
- */
-const API_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{35}$/;
-
-/**
  * 채워져 있지만 형태가 깨진 필수 값들을, 사람이 읽을 사유 문장으로 돌려준다.
- * 값 자체는 담지 않는다 — 길이와 키 이름만으로 원인이 특정된다.
+ *
+ * 형태 검사가 정상 값을 잘못 걸러도 이 경로의 결과는 **보존(skip)** 이라 빌드는 계속되고
+ * 추적 파일은 그대로 남는다 — 조용히 깨진 값을 써 넣는 쪽보다 안전한 실패 방향이다.
  */
 export function malformedSwEnvValues(env: Record<string, string | undefined>): string[] {
-    const problems: string[] = [];
-
-    for (const key of REQUIRED_SW_ENV_KEYS) {
-        const value = env[key]?.trim();
-        if (!value) continue; // 누락은 missingSwEnvKeys 의 몫이다
-        if (TRUNCATION_SUFFIXES.some(suffix => value.endsWith(suffix))) {
-            problems.push(
-                `${key}: 값이 말줄임표로 끝난다(${value.length}자) — 콘솔에서 잘린 표시까지 복사한 값이다`
-            );
-        }
-    }
-
-    const apiKey = env.VITE_FIREBASE_API_KEY?.trim();
-    if (apiKey && !API_KEY_PATTERN.test(apiKey)) {
-        problems.push(
-            `VITE_FIREBASE_API_KEY: 형식이 Firebase 웹 API 키(AIza + 35자, 총 39자)와 다르다(${apiKey.length}자)`
-        );
-    }
-
-    return problems;
+    return malformedEnvValues(env, REQUIRED_SW_ENV_KEYS);
 }
 
 /**

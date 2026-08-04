@@ -1,6 +1,6 @@
 # ADR-0006: 클라우드 이전 — 남은 배포 leg 과 Actions 재활성화 계획
 
-- **상태**: 진행 중 (개발·테스트 leg 이전 완료 / 배포 leg 미이전 — 실행 전 승인 대기)
+- **상태**: 진행 중 (개발·테스트 leg 이전 완료 · Phase 2 검증 강화 적용 완료 / 배포 leg 미이전 — Actions 활성화 전 승인 대기)
 - **날짜**: 2026-08-04
 
 ## 맥락
@@ -83,7 +83,7 @@ CLAUDE.md 는 이들을 "dormant, 무시할 것"으로만 적어 왔는데, 실�
 
 ### 켜기 전에 반드시 손봐야 하는 것
 
-#### (1) `Validate .env` 가 오늘의 사고를 못 잡는다 — 최우선
+#### (1) `Validate .env` 가 오늘의 사고를 못 잡는다 — 최우선 ✅ **해소됨 (Phase 2)**
 
 `deploy.yml` 의 검증은 **비어 있는지만** 본다:
 
@@ -99,16 +99,26 @@ grep -q "^${key}=.\+" .env || exit 1
 
 같은 날 `scripts/lib/swConfigGuard.ts` 에 `malformedSwEnvValues()` 를 넣어 prebuild 경로는
 막았다(말줄임표 `...`/`…` 로 끝나는 값, `AIza`+35자가 아닌 API 키). **배포 파이프라인도 같은
-검사를 공유해야 한다.** 검증 로직을 한 곳에 두고 prebuild 와 `deploy.yml` 이 함께 쓰는 형태가
-맞다. 이것 없이 Actions 를 켜면 오늘 잡은 것과 같은 사고를 이번엔 라이브에서 겪는다.
+검사를 공유해야 한다.** 이것 없이 Actions 를 켜면 오늘 잡은 것과 같은 사고를 이번엔 라이브에서 겪는다.
 
-#### (2) `ENV_FILE` 과 커밋된 SW 파일의 어긋남
+**해소 방법**: 값 위생 기준을 `scripts/lib/firebaseEnvChecks.ts` 로 모으고, 두 경로가 같은
+기준을 쓰되 **정책만 다르게** 한다 — prebuild 는 보존(skip), 배포는 중단(exit 1).
+`deploy.yml` 의 인라인 `for key in ...` 검사는 `npm run validate:deploy-env` 호출로 대체했다.
+필수 키 목록은 ADR-0001 의 4개를 그대로 유지했다(새 배포 실패 모드를 만들지 않기 위해).
+
+#### (2) `ENV_FILE` 과 커밋된 SW 파일의 어긋남 ✅ **해소됨 (Phase 2)**
 
 `public/firebase-messaging-sw.js` 는 추적되는 생성물이다. CI 러너에서 `npm run build` 가 돌면
 prebuild 가 `ENV_FILE` 기준으로 이 파일을 만든다(러너는 일회용이므로 커밋되지는 않는다).
 문제는 **`ENV_FILE` 의 값과 저장소에 커밋된 SW 파일의 값이 다를 수 있다**는 것이다. 그러면
-번들은 `ENV_FILE` 프로젝트를, FCM 서비스워커는 커밋된 프로젝트를 가리키게 된다. 배포 전
-둘의 일치를 확인하는 단계가 필요하다.
+번들은 `ENV_FILE` 프로젝트를, FCM 서비스워커는 커밋된 프로젝트를 가리키게 된다.
+prebuild 가드로는 잡히지 않는다 — CI 러너는 일회용이라 SW 파일을 새로 만들어 쓰고 버리므로,
+커밋된 파일이 낡아 있어도 빌드는 조용히 성공한다.
+
+**해소 방법**: `validate-deploy-env.ts` 가 커밋된 `public/firebase-messaging-sw.js` 를 파싱해
+6개 필드를 `.env` 와 대조하고, 하나라도 다르면 배포를 중단한다. 생성 형식이 바뀌어 파서가
+값을 못 찾는 경우도 "필드를 찾지 못했다"로 실패시킨다(빈 파싱을 통과로 오해하지 않는다).
+실제 추적 파일로 파서를 고정하는 테스트도 함께 두었다.
 
 #### (3) `workflow_dispatch` 를 제한할 것
 
@@ -165,10 +175,24 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 6. `deploy.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
 7. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
 
-### Phase 2 — 검증 강화 (위 (1)(2) 해소)
-8. env 값 형태 검증을 공유 모듈로 빼고 prebuild·`deploy.yml` 이 함께 쓰게 한다.
-9. `ENV_FILE` ↔ 커밋된 SW 설정 일치 확인 단계 추가.
-10. 일부러 잘린 키를 넣은 `ENV_FILE` 로 파이프라인이 **실패하는지** 확인(음성 테스트).
+### Phase 2 — 검증 강화 (위 (1)(2) 해소) — ✅ 적용 완료 (2026-08-04)
+
+Actions 를 켜지 않아도 할 수 있는 작업이라 Phase 0·1 보다 먼저 끝냈다.
+
+8. ✅ `scripts/lib/firebaseEnvChecks.ts` — 값 위생 기준을 공유 모듈로 분리.
+   `swConfigGuard.ts`(prebuild)와 `deployEnvGuard.ts`(배포)가 같은 기준을 쓴다.
+9. ✅ `scripts/lib/deployEnvGuard.ts` + `scripts/validate-deploy-env.ts` — 누락·프로젝트·형태·
+   추적 파일 일치를 보고 문제가 있으면 `exit 1`. `deploy.yml` 의 인라인 검사를 대체했다.
+   npm 스크립트: `npm run validate:deploy-env [-- --project <id>]`.
+10. ✅ 음성 테스트 — 단위 테스트 18개(`deployEnvGuard.test.ts`)와 **CLI 실측 6종**:
+    | 시나리오 | 결과 |
+    |---|---|
+    | 현재 클라우드 환경 그대로 | `exit 1` — `ALIMTALK_PROXY_URL` 없음(이 환경은 배포 환경이 아니므로 정상) |
+    | 정상 값 + 배포 대상 일치 | `exit 0` — **실제 커밋된 SW 파일과 대조하여 통과** |
+    | 잘린 API 키(42자, 사고 재현) | `exit 1` — 말줄임표·형태·SW 불일치 3건 모두 적발 |
+    | 형태는 정상이나 SW 파일과 다른 키 | `exit 1` — 일치 검사 단독 동작 확인 |
+    | 다른 프로젝트(`disability-after-school`) | `exit 1` |
+    | `--project` 불일치 | `exit 1` — "번들과 배포처가 어긋난다" |
 
 ### Phase 3 — 배포 leg 활성화
 11. `workflow_dispatch` 에 승인 게이트(GitHub Environments) 적용.
@@ -193,4 +217,9 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
   해야 한다. 클라우드 세션 토큰에는 그 권한이 없다(브랜치 삭제조차 403).
 - `ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다. CLAUDE.md 는 "시크릿이 없어
   ci.yml 이 실패한다"고 적고 있으나 실측 기록은 없다. Phase 1 에서 확인할 사항.
-- 위 (1) 을 해소하기 전에 Phase 3 으로 넘어가지 말 것. 이 순서가 이 계획의 핵심이다.
+- 위 (1)(2) 는 Phase 2 에서 해소됐다. 남은 선행 조건은 (3)~(5) — `workflow_dispatch` 승인
+  게이트, 최소권한 서비스 계정, Functions invoker 자동 확인. **이것들 없이 Phase 3 으로
+  넘어가지 말 것.** 이 순서가 이 계획의 핵심이다.
+- `validate-deploy-env.ts` 는 `ALIMTALK_PROXY_URL` 을 필수로 요구하므로(ADR-0001) **클라우드
+  세션에서는 그냥 실행하면 실패한다.** 이 환경에는 그 값이 없다 — 배포 환경이 아니기 때문이며
+  정상이다. 로컬에서 확인할 때는 `.env` 가 채워진 상태여야 한다.
