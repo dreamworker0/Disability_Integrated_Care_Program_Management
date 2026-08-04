@@ -118,6 +118,11 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 푸시 시에는 `pre-push` 훅이 **type-check + build + `npm run audit`**, 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
+**클라우드(웹) 세션 주의** — husky는 `npm ci`의 `prepare`에서 `core.hooksPath`를 배선한다. 클라우드 세션은
+매번 fresh clone(=`node_modules` 없음)으로 시작하므로, 설치 전에는 위 훅들이 **조용히 없는 상태**다.
+`.claude/hooks/session-start.sh`(SessionStart 훅)가 의존성 설치와 배선을 자동으로 처리한다 —
+훅 출력에 `core.hooksPath=.husky/_`가 보이는지 확인하고, 없으면 `npm ci`를 먼저 돌린다.
+
 ---
 
 ## §4. 작업별 체크리스트
