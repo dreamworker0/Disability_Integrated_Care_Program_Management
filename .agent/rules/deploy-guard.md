@@ -88,6 +88,16 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
   projectId가 맞고 필수 키 6개가 다 채워져 있어 앞의 두 검사를 그냥 통과했다.
 - 배포 직전 확인: `git status --short public/`가 깨끗하고, 빌드 로그에
   `✅ firebase-messaging-sw.js generated from template (disability-integrated-care)`가 있는지 본다.
+- **`npm run validate:deploy-env`** 로 배포 전 `.env`를 한 번에 검증할 수 있다
+  ([validate-deploy-env.ts](../../scripts/validate-deploy-env.ts), 판정은
+  [deployEnvGuard](../../scripts/lib/deployEnvGuard.ts)). prebuild 가드와 **같은 값 위생 기준**
+  ([firebaseEnvChecks](../../scripts/lib/firebaseEnvChecks.ts))을 쓰지만 정책이 다르다 —
+  prebuild는 보존하고 빌드를 계속하는 반면 **이쪽은 문제가 있으면 `exit 1`로 중단**한다.
+  누락(ADR-0001의 필수 4개)·프로젝트 불일치·값 형태·**커밋된 `firebase-messaging-sw.js`와의
+  일치**를 본다. 마지막 항목은 prebuild로는 잡히지 않는다 — 러너는 SW 파일을 새로 만들어 쓰고
+  버리므로 커밋된 파일이 낡아 있어도 빌드가 조용히 성공하고, 그러면 번들과 FCM 서비스워커가
+  서로 다른 설정으로 배포된다. `.github/workflows/deploy.yml`의 `Validate .env` 스텝이 이
+  스크립트를 호출한다(Actions 활성화 계획은 [ADR-0006](../../docs/decisions/0006-cloud-migration-deploy-leg.md)).
 
 ---
 
