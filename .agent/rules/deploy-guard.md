@@ -56,7 +56,7 @@ PREPUSH_FULL=1 sh .husky/pre-push     # 타입검사·빌드·audit·단위·fun
 Step 1: npm run type-check              # 프론트 (tsconfig가 functions를 제외한다)
 Step 2: npm run lint
 Step 3: npm run build
-Step 4: npm test                        # 63파일·583테스트 — 파일 수가 줄면 워커 기동 실패다
+Step 4: npm test                        # 65파일·609테스트 — 파일 수가 줄면 워커 기동 실패다
 Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
 Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일한 자동 검증
 ```
@@ -65,8 +65,25 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
 > 어느 단계라도 실패하면 수정 후 재검증한다.
 > `npm run audit`은 **운영 의존성의 Critical·High 를 차단**한다(exit 1). 개발 전용은 경고다.
 > 도달 불가능함을 확인한 예외는 `scripts/security-audit.ts`의 `ALLOWLIST`에 근거·검토일과 함께 넣는다.
-> Step 4는 통과 여부와 함께 **파일 수가 62인지** 본다. 줄었다면 회귀가 아니라 vitest 워커 기동
+> Step 4는 통과 여부와 함께 **파일 수가 65인지** 본다. 줄었다면 회귀가 아니라 vitest 워커 기동
 > 실패이므로 `maxWorkers`를 낮춘다 — [pre-commit 룰](pre-commit.md) 참고.
+
+---
+
+## 3.5 배포는 이 프로젝트의 `VITE_FIREBASE_*` 를 가진 머신에서만
+
+`npm run build`는 빌드하는 머신의 `VITE_FIREBASE_*`를 **번들에 그대로 굽는다**. 따라서
+**배포용 빌드는 `.env.local`이 `disability-integrated-care` 값으로 채워진 머신에서만** 한다.
+
+- **클라우드(웹) 세션에서 배포하지 않는다.** 자격증명이 없고, 환경 수준으로 다른 프로젝트의
+  `VITE_FIREBASE_*`가 주입돼 있을 수 있다(2026-08-04 실제로 그 상태였다 — 분기 원본 형제
+  프로젝트 값). 클라우드에서 만든 `dist/`는 배포물이 아니다.
+- prebuild(`scripts/generate-sw-config.ts`)는 환경변수의 projectId가 이 저장소와 다르거나
+  비어 있으면 **추적 파일 `public/firebase-messaging-sw.js`를 덮어쓰지 않고 경고만 남긴다**
+  ([swConfigGuard](../../scripts/lib/swConfigGuard.ts)). 빌드 로그에 이 경고가 보이면
+  **그 빌드는 배포하면 안 된다** — 번들에는 이미 남의 설정이 들어갔다는 신호다.
+- 배포 직전 확인: `git status --short public/`가 깨끗하고, 빌드 로그에
+  `✅ firebase-messaging-sw.js generated from template (disability-integrated-care)`가 있는지 본다.
 
 ---
 
