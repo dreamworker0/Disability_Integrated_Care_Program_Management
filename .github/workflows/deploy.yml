@@ -8,7 +8,18 @@ on:
     workflows: ["CI — 린트 · 테스트 · 빌드"]
     types: [completed]
     branches: [master]
+  # 수동 배포는 CI 게이트를 우회하므로 세 겹으로 제한한다(ADR-0006 (3)):
+  #  ① confirm 입력 — 프로젝트 ID를 그대로 타이핑해야 진행. 워크플로가 직접 강제하므로
+  #     리포 설정과 무관하게 항상 동작한다.
+  #  ② 대상 커밋의 CI 성공 확인 — 아래 'Require CI success' 스텝. 자동 경로와 같은 기준.
+  #  ③ production-manual 환경 승인 — deploy 잡의 environment. 다만 이건 리포 설정에
+  #     의존하므로 ①②가 없으면 조용히 무력화된다. 아래 deploy 잡 주석 참고.
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: '운영 배포를 확인하려면 배포 대상 프로젝트 ID를 그대로 입력'
+        required: true
+        type: string
 
 # 프로덕션 배포는 동시 실행을 직렬화하되, 진행 중인 배포는 취소하지 않는다(중단 위험 방지).
 concurrency:
@@ -16,6 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read # 수동 배포 시 대상 커밋의 CI 성공 여부를 조회한다
   checks: write
   contents: read
   pull-requests: write
@@ -41,10 +53,50 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
+      # ── 수동 배포 전용 가드 ① 확인 입력 ──
+      # 배포 대상 프로젝트 ID를 정확히 타이핑해야 통과한다. "실행 버튼을 눌렀다"와
+      # "이 프로젝트에 배포할 의도가 있었다"를 분리하는 장치다. 리포 설정이 아니라
+      # 워크플로가 강제하므로, 환경 승인이 설정되지 않아도 이 겹은 살아 있다.
+      - name: Confirm manual deploy target
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::리포 변수 FIREBASE_PROJECT_ID 가 설정되지 않았습니다."
+            exit 1
+          fi
+          if [ "$CONFIRM" != "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::확인 입력이 배포 대상과 다릅니다. 배포 대상 프로젝트 ID를 그대로 입력하세요."
+            exit 1
+          fi
+          echo "확인됨 — 수동 배포 대상: $FIREBASE_PROJECT_ID"
+
+      # ── 수동 배포 전용 가드 ② CI 성공 확인 ──
+      # 수동 실행은 workflow_run 트리거를 거치지 않으므로, 자동 경로가 보장하는
+      # "CI가 통과한 커밋만 배포한다"는 성질이 사라진다. 같은 커밋에 대한 CI 성공 실행이
+      # 실제로 존재하는지 조회해 그 성질을 되돌린다. 자동 경로와 같은 기준이므로
+      # 우회 수단이 아니라 '수동 트리거'로만 남는다.
+      - name: Require CI success for the target commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUNS=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&status=success" \
+            --jq '.workflow_runs | length')
+          echo "커밋 ${GITHUB_SHA} 의 CI 성공 실행: ${RUNS}건"
+          if [ "$RUNS" -lt 1 ]; then
+            echo "::error::이 커밋에 성공한 CI 실행이 없습니다 — 검증되지 않은 코드는 배포하지 않습니다. CI를 먼저 통과시키세요."
+            exit 1
+          fi
+
       - name: Check deployable changes
         id: guard
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # 수동 실행은 변경 판정을 하지 않는다(의도적) — 위 두 가드가 이미 통과한 상태다.
             echo "::notice::수동 실행 — 변경 판정 없이 배포합니다."
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -68,6 +120,18 @@ jobs:
     if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # ── 수동 배포 전용 가드 ③ 환경 승인 ──
+    # 자동 경로(CI 통과 후)와 수동 경로에 서로 다른 환경을 붙여, 승인 요구를 수동에만
+    # 걸 수 있게 한다. 자동 머지마다 승인을 받게 하면 "머지하면 배포된다"는 이전의 목적이
+    # 사라지기 때문이다. 자동 경로에도 승인을 원하면 production 환경에 리뷰어를 추가하면 된다.
+    #
+    # ⚠️ 이 겹은 **리포 설정에 의존한다.** 워크플로가 참조하는 환경이 없으면 GitHub이
+    #    보호 규칙 없는 환경을 자동 생성하므로, 리뷰어를 등록하지 않으면 승인 없이 그냥
+    #    통과한다 — 조용히 무력화되는 종류의 장치다. 그래서 위 ①②를 워크플로 안에 두었다.
+    #    Settings → Environments 에서 production-manual 에 Required reviewers 를 등록할 것
+    #    (ADR-0006 Phase 0).
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && 'production-manual' || 'production' }}
     env:
       TZ: "Asia/Seoul"
 
