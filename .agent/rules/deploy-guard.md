@@ -106,6 +106,9 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
   나타난다**. 양방향으로 본다 — 공개 대상에 바인딩이 없으면 기능 장애, 트리거·스케줄러에
   바인딩이 있으면 의도치 않은 공개 노출. GCP 자격증명이 필요하므로 **클라우드 세션에서는 돌지
   않는다**(로컬 배포 직후에 쓰는 명령이다).
+- CI 배포용 서비스 계정을 만들 때는 [docs/deploy-service-account.md](../../docs/deploy-service-account.md)
+  를 따른다 — 최소 권한 역할 목록, `Owner`/`Editor` 금지 이유, `iam.serviceAccountUser` 를
+  런타임 SA 리소스에만 주는 이유가 정리돼 있다.
 
 ---
 
