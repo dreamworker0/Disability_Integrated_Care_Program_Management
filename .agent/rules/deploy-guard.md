@@ -98,6 +98,14 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일�
   버리므로 커밋된 파일이 낡아 있어도 빌드가 조용히 성공하고, 그러면 번들과 FCM 서비스워커가
   서로 다른 설정으로 배포된다. `.github/workflows/deploy.yml`의 `Validate .env` 스텝이 이
   스크립트를 호출한다(Actions 활성화 계획은 [ADR-0006](../../docs/decisions/0006-cloud-migration-deploy-leg.md)).
+- **`--only functions` 배포 직후에는 `npm run verify:invoker-bindings`** 를 돌린다
+  ([verify-invoker-bindings.ts](../../scripts/verify-invoker-bindings.ts), 정책은
+  [publicInvokerPolicy](../../scripts/lib/publicInvokerPolicy.ts)). 2세대 함수는 Cloud Run
+  서비스이고, 브라우저에서 부르는 함수(callable·CORS HTTP)에 `allUsers` → `roles/run.invoker`
+  바인딩이 없으면 Cloud Run 이 컨테이너에 닿기 전에 403 을 돌려주어 **브라우저에는 CORS 에러로
+  나타난다**. 양방향으로 본다 — 공개 대상에 바인딩이 없으면 기능 장애, 트리거·스케줄러에
+  바인딩이 있으면 의도치 않은 공개 노출. GCP 자격증명이 필요하므로 **클라우드 세션에서는 돌지
+  않는다**(로컬 배포 직후에 쓰는 명령이다).
 
 ---
 

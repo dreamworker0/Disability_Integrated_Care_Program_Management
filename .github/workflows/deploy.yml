@@ -252,5 +252,23 @@ jobs:
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
+      # 2세대 함수는 Cloud Run 서비스이고, 브라우저에서 부르는 함수(callable·CORS HTTP)에는
+      # allUsers → roles/run.invoker 바인딩이 필요하다. 없으면 Cloud Run 이 컨테이너에 닿기도
+      # 전에 403 을 돌려주고 브라우저에는 **CORS 에러로 나타난다** — 증상과 원인이 어긋나
+      # 진단이 오래 걸린다. 지금까지 배포 후 사람이 습관으로 확인해 왔는데, 파이프라인이
+      # 배포를 맡으면 그 습관이 사라지므로 확인도 함께 자동화한다(ADR-0006 (5)).
+      #
+      # 양방향으로 본다 — 공개 대상에 바인딩이 없으면 기능 장애, 공개 대상이 아닌 함수(트리거·
+      # 스케줄러)에 바인딩이 있으면 의도치 않은 노출. 정책은 scripts/lib/publicInvokerPolicy.ts.
+      - name: Verify Cloud Run invoker bindings
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          npm run verify:invoker-bindings -- --project "$FIREBASE_PROJECT_ID"
+
 
 

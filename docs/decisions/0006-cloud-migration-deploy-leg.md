@@ -155,12 +155,42 @@ firestore:rules,firestore:indexes` 에 필요한 역할을 실제로 확인하�
 Functions 는 Cloud Run·Artifact Registry·Cloud Build 쪽 권한과 런타임 SA 에 대한
 `iam.serviceAccountUser` 가 함께 필요하다). 아래 스테이징 검증에서 부족한 역할을 찾는다.
 
-#### (5) Functions 배포 후 invoker 바인딩
+#### (5) Functions 배포 후 invoker 바인딩 ✅ **해소됨 (Phase 3-a)**
 
 CLAUDE.md 에 기록된 실패 모드 — `--only functions` 배포 후 callable 함수에
 `allUsers`/`roles/run.invoker` 가 빠지면 브라우저에서 CORS 에러로 나타난다. 지금은 사람이
 수동 확인하는 절차인데, 파이프라인이 배포를 맡으면 **자동 확인 단계로 옮겨야** 한다.
 그러지 않으면 아무도 안 보는 사이 깨진다.
+
+**해소 방법**: `npm run verify:invoker-bindings` — Cloud Run v2 IAM 을 읽어 정책과 대조하고
+어긋나면 `exit 1`. `deploy.yml` 의 functions 배포 직후 단계로 배선했다.
+
+**양방향으로 본다.** 반대 방향이 더 위험하기 때문이다:
+- 공개 대상에 바인딩이 **없으면** → 기능 장애(브라우저 CORS 에러)
+- 공개 대상이 **아닌데** 있으면(트리거·스케줄러) → 의도치 않은 공개 노출
+
+**"어떤 함수가 공개여야 하는가"는 명시 목록으로 둔다.** 소스에서 추론만 하면 "새 callable 을
+추가했는데 아무도 몰랐다"를 막을 수 없다. 그래서 `PUBLIC_INVOKER_FUNCTIONS`(현재 20개 —
+callable 19 + `holidayProxy`)를 두고, **소스와 어긋나면 테스트와 CLI 가 모두 실패**하게 했다
+(`check-agent-docs` 와 같은 방식). 새 callable 을 추가하면 목록도 고쳐야 하고, 그때 "이게 정말
+공개돼야 하나"를 한 번 생각하게 된다.
+
+이 검사는 **Actions 활성화와 무관하게 지금 당장 쓸 수 있다** — 로컬에서 `--only functions`
+배포 직후에 돌리면 지금까지의 수동 확인을 그대로 대체한다. 그래서 이전이 Phase 3-b 에서
+멈춰도 이 작업은 값을 낸다.
+
+##### 유도 과정에서 드러난 것
+
+목록을 소스에서 유도하는 동안 세 가지가 걸렸고, 전부 "조용히 넘기지 않기"로 처리했다:
+
+- **파일 단위 grep 은 틀린다.** 한 파일에 여러 정의가 있어 `joinOrganization` 이
+  `onCall`·`onDocumentWritten` 둘로 잡혔다. export 된 심볼의 정의만 보도록 고쳤다.
+- **팩토리를 한 겹 따라가야 한다.** `holidayProxy` 는 `createAuthenticatedProxy(...)` 이고
+  그 팩토리가 내부에서 `onRequest` 를 돌려준다. 두 겹 이상이면 해석하지 않고 실패시킨다.
+- **1세대(v1) 함수가 하나 있다.** `onUserDelete` 는 `firebase-functions/v1` 의 auth 트리거로
+  **Cloud Run 서비스가 아니다.** 드리프트 테스트가 이걸 "해석 불가"로 잡아냈고, v1 을 명시적으로
+  인식하도록 했다. 단 v1 **HTTP** 함수(`functions.https.*`)는 얘기가 다르므로 해석하지 않은 채
+  남겨 사람이 판단하게 한다.
 
 #### (6) `pr-review-gemini.yml` 은 보류 권장
 
@@ -227,11 +257,15 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
 12. ✅ `workflow_dispatch` 에 세 겹의 제한 — `confirm` 입력, 대상 커밋의 CI 성공 확인,
     `production-manual` 환경 승인. 앞 두 겹은 워크플로가 강제하므로 리포 설정과 무관하게
     동작한다. 자세한 내용과 ③의 함정은 위 (3) 항목 참고.
+13. ✅ Functions invoker 바인딩 자동 확인 (위 (5)) — `scripts/lib/publicInvokerPolicy.ts` +
+    `scripts/verify-invoker-bindings.ts`, `deploy.yml` 의 functions 배포 직후 단계.
+    단위 테스트 19개(드리프트 고정 포함). `google-auth-library` 를 명시 devDependency 로 올렸다
+    (전이 의존에 기대지 않기 위해서이고, 덕분에 로컬에서도 돌아간다).
 
 ### Phase 3-b — 배포 leg 활성화 (남음)
-13. Functions invoker 바인딩 자동 확인 단계 추가 (위 (5)).
 14. `deploy.yml` 활성화. 첫 배포는 **`--only hosting` 만** 수동 실행으로 좁게 시작.
 15. 성공 후 functions·rules·indexes 까지 확대. 부족한 IAM 역할을 이때 찾아 채운다(위 (4)).
+    서비스 계정에 `run.services.getIamPolicy` 권한이 있어야 13번 검사가 돈다.
 
 ### Phase 4 — 문서 정리
 16. CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
@@ -250,9 +284,8 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
   해야 한다. 클라우드 세션 토큰에는 그 권한이 없다(브랜치 삭제조차 403).
 - `ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다. CLAUDE.md 는 "시크릿이 없어
   ci.yml 이 실패한다"고 적고 있으나 실측 기록은 없다. Phase 1 에서 확인할 사항.
-- 위 (1)(2) 는 Phase 2, (3) 은 Phase 3-a 에서 해소됐다. 남은 선행 조건은 **(4) 최소권한
-  서비스 계정**과 **(5) Functions invoker 자동 확인** 뿐이다. **이 둘 없이 Phase 3-b 로
-  넘어가지 말 것.** 이 순서가 이 계획의 핵심이다.
+- 위 (1)(2) 는 Phase 2, (3)(5) 는 Phase 3-a 에서 해소됐다. **남은 선행 조건은 (4) 최소권한
+  서비스 계정 하나뿐**이고, 이건 GCP 콘솔 작업이라 사람이 해야 한다.
 - Phase 3-a 의 세 번째 겹(`production-manual` 승인)은 **Phase 0-5 를 하지 않으면 조용히
   무력화된다.** 워크플로 파일만 보고 "승인 게이트가 있다"고 판단하지 말 것 — 리뷰어 등록
   여부는 리포 설정에만 있다.
