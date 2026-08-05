@@ -9,8 +9,10 @@ import { describe, it, expect } from 'vitest';
 import {
     REQUIRED_DEPLOY_ENV_KEYS,
     WATCHED_VALUE_KEYS,
+    conflictingEnvValues,
     deployEnvProblems,
     parseGeneratedSwConfig,
+    type EnvSource,
 } from '../deployEnvGuard';
 import { EXPECTED_PROJECT_ID, REQUIRED_SW_ENV_KEYS } from '../swConfigGuard';
 import { readFileSync } from 'fs';
@@ -82,7 +84,90 @@ describe('커밋된 public/firebase-messaging-sw.js', () => {
     });
 });
 
+describe('conflictingEnvValues', () => {
+    it('파일이 갈라져 있어도 값이 겹치지 않으면 문제없다 — 이게 이 저장소의 정상 상태다', () => {
+        // 로컬은 프런트엔드용 루트 .env 와 백엔드용 functions/.env 로 나뉘어 있다.
+        const sources: EnvSource[] = [
+            { file: '.env', values: { VITE_FIREBASE_PROJECT_ID: EXPECTED_PROJECT_ID } },
+            { file: 'functions/.env', values: { ALIMTALK_PROXY_URL: 'https://example.invalid/a' } },
+        ];
+        expect(conflictingEnvValues(sources, WATCHED_VALUE_KEYS)).toEqual([]);
+    });
+
+    it('같은 키를 다른 값으로 정의하면 알린다', () => {
+        const sources = [
+            { file: '.env', values: { ALIMTALK_PROXY_URL: 'https://a.invalid' } },
+            { file: 'functions/.env', values: { ALIMTALK_PROXY_URL: 'https://b.invalid' } },
+        ];
+        const problems = conflictingEnvValues(sources, WATCHED_VALUE_KEYS);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('ALIMTALK_PROXY_URL');
+        expect(problems[0]).toContain('.env');
+        expect(problems[0]).toContain('functions/.env');
+        expect(problems[0]).toContain('ENV_FILE');
+    });
+
+    it('같은 키를 같은 값으로 정의하는 것은 문제가 아니다', () => {
+        const sources = [
+            { file: '.env', values: { ALIMTALK_PROXY_URL: 'https://same.invalid' } },
+            { file: 'functions/.env', values: { ALIMTALK_PROXY_URL: 'https://same.invalid' } },
+        ];
+        expect(conflictingEnvValues(sources, WATCHED_VALUE_KEYS)).toEqual([]);
+    });
+
+    it('사유에 값 자체는 담지 않는다', () => {
+        const secretish = 'https://MUST-NOT-APPEAR.invalid';
+        const problems = conflictingEnvValues(
+            [
+                { file: '.env', values: { ALIMTALK_PROXY_URL: secretish } },
+                { file: 'functions/.env', values: { ALIMTALK_PROXY_URL: 'https://other.invalid' } },
+            ],
+            WATCHED_VALUE_KEYS
+        );
+        expect(problems).not.toEqual([]);
+        expect(problems.join('\n')).not.toContain(secretish);
+    });
+});
+
 describe('deployEnvProblems', () => {
+    // ── 실제로 있었던 오진 ──
+    it('루트 .env 와 functions/.env 를 합쳐 넘기면 통과한다', () => {
+        // 초기 버전은 루트 .env 만 읽어, ALIMTALK_PROXY_URL 이 functions/.env 에 정상적으로
+        // 있는 상태에서도 "값이 없다"고 실패했다. 합집합이 ENV_FILE 의 내용이다.
+        const frontend: Record<string, string> = { ...validEnv() };
+        delete frontend.ALIMTALK_PROXY_URL;
+        const backend: Record<string, string> = { ALIMTALK_PROXY_URL: 'https://example.invalid/alimtalk' };
+
+        // 루트만 보면 실패한다
+        expect(deployEnvProblems({ env: frontend }).join('\n')).toContain('ALIMTALK_PROXY_URL');
+
+        // 합치면 통과한다
+        const merged = { ...frontend, ...backend };
+        expect(
+            deployEnvProblems({
+                env: merged,
+                sources: [
+                    { file: '.env', values: frontend },
+                    { file: 'functions/.env', values: backend },
+                ],
+                swFileSource: swSourceFor(validEnv()),
+            })
+        ).toEqual([]);
+    });
+
+    it('파일 간 값 충돌은 sources 를 넘겼을 때만 본다', () => {
+        const env = validEnv();
+        const problems = deployEnvProblems({
+            env,
+            sources: [
+                { file: '.env', values: { ...env, ALIMTALK_PROXY_URL: 'https://a.invalid' } },
+                { file: 'functions/.env', values: { ALIMTALK_PROXY_URL: 'https://b.invalid' } },
+            ],
+            swFileSource: swSourceFor(env),
+        });
+        expect(problems.join('\n')).toContain('동시에 만족');
+    });
+
     it('정상 설정이면 통과한다(문제 없음)', () => {
         const env = validEnv();
         expect(deployEnvProblems({ env, swFileSource: swSourceFor(env) })).toEqual([]);

@@ -192,7 +192,7 @@ Settings → Secrets and variables → Actions.
 | 종류 | 이름 | 값 |
 |---|---|---|
 | Secret | `FIREBASE_SERVICE_ACCOUNT` | 서비스 계정 JSON **전체** (`{` 부터 `}` 까지) |
-| Secret | `ENV_FILE` | `.env` 전체 내용 |
+| Secret | `ENV_FILE` | 루트 `.env` **+ `functions/.env`** 를 합친 내용 (아래 참고) |
 | Secret | `EMAILJS_PRIVATE_KEY` | EmailJS 개인 키 |
 | Secret | `HOLIDAY_API_KEY` | 공휴일 API 키 |
 | Variable | `FIREBASE_PROJECT_ID` | `disability-integrated-care` |
@@ -200,10 +200,36 @@ Settings → Secrets and variables → Actions.
 `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다** — ADR-0006 (6) 참고(무료 티어는 전송 코드가 모델
 학습에 쓰일 수 있어 보류 대상이다).
 
-`ENV_FILE` 을 붙여넣기 전에 **값이 온전한지 확인할 것.** 콘솔에서 복사할 때 화면에 잘려 보이는
-부분까지 함께 들어오면 API 키가 42자짜리 잘린 값이 된다(2026-08-04 실제 사례). 등록 후
-`npm run validate:deploy-env` 로 같은 내용을 로컬에서 한 번 검증하면 확실하다 — 이 검사가
-`deploy.yml` 에서도 같은 기준으로 돈다.
+### `ENV_FILE` 은 두 파일의 합집합이다
+
+`deploy.yml` 은 `ENV_FILE` **하나**로 루트 `.env`(프런트엔드 빌드용)와 `functions/.env`
+(백엔드용)를 **둘 다** 만든다. 그런데 로컬 개발 환경은 보통 그 둘이 나뉘어 있다 —
+`VITE_FIREBASE_*` 는 루트 `.env` 에, `ALIMTALK_PROXY_URL` 같은 백엔드 변수는 `functions/.env`
+에 있다. 따라서 **루트 `.env` 만 넣으면 백엔드 변수가 빠져 배포가 실패한다.**
+
+합쳐서 클립보드에 담는 방법 (PowerShell):
+
+```powershell
+# 루트 .env 와 functions/.env 를 합친다(빈 줄·주석 제거, 중복 키는 루트가 우선)
+$merged = @{}
+foreach ($f in @(".env", "functions\.env")) {
+  if (-not (Test-Path $f)) { continue }
+  foreach ($line in Get-Content $f) {
+    if ($line -match '^\s*#' -or $line -notmatch '=') { continue }
+    $k, $v = $line -split '=', 2
+    if (-not $merged.ContainsKey($k.Trim())) { $merged[$k.Trim()] = $v }
+  }
+}
+($merged.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join "`n" | Set-Clipboard
+```
+
+붙여넣기 전에 **`npm run validate:deploy-env` 로 검증할 것.** 이 검사는 루트 `.env` 와
+`functions/.env` 를 함께 읽으므로 로컬 상태 그대로 확인할 수 있고, `deploy.yml` 이 같은 기준을
+쓴다. 두 파일이 같은 키에 다른 값을 갖고 있으면 그것도 잡아낸다 — 시크릿 하나로는 둘을 동시에
+만족시킬 수 없기 때문이다.
+
+값이 온전한지도 이 검사가 본다. 콘솔에서 복사할 때 화면에 잘려 보이는 부분까지 함께 들어오면
+API 키가 42자짜리 잘린 값이 된다(2026-08-04 실제 사례).
 
 ---
 
