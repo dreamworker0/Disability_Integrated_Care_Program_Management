@@ -120,12 +120,33 @@ prebuild 가드로는 잡히지 않는다 — CI 러너는 일회용이라 SW �
 값을 못 찾는 경우도 "필드를 찾지 못했다"로 실패시킨다(빈 파싱을 통과로 오해하지 않는다).
 실제 추적 파일로 파서를 고정하는 테스트도 함께 두었다.
 
-#### (3) `workflow_dispatch` 를 제한할 것
+#### (3) `workflow_dispatch` 를 제한할 것 ✅ **해소됨 (Phase 3-a)**
 
 `deploy.yml` 의 수동 트리거는 CI 게이트를 우회한다(`gate` 잡이 `workflow_dispatch` 면 변경
-판정 없이 `deploy=true`). 쓸 곳이 있는 기능이지만, 지금 상태로는 버튼 하나로 운영에 밀어넣을
-수 있다. GitHub Environments 의 승인(required reviewers)을 붙이거나, 최소한 누가 실행할 수
-있는지 제한해야 한다.
+판정 없이 `deploy=true`). 쓸 곳이 있는 기능이지만, 그대로는 버튼 하나로 운영에 밀어넣을 수 있다.
+
+**해소 방법 — 세 겹으로 나눴다.** 핵심은 **어느 겹이 무엇에 의존하는지**다:
+
+| 겹 | 장치 | 강제 주체 | 조용히 무력화될 수 있나 |
+|---|---|---|---|
+| ① | `confirm` 입력 — 배포 대상 프로젝트 ID를 그대로 타이핑해야 통과 | **워크플로** | 아니다 |
+| ② | 대상 커밋의 CI 성공 실행 존재 확인 (`gh api`) | **워크플로** | 아니다 |
+| ③ | `production-manual` 환경 승인(required reviewers) | 리포 설정 | **그렇다** |
+
+①은 "실행 버튼을 눌렀다"와 "이 프로젝트에 배포할 의도가 있었다"를 분리한다.
+②는 자동 경로가 보장하는 "CI 통과한 커밋만 배포한다"는 성질을 수동 경로에 되돌린다 —
+그래서 수동 실행은 *우회 수단*이 아니라 *트리거 방법*으로만 남는다. `permissions` 에
+`actions: read` 를 추가해야 조회가 된다.
+
+③은 자동/수동에 **다른 환경**을 붙여 승인을 수동에만 걸도록 했다
+(`environment.name` 에 표현식). 자동 머지마다 승인을 받게 하면 "머지하면 배포된다"는
+이전의 목적이 사라지기 때문이다. 자동 경로에도 승인을 원하면 `production` 환경에 리뷰어를
+추가하면 된다.
+
+**③의 함정**: 워크플로가 참조하는 환경이 없으면 GitHub 이 **보호 규칙 없는 환경을 자동
+생성**한다. 즉 리뷰어를 등록하지 않으면 승인 없이 그냥 통과하고, 로그만 봐서는 승인을
+거쳤는지 구분되지 않는다. 이 저장소가 반복해서 겪은 "게이트가 있는 줄 알았는데 없었다"
+계열이다. 그래서 ①②를 워크플로 안에 두어, ③이 미설정이어도 남는 방어가 있게 했다.
 
 #### (4) 서비스 계정은 최소 권한으로 새로 만들 것
 
@@ -168,23 +189,28 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 3. 리포 변수 `FIREBASE_PROJECT_ID = disability-integrated-care` 등록.
 4. 시크릿 등록: `ENV_FILE`, `FIREBASE_SERVICE_ACCOUNT`, `EMAILJS_PRIVATE_KEY`, `HOLIDAY_API_KEY`.
    `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다**(위 (6)).
+5. Settings → Environments 에서 환경 2개를 만든다:
+   - **`production-manual`** — Required reviewers 를 **반드시 등록**한다. 등록하지 않으면
+     위 (3) ③ 이 조용히 무력화된다(승인 없이 통과하며 로그로 구분되지 않는다).
+   - **`production`** — 자동 경로용. 리뷰어 없이 두면 머지 시 승인 없이 배포된다(의도된 기본).
+     자동 배포에도 승인을 원하면 여기에도 리뷰어를 등록한다.
 
 ### Phase 1 — 검증 파이프라인만 켠다 (배포 없음)
-5. 안 쓸 워크플로 정리: `pr-review-gemini.yml` 은 보류(파일은 남기되 시크릿 미등록으로 무동작),
+6. 안 쓸 워크플로 정리: `pr-review-gemini.yml` 은 보류(파일은 남기되 시크릿 미등록으로 무동작),
    `lighthouse.yml`·`preview.yml` 은 쓸지 판단.
-6. `deploy.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
-7. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
+7. `deploy.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
+8. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
 
 ### Phase 2 — 검증 강화 (위 (1)(2) 해소) — ✅ 적용 완료 (2026-08-04)
 
 Actions 를 켜지 않아도 할 수 있는 작업이라 Phase 0·1 보다 먼저 끝냈다.
 
-8. ✅ `scripts/lib/firebaseEnvChecks.ts` — 값 위생 기준을 공유 모듈로 분리.
+9. ✅ `scripts/lib/firebaseEnvChecks.ts` — 값 위생 기준을 공유 모듈로 분리.
    `swConfigGuard.ts`(prebuild)와 `deployEnvGuard.ts`(배포)가 같은 기준을 쓴다.
-9. ✅ `scripts/lib/deployEnvGuard.ts` + `scripts/validate-deploy-env.ts` — 누락·프로젝트·형태·
-   추적 파일 일치를 보고 문제가 있으면 `exit 1`. `deploy.yml` 의 인라인 검사를 대체했다.
-   npm 스크립트: `npm run validate:deploy-env [-- --project <id>]`.
-10. ✅ 음성 테스트 — 단위 테스트 18개(`deployEnvGuard.test.ts`)와 **CLI 실측 6종**:
+10. ✅ `scripts/lib/deployEnvGuard.ts` + `scripts/validate-deploy-env.ts` — 누락·프로젝트·형태·
+    추적 파일 일치를 보고 문제가 있으면 `exit 1`. `deploy.yml` 의 인라인 검사를 대체했다.
+    npm 스크립트: `npm run validate:deploy-env [-- --project <id>]`.
+11. ✅ 음성 테스트 — 단위 테스트 18개(`deployEnvGuard.test.ts`)와 **CLI 실측 6종**:
     | 시나리오 | 결과 |
     |---|---|
     | 현재 클라우드 환경 그대로 | `exit 1` — `ALIMTALK_PROXY_URL` 없음(이 환경은 배포 환경이 아니므로 정상) |
@@ -194,16 +220,23 @@ Actions 를 켜지 않아도 할 수 있는 작업이라 Phase 0·1 보다 먼�
     | 다른 프로젝트(`disability-after-school`) | `exit 1` |
     | `--project` 불일치 | `exit 1` — "번들과 배포처가 어긋난다" |
 
-### Phase 3 — 배포 leg 활성화
-11. `workflow_dispatch` 에 승인 게이트(GitHub Environments) 적용.
-12. Functions invoker 바인딩 자동 확인 단계 추가.
-13. `deploy.yml` 활성화. 첫 배포는 **`--only hosting` 만** 수동 실행으로 좁게 시작.
-14. 성공 후 functions·rules·indexes 까지 확대. 부족한 IAM 역할을 이때 찾아 채운다.
+### Phase 3-a — 수동 배포 제한 (위 (3) 해소) — ✅ 적용 완료 (2026-08-04)
+
+Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저 끝냈다.
+
+12. ✅ `workflow_dispatch` 에 세 겹의 제한 — `confirm` 입력, 대상 커밋의 CI 성공 확인,
+    `production-manual` 환경 승인. 앞 두 겹은 워크플로가 강제하므로 리포 설정과 무관하게
+    동작한다. 자세한 내용과 ③의 함정은 위 (3) 항목 참고.
+
+### Phase 3-b — 배포 leg 활성화 (남음)
+13. Functions invoker 바인딩 자동 확인 단계 추가 (위 (5)).
+14. `deploy.yml` 활성화. 첫 배포는 **`--only hosting` 만** 수동 실행으로 좁게 시작.
+15. 성공 후 functions·rules·indexes 까지 확대. 부족한 IAM 역할을 이때 찾아 채운다(위 (4)).
 
 ### Phase 4 — 문서 정리
-15. CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
-16. `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
-17. 이 ADR 의 상태를 `Accepted` 로.
+16. CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
+17. `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
+18. 이 ADR 의 상태를 `Accepted` 로.
 
 ## 롤백
 
@@ -217,9 +250,12 @@ Actions 를 켜지 않아도 할 수 있는 작업이라 Phase 0·1 보다 먼�
   해야 한다. 클라우드 세션 토큰에는 그 권한이 없다(브랜치 삭제조차 403).
 - `ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다. CLAUDE.md 는 "시크릿이 없어
   ci.yml 이 실패한다"고 적고 있으나 실측 기록은 없다. Phase 1 에서 확인할 사항.
-- 위 (1)(2) 는 Phase 2 에서 해소됐다. 남은 선행 조건은 (3)~(5) — `workflow_dispatch` 승인
-  게이트, 최소권한 서비스 계정, Functions invoker 자동 확인. **이것들 없이 Phase 3 으로
+- 위 (1)(2) 는 Phase 2, (3) 은 Phase 3-a 에서 해소됐다. 남은 선행 조건은 **(4) 최소권한
+  서비스 계정**과 **(5) Functions invoker 자동 확인** 뿐이다. **이 둘 없이 Phase 3-b 로
   넘어가지 말 것.** 이 순서가 이 계획의 핵심이다.
+- Phase 3-a 의 세 번째 겹(`production-manual` 승인)은 **Phase 0-5 를 하지 않으면 조용히
+  무력화된다.** 워크플로 파일만 보고 "승인 게이트가 있다"고 판단하지 말 것 — 리뷰어 등록
+  여부는 리포 설정에만 있다.
 - `validate-deploy-env.ts` 는 `ALIMTALK_PROXY_URL` 을 필수로 요구하므로(ADR-0001) **클라우드
   세션에서는 그냥 실행하면 실패한다.** 이 환경에는 그 값이 없다 — 배포 환경이 아니기 때문이며
   정상이다. 로컬에서 확인할 때는 `.env` 가 채워진 상태여야 한다.
