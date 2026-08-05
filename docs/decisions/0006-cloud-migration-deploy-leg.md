@@ -148,12 +148,30 @@ prebuild 가드로는 잡히지 않는다 — CI 러너는 일회용이라 SW �
 거쳤는지 구분되지 않는다. 이 저장소가 반복해서 겪은 "게이트가 있는 줄 알았는데 없었다"
 계열이다. 그래서 ①②를 워크플로 안에 두어, ③이 미설정이어도 남는 방어가 있게 했다.
 
-#### (4) 서비스 계정은 최소 권한으로 새로 만들 것
+#### (4) 서비스 계정은 최소 권한으로 새로 만들 것 — 절차 문서화 완료, **실행은 사람 몫**
 
 기존 키를 재사용하지 말고 **배포 전용 계정**을 새로 만든다. `--only hosting,functions,
-firestore:rules,firestore:indexes` 에 필요한 역할을 실제로 확인하며 붙여야 한다(2nd gen
+firestore:rules,firestore:indexes` 에 필요한 역할을 실제로 확인하며 붙여야 한다(2세대
 Functions 는 Cloud Run·Artifact Registry·Cloud Build 쪽 권한과 런타임 SA 에 대한
-`iam.serviceAccountUser` 가 함께 필요하다). 아래 스테이징 검증에서 부족한 역할을 찾는다.
+`iam.serviceAccountUser` 가 함께 필요하다).
+
+**절차는 [docs/deploy-service-account.md](../deploy-service-account.md) 로 정리했다** —
+이 저장소가 실제로 배포하는 것(Secret Manager 비밀 4개, 스케줄 6개, Eventarc 를 쓰는 Firestore
+트리거 5개, 1세대 auth 트리거 1개)에서 역산한 역할 목록, `gcloud` 명령, 좁게 시작해 넓히는
+검증 순서, 부족한 권한을 에러 메시지에서 역할로 되짚는 방법을 담았다.
+
+두 가지는 문서에서 특히 강조했다:
+- **`Owner`/`Editor` 를 주지 않는다.** 둘 다 Firestore 데이터 접근을 포함한다 — 배포 계정이
+  이용자 데이터에 닿을 이유가 없다. `roles/firebase.developAdmin` 도 같은 이유로 임시 수단이다.
+- **`iam.serviceAccountUser` 는 런타임 SA 리소스에만 준다.** 프로젝트 수준으로 주면 모든
+  서비스 계정을 가장할 수 있게 된다.
+
+역할 목록은 GCP 에서 실제로 시도하지 않고 확정할 수 없는 부분이 있어 **시작점**으로 적었고,
+문서의 검증 절차가 부족한 역할을 찾아 좁히는 방식이다. 4.2 에서 역할을 추가했다면 문서의
+목록도 갱신해야 한다(그러지 않으면 다음 사람이 만든 계정으로는 배포가 안 된다).
+
+장수명 JSON 키를 쓰는 방식이므로, **Workload Identity Federation 으로 옮기는 것을 후속
+과제로 문서 6절에 남겼다.**
 
 #### (5) Functions 배포 후 invoker 바인딩 ✅ **해소됨 (Phase 3-a)**
 
@@ -212,8 +230,9 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 
 한 번에 켜지 않는다. 각 단계는 되돌릴 수 있어야 한다.
 
-### Phase 0 — 준비 (저장소 변경 없음)
-1. 배포 전용 서비스 계정 생성, 역할은 최소로 시작.
+### Phase 0 — 준비 (저장소 변경 없음 · 사람이 해야 하는 부분)
+1. 배포 전용 서비스 계정 생성, 역할은 최소로 시작 —
+   **절차: [docs/deploy-service-account.md](../deploy-service-account.md)**.
 2. `ENV_FILE` 내용 확정 — **온전한 값인지 눈으로 검증**(API 키 39자, 말줄임표 없음).
    커밋된 `public/firebase-messaging-sw.js` 의 값과 일치하는지 대조.
 3. 리포 변수 `FIREBASE_PROJECT_ID = disability-integrated-care` 등록.
@@ -285,7 +304,9 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
 - `ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다. CLAUDE.md 는 "시크릿이 없어
   ci.yml 이 실패한다"고 적고 있으나 실측 기록은 없다. Phase 1 에서 확인할 사항.
 - 위 (1)(2) 는 Phase 2, (3)(5) 는 Phase 3-a 에서 해소됐다. **남은 선행 조건은 (4) 최소권한
-  서비스 계정 하나뿐**이고, 이건 GCP 콘솔 작업이라 사람이 해야 한다.
+  서비스 계정 하나뿐**이고, 절차는 [docs/deploy-service-account.md](../deploy-service-account.md)
+  에 있으나 **실행은 GCP·GitHub 관리 권한이 필요해 사람이 해야 한다**(클라우드 세션 토큰으로는
+  안 된다 — 브랜치 삭제조차 403이었다).
 - Phase 3-a 의 세 번째 겹(`production-manual` 승인)은 **Phase 0-5 를 하지 않으면 조용히
   무력화된다.** 워크플로 파일만 보고 "승인 게이트가 있다"고 판단하지 말 것 — 리뷰어 등록
   여부는 리포 설정에만 있다.
