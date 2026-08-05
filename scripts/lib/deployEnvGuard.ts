@@ -173,11 +173,19 @@ export function deployEnvProblems(input: DeployEnvInput): string[] {
         const swConfig = parseGeneratedSwConfig(swFileSource);
         for (const [envKey, field] of Object.entries(SW_FIELD_BY_ENV_KEY)) {
             const envValue = env[envKey]?.trim();
-            if (!envValue) continue; // 필수가 아닌 키가 비어 있는 것은 여기서 따지지 않는다
             const swValue = swConfig[field];
             if (swValue === undefined) {
                 problems.push(
                     `public/firebase-messaging-sw.js 에서 ${field} 필드를 찾지 못했다 — 생성 형식이 바뀌었는지 확인할 것`
+                );
+            } else if (!envValue) {
+                // 커밋된 파일에는 값이 있는데 env 에 없다 → ENV_FILE 로는 그 파일을 재현할 수 없고,
+                // 번들에도 그 설정이 빠진 채 배포된다. 초기 버전은 이 경우를 그냥 넘겼는데
+                // (필수 키 목록에 없으면 조용히 skip), 2026-08-05 에 로컬 env 에서
+                // VITE_FIREBASE_STORAGE_BUCKET 이 빠진 것을 그대로 통과시켰다.
+                problems.push(
+                    `${envKey} 가 비어 있는데 커밋된 public/firebase-messaging-sw.js 의 ${field} 에는 값이 있다 ` +
+                        `— 번들과 서비스워커에서 이 설정이 빠진 채 배포된다. ENV_FILE 에 이 키를 넣을 것`
                 );
             } else if (swValue !== envValue) {
                 problems.push(

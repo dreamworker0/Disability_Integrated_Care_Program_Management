@@ -251,6 +251,22 @@ describe('deployEnvProblems', () => {
         expect(problems.join('\n')).toContain('FCM 서비스워커');
     });
 
+    // ── 실제로 통과시켰던 누락 ──
+    it('필수 목록에 없는 키라도 커밋된 SW 파일에 값이 있으면 비어 있는 것을 막는다', () => {
+        // 2026-08-05: 로컬 env 3개 파일에 VITE_FIREBASE_STORAGE_BUCKET 이 없었는데
+        // 필수 4개에 들지 않아 초기 버전이 그대로 통과시켰다. 그 상태로 배포하면 번들의
+        // firebaseConfig.storageBucket 이 undefined 가 되어 Storage 기능이 죽는다.
+        const env: Record<string, string | undefined> = { ...validEnv() };
+        delete env.VITE_FIREBASE_STORAGE_BUCKET;
+        // 필수 검사로는 안 걸린다 — ADR-0001 의 4개에 들지 않는다
+        expect(REQUIRED_DEPLOY_ENV_KEYS).not.toContain('VITE_FIREBASE_STORAGE_BUCKET');
+
+        const problems = deployEnvProblems({ env, swFileSource: swSourceFor(validEnv()) });
+        expect(problems.join('\n')).toContain('VITE_FIREBASE_STORAGE_BUCKET');
+        expect(problems.join('\n')).toContain('storageBucket');
+        expect(problems.join('\n')).toContain('빠진 채 배포된다');
+    });
+
     it('SW 파일 형식이 깨져 필드를 못 찾으면 막는다(빈 파싱을 통과로 오해하지 않는다)', () => {
         const problems = deployEnvProblems({
             env: validEnv(),
