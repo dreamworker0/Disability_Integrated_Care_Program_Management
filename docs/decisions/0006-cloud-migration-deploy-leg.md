@@ -1,7 +1,7 @@
 # ADR-0006: 클라우드 이전 — 남은 배포 leg 과 Actions 재활성화 계획
 
-- **상태**: 진행 중 (Phase 0·1·2·3-a 완료 — **Actions 활성화 완료, `ci.yml` 초록 확인** / 배포 leg 은 Phase 3-b 남음: 최소권한 배포 서비스 계정 확인·교체)
-- **날짜**: 기록 2026-08-04, Phase 1 완료 2026-08-08
+- **상태**: **Accepted** — 배포 leg 이전 완료(2026-08-08). Actions 활성, `ci.yml` 상시 검증, 프로덕션 Hosting·Functions·Rules·Indexes 를 CI 배포 계정으로 실제 배포함
+- **날짜**: 기록 2026-08-04, 완료 2026-08-08
 
 ## 맥락
 
@@ -364,15 +364,62 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
     단위 테스트 19개(드리프트 고정 포함). `google-auth-library` 를 명시 devDependency 로 올렸다
     (전이 의존에 기대지 않기 위해서이고, 덕분에 로컬에서도 돌아간다).
 
-### Phase 3-b — 배포 leg 활성화 (남음)
-14. `deploy.yml` 활성화. 첫 배포는 **`--only hosting` 만** 수동 실행으로 좁게 시작.
-15. 성공 후 functions·rules·indexes 까지 확대. 부족한 IAM 역할을 이때 찾아 채운다(위 (4)).
-    서비스 계정에 `run.services.getIamPolicy` 권한이 있어야 13번 검사가 돈다.
+### Phase 3-b — 배포 leg 활성화 — ✅ 완료 (2026-08-08)
+14. ✅ `deploy.yml` 활성화. `workflow_dispatch` 에 `scope` 입력(`all`/`hosting`/
+    `functions-rules-indexes`)을 추가해 좁게 시작할 수단을 먼저 만들었다. 자동 경로에는
+    입력이 없으므로 `event_name` 검사로 걸러 전체 배포를 유지한다.
+15. ✅ 수동 `scope: hosting` → 성공(41초). 이어서 `scope: functions-rules-indexes` →
+    **첫 시도 실패**, IAM 보강 후 성공(함수 배포 2분 04초 + invoker 검증 16초).
 
-### Phase 4 — 문서 정리
-16. CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
-17. `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
-18. 이 ADR 의 상태를 `Accepted` 로.
+#### 실제로 막힌 것 — 런타임 SA 에 대한 `iam.serviceAccountUser`
+
+```
+Error: Missing permissions required for functions deploy. You must have permission
+iam.serviceAccounts.ActAs on service account disability-integrated-care@appspot.gserviceaccount.com.
+```
+
+두 가지가 문서의 가정과 달랐고, `docs/deploy-service-account.md` 에 반영했다:
+
+- **런타임 SA 가 App Engine 기본 SA(`{project}@appspot`)** 였다. 문서는 Compute 기본 SA
+  (`{번호}-compute@developer`)를 가정했다. 프로젝트마다 다르므로 추측하지 말 것.
+- **이 바인딩은 프로젝트 IAM 화면에 보이지 않는다.** 서비스 계정 리소스에 붙기 때문이다.
+  그래서 "프로젝트 IAM 을 보니 역할이 충분하다"는 판단이 틀렸다. 실제로 이 세션에서 그
+  오판을 했고, 배포를 돌려보고서야 드러났다. **IAM 화면 확인은 배포 시도를 대체하지 못한다.**
+
+보강 후 배포 파이프라인 전 구간이 실증됐다 — `validate:deploy-env` → 빌드 → 단위 테스트 →
+보안 감사 → 배포 → **invoker 바인딩 양방향 검증**(위 (5))까지 모두 통과.
+
+#### 자동 배포 경로의 잠복 버그 — gate 의 변경 판정
+
+첫 자동 실행(머지 직후)은 **초록이었지만 `deploy` 잡이 skip** 됐다. `gate` 의
+`git diff --name-only HEAD^ HEAD` 가 "master 푸시 = 머지 커밋 하나"를 전제했는데, 이
+저장소는 이력이 선형이라 **rebase 로 머지**한다. PR #6(커밋 8개)의 마지막 커밋이
+`.github/workflows/deploy.yml` 만 건드린 것이어서 "배포할 변경 없음"으로 판정됐다.
+
+**배포가 빠졌는데 실패 신호가 없는** 종류라 눈치채기 어렵다(15초 만에 초록으로 끝났다).
+squash 머지에서도 같은 문제가 생기고, 머지 방식은 리포 설정이라 워크플로 파일만 보고는
+알 수 없다. 그래서 **변경 판정 자체를 제거**했다 — 문서만 바뀐 푸시는 `ci.yml` 의
+`paths-ignore` 가 CI 를 돌리지 않아 어차피 배포되지 않으므로, 남는 낭비는 `.github/**` 만
+바꾼 푸시뿐이다. 배포가 몇 분 더 도는 비용보다 조용히 빠지는 비용이 크다.
+
+### Phase 4 — 문서 정리 — 진행 중 (2026-08-08)
+16. ✅ CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
+17. **남음** — `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
+18. ✅ 이 ADR 의 상태를 `Accepted` 로.
+
+### 남은 후속 과제 (급하지 않음)
+
+- **`OPERATIONS.md`·`ROLLBACK.md` 갱신** — 지금 두 문서는 로컬 CLI 배포를 전제로 쓰여 있다.
+  롤백 절차 자체(이전 릴리스로 되돌리기)는 그대로 유효하지만, "누가 어떻게 배포하는가"가
+  바뀌었으므로 CI 경로 기준으로 다시 써야 한다.
+- **`secretmanager.admin` · `storage.admin` 좁히기** — 배포 계정에 붙은 두 역할이 필요보다
+  넓다. `secretmanager.admin` 은 비밀 **값 읽기**를 포함하고, `storage.admin` 은 프로젝트의
+  모든 GCS 버킷(Firestore 백업 포함)에 닿는다. 배포는 성공했으니, 이제 좁혀보며 무엇이
+  실제로 필요한지 확인할 수 있다.
+- **자동 배포 경로 실증** — gate 수정 후 아직 "머지 → 자동 배포"가 실제로 끝까지 도는 것을
+  보지 못했다. 다음 master 머지가 첫 검증이다.
+- **Workload Identity Federation 전환** — 장수명 JSON 키를 없애는 후속 과제
+  (`docs/deploy-service-account.md` 6절).
 
 ## 롤백
 
