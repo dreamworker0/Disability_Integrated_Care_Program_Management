@@ -253,8 +253,22 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 ### Phase 1 — 검증 파이프라인만 켠다 (배포 없음)
 6. 안 쓸 워크플로 정리: `pr-review-gemini.yml` 은 보류(파일은 남기되 시크릿 미등록으로 무동작),
    `lighthouse.yml`·`preview.yml` 은 쓸지 판단.
-7. `deploy.yml` 과 `preview.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
+7. Actions 활성화(`Allow all actions and reusable workflows`) 직후 `deploy.yml` 을 **일시 비활성**
+   → `ci.yml` 만 돌게 한다.
+   - **`Require actions to be pinned to a full-length commit SHA` 는 이 단계에서 켜지 않는다.**
+     워크플로가 쓰는 액션 7개 중 6개는 full SHA 로 핀돼 있으나, `pr-review-gemini.yml` 의
+     `docker://pragent/pr-agent@sha256:…` 는 git SHA 가 아니라 **이미지 다이제스트**다. 이 설정이
+     그 형식을 어떻게 판정하는지 확인되지 않았으므로, CI 초록을 확인한 뒤 별도로 켠다
+     (한 번에 켜면 빨강의 원인이 코드인지 설정인지 갈리지 않는다).
 8. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
+
+> **`preview.yml` 은 미리 끌 수 없다 (2026-08-08 실행 중 확인).** GitHub 은 워크플로를 **이벤트가
+> 발생해야 인덱싱**한다. Actions 를 켠 직후 Actions 탭에 나타난 것은 `deploy.yml` 과 Dependabot
+> 뿐이었고(=이전에 등록된 것), master 에 있는 `ci.yml`·`preview.yml`·`lighthouse.yml`·
+> `pr-review-gemini.yml` 은 목록에 없어 UI 로 비활성할 대상 자체가 없다. 즉 **`preview.yml` 은
+> 첫 PR 이벤트에서 한 번은 돌고 빨간 체크를 남긴 뒤에야 끌 수 있다.** 무해하다 — 빌드까지는
+> 통과하고 `Resolve deploy target` 이 리포 변수 부재로 `exit 1` 하며, 배포 스텝은 그 뒤라
+> 실행되지 않는다. 목록에 나타나면 그때 비활성한다.
 
 #### Phase 1 사전 실측 (2026-08-08) — "`ENV_FILE` 없이 `ci.yml` 이 도는가"
 
