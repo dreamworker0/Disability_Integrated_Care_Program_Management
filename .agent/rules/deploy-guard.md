@@ -23,9 +23,17 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
   레포 단위로 **Actions가 비활성화**되어 있다(`gh api repos/.../actions/permissions` → `enabled: false`).
   master 푸시로 `deploy.yml`이 실행되는 일은 없으므로 `gh run list` / `gh run watch`를 기다리지 않는다.
 - `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
-- `.github/workflows/*`는 포크에서 물려받은 **dormant** 파일이다. **Actions를 다시 켜지 말 것** —
-  시크릿이 없어 `ci.yml`은 실패하고, `deploy.yml`은 `workflow_dispatch`가 열려 있어
-  실수로 프로덕션(`disability-integrated-care`)에 배포될 수 있다.
+- `.github/workflows/*`는 포크에서 물려받았지만 이 용도에 맞게 만들어져 있다(ADR-0006 분석).
+  **임의로 Actions를 켜지 말 것** — 켜는 것은 ADR-0006의 단계별 절차를 따라야 하고,
+  Phase 0(최소권한 배포 서비스 계정·시크릿·환경 등록)은 리포/GCP 관리 권한이 있는 **사람만**
+  할 수 있다.
+  - 다만 예전에 여기 적혀 있던 "시크릿이 없어 `ci.yml`이 실패한다"는 **사실이 아니다**
+    (2026-08-08 실측: 빈 `ENV_FILE`로도 빌드 `exit 0` — prebuild 가드가 추적된 SW 파일을
+    보존하고 경고만 남긴다). 시크릿 없이 켜면 실제로 빨개지는 것은 `preview.yml`이다
+    (`vars.FIREBASE_PROJECT_ID` 미설정 → 매 PR 실패 체크).
+  - `deploy.yml`의 `workflow_dispatch`는 Phase 3-a에서 세 겹으로 제한됐고(확인 입력 ·
+    대상 커밋 CI 성공 확인 · `production-manual` 환경 승인), 배포 잡은 `firebase deploy` 전에
+    `validate:deploy-env`를 돌리므로 시크릿 없는 실행은 배포 이전에 중단된다.
 
 ### 배포 명령
 
