@@ -15,13 +15,21 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 
 ## 2. 표준 배포 경로 — 로컬 Firebase CLI
 
-**표준 배포는 로컬에서 Firebase CLI로 직접 수행**한다. 이 프로젝트에 GitHub Actions 자동 배포 경로는 **없다**.
+**표준 배포는 여전히 로컬에서 Firebase CLI로 직접 수행**한다. GitHub Actions 자동 배포 경로는
+**아직 열려 있지 않다**(ADR-0006 Phase 3-b 남음).
 
-- **"푸시함 ≠ 배포됨"**: `origin` 푸시는 백업일 뿐 프로덕션에 아무 영향이 없다.
-  아래 배포 명령을 직접 실행해야 배포가 완료된 것이다.
-- `origin`(`dreamworker0/Disability_Integrated_Care_Program_Management`, PRIVATE, `master`만)은 **백업용**이며
-  레포 단위로 **Actions가 비활성화**되어 있다(`gh api repos/.../actions/permissions` → `enabled: false`).
-  master 푸시로 `deploy.yml`이 실행되는 일은 없으므로 `gh run list` / `gh run watch`를 기다리지 않는다.
+- **"푸시함 ≠ 배포됨"** — 여전히 유효하다. 단, 근거가 바뀌었다.
+- **2026-08-08에 레포 단위 Actions가 활성화됐다**(ADR-0006 Phase 1). 예전에 여기 적혀 있던
+  "Actions 비활성" 서술은 더 이상 맞지 않는다. 지금 도는 것은 **`ci.yml` 하나**이고,
+  PR·master 푸시마다 로컬 pre-push보다 넓게 검증한다(lint, 커버리지 임계값을 실제 게이트로,
+  master 푸시에서 E2E·번들 크기). 즉 푸시하면 **CI는 돈다** — `gh run list`가 의미를 갖는다.
+- `deploy.yml`·`preview.yml`은 활성화 직후 **Actions UI에서 수동 비활성**(`Disabled`)했다.
+  ⚠️ **이 비활성은 리포 설정에만 있고 파일에는 없다.** 워크플로 파일만 읽어서는 알 수 없고,
+  `Enable workflow` 한 번이면 되살아난다. 두 워크플로 모두 **필요한 자격을 이미 갖추고 있다** —
+  시크릿 4개와 `FIREBASE_PROJECT_ID` 변수가 2026-08-05부터 등록돼 있다. 워크플로 내부 가드
+  (`validate:deploy-env`, 프로젝트 ID 검사)는 **값이 없을 때만** 저지선이므로 여기서는 저지선이
+  아니다. `preview.yml`이 비활성 전 단 1회 실행에서 프로덕션 프로젝트에 프리뷰 채널을 실제로
+  게시한 것이 그 증거다.
 - `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
 - `.github/workflows/*`는 포크에서 물려받았지만 이 용도에 맞게 만들어져 있다(ADR-0006 분석).
   **임의로 Actions를 켜지 말 것** — 켜는 것은 ADR-0006의 단계별 절차를 따라야 하고,
