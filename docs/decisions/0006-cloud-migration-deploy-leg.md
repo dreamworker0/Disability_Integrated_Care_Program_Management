@@ -1,7 +1,7 @@
 # ADR-0006: 클라우드 이전 — 남은 배포 leg 과 Actions 재활성화 계획
 
-- **상태**: 진행 중 (개발·테스트 leg 이전 완료 · Phase 2 검증 강화 적용 완료 / 배포 leg 미이전 — Actions 활성화 전 승인 대기)
-- **날짜**: 2026-08-04
+- **상태**: 진행 중 (Phase 0·1·2·3-a 완료 — **Actions 활성화 완료, `ci.yml` 초록 확인** / 배포 leg 은 Phase 3-b 남음: 최소권한 배포 서비스 계정 확인·교체)
+- **날짜**: 기록 2026-08-04, Phase 1 완료 2026-08-08
 
 ## 맥락
 
@@ -262,31 +262,39 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
      (한 번에 켜면 빨강의 원인이 코드인지 설정인지 갈리지 않는다).
 8. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
 
-> **`preview.yml` 은 미리 끌 수 없다 (2026-08-08 실행 중 확인).** GitHub 은 워크플로를 **이벤트가
-> 발생해야 인덱싱**한다. Actions 를 켠 직후 Actions 탭에 나타난 것은 `deploy.yml` 과 Dependabot
-> 뿐이었고(=이전에 등록된 것), master 에 있는 `ci.yml`·`preview.yml`·`lighthouse.yml`·
-> `pr-review-gemini.yml` 은 목록에 없어 UI 로 비활성할 대상 자체가 없다. 즉 **`preview.yml` 은
-> 첫 PR 이벤트에서 한 번은 돌고 빨간 체크를 남긴 뒤에야 끌 수 있다.** 무해하다 — 빌드까지는
-> 통과하고 `Resolve deploy target` 이 리포 변수 부재로 `exit 1` 하며, 배포 스텝은 그 뒤라
-> 실행되지 않는다. 목록에 나타나면 그때 비활성한다.
+> **`preview.yml` 은 미리 끌 수 없고, 무해하지도 않다 (2026-08-08 실행 중 확인).** GitHub 은
+> 워크플로를 **이벤트가 발생해야 인덱싱**한다. Actions 를 켠 직후 Actions 탭에 나타난 것은
+> `deploy.yml` 과 Dependabot 뿐이었고, master 에 있는 `ci.yml`·`preview.yml`·`lighthouse.yml`·
+> `pr-review-gemini.yml` 은 목록에 없어 **UI 로 비활성할 대상 자체가 없었다.** 즉 `preview.yml`
+> 은 첫 PR 이벤트에서 한 번은 반드시 돈다.
+>
+> 그리고 그 한 번이 **실제 배포였다** — 시크릿이 다 있으므로 프로덕션 프로젝트에 프리뷰 채널
+> (`pr6-…`, 7일 만료)이 게시됐다. 라이브 사이트는 아니지만 인증 없이 접근 가능한 공개 URL 이고,
+> `ENV_FILE` 이 실값이므로 **프로덕션 Firebase 를 바라보는 동작하는 앱**이다.
+>
+> **따라서 Actions 를 켜기 전에 `preview.yml` 을 쓸지 먼저 결정해야 한다.** 쓰지 않을 거라면
+> UI 로는 막을 수 없으므로 파일 자체를 손대야 한다(삭제하거나 `on:` 을 `workflow_dispatch` 로
+> 좁힌다). 이 저장소는 첫 실행을 한 번 겪은 뒤 UI 에서 비활성했다.
 
 #### Phase 1 사전 실측 (2026-08-08) — "`ENV_FILE` 없이 `ci.yml` 이 도는가"
 
-아래 표는 Actions 를 켜지 않은 채 **러너 조건을 재현해** 확인한 결과다. 시크릿·리포 변수가
-하나도 없는 상태를 가정한다.
+> ⚠️ **이 절의 전제는 이 저장소에 맞지 않았다.** 아래 표는 "시크릿·리포 변수가 하나도 없다"
+> 를 가정하고 러너 조건을 재현한 것인데, 실제로는 **4개 시크릿과 `FIREBASE_PROJECT_ID` 변수가
+> 2026-08-05 에 이미 등록돼 있었다**(아래 "Phase 1 실행 결과" 참고). `ci.yml` 행은 최악 조건
+> 검증으로서 여전히 유효하지만, `preview.yml`·`deploy.yml` 행은 **이 저장소에서 일어나는 일이
+> 아니다.** 남겨두는 이유는 "시크릿이 없으면 안전하다" 는 추정이 어떻게 빗나갔는지가 이 문서의
+> 값이기 때문이다.
 
-| 워크플로 | 시크릿 없을 때 | 근거 |
+| 워크플로 | 시크릿이 **없을 때** (가정) | 근거 |
 |---|---|---|
-| `ci.yml` | **초록** | 빈 `.env` + `VITE_*` 환경변수 제거로 `npm run build` 실행 → **exit 0**. prebuild 가드가 "설정이 비어 있어 SW 를 생성하지 않는다(기존 파일 보존)" 경고만 남기고 추적 파일 해시는 불변. 나머지 단계(lint·타입·단위+커버리지·functions·rules)는 `.env` 를 쓰지 않으며 이 세션에서 모두 통과 확인 |
-| `preview.yml` | **빨강** | 빌드는 통과하나 `Resolve deploy target` 이 `vars.FIREBASE_PROJECT_ID` 미설정으로 `exit 1` → 매 PR 에 실패 체크가 붙는다 |
-| `deploy.yml` | 트리거되나 **배포 전 중단** | `gate` 는 CI 성공 후 통과하지만, `deploy` 잡이 `npm run validate:deploy-env`(181행)를 `firebase deploy`(228·252행) **앞에서** 돌려 필수 키 누락으로 `exit 1`. 배포는 발생하지 않는다 |
+| `ci.yml` | **초록** | 빈 `.env` + `VITE_*` 환경변수 제거로 `npm run build` 실행 → **exit 0**. prebuild 가드가 "설정이 비어 있어 SW 를 생성하지 않는다(기존 파일 보존)" 경고만 남기고 추적 파일 해시는 불변. 나머지 단계(lint·타입·단위+커버리지·functions·rules)는 `.env` 를 쓰지 않는다 |
+| `preview.yml` | 빨강 (~~이 저장소는 해당 없음~~) | `Resolve deploy target` 이 `vars.FIREBASE_PROJECT_ID` 미설정으로 `exit 1` 할 것이라 봤으나, 변수가 실재해 **통과하고 실제로 배포했다** |
+| `deploy.yml` | 배포 전 중단 (~~이 저장소는 해당 없음~~) | `validate:deploy-env`(181행)가 `firebase deploy`(228·252행) 앞이라 키 누락 시 `exit 1` — 그러나 `ENV_FILE` 이 실재하므로 이 저지선은 작동하지 않는다 |
 | `lighthouse.yml` | 주간 스케줄에만 동작 | `ENV_FILE` 만 사용 |
 | `pr-review-gemini.yml` | 자체 스킵 | 시크릿 없으면 무동작 |
 
-**따라서 위 "남은 작업" 에 적혀 있던 미확인 항목은 해소됐고, CLAUDE.md·`deploy-guard.md` 의
-"시크릿이 없어 `ci.yml` 이 실패한다" 는 서술은 사실이 아니다**(두 문서 정정함). 시크릿 없이
-켰을 때 실제로 빨개지는 것은 `ci.yml` 이 아니라 `preview.yml` 이므로, Phase 1 에서 함께
-비활성해야 한다(7번에 반영).
+**확실히 해소된 것**: CLAUDE.md·`deploy-guard.md` 의 "시크릿이 없어 `ci.yml` 이 실패한다" 는
+서술은 사실이 아니다(두 문서 정정함). `ci.yml` 은 시크릿이 있든 없든 통과한다.
 
 미검증으로 남는 것: `ci.yml` 의 **master push 전용** 단계(E2E·인증 E2E·번들 크기)는 빈 `.env`
 로 돌려보지 않았다. PR 단계에는 없으므로 Phase 1 판정에는 영향이 없으나, 첫 master 머지
@@ -297,6 +305,33 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 `public/firebase-messaging-sw.js` 와 접미사까지 일치한다. 2026-08-04 에 기록된 오염
 (다른 프로젝트 · 42자 잘린 키)은 그 시점 상태이고 지금은 재현되지 않는다. 다만 환경 값은
 언제든 바뀔 수 있으므로 가드는 그대로 둔다.
+
+#### Phase 1 실행 결과 — ✅ 완료 (2026-08-08)
+
+Actions 를 `Allow all actions and reusable workflows` 로 활성화하고 PR #6 에서 확인했다.
+
+| 항목 | 결과 |
+|---|---|
+| `ci.yml` | **초록 · 5분 05초** — lint · 타입(front/functions) · agent-docs · 빌드 · 단위+커버리지 게이트 · functions Jest · Rules 에뮬레이터 전부 통과 |
+| `deploy.yml` | 활성화 직후 UI 에서 **비활성** — 실행 0건 |
+| `preview.yml` | 첫 PR 이벤트에서 1회 실행 후 **비활성**. 그 1회는 실제 프리뷰 채널 배포였다 |
+
+**가장 중요한 발견: Phase 0 의 시크릿·변수 등록은 이미 끝나 있었다.**
+`Settings → Secrets and variables → Actions` 실측(2026-08-08):
+`ENV_FILE` · `FIREBASE_SERVICE_ACCOUNT` · `EMAILJS_PRIVATE_KEY` · `HOLIDAY_API_KEY` 4개 모두
+**2026-08-05 등록**, 리포 변수 `FIREBASE_PROJECT_ID` 도 설정돼 있다(프리뷰 배포가 프로젝트를
+정확히 찾은 것이 그 증거다). 이 문서가 Phase 0 을 "앞으로 할 일" 로 적어둔 채여서 **읽는
+쪽이 미등록 상태로 오판하기 쉬웠다** — 실제로 이번 작업에서 그 오판이 일어났고, "시크릿이
+없으니 안전하다" 는 전제로 세운 예측이 빗나갔다.
+
+**그 함의**: Actions 를 켠 순간부터 `deploy.yml` 은 **필요한 자격을 모두 갖춘 상태**였다.
+master 머지 → CI 성공 → 자동 프로덕션 배포가 실제로 가능했고, 그것을 막은 유일한 장치는
+"켜자마자 UI 에서 비활성" 이라는 수동 조치였다. 워크플로 안의 가드(`validate:deploy-env` 등)는
+**값이 없을 때만** 저지선이 되므로, 값이 다 있는 이 저장소에서는 저지선이 아니다.
+
+**따라서 남은 것은 "시크릿을 등록하는 일" 이 아니라 "지금 등록된 서비스 계정이 배포 전용
+최소권한인지 확인하고, 아니면 교체하는 일"** 이다(위 (4)). 등록된 `FIREBASE_SERVICE_ACCOUNT`
+가 `Owner`/`Editor` 계열이면 배포 파이프라인이 이용자 데이터에 닿는다.
 
 ### Phase 2 — 검증 강화 (위 (1)(2) 해소) — ✅ 적용 완료 (2026-08-04)
 
@@ -347,8 +382,13 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
 
 ## 남은 작업 / 주의
 
-- Phase 0 의 시크릿·변수 등록과 Actions 활성화는 **저장소 관리 권한이 필요해 사람이 직접**
-  해야 한다. 클라우드 세션 토큰에는 그 권한이 없다(브랜치 삭제조차 403).
+- ~~Phase 0 의 시크릿·변수 등록과 Actions 활성화는 사람이 직접 해야 한다.~~ ✅ **완료
+  (시크릿·변수 2026-08-05, Actions 활성화 2026-08-08)** — 여전히 사람만 할 수 있는 작업이
+  맞지만, **이미 되어 있다.** 이 문서를 읽고 "아직 미등록" 으로 단정하지 말 것. 현재 상태는
+  `Settings → Secrets and variables → Actions` 와 Actions 탭에서 직접 확인한다.
+- **현재 워크플로 활성 상태(2026-08-08)**: `ci.yml` 만 활성. `deploy.yml`·`preview.yml` 은 UI 에서
+  수동 비활성(`Disabled`). 이 비활성은 **리포 설정에만 있고 파일에는 없다** — 저장소를 클론해
+  워크플로 파일만 봐서는 알 수 없고, 누군가 `Enable workflow` 를 누르면 즉시 되살아난다.
 - ~~`ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다.~~ ✅ **해소 (2026-08-08)** —
   빈 `ENV_FILE` 로 빌드 exit 0 확인. 위 "Phase 1 사전 실측" 표 참고. 시크릿 없이 켰을 때
   빨개지는 것은 `preview.yml` 이다.
