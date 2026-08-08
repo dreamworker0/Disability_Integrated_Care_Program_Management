@@ -233,8 +233,14 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 ### Phase 0 — 준비 (저장소 변경 없음 · 사람이 해야 하는 부분)
 1. 배포 전용 서비스 계정 생성, 역할은 최소로 시작 —
    **절차: [docs/deploy-service-account.md](../deploy-service-account.md)**.
-2. `ENV_FILE` 내용 확정 — **온전한 값인지 눈으로 검증**(API 키 39자, 말줄임표 없음).
-   커밋된 `public/firebase-messaging-sw.js` 의 값과 일치하는지 대조.
+2. `ENV_FILE` 내용 확정 — 눈으로 보지 말고 **도구로 검증한다**. 붙여넣을 내용을 그대로 로컬
+   `.env` 에 두고 `npm run validate:deploy-env -- --project disability-integrated-care` 가
+   `exit 0` 이어야 한다. 이 검사가 누락 키·말줄임표·API 키 형태·**커밋된
+   `public/firebase-messaging-sw.js` 와의 일치**까지 한 번에 본다(그래서 "눈으로 39자 세기"
+   보다 강하다). 통과한 `.env` 전체를 그대로 시크릿 값으로 넣는다.
+   필수 키는 `VITE_FIREBASE_API_KEY` · `VITE_FIREBASE_PROJECT_ID` · `VITE_FIREBASE_APP_ID` ·
+   `ALIMTALK_PROXY_URL` 4개이고(`REQUIRED_DEPLOY_ENV_KEYS`), SW 대조를 위해 나머지 Firebase
+   웹 설정 3개(`AUTH_DOMAIN`·`STORAGE_BUCKET`·`MESSAGING_SENDER_ID`)도 함께 넣는다.
 3. 리포 변수 `FIREBASE_PROJECT_ID = disability-integrated-care` 등록.
 4. 시크릿 등록: `ENV_FILE`, `FIREBASE_SERVICE_ACCOUNT`, `EMAILJS_PRIVATE_KEY`, `HOLIDAY_API_KEY`.
    `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다**(위 (6)).
@@ -247,8 +253,36 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
 ### Phase 1 — 검증 파이프라인만 켠다 (배포 없음)
 6. 안 쓸 워크플로 정리: `pr-review-gemini.yml` 은 보류(파일은 남기되 시크릿 미등록으로 무동작),
    `lighthouse.yml`·`preview.yml` 은 쓸지 판단.
-7. `deploy.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
+7. `deploy.yml` 과 `preview.yml` 을 **일시 비활성**한 상태로 Actions 활성화 → `ci.yml` 만 돌게 한다.
 8. PR 하나로 `ci.yml` 이 끝까지 초록인지 확인. 여기서 실패하면 배포 leg 은 손도 대지 않는다.
+
+#### Phase 1 사전 실측 (2026-08-08) — "`ENV_FILE` 없이 `ci.yml` 이 도는가"
+
+아래 표는 Actions 를 켜지 않은 채 **러너 조건을 재현해** 확인한 결과다. 시크릿·리포 변수가
+하나도 없는 상태를 가정한다.
+
+| 워크플로 | 시크릿 없을 때 | 근거 |
+|---|---|---|
+| `ci.yml` | **초록** | 빈 `.env` + `VITE_*` 환경변수 제거로 `npm run build` 실행 → **exit 0**. prebuild 가드가 "설정이 비어 있어 SW 를 생성하지 않는다(기존 파일 보존)" 경고만 남기고 추적 파일 해시는 불변. 나머지 단계(lint·타입·단위+커버리지·functions·rules)는 `.env` 를 쓰지 않으며 이 세션에서 모두 통과 확인 |
+| `preview.yml` | **빨강** | 빌드는 통과하나 `Resolve deploy target` 이 `vars.FIREBASE_PROJECT_ID` 미설정으로 `exit 1` → 매 PR 에 실패 체크가 붙는다 |
+| `deploy.yml` | 트리거되나 **배포 전 중단** | `gate` 는 CI 성공 후 통과하지만, `deploy` 잡이 `npm run validate:deploy-env`(181행)를 `firebase deploy`(228·252행) **앞에서** 돌려 필수 키 누락으로 `exit 1`. 배포는 발생하지 않는다 |
+| `lighthouse.yml` | 주간 스케줄에만 동작 | `ENV_FILE` 만 사용 |
+| `pr-review-gemini.yml` | 자체 스킵 | 시크릿 없으면 무동작 |
+
+**따라서 위 "남은 작업" 에 적혀 있던 미확인 항목은 해소됐고, CLAUDE.md·`deploy-guard.md` 의
+"시크릿이 없어 `ci.yml` 이 실패한다" 는 서술은 사실이 아니다**(두 문서 정정함). 시크릿 없이
+켰을 때 실제로 빨개지는 것은 `ci.yml` 이 아니라 `preview.yml` 이므로, Phase 1 에서 함께
+비활성해야 한다(7번에 반영).
+
+미검증으로 남는 것: `ci.yml` 의 **master push 전용** 단계(E2E·인증 E2E·번들 크기)는 빈 `.env`
+로 돌려보지 않았다. PR 단계에는 없으므로 Phase 1 판정에는 영향이 없으나, 첫 master 머지
+때 확인해야 한다.
+
+부수 확인: 이 클라우드 환경의 `VITE_FIREBASE_*` 는 **현재 올바르다** — projectId 가
+`disability-integrated-care` 이고 API 키는 `AIza`+35자(39자)로 커밋된
+`public/firebase-messaging-sw.js` 와 접미사까지 일치한다. 2026-08-04 에 기록된 오염
+(다른 프로젝트 · 42자 잘린 키)은 그 시점 상태이고 지금은 재현되지 않는다. 다만 환경 값은
+언제든 바뀔 수 있으므로 가드는 그대로 둔다.
 
 ### Phase 2 — 검증 강화 (위 (1)(2) 해소) — ✅ 적용 완료 (2026-08-04)
 
@@ -301,8 +335,9 @@ Actions 활성화 없이 워크플로 파일만으로 되는 작업이라 먼저
 
 - Phase 0 의 시크릿·변수 등록과 Actions 활성화는 **저장소 관리 권한이 필요해 사람이 직접**
   해야 한다. 클라우드 세션 토큰에는 그 권한이 없다(브랜치 삭제조차 403).
-- `ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다. CLAUDE.md 는 "시크릿이 없어
-  ci.yml 이 실패한다"고 적고 있으나 실측 기록은 없다. Phase 1 에서 확인할 사항.
+- ~~`ci.yml` 이 `ENV_FILE` 없이도 통과하는지는 확인되지 않았다.~~ ✅ **해소 (2026-08-08)** —
+  빈 `ENV_FILE` 로 빌드 exit 0 확인. 위 "Phase 1 사전 실측" 표 참고. 시크릿 없이 켰을 때
+  빨개지는 것은 `preview.yml` 이다.
 - 위 (1)(2) 는 Phase 2, (3)(5) 는 Phase 3-a 에서 해소됐다. **남은 선행 조건은 (4) 최소권한
   서비스 계정 하나뿐**이고, 절차는 [docs/deploy-service-account.md](../deploy-service-account.md)
   에 있으나 **실행은 GCP·GitHub 관리 권한이 필요해 사람이 해야 한다**(클라우드 세션 토큰으로는
