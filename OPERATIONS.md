@@ -7,6 +7,47 @@
 
 ---
 
+## 0. 배포는 어떻게 나가는가 (2026-08-08 변경)
+
+> ⚠️ **`master` 에 머지하면 프로덕션에 자동 배포된다.** 예전 문서의 "푸시로는 배포되지
+> 않는다"는 서술은 폐기됐다([ADR-0006](docs/decisions/0006-cloud-migration-deploy-leg.md)).
+
+```
+PR 머지 → ci.yml (린트·타입·테스트·커버리지·Rules·E2E·번들, 약 8분)
+        → 성공 시 deploy.yml 자동 실행 (약 4분)
+        → Hosting + Functions + Firestore Rules/Indexes 배포
+        → Cloud Run invoker 바인딩 자동 검증
+```
+
+**머지는 곧 릴리스다.** 머지 버튼을 누르기 전에 그 사실을 인지하고 판단한다.
+
+### 배포 상태 확인
+
+GitHub → Actions → `Deploy — 프로덕션 배포`.
+
+> 🚨 **워크플로가 초록이라고 배포된 것이 아니다.** 잡이 건너뛰어져도 실행은 `success` 로
+> 끝난다. 실제 배포 여부는 `deploy` **잡의 스텝 단위 결론**으로 확인한다 —
+> `Deploy Hosting` 과 `Deploy Functions & Rules & Indexes` 가 `success` 여야 한다.
+> 실행 시간이 1분 미만이면 배포가 아니라 건너뛴 것이다(2026-08-08 실제 사례).
+
+### 좁은 수동 배포
+
+Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
+
+| 입력 | 값 |
+|---|---|
+| `confirm` | `disability-integrated-care` (그대로 타이핑해야 통과) |
+| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 |
+
+수동 실행도 **대상 커밋의 CI 성공을 확인**하므로 검증 우회 수단이 아니다.
+
+### 로컬 CLI 배포는 폴백으로 남는다
+
+여전히 동작하지만 **일시적**이다 — `master` 가 CI/CD 의 정본이므로, 로컬에서 배포해도 다음
+`master` 푸시가 그 위에 덮어쓴다. 긴급 조치로 쓰고, 반드시 `master` 에도 같은 내용을 반영한다.
+
+---
+
 ## 1. 일상 운영 체크리스트
 
 ### 매일 확인
@@ -135,7 +176,21 @@ firebase functions:log --only ocrDocument
 |----|------|----------|
 | `GEMINI_API_KEY` `TOSS_SECRET_KEY` `GMAIL_APP_PASSWORD` `ALIMTALK_PROXY_TOKEN` | Secret Manager | `firebase functions:secrets:set <키>` → `firebase deploy --only functions` (**`functions/.env`에 같은 키가 남아 있으면 배포가 400으로 실패**) |
 | `GMAIL_USER` `ALIMTALK_PROXY_URL` `NEW_ORG_ALERT_EMAIL` `HOLIDAY_API_KEY` `DISCORD_WEBHOOK_URL` `SENTRY_DSN_FUNCTIONS` | `functions/.env` | 값 수정 → `firebase deploy --only functions` |
-| `VITE_SENTRY_DSN` 등 `VITE_*` | 루트 `.env` (CI는 `ENV_FILE` 시크릿) | 값 수정 → 빌드+배포 |
+| `VITE_SENTRY_DSN` 등 `VITE_*` | **GitHub `ENV_FILE` 시크릿**(정본) + 로컬 `.env` | 아래 절차 참고 |
+
+**`ENV_FILE` 갱신 절차** — CI 가 배포하므로 이 시크릿이 프로덕션 번들의 정본이다:
+
+1. 로컬 `.env` 를 고친 뒤 `npm run validate:deploy-env -- --project disability-integrated-care`
+   가 `exit 0` 인지 확인한다. 누락 키·말줄임표 오염·API 키 형태·**커밋된
+   `public/firebase-messaging-sw.js` 와의 일치**까지 한 번에 본다.
+2. 통과한 `.env` **전문**을 GitHub → Settings → Secrets and variables → Actions →
+   `ENV_FILE` 에 붙여넣는다.
+3. Firebase 웹 설정 6개를 바꿨다면 `public/firebase-messaging-sw.js` 도 함께 갱신·커밋해야
+   한다. 그러지 않으면 번들과 FCM 서비스워커가 서로 다른 프로젝트를 가리키고, 배포 단계의
+   일치 검사가 `exit 1` 로 막는다.
+
+> 2026-06-10 로그인 전면 장애(`auth/invalid-api-key`)가 훼손된 `ENV_FILE` 때문이었다
+> ([ADR-0001](docs/decisions/0001-deploy-env-and-secret-hardening.md)). 1번을 건너뛰지 말 것.
 
 ### 5.2 Firebase 보안 규칙
 
@@ -173,7 +228,8 @@ firebase deploy --only firestore:rules,storage
 # 개발 서버 실행
 npm run dev
 
-# 전체 배포 (표준 경로 — 로컬 CLI. 푸시로는 배포되지 않는다)
+# 전체 배포 — 표준 경로는 master 머지(자동)다. 아래는 긴급 폴백이며 일시적이다
+# (다음 master 푸시가 덮어쓰므로 master 에도 같은 내용을 반영할 것 — 0절 참고)
 fnm use 22 && npm run build && firebase deploy
 
 # Functions만 배포

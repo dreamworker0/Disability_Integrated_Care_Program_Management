@@ -404,14 +404,17 @@ squash 머지에서도 같은 문제가 생기고, 머지 방식은 리포 설�
 
 ### Phase 4 — 문서 정리 — 진행 중 (2026-08-08)
 16. ✅ CLAUDE.md·`.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용"·"pushed ≠ deployed" 갱신.
-17. **남음** — `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
+17. ✅ `OPERATIONS.md`·`ROLLBACK.md` 에 CI 배포 기준 절차/롤백 반영.
 18. ✅ 이 ADR 의 상태를 `Accepted` 로.
 
-### 남은 후속 과제 (급하지 않음)
+**Phase 4 에서 정리한 핵심**: 롤백의 전제가 바뀌었다. **로컬 CLI 롤백은 이제 일시적이다** —
+`master` 가 CI/CD 의 정본이라 다음 푸시가 문제 코드를 다시 배포한다. 그래서 ROLLBACK.md 를
+**① 즉시 완화(Console/CLI, 수초~수분) → ② 영구 고정(`master` revert, 약 12분)** 2단계로
+다시 썼다. ②를 빼먹으면 롤백이 조용히 풀리며, 이것이 가장 흔한 사고 형태다.
+배포 전 체크리스트도 "CI 가 이미 강제하는 것"과 "사람이 판단할 것"(배포 시점, 데이터
+마이그레이션 동반 여부 등)으로 갈랐다 — 전자를 손으로 확인하는 것은 낭비다.
 
-- **`OPERATIONS.md`·`ROLLBACK.md` 갱신** — 지금 두 문서는 로컬 CLI 배포를 전제로 쓰여 있다.
-  롤백 절차 자체(이전 릴리스로 되돌리기)는 그대로 유효하지만, "누가 어떻게 배포하는가"가
-  바뀌었으므로 CI 경로 기준으로 다시 써야 한다.
+### 남은 후속 과제 (급하지 않음)
 - **`secretmanager.admin` · `storage.admin` 좁히기** — 배포 계정에 붙은 두 역할이 필요보다
   넓다. `secretmanager.admin` 은 비밀 **값 읽기**를 포함하고, `storage.admin` 은 프로젝트의
   모든 GCS 버킷(Firestore 백업 포함)에 닿는다. 배포는 성공했으니, 이제 좁혀보며 무엇이
