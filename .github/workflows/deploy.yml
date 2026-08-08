@@ -118,19 +118,28 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # master 푸시는 PR 머지 커밋 단위이므로 first-parent diff가 해당 푸시의 변경 전체다.
-          CHANGED=$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)
-          echo "변경 파일:"
-          echo "$CHANGED"
-          if [ -z "$CHANGED" ]; then
-            echo "::warning::diff 산출 실패 또는 빈 diff — 안전하게 배포를 진행합니다."
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED" | grep -qvE '^\.github/|\.md$'; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::워크플로/문서만 변경된 푸시 — 배포를 생략합니다."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
+          # CI 가 통과한 master 푸시는 그대로 배포한다 — 변경 파일로 거르지 않는다.
+          #
+          # 예전에는 `git diff --name-only HEAD^ HEAD` 로 걸러 워크플로/문서만 바뀐 푸시의
+          # 배포를 생략했다. 그 전제는 **"master 푸시 = PR 머지 커밋 하나"** 였는데,
+          # 이 저장소는 master 이력이 선형이라 rebase 로 머지한다. 그러면 한 번의 푸시에
+          # 커밋이 N 개 올라가고 `HEAD^..HEAD` 는 **마지막 하나만** 보게 된다.
+          #
+          # 2026-08-08 실측: PR #6(커밋 8개)을 rebase 머지했더니 마지막 커밋이
+          # `.github/workflows/deploy.yml` 만 건드린 것이어서 `deploy=false` 로 판정됐다.
+          # 리팩토링 코드 전부가 master 에 올라갔는데도 배포가 조용히 생략됐고, 워크플로는
+          # **초록으로 끝나** 아무도 눈치채지 못할 뻔했다. "배포가 안 나가는데 실패 신호도
+          # 없는" 종류라 사고로서는 나쁜 축이다.
+          #
+          # squash 머지에서도 같은 문제가 생길 수 있고(푸시 단위가 커밋 단위와 어긋남),
+          # 머지 방식은 리포 설정이라 워크플로 파일만 보고는 알 수 없다. 그래서 판정 자체를
+          # 없앴다 — 배포가 몇 분 더 도는 낭비보다, 배포가 조용히 빠지는 쪽이 훨씬 비싸다.
+          #
+          # 문서만 바뀐 푸시는 여전히 배포되지 않는다. ci.yml 의 `paths-ignore`(`**.md`,
+          # `docs/**`)가 CI 자체를 돌리지 않아 workflow_run 이 발생하지 않기 때문이다.
+          # 남는 낭비는 `.github/**` 만 바꾼 푸시뿐이고, 그건 드물다.
+          echo "::notice::CI 통과한 master 푸시 — 배포를 진행합니다."
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: gate

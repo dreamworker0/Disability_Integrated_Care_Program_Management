@@ -20,4 +20,4 @@
 | [0003](0003-voucherpayments-parallel-paths.md) | voucherPayments 평행 조회 경로·타입 미통합 | 해결 (구버전 `usedHours` 폴백 정리만 잔여) |
 | [0004](0004-city-group-type-settlement.md) | 시비 그룹형태(단가) 설정 + 통계 시비 정산표 | Accepted |
 | [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |
-| [0006](0006-cloud-migration-deploy-leg.md) | 클라우드 이전 — 남은 배포 leg 과 Actions 재활성화 계획 | 진행 중 (Phase 1 완료 · Actions 활성) |
+| [0006](0006-cloud-migration-deploy-leg.md) | 클라우드 이전 — 배포 leg 과 Actions 재활성화 | Accepted (2026-08-08 완료 · CI 배포 가동) |
