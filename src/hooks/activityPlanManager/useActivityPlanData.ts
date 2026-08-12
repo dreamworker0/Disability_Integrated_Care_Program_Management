@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../useAuth';
 import { getActivityPlansByDate } from '../../lib/firestore/activityPlans';
@@ -6,6 +6,7 @@ import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
 import { fetchMonthlyOrgData, peekMonthlyOrgData, invalidateMonthlyOrgDataSnapshot } from '../../lib/firestore/monthlyOrgData';
 import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../../lib/firestore/monthlyOrgData';
 import { useActivityCalendarView } from '../activityRecord/useActivityCalendarView';
+import { useScheduleExclusion } from '../useScheduleExclusion';
 import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import toast from 'react-hot-toast';
 
@@ -62,18 +63,28 @@ export function useActivityPlanData() {
   const [beneficiaryActivities, setBeneficiaryActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
-  const [orgSettings, setOrgSettings] = useState<{
-    excludeWeekends: boolean;
-    excludeHolidays: boolean;
-    dailyPlanTemplate?: DailyPlanTemplateItem[];
-  }>({ excludeWeekends: true, excludeHolidays: true });
+  // 기관 문서의 레거시 주말·공휴일 필드 — scheduleSettings 이력이 없는 달의 폴백으로만 쓴다.
+  const [orgLegacyExclusion, setOrgLegacyExclusion] = useState<{ excludeWeekends?: boolean; excludeHolidays?: boolean }>({});
+  const [orgDailyPlanTemplate, setOrgDailyPlanTemplate] = useState<DailyPlanTemplateItem[] | undefined>(undefined);
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
+
+  // 주말·공휴일 제외 설정 — 설정 화면의 "주말·공휴일 설정 이력"이 단일 출처다.
+  const { resolveExclusion } = useScheduleExclusion(orgLegacyExclusion);
+  const resolveExcludeWeekends = useCallback(
+    (ym: string) => resolveExclusion(ym).excludeWeekends,
+    [resolveExclusion]
+  );
 
   // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 공용 훅 재사용 (이 화면은 focusMonth 없음 → null)
   const {
     currentMonth, setCurrentMonth, viewType, setViewType, displayDays,
-  } = useActivityCalendarView(null, orgSettings.excludeWeekends);
+  } = useActivityCalendarView(null, resolveExcludeWeekends);
+
+  const orgSettings = useMemo(() => ({
+    ...resolveExclusion(format(currentMonth, 'yyyy-MM')),
+    dailyPlanTemplate: orgDailyPlanTemplate,
+  }), [resolveExclusion, currentMonth, orgDailyPlanTemplate]);
 
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
   const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
@@ -120,11 +131,11 @@ export function useActivityPlanData() {
       const orgData = data.organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);
-      setOrgSettings({
-        excludeWeekends: orgData?.excludeWeekends ?? true,
-        excludeHolidays: orgData?.excludeHolidays ?? true,
-        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      setOrgLegacyExclusion({
+        excludeWeekends: orgData?.excludeWeekends,
+        excludeHolidays: orgData?.excludeHolidays,
       });
+      setOrgDailyPlanTemplate(orgData?.dailyPlanTemplate);
       setDailyPlanTemplatesData(data.templates ?? []);
       setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setAllProgramObjects(data.programs ?? []);

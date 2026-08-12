@@ -30,6 +30,41 @@ export function getCurrentEffectiveSetting(settings: ScheduleSetting[]): Schedul
     return getEffectiveScheduleSetting(settings, currentYearMonth);
 }
 
+/** 특정 월에 적용되는 주말·공휴일 제외 여부 */
+export interface ExclusionFlags {
+    excludeWeekends: boolean;
+    excludeHolidays: boolean;
+}
+
+/** 이력도 폴백도 없을 때의 기본값 — 주말·공휴일 모두 제외 */
+export const DEFAULT_EXCLUSION: ExclusionFlags = {
+    excludeWeekends: true,
+    excludeHolidays: true,
+};
+
+/**
+ * 특정 월(YYYY-MM)에 적용할 주말·공휴일 제외 여부를 결정합니다.
+ *
+ * 우선순위: scheduleSettings 이력 → fallback(기관 문서의 레거시 필드) → 기본값(모두 제외).
+ * 이력이 도입되기 전 기관 문서 필드만 세팅해 둔 기관의 동작이 바뀌지 않도록 폴백을 둔다.
+ * 두 플래그는 각각 폴백되므로, 이력에 한쪽만 있는 상황은 생기지 않는다(문서 단위로 함께 저장).
+ */
+export function resolveExclusionFlags(
+    settings: ScheduleSetting[],
+    yearMonth: string, // "YYYY-MM"
+    fallback: Partial<ExclusionFlags> = {}
+): ExclusionFlags {
+    const setting = getEffectiveScheduleSetting(settings, yearMonth);
+    return {
+        excludeWeekends: setting?.excludeWeekends
+            ?? fallback.excludeWeekends
+            ?? DEFAULT_EXCLUSION.excludeWeekends,
+        excludeHolidays: setting?.excludeHolidays
+            ?? fallback.excludeHolidays
+            ?? DEFAULT_EXCLUSION.excludeHolidays,
+    };
+}
+
 /**
  * 특정 날짜(YYYY-MM-DD)가 설정 이력 기준으로 작업일인지 판단합니다.
  * @param dateStr - "YYYY-MM-DD" 형식의 날짜 문자열

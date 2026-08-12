@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { format } from 'date-fns';
@@ -9,6 +9,7 @@ import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
 import { useActivityRecordPopovers } from './activityRecord/useActivityRecordPopovers';
+import { useScheduleExclusion } from './useScheduleExclusion';
 import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../lib/firestore/activityRecords';
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
 import { getPrograms } from '../lib/firestore/programs';
@@ -72,7 +73,9 @@ export function useActivityRecordManager() {
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
-  const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
+  // 기관 문서의 레거시 주말·공휴일 필드 — scheduleSettings 이력이 없는 달의 폴백으로만 쓴다.
+  const [orgLegacyExclusion, setOrgLegacyExclusion] = useState<{ excludeWeekends?: boolean; excludeHolidays?: boolean }>({});
+  const [dailyPlanTemplate, setDailyPlanTemplate] = useState<{ id: string; name: string; startTime: string; endTime: string; }[] | undefined>(undefined);
 
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
@@ -86,13 +89,26 @@ export function useActivityRecordManager() {
     [programObjects]
   );
 
-  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — orgSettings.excludeWeekends 에 의존
+  // 주말·공휴일 제외 설정 — 설정 화면의 "주말·공휴일 설정 이력"이 단일 출처다.
+  const { resolveExclusion } = useScheduleExclusion(orgLegacyExclusion);
+  const resolveExcludeWeekends = useCallback(
+    (ym: string) => resolveExclusion(ym).excludeWeekends,
+    [resolveExclusion]
+  );
+
+  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 표시 중인 달의 주말 제외 설정에 의존
   const {
     currentMonth, setCurrentMonth, viewType, setViewType, displayDays, WEEKDAYS,
     gridColsClass, colsCount, commonProgramDateBounds, handlePrevMonth, handleNextMonth,
-  } = useActivityCalendarView(focusMonth, orgSettings.excludeWeekends);
+  } = useActivityCalendarView(focusMonth, resolveExcludeWeekends);
 
   const yearMonth = format(currentMonth, 'yyyy-MM');
+
+  const orgSettings = useMemo(() => ({
+    ...resolveExclusion(yearMonth),
+    dailyPlanTemplate,
+  }), [resolveExclusion, yearMonth, dailyPlanTemplate]);
+
   const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
   const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
   // 렌더마다 새 배열이 되면 activeClients useMemo와 memo된 달력 셀들이 전부 무효화된다.
@@ -155,11 +171,11 @@ export function useActivityRecordManager() {
       setProgramObjects(data.programs ?? []);
 
       const orgData = data.organization;
-      setOrgSettings({
-        excludeWeekends: orgData?.excludeWeekends ?? true,
-        excludeHolidays: orgData?.excludeHolidays ?? true,
-        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      setOrgLegacyExclusion({
+        excludeWeekends: orgData?.excludeWeekends,
+        excludeHolidays: orgData?.excludeHolidays,
       });
+      setDailyPlanTemplate(orgData?.dailyPlanTemplate);
 
       setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setHolidays(data.holidays ?? {});

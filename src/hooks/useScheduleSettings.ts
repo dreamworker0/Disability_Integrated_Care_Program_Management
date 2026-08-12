@@ -30,7 +30,7 @@ const MESSAGES: SettingsHistoryMessages = {
     updateSuccess: '설정이 수정되었습니다.',
     updateErrorLog: '설정 수정 실패:',
     updateErrorToast: '설정 수정에 실패했습니다.',
-    deleteConfirm: '이 설정 이력을 삭제하시겠습니까?\n해당 기간의 활동계획 생성 기준이 달라질 수 있습니다.',
+    deleteConfirm: '이 설정 이력을 삭제하시겠습니까?\n해당 기간의 달력 표시와 활동계획 생성 기준이 달라질 수 있습니다.',
     deleteSuccess: '설정이 삭제되었습니다.',
     deleteErrorLog: '설정 삭제 실패:',
     deleteErrorToast: '설정 삭제에 실패했습니다.',
