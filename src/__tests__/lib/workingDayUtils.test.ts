@@ -4,6 +4,7 @@ import {
     getCurrentEffectiveSetting,
     isWorkingDay,
     getWorkingDaysInMonth,
+    resolveExclusionFlags,
 } from '../../lib/utils/workingDayUtils';
 import type { ScheduleSetting } from '../../types/scheduleSetting';
 
@@ -214,5 +215,55 @@ describe('getWorkingDaysInMonth', () => {
             const sorted = [...days].sort();
             expect(days).toEqual(sorted);
         });
+    });
+});
+
+// ─────────────────────────────────────────────
+// resolveExclusionFlags — 달력(활동기록·활동계획)이 읽는 경로
+// ─────────────────────────────────────────────
+
+describe('resolveExclusionFlags', () => {
+    it('이력도 폴백도 없으면 주말·공휴일 모두 제외한다', () => {
+        expect(resolveExclusionFlags([], '2025-03')).toEqual({
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+    });
+
+    it('해당 월에 적용되는 이력이 있으면 이력을 따른다 (주말 포함)', () => {
+        expect(resolveExclusionFlags([weekdayOnly, allDays], '2025-03')).toEqual({
+            excludeWeekends: false,
+            excludeHolidays: false,
+        });
+    });
+
+    it('이력이 폴백보다 우선한다 — 폴백이 주말 제외여도 이력이 포함이면 포함', () => {
+        const flags = resolveExclusionFlags([allDays], '2025-03', {
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+        expect(flags.excludeWeekends).toBe(false);
+    });
+
+    it('적용되는 이력이 없으면 폴백(기관 문서 레거시 필드)을 쓴다', () => {
+        // 이력은 2025-01부터라 2024-12 에는 적용되지 않는다
+        const flags = resolveExclusionFlags([allDays], '2024-12', {
+            excludeWeekends: false,
+            excludeHolidays: true,
+        });
+        expect(flags).toEqual({ excludeWeekends: false, excludeHolidays: true });
+    });
+
+    it('폴백이 부분적으로만 있으면 나머지는 기본값(제외)이다', () => {
+        expect(resolveExclusionFlags([], '2025-03', { excludeWeekends: false })).toEqual({
+            excludeWeekends: false,
+            excludeHolidays: true,
+        });
+    });
+
+    it('월마다 적용 이력이 달라지면 결과도 달라진다', () => {
+        const settings = [weekdayOnly, weekendAllowed]; // 2024-01 제외 → 2024-06 포함
+        expect(resolveExclusionFlags(settings, '2024-05').excludeWeekends).toBe(true);
+        expect(resolveExclusionFlags(settings, '2024-06').excludeWeekends).toBe(false);
     });
 });
