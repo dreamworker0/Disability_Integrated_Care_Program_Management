@@ -29,6 +29,8 @@ export const BeneficiarySchema = z.object({
   emoji: z.string().optional().catch(withCatchLog(undefined)),
   note: z.string().optional().catch(withCatchLog(undefined)),
   registrationDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
+  /** 종결일자 (선택) — 서비스 이용이 종료된 날. 미종결이면 빈 문자열/미설정. */
+  endDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
   isActive: z.boolean().catch(withCatchLog(true)),
   assignedStaffUids: z.array(z.string()).optional().catch(withCatchLog<string[]>([])),
   history: z.array(BeneficiaryHistorySchema).optional().catch(withCatchLog<BeneficiaryHistory[]>([])),
@@ -64,7 +66,8 @@ export const BeneficiaryAdditionalFormDataSchema = BeneficiarySchema.pick({
   cityHours: true,
   cityGroupType: true,
   isActive: true,
-  registrationDate: true
+  registrationDate: true,
+  endDate: true
 }).extend({
   appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다."),
   changeReason: z.string().min(1, "변경 사유를 입력해주세요.")

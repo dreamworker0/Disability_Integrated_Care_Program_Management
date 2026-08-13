@@ -8,6 +8,7 @@ import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../../lib/firestore/
 import { useActivityCalendarView } from '../activityRecord/useActivityCalendarView';
 import { useScheduleExclusion } from '../useScheduleExclusion';
 import { getGroupsForYearMonth } from '../../lib/groupHistory';
+import { isBeneficiaryActiveInMonth } from '../../lib/beneficiaryUtils';
 import toast from 'react-hot-toast';
 
 import type { ActivityPlan } from '../../types/activityPlan';
@@ -127,7 +128,8 @@ export function useActivityPlanData() {
     try {
       const yearMonth = format(currentMonth, 'yyyy-MM');
       const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, STATIC_OPTIONS);
-      setBeneficiaries((data.beneficiaries ?? []).filter(b => b.isActive));
+      // 종결(endDate)은 월 기준 — 종결 월까지는 계획 입력 대상으로 남는다.
+      setBeneficiaries((data.beneficiaries ?? []).filter(b => isBeneficiaryActiveInMonth(b, yearMonth)));
       const orgData = data.organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);

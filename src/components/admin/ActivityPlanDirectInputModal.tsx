@@ -51,7 +51,8 @@ export default function ActivityPlanDirectInputModal({
   const [endDate, setEndDate] = useState('');
   const [excludeWeekends, setExcludeWeekends] = useState(true);
   const [excludeHolidays, setExcludeHolidays] = useState(true);
-  const [selectedGroups, setSelectedGroups] = useState<string[]>(allGroups);
+  // 대상 반은 기본값으로 아무것도 선택하지 않는다 (전체 선택 상태로 열면 의도치 않은 대량 생성이 된다)
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
 
   const createNewRow = (): InputRow => ({ id: crypto.randomUUID(), date: '', group: '', timeSlot: '', program: '' });
   // rows 상태 + Ctrl+Z 실행취소 히스토리는 공통 훅으로 위임 (당사자/프로그램 일괄입력 모달과 동일 로직)
@@ -65,15 +66,19 @@ export default function ActivityPlanDirectInputModal({
     if (isOpen) {
       setStartDate(format(startOfMonth(currentMonth), 'yyyy-MM-dd'));
       setEndDate(format(endOfMonth(currentMonth), 'yyyy-MM-dd'));
-      setSelectedGroups(allGroups);
+      setSelectedGroups([]);
       setExcludeWeekends(defaultExcludeWeekends ?? true);
       setExcludeHolidays(defaultExcludeHolidays ?? true);
     }
-  }, [isOpen, allGroups, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays]);
+  }, [isOpen, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays]);
 
   const handleGenerateRows = () => {
     if (!startDate || !endDate) {
       toast.error('시작일과 종료일을 입력해주세요.');
+      return;
+    }
+    if (selectedGroups.length === 0) {
+      toast.error('대상 반을 하나 이상 선택해주세요.');
       return;
     }
     const start = new Date(startDate);
@@ -320,12 +325,24 @@ export default function ActivityPlanDirectInputModal({
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-surface-200 dark:border-surface-700">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300">대상 반 선택</label>
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-medium text-surface-700 dark:text-surface-300">
+                  대상 반 선택 <span className="text-surface-400 font-normal">({selectedGroups.length}/{allGroups.length})</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGroups(selectedGroups.length === allGroups.length ? [] : allGroups)}
+                  className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                >
+                  {selectedGroups.length === allGroups.length ? '전체 해제' : '전체 선택'}
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {allGroups.map(grp => (
                   <button
                     key={grp}
                     onClick={() => toggleGroup(grp)}
+                    aria-pressed={selectedGroups.includes(grp)}
                     className={`px-3 py-1 rounded-full text-sm font-medium transition-colors border ${
                       selectedGroups.includes(grp) 
                         ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800' 

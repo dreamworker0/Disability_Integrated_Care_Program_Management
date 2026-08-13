@@ -20,6 +20,7 @@ import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday } from '.
 import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
 import DailyPlanTemplateModal from './DailyPlanTemplateModal';
 import DailyPlanTemplateCard from './DailyPlanTemplate/DailyPlanTemplateCard';
+import DailyPlanTemplateList from './DailyPlanTemplate/DailyPlanTemplateList';
 import type { DailyPlanTemplateItem, DailyPlanTemplateSaveData, SlotsByWeekdayItems } from './DailyPlanTemplate/types';
 
 // DailyPlanTemplateSlot ↔ DailyPlanTemplateItem 변환 (모달 재사용)
@@ -59,6 +60,8 @@ export default function DailyPlanTemplateManager() {
   const [legacySlots, setLegacySlots] = useState<DailyPlanTemplateSlot[]>([]);
   // 이용자별 사용 현황: templateId → 이용자 이름 목록
   const [usageMap, setUsageMap] = useState<Record<string, string[]>>({});
+  // 좌측 목록에서 선택한 계획틀 (우측 상세에 표시)
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // 모달 상태
   const [modalOpen, setModalOpen] = useState(false);
@@ -106,6 +109,11 @@ export default function DailyPlanTemplateManager() {
 
   useEffect(() => { load(); }, [load]);
 
+  // 목록이 바뀌면 선택 상태를 보정한다 (삭제된 계획틀 선택 해제 / 최초 진입 시 첫 항목 선택)
+  useEffect(() => {
+    setSelectedId(prev => (prev && templates.some(t => t.id === prev) ? prev : templates[0]?.id ?? null));
+  }, [templates]);
+
   // 기존 기관 설정(dailyPlanTemplate)을 새 계획틀로 가져오기
   const handleImportLegacy = async () => {
     if (legacySlots.length === 0) {
@@ -129,8 +137,9 @@ export default function DailyPlanTemplateManager() {
     });
     if (!ok) return;
     try {
-      await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
+      const newId = await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
       toast.success(`'${targetLabel}' 계획틀이 추가되었습니다.`);
+      setSelectedId(newId);
       await load();
     } catch {
       toast.error('가져오기에 실패했습니다.');
@@ -176,8 +185,9 @@ export default function DailyPlanTemplateManager() {
     const slotsByWeekday = fromModalWeekdayItems(data.slotsByWeekday);
     if (editingTemplate.id === '') {
       // 신규
-      await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots, slotsByWeekday });
+      const newId = await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots, slotsByWeekday });
       toast.success(`'${editingTemplate.label}' 계획틀이 추가되었습니다.`);
+      setSelectedId(newId);
     } else {
       // 수정 — slotsByWeekday는 항상 전달하여 override 제거도 반영
       await updateDailyPlanTemplate(orgId, editingTemplate.id, { slots, slotsByWeekday });
@@ -229,6 +239,8 @@ export default function DailyPlanTemplateManager() {
       toast.error('삭제에 실패했습니다.');
     }
   };
+
+  const selectedTemplate = templates.find(t => t.id === selectedId) ?? null;
 
   if (loading) {
     return (
@@ -317,17 +329,28 @@ export default function DailyPlanTemplateManager() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {templates.map(tmpl => (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,280px)_1fr] gap-4 items-start">
+          <DailyPlanTemplateList
+            templates={templates}
+            usageMap={usageMap}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+          {selectedTemplate ? (
             <DailyPlanTemplateCard
-              key={tmpl.id}
-              tmpl={tmpl}
-              users={usageMap[tmpl.id] ?? []}
+              key={selectedTemplate.id}
+              tmpl={selectedTemplate}
+              users={usageMap[selectedTemplate.id] ?? []}
               handleLabelChange={handleLabelChange}
               handleEditClick={handleEditClick}
               handleDelete={handleDelete}
             />
-          ))}
+          ) : (
+            <div className="glass-card p-12 text-center text-surface-400 dark:text-surface-500">
+              <Clock className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">왼쪽 목록에서 계획틀을 선택하세요.</p>
+            </div>
+          )}
         </div>
       )}
 

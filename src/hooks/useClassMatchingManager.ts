@@ -7,6 +7,7 @@ import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/benefic
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { toLocalDateStr } from '../lib/dateUtils';
+import { isBeneficiaryActiveInMonth } from '../lib/beneficiaryUtils';
 import type { Beneficiary } from '../types/beneficiary';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { User } from '../types/user';
@@ -85,7 +86,8 @@ export function useClassMatchingManager() {
       setMonthlyActivities(monthlyActs);
 
       const activeBeneficiaries = benData.filter(b => {
-        if (!b.isActive) return false;
+        // 종결(endDate)은 월 기준 — 종결 월까지는 반 매칭 대상으로 남는다.
+        if (!isBeneficiaryActiveInMonth(b, yearMonth)) return false;
         if (!b.registrationDate) return true;
         return b.registrationDate.substring(0, 7) <= yearMonth;
       });

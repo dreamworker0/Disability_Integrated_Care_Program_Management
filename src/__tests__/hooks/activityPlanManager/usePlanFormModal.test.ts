@@ -59,6 +59,50 @@ describe('usePlanFormModal', () => {
         vi.clearAllMocks();
     });
 
+    it('종결일자 이후 날짜에는 개인 계획을 저장하지 않는다', async () => {
+        const 종결당사자 = { id: 'b1', name: '김종결', endDate: '2026-08-15', isActive: false } as never;
+        const { result } = renderHook(() => usePlanFormModal({
+            plans, beneficiaries: [종결당사자], programCategoryMap, refetchDates, checkAndSubmit,
+        }));
+
+        act(() => {
+            result.current.setFormData({
+                ...result.current.formData,
+                date: '2026-08-16', // 종결 다음 날
+                beneficiaryId: 'b1', staffUid: 's1',
+            });
+        });
+        await act(async () => {
+            await result.current.handleSubmit(formEvent());
+        });
+
+        expect(mockAddActivityPlan).not.toHaveBeenCalled();
+        expect(mockToastError).toHaveBeenCalledWith(
+            '김종결 이용자는 2026-08-15에 종결되어 이후 날짜에는 계획을 등록할 수 없습니다.'
+        );
+    });
+
+    it('종결일자 당일까지는 개인 계획을 저장할 수 있다', async () => {
+        mockAddActivityPlan.mockResolvedValue('new-id');
+        const 종결당사자 = { id: 'b1', name: '김종결', endDate: '2026-08-15', isActive: false } as never;
+        const { result } = renderHook(() => usePlanFormModal({
+            plans, beneficiaries: [종결당사자], programCategoryMap, refetchDates, checkAndSubmit,
+        }));
+
+        act(() => {
+            result.current.setFormData({
+                ...result.current.formData,
+                date: '2026-08-15',
+                beneficiaryId: 'b1', staffUid: 's1',
+            });
+        });
+        await act(async () => {
+            await result.current.handleSubmit(formEvent());
+        });
+
+        expect(mockAddActivityPlan).toHaveBeenCalledTimes(1);
+    });
+
     it('당사자 미선택이면 저장하지 않고 에러 토스트를 띄운다', async () => {
         const { result } = renderModal();
 

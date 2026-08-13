@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries, getPrograms, getTodayActivities, addActivityRecord } from '../../lib/firestore';
 
-interface Beneficiary { id: string; name: string; }
+interface Beneficiary { id: string; name: string; endDate?: string; }
 interface Program { id: string; subCategory: string; midCategory: string; }
 interface LocalActivityRecord { id: string; beneficiaryName: string; date: string; timeSlot: string; programCategory: string; supportContent: string; note?: string; }
 
@@ -45,7 +45,7 @@ export default function ActivityRecordTab() {
     useEffect(() => {
         if (!orgId) return;
         getBeneficiaries(orgId)
-            .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name }))))
+            .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name, endDate: b.endDate || '' }))))
             .catch(console.error);
         getPrograms(orgId)
             .then(res => setPrograms(res as Program[]))
@@ -78,6 +78,11 @@ export default function ActivityRecordTab() {
             setErrorMsg('이용자, 날짜, 시간대, 프로그램은 필수입니다.');
             return;
         }
+        const selected = beneficiaries.find(b => b.id === beneficiaryId);
+        if (selected?.endDate && date > selected.endDate) {
+            setErrorMsg(`${selected.name} 이용자는 ${selected.endDate}에 종결되어 이후 날짜에는 기록을 입력할 수 없습니다.`);
+            return;
+        }
         setSubmitting(true);
         setErrorMsg('');
         try {
@@ -108,7 +113,10 @@ export default function ActivityRecordTab() {
                     <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">이용자 *</label>
                     <select id="record-beneficiary" value={beneficiaryId} onChange={e => { const sel = beneficiaries.find(b => b.id === e.target.value); setBeneficiaryId(e.target.value); setBeneficiaryName(sel?.name || ''); }} className="input w-full" required>
                         <option value="">이용자를 선택하세요</option>
-                        {beneficiaries.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                        {/* 종결일자 이후 날짜에는 그 이용자를 선택할 수 없다. */}
+                        {beneficiaries
+                            .filter(b => !b.endDate || date <= b.endDate)
+                            .map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                 </div>
                 <div>

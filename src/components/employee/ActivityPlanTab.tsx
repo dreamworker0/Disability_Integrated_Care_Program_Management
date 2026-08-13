@@ -8,6 +8,7 @@ import { ko } from 'date-fns/locale';
 import { Plus, X, Calendar as CalendarIcon, Clock, User, FileText, Trash2, Edit2 } from 'lucide-react';
 import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan } from '../../lib/firestore/activityPlans';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
+import { isBeneficiaryActiveInMonth } from '../../lib/beneficiaryUtils';
 import { getCustomHolidays } from '../../lib/firestore';
 import { fetchPublicHolidays } from '../../lib/holidayApi';
 import { TIME_SLOTS } from '../../types/activityPlan';
@@ -75,9 +76,11 @@ export default function ActivityPlanTab() {
     if (!userData?.organizationId) return;
     try {
       const data = await getBeneficiaries(userData.organizationId);
-      // 자신에게 매칭된 당사자만 필터링하거나 전체를 보여줄 수 있음. 
+      // 자신에게 매칭된 당사자만 필터링하거나 전체를 보여줄 수 있음.
       // 일단 전체 활성 사용자 보여주되, 배정된 사람을 상단에 올리는 방식도 가능. 여기서는 활성 사용자만 필터링.
-      setBeneficiaries(data.filter(b => b.isActive));
+      // 종결(endDate)은 월 기준 — 종결 월까지는 계획 입력 대상으로 남는다.
+      const yearMonth = format(currentMonth, 'yyyy-MM');
+      setBeneficiaries(data.filter(b => isBeneficiaryActiveInMonth(b, yearMonth)));
     } catch (error) {
       logger.error('이용자 목록 로드 실패:', error);
       toast.error('이용자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
