@@ -5,6 +5,7 @@ import type { User as AppUser } from '../../../types/user';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { ActivityPlanFormData, TimeSlot } from '../../../types/activityPlan';
 import { TIME_SLOTS } from '../../../types/activityPlan';
+import { isBeneficiaryActiveOnDate } from '../../../lib/beneficiaryUtils';
 
 interface ActivityPlanSingleModalProps {
   isOpen: boolean;
@@ -34,6 +35,10 @@ export default function ActivityPlanSingleModal({
   handleSubmit
 }: ActivityPlanSingleModalProps) {
   if (!isOpen) return null;
+
+  // 계획 날짜(폼 값 우선, 없으면 달력에서 고른 날짜) 기준으로 종결된 당사자를 제외한다.
+  const planDate = formData.date || format(selectedDate, 'yyyy-MM-dd');
+  const selectableBeneficiaries = beneficiaries.filter(b => isBeneficiaryActiveOnDate(b, planDate));
 
   return (
     <div className="glass-card p-6 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg">
@@ -97,10 +102,14 @@ export default function ActivityPlanSingleModal({
             onChange={e => setFormData({...formData, beneficiaryId: e.target.value})}
           >
             <option value="" disabled>당사자를 선택하세요</option>
-            {beneficiaries.map(b => (
+            {/* 종결일자 이후 날짜에는 그 당사자를 선택할 수 없다. */}
+            {selectableBeneficiaries.map(b => (
               <option key={b.id} value={b.id}>{b.name} ({b.disabilityType}장애)</option>
             ))}
           </select>
+          {selectableBeneficiaries.length === 0 && (
+            <p className="text-xs text-surface-400">이 날짜에 계획을 등록할 수 있는 당사자가 없습니다. (종결일자 이후)</p>
+          )}
         </div>
 
         {planType === '1:1' ? (
