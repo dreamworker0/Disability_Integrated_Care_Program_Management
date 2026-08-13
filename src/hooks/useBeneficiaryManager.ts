@@ -61,6 +61,7 @@ export function useBeneficiaryManager() {
     cityGroupType: null,
     isActive: true,
     registrationDate: today,
+    endDate: '',
     appliedYearMonth: currentYM,
     changeReason: '',
   });
@@ -75,6 +76,7 @@ export function useBeneficiaryManager() {
     emoji: undefined,
     note: '',
     registrationDate: today,
+    endDate: '',
     isActive: true,
     assignedStaffUids: [],
     appliedYearMonth: currentYM,
@@ -131,6 +133,7 @@ export function useBeneficiaryManager() {
       emoji: b.emoji || undefined,
       note: b.note || '',
       registrationDate: b.registrationDate || today,
+      endDate: b.endDate || '',
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
       appliedYearMonth: currentYM,
@@ -152,6 +155,7 @@ export function useBeneficiaryManager() {
       emoji: undefined,
       note: '',
       registrationDate: today,
+      endDate: '',
       isActive: true,
       assignedStaffUids: [],
       appliedYearMonth: currentYM,
@@ -213,6 +217,7 @@ export function useBeneficiaryManager() {
       cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
       isActive: b.isActive,
       registrationDate: b.registrationDate || today,
+      endDate: b.endDate || '',
       appliedYearMonth: currentYM,
       changeReason: '정책 및 배정 정보 변경',
     });
@@ -222,9 +227,19 @@ export function useBeneficiaryManager() {
     setEditingAdditionalId(null);
   };
 
+  /** 종결일자가 등록일자보다 빠르면 안 된다. 문제가 있으면 토스트를 띄우고 false 반환. */
+  const validateEndDate = (registrationDate: string | undefined, endDate: string | undefined) => {
+    if (endDate && registrationDate && endDate < registrationDate) {
+      toast.error('종결일자는 등록일자보다 빠를 수 없습니다.');
+      return false;
+    }
+    return true;
+  };
+
   const handleSaveAdditional = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId || !editingAdditionalId) return;
+    if (!validateEndDate(additionalFormData.registrationDate, additionalFormData.endDate)) return;
 
     try {
       const original = beneficiaries.find(b => b.id === editingAdditionalId);
@@ -259,6 +274,7 @@ export function useBeneficiaryManager() {
         cityGroupType,
         isActive: additionalFormData.isActive,
         registrationDate: additionalFormData.registrationDate,
+        endDate: additionalFormData.endDate || '',
         history: newHistory
       });
 
@@ -274,6 +290,7 @@ export function useBeneficiaryManager() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId) return;
+    if (!validateEndDate(formData.registrationDate, formData.endDate)) return;
 
     try {
       const { appliedYearMonth, changeReason, ...rawFormData } = formData;
@@ -287,6 +304,7 @@ export function useBeneficiaryManager() {
           original.cityHours !== formData.cityHours ||
           original.isActive !== formData.isActive ||
           original.registrationDate !== formData.registrationDate ||
+          (original.endDate || '') !== (formData.endDate || '') ||
           original.note !== formData.note;
 
         if (isPolicyChanged) {

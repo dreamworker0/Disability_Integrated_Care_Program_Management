@@ -35,11 +35,13 @@ function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <p className="font-medium text-surface-900 dark:text-surface-100 truncate">{b.name}</p>
             {!b.isActive && <span className="badge badge-neutral text-xs">비활성</span>}
+            {b.endDate && <span className="badge bg-surface-200 text-surface-600 dark:bg-surface-700 dark:text-surface-300 text-xs">종결</span>}
             {!b.registrationDate && <span className="badge bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 text-xs">등록일자 미설정</span>}
           </div>
           <p className="text-sm text-surface-500 truncate">
             {b.birthDate} ({b.gender}) / {b.disabilityType} / {b.allottedHours}시간
             {b.registrationDate ? ` / 등록: ${b.registrationDate}` : ''}
+            {b.endDate ? ` / 종결: ${b.endDate}` : ''}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">

@@ -103,12 +103,24 @@ function BeneficiaryAdditionalInfo({
                 <label htmlFor="additional-regdate" className="text-xs font-medium text-surface-750 dark:text-surface-300">등록일자 *</label>
                 <input id="additional-regdate" required type="date" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={additionalFormData.registrationDate} onChange={e => setAdditionalFormData({...additionalFormData, registrationDate: e.target.value})} max={new Date().toISOString().split('T')[0]} />
               </div>
-              <div className="space-y-1 flex items-center pt-5">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={additionalFormData.isActive} onChange={e => setAdditionalFormData({...additionalFormData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
-                  <span className="text-sm font-medium text-surface-700 dark:text-surface-300 font-semibold">활성 상태</span>
-                </label>
+              <div className="space-y-1">
+                <label htmlFor="additional-enddate" className="text-xs font-medium text-surface-750 dark:text-surface-300">종결일자 (선택)</label>
+                <input
+                  id="additional-enddate"
+                  type="date"
+                  className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900"
+                  value={additionalFormData.endDate || ''}
+                  onChange={e => setAdditionalFormData({...additionalFormData, endDate: e.target.value})}
+                  min={additionalFormData.registrationDate || undefined}
+                />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={additionalFormData.isActive} onChange={e => setAdditionalFormData({...additionalFormData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
+                <span className="text-sm font-semibold text-surface-700 dark:text-surface-300">활성 상태</span>
+              </label>
             </div>
 
             <div className="p-3.5 bg-primary-50/40 dark:bg-primary-900/10 rounded-xl border border-primary-100 dark:border-primary-900/20 space-y-3 mt-2">
@@ -186,6 +198,12 @@ function BeneficiaryAdditionalInfo({
           <div>
             <p className="font-semibold text-surface-400 text-xs mb-0.5">등록일자</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
+          </div>
+          <div>
+            <p className="font-semibold text-surface-400 text-xs mb-0.5">종결일자</p>
+            <p className="text-surface-800 dark:text-surface-100 font-medium">
+              {selectedB.endDate || <span className="text-surface-400">이용 중</span>}
+            </p>
           </div>
         </div>
         );

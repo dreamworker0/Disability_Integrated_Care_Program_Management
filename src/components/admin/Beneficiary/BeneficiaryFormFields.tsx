@@ -146,17 +146,32 @@ export default function BeneficiaryFormFields({
         </div>
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="beneficiary-registration-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
-        <input
-          id="beneficiary-registration-date"
-          required
-          type="date"
-          className="input w-full py-1.5 text-sm"
-          value={formData.registrationDate || ''}
-          onChange={e => setFormData({...formData, registrationDate: e.target.value})}
-          max={new Date().toISOString().split('T')[0]}
-        />
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1">
+          <label htmlFor="beneficiary-registration-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
+          <input
+            id="beneficiary-registration-date"
+            required
+            type="date"
+            className="input w-full py-1.5 text-sm"
+            value={formData.registrationDate || ''}
+            onChange={e => setFormData({...formData, registrationDate: e.target.value})}
+            max={new Date().toISOString().split('T')[0]}
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="beneficiary-end-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">종결일자 (선택)</label>
+          <input
+            id="beneficiary-end-date"
+            type="date"
+            className="input w-full py-1.5 text-sm"
+            value={formData.endDate || ''}
+            onChange={e => setFormData({...formData, endDate: e.target.value})}
+            min={formData.registrationDate || undefined}
+            aria-describedby="beneficiary-end-date-help"
+          />
+          <p id="beneficiary-end-date-help" className="text-xs text-surface-400">서비스 이용이 끝난 날 (미종결이면 비워두세요)</p>
+        </div>
       </div>
 
       <div className="space-y-1">
