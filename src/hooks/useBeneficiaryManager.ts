@@ -5,7 +5,7 @@ import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
-import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
+import { getBeneficiaryHoursForMonth, isBeneficiaryTerminated } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
@@ -237,10 +237,12 @@ export function useBeneficiaryManager() {
   };
 
   /**
-   * 종결일자가 있으면 항상 비활성으로 저장한다.
-   * (폼에서 이미 체크가 풀리지만, 다른 경로로 들어온 값도 여기서 한 번 더 강제한다.)
+   * 종결일자가 **이미 지났으면** 비활성으로 저장한다.
+   * 종결일자 당일까지는 서비스를 이용하므로, 미래 날짜(종결 예정)는 활성 상태를 유지한다.
+   * 종결 월이 지난 뒤 목록에서 빠지는 처리는 isBeneficiaryActiveInMonth 가 월 단위로 담당한다.
    */
-  const resolveIsActive = (endDate: string | undefined, isActive: boolean) => (endDate ? false : isActive);
+  const resolveIsActive = (endDate: string | undefined, isActive: boolean) =>
+    (endDate && endDate < today ? false : isActive);
 
   const handleSaveAdditional = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -392,8 +394,8 @@ export function useBeneficiaryManager() {
       const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const nextActive = !b.isActive;
 
-      // 종결일자가 남아 있는 동안에는 다시 활성화할 수 없다 (종결일자를 먼저 지워야 한다).
-      if (nextActive && b.endDate) {
+      // 이미 종결일자가 지난 당사자는 다시 활성화할 수 없다 (종결일자를 먼저 지워야 한다).
+      if (nextActive && isBeneficiaryTerminated(b, today)) {
         toast.error('종결 처리된 당사자입니다. 활성화하려면 추가정보에서 종결일자를 먼저 지워주세요.');
         return;
       }
@@ -423,7 +425,7 @@ export function useBeneficiaryManager() {
       logger.error('Error toggling active status:', error);
       toast.error('상태 변경에 실패했습니다.');
     }
-  }, [userData?.organizationId, fetchData]);
+  }, [userData?.organizationId, fetchData, today]);
 
   const filtered = beneficiaries
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))

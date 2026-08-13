@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Trash2 } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
+import { toLocalDateStr } from '../../../lib/dateUtils';
 import type { Beneficiary } from '../../../types/beneficiary';
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
 
 /** 좌측 당사자 목록의 단일 카드. BeneficiaryManager에서 추출. */
 function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete }: Props) {
+  // 종결일자가 지나야 '종결' 확정 — 미래 날짜는 '종결 예정' 이고 그때까지는 정상 이용한다.
+  const isTerminated = !!b.endDate && b.endDate < toLocalDateStr();
+
   return (
     <div
       role="button"
@@ -35,7 +39,8 @@ function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <p className="font-medium text-surface-900 dark:text-surface-100 truncate">{b.name}</p>
             {!b.isActive && <span className="badge badge-neutral text-xs">비활성</span>}
-            {b.endDate && <span className="badge bg-surface-200 text-surface-600 dark:bg-surface-700 dark:text-surface-300 text-xs">종결</span>}
+            {isTerminated && <span className="badge bg-surface-200 text-surface-600 dark:bg-surface-700 dark:text-surface-300 text-xs">종결</span>}
+            {!isTerminated && b.endDate && <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 text-xs">종결 예정</span>}
             {!b.registrationDate && <span className="badge bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 text-xs">등록일자 미설정</span>}
           </div>
           <p className="text-sm text-surface-500 truncate">
@@ -47,13 +52,13 @@ function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={(e) => onToggleActive(b, e)}
-            disabled={!!b.endDate}
+            disabled={isTerminated}
             className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
-              b.endDate ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+              isTerminated ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
             } ${b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'}`}
             role="switch"
             aria-checked={b.isActive}
-            title={b.endDate ? '종결 처리된 당사자입니다. 종결일자를 지우면 다시 활성화할 수 있습니다.' : b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
+            title={isTerminated ? '종결 처리된 당사자입니다. 종결일자를 지우면 다시 활성화할 수 있습니다.' : b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
           >
             <span
               aria-hidden="true"

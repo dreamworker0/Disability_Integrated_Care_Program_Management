@@ -2,6 +2,7 @@ import React from 'react';
 import { Edit2 } from 'lucide-react';
 import type { Beneficiary, BeneficiaryAdditionalFormData } from '../../../../types/beneficiary';
 import type { BeneficiaryMonthlyActivity } from '../../../../types/beneficiaryMonthlyActivity';
+import { toLocalDateStr } from '../../../../lib/dateUtils';
 
 interface Props {
   selectedB: Beneficiary;
@@ -28,6 +29,11 @@ function BeneficiaryAdditionalInfo({
   cityGroupTypeOptions,
   monthlyActivities,
 }: Props) {
+  const today = toLocalDateStr();
+  // 종결일자가 이미 지난 경우에만 '비활성' 이 확정된다 (미래 날짜는 종결 예정).
+  const isFormTerminated = !!additionalFormData.endDate && additionalFormData.endDate < today;
+  const isTerminated = !!selectedB.endDate && selectedB.endDate < today;
+
   return (
     <div className="space-y-3">
       <div className="flex justify-between items-center">
@@ -110,26 +116,33 @@ function BeneficiaryAdditionalInfo({
                   type="date"
                   className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900"
                   value={additionalFormData.endDate || ''}
-                  /* 종결일자를 넣으면 활성 상태를 자동으로 해제한다. */
-                  onChange={e => setAdditionalFormData({...additionalFormData, endDate: e.target.value, isActive: e.target.value ? false : additionalFormData.isActive})}
+                  /* 이미 지난 종결일자를 넣으면 활성 상태를 자동으로 해제한다 (미래 날짜는 그날까지 활성 유지). */
+                  onChange={e => setAdditionalFormData({
+                    ...additionalFormData,
+                    endDate: e.target.value,
+                    isActive: e.target.value && e.target.value < today ? false : additionalFormData.isActive,
+                  })}
                   min={additionalFormData.registrationDate || undefined}
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className={`flex items-center gap-2 ${additionalFormData.endDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+              <label className={`flex items-center gap-2 ${isFormTerminated ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                 <input
                   type="checkbox"
                   checked={additionalFormData.isActive}
-                  disabled={!!additionalFormData.endDate}
+                  disabled={isFormTerminated}
                   onChange={e => setAdditionalFormData({...additionalFormData, isActive: e.target.checked})}
                   className="w-4 h-4 text-primary-600 rounded border-surface-300 disabled:opacity-50"
                 />
                 <span className="text-sm font-semibold text-surface-700 dark:text-surface-300">활성 상태</span>
               </label>
-              {additionalFormData.endDate && (
-                <p className="text-xs text-surface-400">종결일자가 있어 비활성으로 저장됩니다. 다시 활성화하려면 종결일자를 지우세요.</p>
+              {isFormTerminated && (
+                <p className="text-xs text-surface-400">종결일자가 지나 비활성으로 저장됩니다. 다시 활성화하려면 종결일자를 지우세요.</p>
+              )}
+              {!isFormTerminated && additionalFormData.endDate && (
+                <p className="text-xs text-surface-400">{additionalFormData.endDate} 종결 예정 — 그날까지는 활동기록·계획을 그대로 입력할 수 있습니다.</p>
               )}
             </div>
 
@@ -201,7 +214,10 @@ function BeneficiaryAdditionalInfo({
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`w-2 h-2 rounded-full ${selectedB.isActive ? 'bg-green-500' : 'bg-surface-450'}`}></span>
               <p className="text-surface-800 dark:text-surface-100 font-medium">
-                {selectedB.endDate ? '종결 (비활성)' : selectedB.isActive ? '활성' : '비활성'}
+                {isTerminated ? '종결 (비활성)' : selectedB.isActive ? '활성' : '비활성'}
+                {!isTerminated && selectedB.endDate && (
+                  <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300 border border-amber-200/50 dark:border-amber-800/30 align-middle">종결 예정</span>
+                )}
               </p>
             </div>
           </div>

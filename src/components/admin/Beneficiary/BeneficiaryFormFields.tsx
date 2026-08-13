@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { BeneficiaryFormState } from '../../../hooks/useBeneficiaryManager';
+import { toLocalDateStr } from '../../../lib/dateUtils';
 
 interface Props {
   formData: BeneficiaryFormState;
@@ -22,6 +23,10 @@ export default function BeneficiaryFormFields({
   cityHoursDefault,
   onCancel,
 }: Props) {
+  const today = toLocalDateStr();
+  // 종결일자가 이미 지난 경우에만 '비활성' 이 확정된다 (미래 날짜는 종결 예정 — 그때까지는 계속 이용).
+  const isTerminated = !!formData.endDate && formData.endDate < today;
+
   return (
     <div className="space-y-4">
       {/* 이모티콘 선택 */}
@@ -139,18 +144,21 @@ export default function BeneficiaryFormFields({
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1 flex flex-col justify-end">
-          <label className={`flex items-center gap-2 p-1.5 ${formData.endDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+          <label className={`flex items-center gap-2 p-1.5 ${isTerminated ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
             <input
               type="checkbox"
               checked={formData.isActive}
-              disabled={!!formData.endDate}
+              disabled={isTerminated}
               onChange={e => setFormData({...formData, isActive: e.target.checked})}
               className="w-4 h-4 text-primary-600 rounded border-surface-300 disabled:opacity-50"
             />
             <span className="text-sm font-medium text-surface-700 dark:text-surface-300">활성 상태</span>
           </label>
-          {formData.endDate && (
-            <p className="text-xs text-surface-400 px-1.5">종결일자가 있어 비활성으로 저장됩니다.</p>
+          {isTerminated && (
+            <p className="text-xs text-surface-400 px-1.5">종결일자가 지나 비활성으로 저장됩니다.</p>
+          )}
+          {!isTerminated && formData.endDate && (
+            <p className="text-xs text-surface-400 px-1.5">{formData.endDate} 종결 예정 — 그날까지는 계속 이용합니다.</p>
           )}
         </div>
       </div>
@@ -175,12 +183,16 @@ export default function BeneficiaryFormFields({
             type="date"
             className="input w-full py-1.5 text-sm"
             value={formData.endDate || ''}
-            /* 종결일자를 넣으면 활성 상태를 자동으로 해제한다. */
-            onChange={e => setFormData({...formData, endDate: e.target.value, isActive: e.target.value ? false : formData.isActive})}
+            /* 이미 지난 종결일자를 넣으면 활성 상태를 자동으로 해제한다 (미래 날짜는 그날까지 활성 유지). */
+            onChange={e => setFormData({
+              ...formData,
+              endDate: e.target.value,
+              isActive: e.target.value && e.target.value < today ? false : formData.isActive,
+            })}
             min={formData.registrationDate || undefined}
             aria-describedby="beneficiary-end-date-help"
           />
-          <p id="beneficiary-end-date-help" className="text-xs text-surface-400">서비스 이용이 끝난 날 (미종결이면 비워두세요)</p>
+          <p id="beneficiary-end-date-help" className="text-xs text-surface-400">서비스 이용이 끝나는 날 (미종결이면 비워두세요)</p>
         </div>
       </div>
 
