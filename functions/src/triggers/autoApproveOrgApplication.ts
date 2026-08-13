@@ -1,7 +1,7 @@
 /**
  * autoApproveOrgApplication — 신규 기관 신청 자동 승인 (OCR 기반, 엄격 기준)
  *
- * submitOrgApplication 이 status:"pending" 문서를 생성하면 이 트리거가 증빙서류를 OCR 분석해
+ * submitOrgApplication 이 status:"pending" 문서를 생성하면 이 트리거가 증빙서류 판정 결과를 보고
  * **엄격한 조건을 모두 만족할 때만** 자동 승인한다. 하나라도 불충족이면 status:"pending" 을 유지해
  * superAdmin 이 신청 관리 화면에서 수동 검토한다 (자동 거절은 하지 않는다 — fail-safe).
  *
@@ -10,6 +10,12 @@
  *   2. 고유번호(사업자/고유) 추출됨
  *   3. 비영리 문서로 판별됨 (고유번호증 또는 비영리 키워드/사업자번호 점수)
  *   4. 동일 고유번호의 pending/approved 기관이 존재하지 않음 (중복 방지)
+ * 1~3 의 판정은 utils/orgDocumentPolicy 의 evaluateOrgDocument 하나로 통일돼 있다 —
+ * 접수 차단(submitOrgApplication)과 자동 승인이 서로 다른 기준으로 갈라지지 않게 하기 위해서다.
+ *
+ * ⚠️ OCR 은 2026-08-13 부터 submitOrgApplication 이 접수 전에 이미 수행하고 결과를 문서의
+ *    aiVerifyDetail 에 남긴다. 그 값이 있으면 여기서 **다시 OCR 하지 않는다**(같은 이미지에 Gemini 두 번 = 비용 2배).
+ *    aiVerifyDetail 이 없는 문서(OCR 장애로 접수된 건, 과거 문서, 다른 경로로 생성된 문서)만 직접 분석한다.
  *
  * ⚠️ 멱등성·경합: onDocumentCreated 는 at-least-once 이므로 같은 생성 이벤트가 두 번 전달될 수 있고,
  *    OCR 중 superAdmin 이 수동 승인할 수도 있다. 이벤트 스냅샷만 믿고 승인하면 초대코드가 덮어써지고
@@ -23,7 +29,8 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, normalizeName, type OcrResult } from "../utils/orgDocumentOcr";
+import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
@@ -47,37 +54,41 @@ function extractStoragePath(urlOrPath: string): string {
 }
 
 /**
- * 비영리 서류 여부 판별 (엄격). 고유번호증은 비영리 확정, 그 외 서류는
- * 사업자번호 중간 2자리 + 기관명 키워드 점수가 임계값(50) 이상일 때만 비영리로 본다.
- * 영리(주식회사 등)는 점수가 낮아 자동 승인되지 않고 pending 으로 남는다.
+ * 저장된 aiVerifyDetail(submitOrgApplication 이 접수 시 기록) → OcrResult 복원.
+ * 필드가 빠져 있으면 판정이 관대해지는 쪽이 아니라 보수적인 쪽(불명/판독 여부는 실제 값으로 추론)으로 채운다.
  */
-function isNonProfitDocument(
-    documentType: string | null,
-    uniqueNumber: string | null,
-    extractedName: string | null,
-    orgName: string,
-): boolean {
-    const docType = (documentType || "").replace(/\s+/g, "");
-    if (docType.includes("고유번호")) return true;
+function ocrFromDetail(detail: Record<string, unknown>, orgName: string): OcrResult {
+    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+    const documentType = str(detail.documentType);
+    const uniqueNumber = str(detail.uniqueNumber);
+    const extractedName = str(detail.extractedName);
 
-    let score = 0;
-    if (uniqueNumber) {
-        const mid = uniqueNumber.match(/\d{3}-(\d{2})-\d{5}/)?.[1];
-        if (mid === "82") score += 40;
-        else if (mid === "81") score -= 40;
-        else if (mid === "80") score -= 30;
+    // nameMatch 는 저장돼 있지만, 없으면 analyzeOrgDocument 와 같은 규칙으로 다시 계산한다.
+    let nameMatch = detail.nameMatch === true;
+    if (typeof detail.nameMatch !== "boolean" && extractedName && orgName.trim()) {
+        const applied = normalizeName(orgName);
+        const extracted = normalizeName(extractedName);
+        nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
     }
-    const name = `${extractedName || ""} ${orgName || ""}`.toLowerCase();
-    if (name.includes("사회복지")) score += 40;
-    if (name.includes("사단법인") || name.includes("재단법인")) score += 30;
-    if (name.includes("비영리")) score += 30;
-    if (name.includes("사회적협동조합")) score += 40;
-    else if (name.includes("협동조합")) score += 20;
-    if (name.includes("복지관") || name.includes("복지센터")) score += 20;
-    if (name.includes("주식회사") || name.includes("(주)")) score -= 50;
-    if (name.includes("유한회사") || name.includes("유한책임")) score -= 40;
 
-    return score >= 50;
+    const category = str(detail.documentCategory);
+    const entity = detail.entityType;
+
+    return {
+        documentType,
+        uniqueNumber,
+        extractedName,
+        nameMatch,
+        address: str(detail.address),
+        aiVerified: nameMatch && !!uniqueNumber,
+        raw: "",
+        documentCategory: (category as OcrResult["documentCategory"]) ?? null,
+        entityType: entity === "비영리" || entity === "영리" ? entity : "불명",
+        // legible 미저장(구버전 문서) → 무언가 읽어낸 흔적이 있으면 판독된 것으로 본다.
+        legible: detail.legible === false
+            ? false
+            : detail.legible === true || !!(documentType || uniqueNumber || extractedName),
+    };
 }
 
 export const autoApproveOrgApplication = onDocumentCreated(
@@ -95,12 +106,16 @@ export const autoApproveOrgApplication = onDocumentCreated(
         const after = snap?.data();
         if (!after) return;
 
-        // 신규 pending 신청만 대상. 이미 결정났거나(승인/거절/탈퇴) 검증 완료면 무시.
+        // 신규 pending 신청만 대상. 이미 결정났으면(승인/거절/탈퇴) 무시.
+        // (aiVerified===true 조기 종료는 제거했다 — 접수 단계 OCR 이 이 값을 미리 채우므로,
+        //  그 조건을 남겨두면 정상 검증된 신청이 오히려 자동 승인에서 빠진다.)
         if (after.status !== "pending") return;
-        if (after.aiVerified === true) return;
+
+        const prefilled = after.aiVerifyDetail;
+        const hasPrefilled = !!prefilled && typeof prefilled === "object";
 
         const imageUrl = after.uniqueNumberImageUrl as string | undefined;
-        if (!imageUrl) {
+        if (!imageUrl && !hasPrefilled) {
             // 증빙 없음 → 자동 판별 불가. pending 유지, superAdmin 수동 검토.
             console.log(`[AutoApprove] 증빙서류 없음 → pending 유지: ${orgId}`);
             return;
@@ -114,20 +129,30 @@ export const autoApproveOrgApplication = onDocumentCreated(
             // (권위 있는 멱등성 보장은 아래 트랜잭션이 담당)
             const pre = await db.doc(`organizations/${orgId}`).get();
             const preData = pre.data();
-            if (!preData || preData.status !== "pending" || preData.aiVerified === true) {
+            if (!preData || preData.status !== "pending") {
                 console.log(`[AutoApprove] 이미 처리됨/대상 아님 → 스킵: ${orgId}`);
                 return;
             }
 
-            const storagePath = extractStoragePath(imageUrl);
-            const { base64, mimeType } = await downloadFileAsBase64(storagePath);
-            const ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+            // 접수 단계에서 이미 분석했으면 재사용, 아니면(=OCR 장애로 접수됐거나 과거 문서) 직접 분석.
+            let ocr: OcrResult;
+            if (hasPrefilled) {
+                ocr = ocrFromDetail(prefilled as Record<string, unknown>, orgName);
+                console.log(`[AutoApprove] 접수 단계 OCR 결과 재사용: ${orgId}`);
+            } else {
+                const storagePath = extractStoragePath(imageUrl as string);
+                const { base64, mimeType } = await downloadFileAsBase64(storagePath);
+                ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+            }
 
             // OCR 결과는 승인 여부와 무관하게 항상 기록 → 수동 검토 보조 + 재분석 결과 제공.
             const detailUpdate: Record<string, unknown> = {
                 aiVerified: ocr.aiVerified,
                 aiVerifyDetail: {
                     documentType: ocr.documentType,
+                    documentCategory: ocr.documentCategory,
+                    entityType: ocr.entityType,
+                    legible: ocr.legible,
                     uniqueNumber: ocr.uniqueNumber,
                     extractedName: ocr.extractedName,
                     nameMatch: ocr.nameMatch,
@@ -137,9 +162,11 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 address: ocr.address || "",
             };
 
-            const nonProfit = isNonProfitDocument(ocr.documentType, ocr.uniqueNumber, ocr.extractedName, orgName);
-            // 엄격 기준: nameMatch(=ocr.aiVerified) + 고유번호 + 비영리. 하나라도 불충족이면 pending 유지.
-            const wantApprove = ocr.aiVerified && nonProfit;
+            // 엄격 기준: 비영리 + nameMatch + 고유번호 (evaluateOrgDocument 의 "pass").
+            // 하나라도 불충족이면 pending 유지 — 자동 거절은 하지 않는다.
+            const policy = evaluateOrgDocument(ocr, orgName);
+            const nonProfit = policy.nonProfit;
+            const wantApprove = policy.verdict === "pass";
 
             // 승인 확정은 트랜잭션으로: 라이브 상태 재확인(멱등성) + 중복 고유번호 재확인(경합 직렬화) + 문서 쓰기.
             // 트랜잭션 콜백은 재시도될 수 있으므로 내부에서는 순수 Firestore read/write 만 수행한다(외부 I/O 금지).
@@ -185,7 +212,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
             } else {
                 console.log(
                     `[AutoApprove] 자동 승인 미충족/보류 → pending 유지: ${orgName} (${orgId}) ` +
-                    `nameMatch=${ocr.nameMatch}, uniqueNumber=${!!ocr.uniqueNumber}, nonProfit=${nonProfit}` +
+                    `nameMatch=${ocr.nameMatch}, uniqueNumber=${!!ocr.uniqueNumber}, nonProfit=${nonProfit}, ` +
+                    `verdict=${policy.verdict}/${policy.reasonCode}` +
                     ("duplicate" in outcome && outcome.duplicate ? ", duplicate=true" : ""),
                 );
             }

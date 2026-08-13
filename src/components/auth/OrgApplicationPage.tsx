@@ -162,6 +162,7 @@ export default function OrgApplicationPage() {
                             />
                             <p className="text-xs text-surface-400 dark:text-surface-500 mt-2">
                                 ※ 사회복지시설신고증은 증빙서류로 인정되지 않습니다. 고유번호증 또는 사업자등록증을 업로드해주세요.
+                                <br />※ 신청 시 서류를 자동으로 확인합니다. 비영리 증빙으로 인정되지 않는 서류이거나 글자가 보이지 않으면 접수되지 않습니다.
                             </p>
                         </div>
 
