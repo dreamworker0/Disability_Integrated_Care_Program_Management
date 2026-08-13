@@ -14,6 +14,7 @@ import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, upda
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
 import { getPrograms } from '../lib/firestore/programs';
 import { planCommonProgramInsert } from '../lib/commonProgramInsert';
+import { isBeneficiaryActiveInMonth } from '../lib/beneficiaryUtils';
 import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 import type { ActivityRecordFormData } from '../types/activityRecord';
 import type { Program } from '../types/program';
@@ -112,7 +113,11 @@ export function useActivityRecordManager() {
   const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
   const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
   // 렌더마다 새 배열이 되면 activeClients useMemo와 memo된 달력 셀들이 전부 무효화된다.
-  const beneficiaries = useMemo(() => rawBeneficiaries.filter(b => b.isActive), [rawBeneficiaries]);
+  // 종결(endDate)은 월 기준 판정 — 종결 월까지는 기록 입력 대상으로 남는다.
+  const beneficiaries = useMemo(
+    () => rawBeneficiaries.filter(b => isBeneficiaryActiveInMonth(b, yearMonth)),
+    [rawBeneficiaries, yearMonth]
+  );
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 

@@ -28,6 +28,7 @@ export function useActivityPlanManager() {
 
   const planModal = usePlanFormModal({
     plans: data.plans,
+    beneficiaries: data.beneficiaries,
     programCategoryMap: data.programCategoryMap,
     refetchDates: data.refetchDates,
     checkAndSubmit: newProgramGate.checkAndSubmit,

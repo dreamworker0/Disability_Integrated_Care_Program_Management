@@ -5,8 +5,10 @@ import { useAuth } from '../useAuth';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import { addActivityPlan, updateActivityPlan, deleteActivityPlan } from '../../lib/firestore/activityPlans';
 import { enrichPlanCategory, buildProgramCategoryMap } from '../../lib/activityPlanProgramCategory';
+import { isBeneficiaryActiveOnDate } from '../../lib/beneficiaryUtils';
 import { logger } from '../../lib/logger';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
+import type { Beneficiary } from '../../types/beneficiary';
 
 /**
  * usePlanFormModal — 개별(1:1/그룹 단건) 일정 모달 상태 + 등록/수정/삭제
@@ -16,11 +18,13 @@ import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPla
  */
 export function usePlanFormModal(params: {
   plans: ActivityPlan[];
+  /** 종결일자 확인용 — 없으면 검증을 건너뛴다(테스트/부분 배선 대비). */
+  beneficiaries?: Beneficiary[];
   programCategoryMap: ReturnType<typeof buildProgramCategoryMap>;
   refetchDates: (dates: (string | undefined)[]) => Promise<void>;
   checkAndSubmit: (plansToCheck: ActivityPlanFormData[], executeSubmit: () => Promise<void>) => void;
 }) {
-  const { plans, programCategoryMap, refetchDates, checkAndSubmit } = params;
+  const { plans, beneficiaries = [], programCategoryMap, refetchDates, checkAndSubmit } = params;
   const { userData } = useAuth();
   const confirm = useConfirmStore(state => state.confirm);
 
@@ -89,6 +93,12 @@ export function usePlanFormModal(params: {
     }
     if (!formData.staffUid) {
       toast.error('담당 직원을 선택해주세요.');
+      return;
+    }
+    // 종결일자 이후 날짜에는 개인 계획을 넣을 수 없다 (달력에서 고른 날짜 기준).
+    const target = beneficiaries.find(b => b.id === formData.beneficiaryId);
+    if (formData.date && target && !isBeneficiaryActiveOnDate(target, formData.date)) {
+      toast.error(`${target.name} 이용자는 ${target.endDate}에 종결되어 이후 날짜에는 계획을 등록할 수 없습니다.`);
       return;
     }
 

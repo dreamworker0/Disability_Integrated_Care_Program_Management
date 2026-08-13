@@ -78,6 +78,46 @@ describe('BeneficiarySchema', () => {
       },
     },
     {
+      name: 'endDate 가 없는 구형 문서도 통과 (registrationDate 와 동일하게 optional)',
+      input: {
+        id: 'b1',
+        orgId: 'o1',
+        name: '홍길동',
+        birthDate: '2000-01-01',
+        gender: '남',
+        allottedHours: 132,
+        disabilityType: '지체',
+        registrationDate: '2026-01-01',
+        isActive: true,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      expectSuccess: true,
+      assertParsed: (b) => {
+        expect(b.endDate ?? '').toBe('');
+      },
+    },
+    {
+      name: 'endDate 는 Timestamp 도 ISO 문자열로 변환, 깨진 값은 빈 문자열',
+      input: {
+        id: 'b1',
+        orgId: 'o1',
+        name: '홍길동',
+        birthDate: '2000-01-01',
+        gender: '남',
+        allottedHours: 132,
+        disabilityType: '지체',
+        endDate: fakeTimestamp('2026-07-31T00:00:00.000Z'),
+        isActive: false,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      expectSuccess: true,
+      assertParsed: (b) => {
+        expect(b.endDate).toBe('2026-07-31T00:00:00.000Z');
+      },
+    },
+    {
       name: 'null 전체 입력은 실패 (객체 자체 형태 위반)',
       input: null,
       expectSuccess: false,
