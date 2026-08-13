@@ -32,6 +32,32 @@ describe("evaluateOrgDocument — 접수 허용", () => {
         expect(result.nonProfit).toBe(true);
     });
 
+    it("고유번호증이면 번호를 못 읽었어도 pass — 번호는 비영리 근거가 아니라 중복 방지 열쇠일 뿐", () => {
+        const result = evaluateOrgDocument(ocr({ uniqueNumber: null, aiVerified: false }), "행복복지관");
+        expect(result.verdict).toBe("pass");
+    });
+
+    it("분류가 비어도 문서 제목이 고유번호증이면 번호 없이 pass", () => {
+        const result = evaluateOrgDocument(
+            ocr({ documentCategory: null, documentType: "고유 번호증", uniqueNumber: null }),
+            "행복복지관",
+        );
+        expect(result.verdict).toBe("pass");
+    });
+
+    it("고유번호증이 아닌 서류는 번호를 못 읽으면 여전히 review — 근거가 이름 키워드뿐이다", () => {
+        const result = evaluateOrgDocument(
+            ocr({
+                documentType: "법인등기부등본",
+                documentCategory: "법인등기부등본",
+                extractedName: "사회복지법인 행복복지관",
+                uniqueNumber: null,
+            }),
+            "행복복지관",
+        );
+        expect(result.verdict).toBe("review");
+    });
+
     it("기관명이 다르면 차단이 아니라 review — 표기 차이로 정상 기관을 막지 않는다", () => {
         const result = evaluateOrgDocument(
             ocr({ extractedName: "사회복지법인 행복", nameMatch: false }),

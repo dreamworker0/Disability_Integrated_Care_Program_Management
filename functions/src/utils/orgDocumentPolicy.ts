@@ -85,6 +85,15 @@ function hasForProfitMarker(name: string): boolean {
 }
 
 /**
+ * 서류 자체가 고유번호증인가 — 번호 문자열을 못 읽었어도 비영리 근거로는 충분한 경우.
+ * 분류(폐쇄 목록)와 문서 제목(자유 문자열) 중 하나라도 고유번호증을 가리키면 인정한다.
+ */
+function isCertificateOfUniqueNumber(ocr: OcrResult): boolean {
+    return ocr.documentCategory === "고유번호증"
+        || (ocr.documentType || "").replace(/\s+/g, "").includes("고유번호");
+}
+
+/**
  * OCR 결과로 접수/승인 여부를 판정한다.
  *
  * @param ocr analyzeOrgDocument 결과
@@ -134,8 +143,14 @@ export function evaluateOrgDocument(ocr: OcrResult, orgName: string): OrgDocumen
         };
     }
 
-    // 4) 자동 승인 조건 — 비영리 + 기관명 일치 + 고유번호 추출. (기존 트리거 기준 그대로)
-    if (nonProfit && ocr.nameMatch && !!ocr.uniqueNumber) {
+    // 4) 자동 승인 조건 — 비영리 + 기관명 일치 + (고유번호 추출 또는 고유번호증 자체).
+    //
+    //    번호 문자열은 "이 단체가 비영리인가"의 근거가 아니라 중복 신청을 걸러내는 열쇠일 뿐이다.
+    //    고유번호증이라는 서류 종류와 기관명 일치가 이미 확인됐는데 번호 몇 자리가 흐릿하다는
+    //    이유로 pending 에 남기면, 사람이 봐도 똑같이 승인할 건을 손으로 처리하게 된다.
+    //    번호가 없는 건의 중복 방지는 자동 승인 직전 기관명 대조로 대신한다
+    //    (autoApproveOrgApplication 트랜잭션 참고).
+    if (nonProfit && ocr.nameMatch && (!!ocr.uniqueNumber || isCertificateOfUniqueNumber(ocr))) {
         return { verdict: "pass", reasonCode: "ok", message: "", nonProfit: true };
     }
 
