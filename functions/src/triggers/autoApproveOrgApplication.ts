@@ -7,9 +7,9 @@
  *
  * 자동 승인 조건 (AND):
  *   1. 서류상 기관명 = 신청 기관명 (nameMatch)
- *   2. 고유번호(사업자/고유) 추출됨
+ *   2. 고유번호(사업자/고유) 추출됨 — 단, 서류가 고유번호증 자체면 번호를 못 읽어도 통과
  *   3. 비영리 문서로 판별됨 (고유번호증 또는 비영리 키워드/사업자번호 점수)
- *   4. 동일 고유번호의 pending/approved 기관이 존재하지 않음 (중복 방지)
+ *   4. 중복 신청 아님 — 고유번호 기준, 번호가 없으면 기관명 기준
  * 1~3 의 판정은 utils/orgDocumentPolicy 의 evaluateOrgDocument 하나로 통일돼 있다 —
  * 접수 차단(submitOrgApplication)과 자동 승인이 서로 다른 기준으로 갈라지지 않게 하기 위해서다.
  *
@@ -182,17 +182,21 @@ export const autoApproveOrgApplication = onDocumentCreated(
                     return { approved: false as const };
                 }
 
-                // 중복 고유번호 재확인 — 트랜잭션 내 쿼리로 동시 신청 경합까지 직렬화한다.
-                if (ocr.uniqueNumber) {
-                    const dupSnap = await tx.get(
-                        db.collection("organizations")
-                            .where("uniqueNumber", "==", ocr.uniqueNumber)
-                            .where("status", "in", ["pending", "approved"]),
-                    );
-                    if (dupSnap.docs.some((d) => d.id !== orgId)) {
-                        tx.update(ref, detailUpdate); // 중복이면 승인 보류, pending 유지
-                        return { approved: false as const, duplicate: true };
-                    }
+                // 중복 재확인 — 트랜잭션 내 쿼리로 동시 신청 경합까지 직렬화한다.
+                // 열쇠는 고유번호가 1순위지만, 번호를 못 읽은 건도 자동 승인 대상이 되므로
+                // (고유번호증 + 기관명 일치) 그때는 기관명으로 대신 막는다. 중복 방지 장치 없이
+                // 자동 승인이 나가면 같은 기관이 두 번 개설돼 데이터가 갈라진다.
+                const dupQuery = ocr.uniqueNumber
+                    ? db.collection("organizations")
+                        .where("uniqueNumber", "==", ocr.uniqueNumber)
+                        .where("status", "in", ["pending", "approved"])
+                    : db.collection("organizations")
+                        .where("name", "==", orgName)
+                        .where("status", "in", ["pending", "approved"]);
+                const dupSnap = await tx.get(dupQuery);
+                if (dupSnap.docs.some((d) => d.id !== orgId)) {
+                    tx.update(ref, detailUpdate); // 중복이면 승인 보류, pending 유지
+                    return { approved: false as const, duplicate: true };
                 }
 
                 const inviteCode = generateInviteCode();
