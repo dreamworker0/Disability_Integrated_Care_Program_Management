@@ -236,6 +236,12 @@ export function useBeneficiaryManager() {
     return true;
   };
 
+  /**
+   * 종결일자가 있으면 항상 비활성으로 저장한다.
+   * (폼에서 이미 체크가 풀리지만, 다른 경로로 들어온 값도 여기서 한 번 더 강제한다.)
+   */
+  const resolveIsActive = (endDate: string | undefined, isActive: boolean) => (endDate ? false : isActive);
+
   const handleSaveAdditional = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId || !editingAdditionalId) return;
@@ -251,6 +257,7 @@ export function useBeneficiaryManager() {
       const cityGroupType = additionalFormData.cityHours
         ? (additionalFormData.cityGroupType || null)
         : null;
+      const isActive = resolveIsActive(additionalFormData.endDate, additionalFormData.isActive);
 
       // 항상 명시적으로 이력 추가
       const historyItem = {
@@ -258,7 +265,7 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive,
         updatedAt: new Date().toISOString(),
         reason: additionalFormData.changeReason || '정책 정보 변경'
       };
@@ -272,7 +279,7 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive,
         registrationDate: additionalFormData.registrationDate,
         endDate: additionalFormData.endDate || '',
         history: newHistory
@@ -293,7 +300,10 @@ export function useBeneficiaryManager() {
     if (!validateEndDate(formData.registrationDate, formData.endDate)) return;
 
     try {
-      const { appliedYearMonth, changeReason, ...rawFormData } = formData;
+      const { appliedYearMonth, changeReason, ...formFields } = formData;
+      // 종결일자가 있으면 활성 여부와 무관하게 비활성으로 저장한다.
+      const isActive = resolveIsActive(formData.endDate, formData.isActive);
+      const rawFormData = { ...formFields, isActive };
 
       if (editingId) {
         const original = beneficiaries.find(b => b.id === editingId);
@@ -302,7 +312,7 @@ export function useBeneficiaryManager() {
         const isPolicyChanged = !original ||
           original.allottedHours !== formData.allottedHours ||
           original.cityHours !== formData.cityHours ||
-          original.isActive !== formData.isActive ||
+          original.isActive !== isActive ||
           original.registrationDate !== formData.registrationDate ||
           (original.endDate || '') !== (formData.endDate || '') ||
           original.note !== formData.note;
@@ -312,9 +322,9 @@ export function useBeneficiaryManager() {
             appliedYearMonth: formData.appliedYearMonth || currentYM,
             allottedHours: formData.allottedHours,
             cityHours: formData.cityHours || null,
-            isActive: formData.isActive,
+            isActive,
             updatedAt: new Date().toISOString(),
-            reason: formData.changeReason || '정책 정보 변경'
+            reason: formData.changeReason || (formData.endDate ? '서비스 종결' : '정책 정보 변경')
           };
           
           newHistory = [
@@ -334,7 +344,7 @@ export function useBeneficiaryManager() {
           appliedYearMonth: firstYM,
           allottedHours: formData.allottedHours,
           cityHours: formData.cityHours || null,
-          isActive: formData.isActive,
+          isActive,
           updatedAt: new Date().toISOString(),
           reason: '최초 시스템 등록'
         }];
@@ -381,7 +391,13 @@ export function useBeneficiaryManager() {
       const now = new Date();
       const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const nextActive = !b.isActive;
-      
+
+      // 종결일자가 남아 있는 동안에는 다시 활성화할 수 없다 (종결일자를 먼저 지워야 한다).
+      if (nextActive && b.endDate) {
+        toast.error('종결 처리된 당사자입니다. 활성화하려면 추가정보에서 종결일자를 먼저 지워주세요.');
+        return;
+      }
+
       const historyItem = {
         appliedYearMonth: currentYM,
         allottedHours: b.allottedHours,

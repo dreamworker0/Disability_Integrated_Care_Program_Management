@@ -139,10 +139,19 @@ export default function BeneficiaryFormFields({
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1 flex flex-col justify-end">
-          <label className="flex items-center gap-2 cursor-pointer p-1.5">
-            <input type="checkbox" checked={formData.isActive} onChange={e => setFormData({...formData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
+          <label className={`flex items-center gap-2 p-1.5 ${formData.endDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+            <input
+              type="checkbox"
+              checked={formData.isActive}
+              disabled={!!formData.endDate}
+              onChange={e => setFormData({...formData, isActive: e.target.checked})}
+              className="w-4 h-4 text-primary-600 rounded border-surface-300 disabled:opacity-50"
+            />
             <span className="text-sm font-medium text-surface-700 dark:text-surface-300">활성 상태</span>
           </label>
+          {formData.endDate && (
+            <p className="text-xs text-surface-400 px-1.5">종결일자가 있어 비활성으로 저장됩니다.</p>
+          )}
         </div>
       </div>
 
@@ -166,7 +175,8 @@ export default function BeneficiaryFormFields({
             type="date"
             className="input w-full py-1.5 text-sm"
             value={formData.endDate || ''}
-            onChange={e => setFormData({...formData, endDate: e.target.value})}
+            /* 종결일자를 넣으면 활성 상태를 자동으로 해제한다. */
+            onChange={e => setFormData({...formData, endDate: e.target.value, isActive: e.target.value ? false : formData.isActive})}
             min={formData.registrationDate || undefined}
             aria-describedby="beneficiary-end-date-help"
           />

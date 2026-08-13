@@ -110,17 +110,27 @@ function BeneficiaryAdditionalInfo({
                   type="date"
                   className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900"
                   value={additionalFormData.endDate || ''}
-                  onChange={e => setAdditionalFormData({...additionalFormData, endDate: e.target.value})}
+                  /* 종결일자를 넣으면 활성 상태를 자동으로 해제한다. */
+                  onChange={e => setAdditionalFormData({...additionalFormData, endDate: e.target.value, isActive: e.target.value ? false : additionalFormData.isActive})}
                   min={additionalFormData.registrationDate || undefined}
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={additionalFormData.isActive} onChange={e => setAdditionalFormData({...additionalFormData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
+              <label className={`flex items-center gap-2 ${additionalFormData.endDate ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                <input
+                  type="checkbox"
+                  checked={additionalFormData.isActive}
+                  disabled={!!additionalFormData.endDate}
+                  onChange={e => setAdditionalFormData({...additionalFormData, isActive: e.target.checked})}
+                  className="w-4 h-4 text-primary-600 rounded border-surface-300 disabled:opacity-50"
+                />
                 <span className="text-sm font-semibold text-surface-700 dark:text-surface-300">활성 상태</span>
               </label>
+              {additionalFormData.endDate && (
+                <p className="text-xs text-surface-400">종결일자가 있어 비활성으로 저장됩니다. 다시 활성화하려면 종결일자를 지우세요.</p>
+              )}
             </div>
 
             <div className="p-3.5 bg-primary-50/40 dark:bg-primary-900/10 rounded-xl border border-primary-100 dark:border-primary-900/20 space-y-3 mt-2">
@@ -191,7 +201,7 @@ function BeneficiaryAdditionalInfo({
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`w-2 h-2 rounded-full ${selectedB.isActive ? 'bg-green-500' : 'bg-surface-450'}`}></span>
               <p className="text-surface-800 dark:text-surface-100 font-medium">
-                {selectedB.isActive ? '활성' : '비활성'}
+                {selectedB.endDate ? '종결 (비활성)' : selectedB.isActive ? '활성' : '비활성'}
               </p>
             </div>
           </div>

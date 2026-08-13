@@ -47,12 +47,13 @@ function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={(e) => onToggleActive(b, e)}
-            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
-              b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'
-            }`}
+            disabled={!!b.endDate}
+            className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
+              b.endDate ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+            } ${b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'}`}
             role="switch"
             aria-checked={b.isActive}
-            title={b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
+            title={b.endDate ? '종결 처리된 당사자입니다. 종결일자를 지우면 다시 활성화할 수 있습니다.' : b.isActive ? '클릭 시 비활성화' : '클릭 시 활성화'}
           >
             <span
               aria-hidden="true"
