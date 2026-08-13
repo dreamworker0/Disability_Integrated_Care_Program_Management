@@ -179,7 +179,12 @@ export default function useOrgApplication() {
             setOcrStatus('done');
             setSuccess(true);
         } catch (err: unknown) {
-            if (err instanceof Error) {
+            // 서류 심사 불합격(failed-precondition)은 서버가 보낸 안내 문구를 그대로 보여준다 —
+            // 어떤 서류를 다시 올려야 하는지가 메시지에 들어 있다.
+            const code = (err as { code?: unknown })?.code;
+            if (typeof code === 'string' && code.includes('failed-precondition') && err instanceof Error) {
+                setError(err.message);
+            } else if (err instanceof Error) {
                 const errorMsg = err.message;
                 if (errorMsg.includes('resource-exhausted') || errorMsg.includes('요청이 너무 많습니다')) {
                     setError('요청 횟수를 초과했습니다. 나중에 다시 시도해주세요.');

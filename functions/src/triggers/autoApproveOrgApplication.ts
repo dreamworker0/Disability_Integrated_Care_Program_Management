@@ -23,7 +23,7 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, type OcrResult } from "../utils/orgDocumentOcr";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
@@ -119,9 +119,26 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 return;
             }
 
-            const storagePath = extractStoragePath(imageUrl);
-            const { base64, mimeType } = await downloadFileAsBase64(storagePath);
-            const ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+            // submitOrgApplication 이 접수 심사에서 이미 OCR 을 돌렸으면 그 결과를 재사용한다
+            // (Gemini 호출은 신청당 1회 유지). 없으면 여기서 직접 분석한다.
+            const stored = after.ocrSource === "submit"
+                ? (after.aiVerifyDetail as Partial<OcrResult> | undefined)
+                : undefined;
+            const ocr: OcrResult = stored
+                ? {
+                    documentType: stored.documentType ?? null,
+                    uniqueNumber: stored.uniqueNumber ?? null,
+                    extractedName: stored.extractedName ?? null,
+                    nameMatch: stored.nameMatch ?? false,
+                    address: stored.address ?? null,
+                    aiVerified: !!stored.nameMatch && !!stored.uniqueNumber,
+                    raw: "",
+                }
+                : await (async () => {
+                    const storagePath = extractStoragePath(imageUrl);
+                    const { base64, mimeType } = await downloadFileAsBase64(storagePath);
+                    return analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+                })();
 
             // OCR 결과는 승인 여부와 무관하게 항상 기록 → 수동 검토 보조 + 재분석 결과 제공.
             const detailUpdate: Record<string, unknown> = {

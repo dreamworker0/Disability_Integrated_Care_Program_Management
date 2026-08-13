@@ -21,20 +21,28 @@ export const cleanupCertificateImages = onSchedule(
 
         try {
             // 승인된 기관 중 approvedAt이 30일 이전이고 uniqueNumberImageUrl이 존재하는 기관
-            const orgsSnap = await db
-                .collection("organizations")
-                .where("status", "==", "approved")
-                .where("approvedAt", "<=", thirtyDaysAgo)
-                .get();
+            const [approvedSnap, rejectedSnap] = await Promise.all([
+                db.collection("organizations")
+                    .where("status", "==", "approved")
+                    .where("approvedAt", "<=", thirtyDaysAgo)
+                    .get(),
+                // 거절된 신청(수동 거절 + 접수 단계 자동 거부)의 증빙 사본도 30일 뒤 함께 지운다.
+                // 남겨두면 승인되지도 않은 기관의 개인/기관 서류가 계속 쌓인다.
+                db.collection("organizations")
+                    .where("status", "==", "rejected")
+                    .where("rejectedAt", "<=", thirtyDaysAgo)
+                    .get(),
+            ]);
+            const targetDocs = [...approvedSnap.docs, ...rejectedSnap.docs];
 
-            if (orgsSnap.empty) {
+            if (targetDocs.length === 0) {
                 console.log("No certificate images to clean up.");
                 return;
             }
 
             let totalCleaned = 0;
 
-            for (const orgDoc of orgsSnap.docs) {
+            for (const orgDoc of targetDocs) {
                 const orgId = orgDoc.id;
                 const data = orgDoc.data();
                 const imageUrl = data.uniqueNumberImageUrl as string;
