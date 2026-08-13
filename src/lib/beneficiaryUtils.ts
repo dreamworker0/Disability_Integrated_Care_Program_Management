@@ -76,6 +76,18 @@ export function isBeneficiaryTerminated(
 }
 
 /**
+ * 특정 **날짜**(YYYY-MM-DD)에 서비스 이용 대상인지 여부 — 활동기록 입력처럼 날짜가 정해진 곳의 판정.
+ * 종결일자 다음 날부터는 그 날짜의 기록을 새로 넣을 수 없다 (종결일 당일까지는 가능).
+ */
+export function isBeneficiaryActiveOnDate(
+  beneficiary: Pick<Beneficiary, 'endDate' | 'isActive'>,
+  date: string,
+): boolean {
+  if (beneficiary.endDate) return date <= beneficiary.endDate;
+  return beneficiary.isActive;
+}
+
+/**
  * 해당 연월(YYYY-MM)에 서비스 이용 대상인지 여부 — 활동기록·활동계획·반매칭 대상 목록의 공통 판정.
  *
  * 종결일자가 있으면 **종결 월까지는 대상**이고 그 다음 달부터 빠진다.

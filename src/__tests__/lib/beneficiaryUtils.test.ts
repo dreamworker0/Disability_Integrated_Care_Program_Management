@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getBeneficiaryHoursForMonth, isBeneficiaryActiveInMonth, isBeneficiaryTerminated } from '../../lib/beneficiaryUtils';
+import { getBeneficiaryHoursForMonth, isBeneficiaryActiveInMonth, isBeneficiaryActiveOnDate, isBeneficiaryTerminated } from '../../lib/beneficiaryUtils';
 import type { Beneficiary } from '../../types/beneficiary';
 
 describe('getBeneficiaryHoursForMonth', () => {
@@ -235,6 +235,24 @@ describe('isBeneficiaryActiveInMonth / isBeneficiaryTerminated — 종결일자 
     const b = { ...base, endDate: '2026-08-31', isActive: false };
     expect(isBeneficiaryActiveInMonth(b, '2026-08')).toBe(true);
     expect(isBeneficiaryActiveInMonth(b, '2026-09')).toBe(false);
+  });
+
+  it('종결일자 다음 날짜부터는 그 날의 기록을 넣을 수 없다 (일 단위 판정)', () => {
+    const b = { ...base, endDate: '2026-08-31' };
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-30')).toBe(true);
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-31')).toBe(true);  // 종결일 당일까지는 이용
+    expect(isBeneficiaryActiveOnDate(b, '2026-09-01')).toBe(false);
+  });
+
+  it('종결일자가 월 중간이면 그 날 이후 날짜는 같은 달이어도 막힌다', () => {
+    const b = { ...base, endDate: '2026-08-15' };
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-15')).toBe(true);
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-16')).toBe(false);
+  });
+
+  it('종결일자가 없으면 날짜 판정도 isActive 를 따른다', () => {
+    expect(isBeneficiaryActiveOnDate({ ...base, endDate: '' }, '2026-08-20')).toBe(true);
+    expect(isBeneficiaryActiveOnDate({ ...base, endDate: '', isActive: false }, '2026-08-20')).toBe(false);
   });
 
   it('종결일자 당일까지는 종결로 보지 않는다', () => {
