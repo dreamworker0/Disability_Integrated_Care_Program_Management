@@ -8,6 +8,26 @@
 import { getStorage } from "firebase-admin/storage";
 import { GoogleGenAI } from "@google/genai";
 
+/**
+ * 서류 종류 폐쇄 목록. 모델이 자유 문자열(documentType)로 답하면 표기 흔들림 때문에
+ * 접수 차단 판정(orgDocumentPolicy)을 신뢰할 수 없으므로, 판정에 쓰는 값은 이 목록으로 강제한다.
+ * documentType(자유 문자열)은 superAdmin 화면 표시용으로 그대로 유지한다.
+ */
+export const ORG_DOCUMENT_CATEGORIES = [
+    "고유번호증",
+    "사업자등록증",
+    "법인등기부등본",
+    "법인설립허가증",
+    "비영리민간단체등록증",
+    "사회복지시설신고증",
+    "기타서류",
+    "판독불가",
+] as const;
+
+export type OrgDocumentCategory = (typeof ORG_DOCUMENT_CATEGORIES)[number];
+
+export type OrgEntityType = "비영리" | "영리" | "불명";
+
 // 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
 export interface OcrResult {
     documentType: string | null;
@@ -17,6 +37,12 @@ export interface OcrResult {
     address: string | null;
     aiVerified: boolean;
     raw: string;
+    /** 폐쇄 목록으로 정규화된 서류 종류. 목록 밖 응답이면 null. */
+    documentCategory: OrgDocumentCategory | null;
+    /** 서류상 단체 성격. 모델이 단정하지 못하면 "불명". */
+    entityType: OrgEntityType;
+    /** 글자를 읽을 수 있었는지. false 면 재촬영 안내 대상. */
+    legible: boolean;
 }
 
 /**
@@ -50,6 +76,20 @@ export function normalizeName(name: string): string {
     return name.replace(/\s+/g, "").toLowerCase();
 }
 
+/** 모델 응답의 documentCategory 를 폐쇄 목록으로 정규화. 목록 밖이면 null(=판정 보류). */
+function normalizeCategory(value: unknown): OrgDocumentCategory | null {
+    if (typeof value !== "string") return null;
+    const trimmed = value.replace(/\s+/g, "");
+    return ORG_DOCUMENT_CATEGORIES.find((c) => c === trimmed) ?? null;
+}
+
+/** 모델 응답의 entityType 정규화. 셋 중 하나가 아니면 "불명"(=차단하지 않음). */
+function normalizeEntityType(value: unknown): OrgEntityType {
+    if (typeof value !== "string") return "불명";
+    const trimmed = value.replace(/\s+/g, "");
+    return trimmed === "비영리" || trimmed === "영리" ? trimmed : "불명";
+}
+
 /**
  * Gemini 로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고, 신청 기관명과 대조한다.
  * @param base64Data 서류 이미지 base64 (data: prefix 제외)
@@ -65,15 +105,28 @@ export async function analyzeOrgDocument(
 ): Promise<OcrResult> {
     const ai = new GoogleGenAI({ apiKey });
 
-    const prompt = `이 이미지는 비영리 기관의 증빙 서류(고유번호증, 사업자등록증, 법인등기부등본 등)입니다.
+    const prompt = `이 이미지는 비영리 기관이 제출한 증빙 서류로 추정되는 문서입니다.
+실제로는 전혀 다른 서류(신분증, 통장사본, 영수증, 안내문 등)이거나 알아볼 수 없는 사진일 수도 있습니다.
+있는 그대로 판독해주세요. 증빙 서류라고 가정하지 마세요.
+
 다음 항목을 추출해주세요:
-1. documentType: 문서 유형 (예: 고유번호증, 사업자등록증, 법인등기부등본)
-2. uniqueNumber: 고유번호 또는 사업자등록번호 (예: 000-00-00000)
-3. extractedName: 서류에 기재된 기관/법인/단체명
-4. address: 주소
+1. documentType: 문서 제목에 적힌 문서 유형 그대로 (예: 고유번호증, 사업자등록증, 법인등기부등본)
+2. documentCategory: 아래 목록 중 하나만 정확히 선택
+   - "고유번호증" / "사업자등록증" / "법인등기부등본" / "법인설립허가증" / "비영리민간단체등록증"
+   - "사회복지시설신고증"
+   - "기타서류" (위 어디에도 해당하지 않는 문서 — 신분증, 주민등록등본, 통장사본, 영수증, 명함, 안내문 등)
+   - "판독불가" (글자를 읽을 수 없거나, 문서가 아닌 사진이거나, 문서 일부만 찍혀 종류를 알 수 없음)
+3. entityType: 서류상 단체의 성격 — "비영리" / "영리" / "불명"
+   - 고유번호증, 비영리법인·사회복지법인·사단법인·재단법인·사회적협동조합 → "비영리"
+   - 주식회사·유한회사 등 영리법인, 일반 개인사업자 → "영리"
+   - 근거가 없으면 반드시 "불명" (추측 금지)
+4. legible: 서류의 글자를 읽을 수 있으면 true, 흐릿·잘림·어두움 등으로 읽을 수 없으면 false
+5. uniqueNumber: 고유번호 또는 사업자등록번호 (예: 000-00-00000)
+6. extractedName: 서류에 기재된 기관/법인/단체명
+7. address: 주소
 
 반드시 아래 JSON 형식으로만 응답해주세요. 다른 텍스트 없이 JSON만:
-{"documentType": "고유번호증", "uniqueNumber": "000-00-00000", "extractedName": "기관명", "address": "주소"}
+{"documentType": "고유번호증", "documentCategory": "고유번호증", "entityType": "비영리", "legible": true, "uniqueNumber": "000-00-00000", "extractedName": "기관명", "address": "주소"}
 
 확인할 수 없는 값은 null로 표시하세요.`;
 
@@ -108,6 +161,9 @@ export async function analyzeOrgDocument(
         address: null,
         aiVerified: false,
         raw: text,
+        documentCategory: null,
+        entityType: "불명",
+        legible: false,
     };
 
     try {
@@ -118,6 +174,15 @@ export async function analyzeOrgDocument(
             result.uniqueNumber = parsed.uniqueNumber || null;
             result.extractedName = parsed.extractedName || null;
             result.address = parsed.address || null;
+            result.documentCategory = normalizeCategory(parsed.documentCategory);
+            result.entityType = normalizeEntityType(parsed.entityType);
+            // legible 은 모델이 빠뜨릴 수 있다. 명시적으로 false 일 때만 판독불가로 보고,
+            // 누락 시에는 "무언가 읽어냈는가"(종류/번호/기관명 중 하나)로 대신 판단한다.
+            // 초기값 false 를 그대로 두면 필드 하나 누락이 곧 접수 차단이 되어 과차단이 된다.
+            result.legible = parsed.legible === false
+                ? false
+                : result.documentCategory !== "판독불가"
+                    && !!(result.documentType || result.uniqueNumber || result.extractedName);
         }
     } catch (parseErr) {
         console.error("OCR JSON 파싱 실패:", parseErr);
@@ -134,7 +199,10 @@ export async function analyzeOrgDocument(
     // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
     result.aiVerified = result.nameMatch && !!result.uniqueNumber;
 
-    console.log(`OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}`);
+    console.log(
+        `OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}, ` +
+        `category=${result.documentCategory}, entityType=${result.entityType}, legible=${result.legible}`,
+    );
 
     return result;
 }
