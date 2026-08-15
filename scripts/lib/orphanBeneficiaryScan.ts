@@ -126,7 +126,11 @@ export async function scanOrphanReferences(db: Firestore, options: ScanOptions =
                 const aliveOrgId = alive.get(beneficiaryId);
 
                 if (aliveOrgId !== undefined) {
-                    if (docOrgId && aliveOrgId && docOrgId !== aliveOrgId) stat.crossOrgDocs++;
+                    // 빈 값을 비교에서 빼면 안 된다. 이용자 문서의 orgId 가 비어 있는 경우가
+                    // 정확히 가장 위험한 조합이기 때문이다 — 문서는 살아 있어서 고아로 안 잡히는데,
+                    // 앱의 `where('orgId','==',…)` 에는 걸리지 않아 화면에는 이름 대신 ID 가 뜬다.
+                    // (2026-08-15: `docOrgId && aliveOrgId &&` 로 걸러 이 경우를 통째로 놓쳤다)
+                    if (docOrgId !== aliveOrgId) stat.crossOrgDocs++;
                     continue;
                 }
 
@@ -177,12 +181,24 @@ async function scanInvisibleBeneficiaries(
 
     const invisible: InvisibleBeneficiary[] = [];
     for (const [id, orgId] of alive) {
-        if (visible.has(id)) continue;
-        invisible.push({
-            id,
-            orgId,
-            reason: "name 필드가 없어 orderBy('name') 결과에서 빠진다",
-        });
+        // 앱의 조회는 `where('orgId','==',내기관).orderBy('name')` 이다. 두 조건 중 **하나라도**
+        // 걸리면 목록에서 빠지므로 둘 다 본다. orgId 가 비어 있는 문서는 어느 기관 목록에도
+        // 안 잡히는데, 문서 자체는 살아 있어 고아 검사에는 걸리지 않는다.
+        if (!orgId) {
+            invisible.push({
+                id,
+                orgId,
+                reason: "orgId 가 비어 있어 기관별 목록(where orgId == …)에 잡히지 않는다",
+            });
+            continue;
+        }
+        if (!visible.has(id)) {
+            invisible.push({
+                id,
+                orgId,
+                reason: "name 필드가 없어 orderBy('name') 결과에서 빠진다",
+            });
+        }
     }
     return invisible;
 }
