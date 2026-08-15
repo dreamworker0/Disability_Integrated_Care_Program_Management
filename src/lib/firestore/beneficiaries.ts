@@ -8,6 +8,12 @@ import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/benefi
 import { localCache } from '../localCache';
 import { createDocParser } from './parseDoc';
 import { logger } from '../logger';
+import {
+  BeneficiaryDeletionError,
+  assertBeneficiaryDeletable,
+  clearBeneficiaryReferences,
+  invalidateBeneficiaryReferenceCaches,
+} from './beneficiaryDeletionGuard';
 
 const COL = 'beneficiaries';
 
@@ -123,7 +129,36 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
   localCache.invalidatePrefix(`${COL}_`);
 }
 
-export async function deleteBeneficiary(id: string): Promise<void> {
+/**
+ * 이용자 하드 삭제.
+ *
+ * 검사를 호출부가 아니라 **여기서** 한다. 화면마다 검사를 두면 일괄 처리·새로 생긴 삭제
+ * 경로가 반드시 우회하지만, 삭제 함수 자신이 부르면 빠뜨릴 수 없다.
+ *
+ * 순서가 중요하다 — 보존 검사 → 참조 정리 → 부모 삭제. 부모를 먼저 지우면 중간 실패 시
+ * 되돌릴 수 없는 고아가 남는다. 이 순서면 어느 단계에서 멈춰도 부모가 살아 있어 재시도할 수 있다.
+ *
+ * 보존 대상(활동기록·활동계획)이 남아 있으면 `BeneficiaryDeletionError`(reason: 'blocked')
+ * 를 던진다. 호출부는 그 message 를 그대로 사용자에게 보여주면 된다 — 무엇이 몇 건 걸렸고
+ * 대신 무엇을 하면 되는지가 담겨 있다.
+ *
+ * @param orgId 삭제를 요청한 기관. 참조 조회가 rules 를 통과하려면 반드시 필요하고,
+ *              다른 기관 문서를 지우지 못하게 하는 방어선이기도 하다.
+ */
+export async function deleteBeneficiary(orgId: string, id: string, beneficiaryName?: string): Promise<void> {
+  // 기관 확인을 먼저 — 이 값이 틀리면 이후 참조 조회가 엉뚱한 기관을 훑는다.
+  // getBeneficiary 는 문서가 없거나 기관이 다르면 null 을 준다(둘 다 삭제를 진행하면 안 되는 상황).
+  const target = await getBeneficiary(orgId, id);
+  if (!target) {
+    throw new BeneficiaryDeletionError(
+      'check-failed',
+      '이용자 정보를 확인할 수 없어 삭제를 중단했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.',
+    );
+  }
+
+  await assertBeneficiaryDeletable(orgId, id, beneficiaryName ?? target.name);
+  await clearBeneficiaryReferences(orgId, id);
+
   // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
   const subColRef = collection(db, `${COL}/${id}/hourHistories`);
   const snapshot = await getDocs(subColRef);
@@ -134,5 +169,8 @@ export async function deleteBeneficiary(id: string): Promise<void> {
   });
   batch.delete(doc(db, COL, id));
   await batch.commit();
+
   localCache.invalidatePrefix(`${COL}_`);
+  // 참조를 지워도 캐시가 살아 있으면 화면에는 유령이 그대로 남는다 (반별 매칭 캐시 TTL 60초).
+  invalidateBeneficiaryReferenceCaches(orgId);
 }

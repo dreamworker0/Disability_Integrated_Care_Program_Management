@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
+import { BeneficiaryDeletionError } from '../lib/firestore/beneficiaryDeletionGuard';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
@@ -366,24 +367,39 @@ export function useBeneficiaryManager() {
   };
 
   const handleDelete = useCallback(async (b: Beneficiary) => {
+    if (!userData?.organizationId) return;
+
+    // 안내 문구는 실제 동작과 일치해야 한다 — 여기 적힌 "함께 삭제"·"삭제되지 않습니다" 는
+    // deleteBeneficiary 안의 가드가 실제로 수행한다(clearBeneficiaryReferences / assertBeneficiaryDeletable).
+    // 문구만 있고 코드가 없으면 사용자는 정리됐다고 믿고 고아를 남긴다.
     const isConfirmed = await confirm({
       title: '삭제 확인',
-      message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
+      message:
+        `'${b.name}' 이용자를 삭제하시겠습니까?\n` +
+        '반별 매칭과 월별 활동정보도 함께 삭제됩니다.\n' +
+        '활동기록·활동계획이 남아 있으면 삭제되지 않습니다.\n' +
+        '이 작업은 되돌릴 수 없습니다.',
       confirmText: '삭제',
       confirmColor: 'danger'
     });
 
     if (isConfirmed) {
       try {
-        await deleteBeneficiary(b.id);
+        await deleteBeneficiary(userData.organizationId, b.id, b.name);
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
         logger.error('Error deleting:', error);
-        toast.error('삭제에 실패했습니다.');
+        // 가드가 던진 오류는 무엇이 몇 건 걸렸고 대신 무엇을 하면 되는지를 담고 있다.
+        // '삭제에 실패했습니다' 로 뭉개면 사용자는 손쓸 방법을 알 수 없다.
+        if (error instanceof BeneficiaryDeletionError) {
+          toast.error(error.message, { duration: 8000 });
+        } else {
+          toast.error('삭제에 실패했습니다.');
+        }
       }
     }
-  }, [confirm, fetchData]);
+  }, [confirm, fetchData, userData]);
 
   const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
