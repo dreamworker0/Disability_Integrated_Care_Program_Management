@@ -3,21 +3,21 @@
  *
  * ## 왜 필요한가
  *
- * `deleteBeneficiary`(src/lib/firestore/beneficiaries.ts)는 이용자 문서와 그 하위
- * `hourHistories` 만 지운다. `activityRecords`·`activityPlans`·`classMatchings`·
- * `beneficiaryMonthlyActivities`·`groups` 는 그대로 남아 사라진 부모를 계속 가리킨다.
+ * 이용자를 하드 삭제해도 이를 참조하는 문서들은 남는다. 증상은 화면마다 다르게 나온다 —
+ * 활동기록은 이름이 비정규화되어 있어 **삭제된 사람이 계속 이름으로 보이고**, 반별 매칭은
+ * 이름이 없어 **문서 ID 가 그대로 노출**된다. 원인은 같은데 증상이 달라 각각 다른 버그로 보인다.
  *
- * 증상은 화면마다 다르게 나온다. 활동기록은 이름이 비정규화되어 있어 **삭제된 사람이 계속
- * 이름으로 보이고**, 반별 매칭은 이름이 없어 **문서 ID 가 그대로 노출**된다. 둘 다 원인은
- * 같은데 증상이 달라서 각각 다른 버그로 보인다.
+ * 삭제 가드(beneficiaryDeletionGuard)가 붙은 뒤로는 새로 생기지 않지만, 가드 이전에 쌓인
+ * 고아는 그대로 남아 있다. 이 스크립트는 고치기 전에 **규모부터 센다**. 쓰기는 하지 않는다.
  *
- * 이 스크립트는 고치기 전에 **피해 규모부터 센다**. 쓰기는 하지 않는다.
+ * 스캔 자체는 정리 스크립트와 같은 모듈(`lib/orphanBeneficiaryScan.ts`)을 쓴다. 진단과 정리가
+ * 서로 다른 것을 찾으면, 운영자는 정리했다고 믿는데 실제로는 남아 있는 상태가 된다.
  *
  * ## 무엇을 읽나 (개인정보)
  *
- * `.select()` 로 필요한 필드만 가져온다 — 참조 ID, 기관 ID, 그리고 고아 ID 를 사람 이름으로
- * 되돌리기 위한 비정규화 이름 필드뿐이다. 문서 본문(활동 내용·특이사항 등)은 읽지 않고,
- * 파일도 남기지 않는다. 다만 **콘솔 출력에는 이름이 찍히므로** 그대로 공개 채널에 붙여넣지 말 것.
+ * 필요한 필드만 select 한다 — 참조 ID, 기관 ID, 그리고 고아 ID 를 사람 이름으로 되돌리기 위한
+ * 비정규화 이름 필드뿐이다. 문서 본문(활동 내용·특이사항 등)은 읽지 않고 파일도 남기지 않는다.
+ * 다만 **콘솔 출력에는 이름이 찍히므로** 그대로 공개 채널에 붙여넣지 말 것.
  *
  * ## 실행
  *
@@ -28,16 +28,10 @@
  *
  * 인증: gcloud ADC. 대상 프로젝트 고정·자격증명 대조는 scripts/lib/adminApp.ts 가 담당한다.
  */
-import { getFirestore, type Query } from 'firebase-admin/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
 import { initAdminApp } from './lib/adminApp';
-import {
-    BENEFICIARY_REFERENCES,
-    BENEFICIARY_SUBCOLLECTIONS,
-    NAME_ONLY_REFERENCES,
-    extractDenormalizedName,
-    extractReferencedIds,
-    type BeneficiaryReference,
-} from '../src/lib/firestore/beneficiaryReferences';
+import { NAME_ONLY_REFERENCES } from '../src/lib/firestore/beneficiaryReferences';
+import { scanOrphanReferences, type OrphanScan, type ReferenceScanStat } from './lib/orphanBeneficiaryScan';
 
 const db = getFirestore(initAdminApp());
 
@@ -49,118 +43,65 @@ const ONLY_ORG = getArg('org');
 const SAMPLE_LIMIT = Number(getArg('limit') ?? 10);
 const FAIL_ON_ORPHAN = process.argv.includes('--fail-on-orphan');
 
-/** 참조 한 줄에 대한 스캔 결과. */
-interface ScanResult {
-    reference: BeneficiaryReference;
-    scanned: number;
-    orphanDocs: number;
-    /** 참조는 살아있지만 참조하는 쪽과 기관이 다른 문서 수 (기관 격리 위반 — 고아와 별개 문제) */
-    crossOrgDocs: number;
-}
+const POLICY_LABEL = {
+    block: '삭제차단',
+    cascade: '함께삭제',
+    unlink: '참조해제',
+} as const;
 
 /** 부모가 사라진 이용자 ID 하나에 대해 모은 정보. */
 interface OrphanBeneficiary {
     beneficiaryId: string;
-    /** 활동기록 등에 비정규화되어 남은 이름 — 부모가 없으니 이것 말고는 알 방법이 없다 */
     recoveredName: string;
-    /** 이름을 어디서 복원했는지 (출처를 안 밝히면 신뢰할 수 없는 값이 된다) */
     recoveredFrom: string;
-    /** 참조 label → 문서 수 */
     countsByLabel: Map<string, number>;
     orgIds: Set<string>;
-    /** 보존 대상(policy: block) 참조를 하나라도 갖고 있는가 */
     hasBlockingRefs: boolean;
     totalDocs: number;
 }
 
-const POLICY_LABEL: Record<BeneficiaryReference['policy'], string> = {
-    block: '삭제차단',
-    cascade: '함께삭제',
-    unlink: '참조해제',
-};
+/** 참조 문서 단위 스캔 결과를 이용자 단위로 뒤집는다. */
+function groupByBeneficiary(scan: OrphanScan): OrphanBeneficiary[] {
+    const byId = new Map<string, OrphanBeneficiary>();
+
+    for (const hit of scan.hits) {
+        const entry = byId.get(hit.beneficiaryId) ?? {
+            beneficiaryId: hit.beneficiaryId,
+            recoveredName: scan.recoveredNames.get(hit.beneficiaryId)?.name ?? '',
+            recoveredFrom: scan.recoveredNames.get(hit.beneficiaryId)?.from ?? '',
+            countsByLabel: new Map<string, number>(),
+            orgIds: new Set<string>(),
+            hasBlockingRefs: false,
+            totalDocs: 0,
+        };
+
+        const label = hit.reference.label;
+        entry.countsByLabel.set(label, (entry.countsByLabel.get(label) ?? 0) + 1);
+        entry.totalDocs++;
+        if (hit.orgId) entry.orgIds.add(hit.orgId);
+        if (hit.reference.policy === 'block') entry.hasBlockingRefs = true;
+
+        byId.set(hit.beneficiaryId, entry);
+    }
+
+    return [...byId.values()].sort((a, b) => b.totalDocs - a.totalDocs);
+}
 
 async function main(): Promise<void> {
     console.log('\n🔎 고아 참조 진단 (READ-ONLY)');
     console.log(`   기관 필터: ${ONLY_ORG ?? '전체'}\n`);
 
-    // ── 1. 살아있는 이용자 ID 집합 ──────────────────────────────────────────
-    // 기관 필터와 무관하게 **전수** 조회한다. 부분 집합으로 판정하면 다른 기관의 살아있는
-    // 이용자를 가리키는 참조까지 "고아" 로 신고하게 된다 — 그건 고아가 아니라 기관 격리
-    // 위반이고, 처방이 정반대다(지우면 안 된다).
-    const benSnap = await db.collection('beneficiaries').select('orgId').get();
-    const aliveOrgById = new Map<string, string>();
-    benSnap.docs.forEach(d => {
-        aliveOrgById.set(d.id, String(d.get('orgId') ?? ''));
-    });
-    console.log(`📇 살아있는 이용자: ${aliveOrgById.size.toLocaleString()}명\n`);
+    // 진단은 개인정보를 최소로 읽는다 — 본문 없이 필요한 필드만.
+    const scan = await scanOrphanReferences(db, { orgId: ONLY_ORG, includeDocumentData: false });
+    console.log(`📇 살아있는 이용자: ${scan.aliveCount.toLocaleString()}명\n`);
 
-    // ── 2. 참조별 스캔 ──────────────────────────────────────────────────────
-    const results: ScanResult[] = [];
-    const orphans = new Map<string, OrphanBeneficiary>();
+    printScanTable(scan.stats);
 
-    for (const reference of BENEFICIARY_REFERENCES) {
-        // 필요한 필드만 — 문서 본문은 읽지 않는다.
-        const fields = [reference.field, reference.orgField, reference.nameField].filter(
-            (f): f is string => Boolean(f),
-        );
-        let q: Query = db.collection(reference.collection).select(...new Set(fields));
-        if (ONLY_ORG) q = q.where(reference.orgField, '==', ONLY_ORG);
+    const orphans = groupByBeneficiary(scan);
+    const totalOrphanDocs = scan.stats.reduce((sum, s) => sum + s.orphanDocs, 0);
+    const totalCrossOrg = scan.stats.reduce((sum, s) => sum + s.crossOrgDocs, 0);
 
-        const snap = await q.get();
-        const result: ScanResult = { reference, scanned: snap.size, orphanDocs: 0, crossOrgDocs: 0 };
-
-        for (const doc of snap.docs) {
-            const data = doc.data() as Record<string, unknown>;
-            const docOrgId = String(data[reference.orgField] ?? '');
-
-            for (const beneficiaryId of extractReferencedIds(reference, data)) {
-                const aliveOrgId = aliveOrgById.get(beneficiaryId);
-
-                if (aliveOrgId !== undefined) {
-                    // 부모는 살아있다. 기관까지 같으면 정상.
-                    if (docOrgId && aliveOrgId && docOrgId !== aliveOrgId) result.crossOrgDocs++;
-                    continue;
-                }
-
-                result.orphanDocs++;
-                const entry = orphans.get(beneficiaryId) ?? {
-                    beneficiaryId,
-                    recoveredName: '',
-                    recoveredFrom: '',
-                    countsByLabel: new Map<string, number>(),
-                    orgIds: new Set<string>(),
-                    hasBlockingRefs: false,
-                    totalDocs: 0,
-                };
-
-                entry.countsByLabel.set(reference.label, (entry.countsByLabel.get(reference.label) ?? 0) + 1);
-                entry.totalDocs++;
-                if (docOrgId) entry.orgIds.add(docOrgId);
-                if (reference.policy === 'block') entry.hasBlockingRefs = true;
-
-                // 이름은 처음 찾은 것만 쓴다 (개명 이력이 섞였을 때 마지막 값으로 덮어쓰지 않도록).
-                if (!entry.recoveredName) {
-                    const name = extractDenormalizedName(reference, data);
-                    if (name) {
-                        entry.recoveredName = name;
-                        entry.recoveredFrom = reference.label;
-                    }
-                }
-
-                orphans.set(beneficiaryId, entry);
-            }
-        }
-
-        results.push(result);
-    }
-
-    printScanTable(results);
-
-    // ── 3. 고아 이용자 목록 ─────────────────────────────────────────────────
-    const totalOrphanDocs = results.reduce((sum, r) => sum + r.orphanDocs, 0);
-    const totalCrossOrg = results.reduce((sum, r) => sum + r.crossOrgDocs, 0);
-
-    if (orphans.size === 0) {
+    if (orphans.length === 0) {
         console.log('✅ 고아 참조 없음 — 사라진 이용자를 가리키는 문서가 하나도 없다.\n');
     } else {
         printOrphanList(orphans);
@@ -172,22 +113,29 @@ async function main(): Promise<void> {
         console.log('   고아와는 다른 문제이고 처방도 반대다 — 지우지 말고 어느 쪽 기관이 맞는지 먼저 확인할 것.\n');
     }
 
-    // ── 4. 서브컬렉션 잔여물 ────────────────────────────────────────────────
-    await reportOrphanSubcollections(aliveOrgById);
+    if (scan.subcollectionLeftovers.length === 0) {
+        console.log('✅ 이용자 서브컬렉션: 부모 없는 문서 없음\n');
+    } else {
+        const parents = new Set(scan.subcollectionLeftovers.map(l => l.parentId));
+        console.log(
+            `⚠️  이용자 서브컬렉션: 부모 없는 문서 ${scan.subcollectionLeftovers.length.toLocaleString()}건 ` +
+                `(이용자 ${parents.size}명분)`,
+        );
+        console.log('   deleteBeneficiary 의 배치 삭제가 중간에 실패한 흔적이다.\n');
+    }
 
-    // ── 5. 검사할 수 없는 영역 ──────────────────────────────────────────────
     console.log('ℹ️  ID 가 없어 이 진단으로는 검사할 수 없는 곳:');
     for (const ref of NAME_ONLY_REFERENCES) {
         console.log(`   · ${ref.collection}.${ref.field} — ${ref.why}`);
     }
     console.log('');
 
-    if (totalOrphanDocs > 0) {
+    if (totalOrphanDocs > 0 || scan.subcollectionLeftovers.length > 0) {
         console.log('👉 다음 단계');
-        console.log('   1. 위 목록에서 "삭제차단" 표시가 붙은 이용자는 애초에 하드 삭제되면 안 됐던 사람이다.');
-        console.log('      (활동기록·활동계획은 정산·보고 증빙이라 보존 대상)');
-        console.log('   2. 정리는 별도 스크립트로 — 이 스크립트는 절대 쓰지 않는다.');
-        console.log('   3. 재발 방지는 삭제 가드(저장 계층)로. 화면에 검사를 두면 일괄 경로가 우회한다.\n');
+        console.log('   1. "삭제차단" 표시가 붙은 이용자는 애초에 하드 삭제되면 안 됐던 사람이다.');
+        console.log('      (활동기록·활동계획은 정산·보고 증빙이라 보존 대상이고, 정리 스크립트도 건드리지 않는다)');
+        console.log('   2. 정리는 npm run cleanup:orphan-refs (기본 DRY-RUN, 백업 후 삭제).');
+        console.log('   3. 재발 방지는 이미 삭제 가드가 맡고 있다 — deleteBeneficiary 가 직접 호출한다.\n');
     }
 
     if (FAIL_ON_ORPHAN && (totalOrphanDocs > 0 || totalCrossOrg > 0)) process.exit(1);
@@ -222,35 +170,34 @@ function padLeft(s: string, width: number): string {
     return ' '.repeat(Math.max(0, width - displayWidth(s))) + s;
 }
 
-function printScanTable(results: ScanResult[]): void {
+function printScanTable(stats: ReferenceScanStat[]): void {
     // 컬렉션명은 길이 편차가 커서(activityPlans ↔ beneficiaryMonthlyActivities) 폭을 고정하면
     // 반드시 어긋난다. 실제 값에서 계산한다.
-    const colWidth = Math.max(displayWidth('컬렉션'), ...results.map(r => displayWidth(r.reference.collection)));
-    const fieldWidth = Math.max(displayWidth('필드'), ...results.map(r => displayWidth(r.reference.field)));
-    const scannedWidth = Math.max(displayWidth('스캔'), ...results.map(r => r.scanned.toLocaleString().length));
-    const orphanWidth = Math.max(displayWidth('고아'), ...results.map(r => r.orphanDocs.toLocaleString().length));
+    const colWidth = Math.max(displayWidth('컬렉션'), ...stats.map(s => displayWidth(s.reference.collection)));
+    const fieldWidth = Math.max(displayWidth('필드'), ...stats.map(s => displayWidth(s.reference.field)));
+    const scannedWidth = Math.max(displayWidth('스캔'), ...stats.map(s => s.scanned.toLocaleString().length));
+    const orphanWidth = Math.max(displayWidth('고아'), ...stats.map(s => s.orphanDocs.toLocaleString().length));
 
     console.log('📊 참조별 스캔');
     console.log(
         `     ${padRight('컬렉션', colWidth)}  ${padRight('필드', fieldWidth)}  ` +
             `${padLeft('스캔', scannedWidth)}  ${padLeft('고아', orphanWidth)}  정책`,
     );
-    for (const r of results) {
-        const mark = r.orphanDocs > 0 ? '●' : '·';
+    for (const s of stats) {
+        const mark = s.orphanDocs > 0 ? '●' : '·';
         console.log(
-            `   ${mark} ${padRight(r.reference.collection, colWidth)}  ${padRight(r.reference.field, fieldWidth)}  ` +
-                `${padLeft(r.scanned.toLocaleString(), scannedWidth)}  ${padLeft(r.orphanDocs.toLocaleString(), orphanWidth)}  ` +
-                `${POLICY_LABEL[r.reference.policy]}`,
+            `   ${mark} ${padRight(s.reference.collection, colWidth)}  ${padRight(s.reference.field, fieldWidth)}  ` +
+                `${padLeft(s.scanned.toLocaleString(), scannedWidth)}  ${padLeft(s.orphanDocs.toLocaleString(), orphanWidth)}  ` +
+                `${POLICY_LABEL[s.reference.policy]}`,
         );
     }
     console.log('');
 }
 
-function printOrphanList(orphans: Map<string, OrphanBeneficiary>): void {
-    const sorted = [...orphans.values()].sort((a, b) => b.totalDocs - a.totalDocs);
-    const shown = sorted.slice(0, SAMPLE_LIMIT);
+function printOrphanList(orphans: OrphanBeneficiary[]): void {
+    const shown = orphans.slice(0, SAMPLE_LIMIT);
 
-    console.log(`🧭 부모 문서가 없는 이용자 ID: ${sorted.length}명`);
+    console.log(`🧭 부모 문서가 없는 이용자 ID: ${orphans.length}명`);
     console.log('   (반별 매칭 화면에 이름 대신 그대로 노출되는 값이 이 ID 다)\n');
 
     for (const o of shown) {
@@ -265,42 +212,10 @@ function printOrphanList(orphans: Map<string, OrphanBeneficiary>): void {
         console.log('   └');
     }
 
-    if (sorted.length > shown.length) {
-        console.log(`   … 외 ${sorted.length - shown.length}명 (--limit=${sorted.length} 로 전체 표시)\n`);
+    if (orphans.length > shown.length) {
+        console.log(`   … 외 ${orphans.length - shown.length}명 (--limit=${orphans.length} 로 전체 표시)\n`);
     } else {
         console.log('');
-    }
-}
-
-/**
- * 이용자 서브컬렉션의 잔여물 — 부모가 사라졌는데 남아 있는 문서.
- * `deleteBeneficiary` 가 배치로 함께 지우므로 정상이면 0건이고, 0이 아니면 배치가 중간에
- * 실패했다는 뜻이다.
- */
-async function reportOrphanSubcollections(aliveOrgById: Map<string, string>): Promise<void> {
-    for (const sub of BENEFICIARY_SUBCOLLECTIONS) {
-        // select() 를 인자 없이 부르면 문서 본문 없이 참조만 받는다 — 가장 싸고 개인정보에 닿지 않는다.
-        const snap = await db.collectionGroup(sub).select().get();
-        const orphanParents = new Set<string>();
-        let orphanDocs = 0;
-
-        for (const doc of snap.docs) {
-            const parentId = doc.ref.parent.parent?.id;
-            if (!parentId) continue;
-            if (aliveOrgById.has(parentId)) continue;
-            orphanParents.add(parentId);
-            orphanDocs++;
-        }
-
-        if (orphanDocs === 0) {
-            console.log(`✅ 서브컬렉션 ${sub}: 부모 없는 문서 없음 (스캔 ${snap.size.toLocaleString()}건)\n`);
-        } else {
-            console.log(
-                `⚠️  서브컬렉션 ${sub}: 부모 없는 문서 ${orphanDocs.toLocaleString()}건 ` +
-                    `(이용자 ${orphanParents.size}명분)`,
-            );
-            console.log('   deleteBeneficiary 의 배치 삭제가 중간에 실패한 흔적이다.\n');
-        }
     }
 }
 
