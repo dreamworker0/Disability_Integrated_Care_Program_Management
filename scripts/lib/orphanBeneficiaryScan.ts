@@ -51,6 +51,18 @@ export interface ReferenceScanStat {
     crossOrgDocs: number;
 }
 
+/**
+ * 문서는 살아 있는데 **앱의 이용자 목록에는 안 잡히는** 이용자.
+ * 화면에서는 삭제된 것과 똑같이 보이지만(이름 자리에 문서 ID), 고아가 아니라서
+ * 참조 검사로는 절대 안 걸린다.
+ */
+export interface InvisibleBeneficiary {
+    id: string;
+    orgId: string;
+    /** 왜 목록에서 빠지는지 */
+    reason: string;
+}
+
 export interface OrphanScan {
     aliveCount: number;
     stats: ReferenceScanStat[];
@@ -58,6 +70,8 @@ export interface OrphanScan {
     subcollectionLeftovers: OrphanSubDoc[];
     /** 고아 ID → 비정규화 이름으로 복원한 값과 그 출처 */
     recoveredNames: Map<string, { name: string; from: string }>;
+    /** 살아 있지만 앱이 못 보는 이용자 — 이름 대신 ID 가 뜨는 또 다른 원인 */
+    invisibleToApp: InvisibleBeneficiary[];
 }
 
 export interface ScanOptions {
@@ -138,8 +152,39 @@ export async function scanOrphanReferences(db: Firestore, options: ScanOptions =
     }
 
     const subcollectionLeftovers = await scanSubcollectionLeftovers(db, alive);
+    const invisibleToApp = await scanInvisibleBeneficiaries(db, alive);
 
-    return { aliveCount: alive.size, stats, hits, subcollectionLeftovers, recoveredNames };
+    return { aliveCount: alive.size, stats, hits, subcollectionLeftovers, recoveredNames, invisibleToApp };
+}
+
+/**
+ * 문서는 있는데 앱의 이용자 목록에서 빠지는 이용자를 찾는다.
+ *
+ * 앱은 `getBeneficiaries` 에서 `orderBy('name')` 으로 조회한다. Firestore 는 **정렬 필드가
+ * 없는 문서를 결과에서 제외**하므로, `name` 필드가 통째로 없는 이용자 문서는 목록에 안 잡힌다.
+ * 그러면 반별 매칭의 이름 조회(`nameMap.get(id) || id`)가 실패해 **문서 ID 가 그대로 노출된다** —
+ * 삭제됐을 때와 증상이 똑같은데 원인은 전혀 다르다.
+ *
+ * 그래서 판정을 추측하지 않고 `orderBy('name')` 을 실제로 돌려 그 결과와 전수 조회를 비교한다.
+ * Firestore 의 정렬 의미론을 코드로 흉내 내면 그 흉내가 틀렸을 때 조용히 놓친다.
+ */
+async function scanInvisibleBeneficiaries(
+    db: Firestore,
+    alive: Map<string, string>,
+): Promise<InvisibleBeneficiary[]> {
+    const orderedSnap = await db.collection('beneficiaries').orderBy('name').select().get();
+    const visible = new Set(orderedSnap.docs.map(d => d.id));
+
+    const invisible: InvisibleBeneficiary[] = [];
+    for (const [id, orgId] of alive) {
+        if (visible.has(id)) continue;
+        invisible.push({
+            id,
+            orgId,
+            reason: "name 필드가 없어 orderBy('name') 결과에서 빠진다",
+        });
+    }
+    return invisible;
 }
 
 /**

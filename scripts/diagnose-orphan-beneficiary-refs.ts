@@ -124,6 +124,18 @@ async function main(): Promise<void> {
         console.log('   deleteBeneficiary 의 배치 삭제가 중간에 실패한 흔적이다.\n');
     }
 
+    // 고아가 아닌데도 화면에 ID 가 뜨는 경우 — 원인이 전혀 다르므로 따로 보고한다.
+    if (scan.invisibleToApp.length === 0) {
+        console.log('✅ 앱 목록에서 빠지는 이용자 없음\n');
+    } else {
+        console.log(`🚨 문서는 있는데 앱 목록에 안 잡히는 이용자: ${scan.invisibleToApp.length}명`);
+        console.log('   삭제된 것과 증상이 같지만(이름 자리에 문서 ID) 고아가 아니라서 위 참조 검사에는 안 걸린다.');
+        for (const b of scan.invisibleToApp) {
+            console.log(`   · ${b.id}  (기관 ${b.orgId || '미상'}) — ${b.reason}`);
+        }
+        console.log('   → 해당 문서에 name 을 채우면 즉시 정상 표시된다. 정리 스크립트로 지울 대상이 아니다.\n');
+    }
+
     console.log('ℹ️  ID 가 없어 이 진단으로는 검사할 수 없는 곳:');
     for (const ref of NAME_ONLY_REFERENCES) {
         console.log(`   · ${ref.collection}.${ref.field} — ${ref.why}`);
