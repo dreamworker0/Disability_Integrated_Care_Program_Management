@@ -48,6 +48,7 @@ const scanOf = (hits: OrphanHit[], leftovers: OrphanSubDoc[] = []): OrphanScan =
     hits,
     subcollectionLeftovers: leftovers,
     recoveredNames: new Map(),
+    invisibleToApp: [],
 });
 
 describe('planOrphanCleanup — 보존 대상 불가침', () => {
