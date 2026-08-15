@@ -133,7 +133,8 @@ async function main(): Promise<void> {
         for (const b of scan.invisibleToApp) {
             console.log(`   · ${b.id}  (기관 ${b.orgId || '미상'}) — ${b.reason}`);
         }
-        console.log('   → 해당 문서에 name 을 채우면 즉시 정상 표시된다. 정리 스크립트로 지울 대상이 아니다.\n');
+        console.log('   → 정리 스크립트로 지울 대상이 아니다. 위 사유대로 문서를 고치면(name 또는 orgId 채우기)');
+        console.log('      즉시 정상 표시된다. 지우면 오히려 살아 있는 데이터를 잃는다.\n');
     }
 
     console.log('ℹ️  ID 가 없어 이 진단으로는 검사할 수 없는 곳:');
