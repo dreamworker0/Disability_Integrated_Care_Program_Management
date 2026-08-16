@@ -4,10 +4,16 @@ import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-import { analyzeOrgDocument } from "../utils/orgDocumentOcr";
-import { screenOrgDocument } from "../utils/orgDocumentScreening";
+import { analyzeOrgDocument, type OcrResult } from "../utils/orgDocumentOcr";
+import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
 import { GEMINI_API_KEY } from "../utils/secretParams";
-import { captureError } from "../utils/sentry";
+
+/**
+ * 접수 전 OCR 총량 캡 — 로그인 없이 호출되는 공개 엔드포인트에서 Gemini 를 부르게 되므로,
+ * 이메일별 제한(3회/시간)만으로는 이메일을 바꿔가며 비용을 태우는 남용을 막지 못한다.
+ * 실제 신규 신청은 하루 한 자릿수라 300 은 정상 운영에 닿지 않는 상한이다.
+ */
+const OCR_DAILY_GLOBAL_MAX = 300;
 
 interface SubmitApplicationPayload {
     orgName: string;
@@ -19,23 +25,78 @@ interface SubmitApplicationPayload {
     imageMimeType: string; // 예: "image/jpeg", "application/pdf"
 }
 
+interface ScreeningOutcome {
+    verdict: "pass" | "review" | "block";
+    reasonCode: string;
+    message: string;
+    /** OCR 을 실제로 수행했을 때만 존재. 실패 시 undefined → 문서에 검증 상세를 남기지 않는다. */
+    ocr?: OcrResult;
+}
+
+/**
+ * 접수 전 서류 판별. OCR → 정책 판정까지 수행하고, **어떤 실패도 신청을 막지 않는다**.
+ *
+ * OCR 실패(쿼터 소진·타임아웃·키 미설정)를 차단으로 취급하면 우리 쪽 장애가 곧 신규 기관 유입
+ * 전면 중단이 된다. 그런 경우는 "판정 못 함"이 아니라 "판정 안 함"으로 보고 종전처럼 접수한 뒤
+ * autoApproveOrgApplication 이 다시 OCR 을 시도하게 둔다(문서에 aiVerifyDetail 을 남기지 않으면 재분석한다).
+ */
+async function screenDocument(
+    base64Data: string,
+    mimeType: string,
+    orgName: string,
+    email: string,
+): Promise<ScreeningOutcome> {
+    const passthrough = (reasonCode: string): ScreeningOutcome => ({
+        verdict: "review",
+        reasonCode,
+        message: "",
+    });
+
+    try {
+        // 총량 캡 초과는 차단이 아니라 통과 — 비용 방어가 정상 신청을 삼키면 안 된다.
+        // (초과 시 checkRateLimitByUid 가 HttpsError 를 던지므로 여기서 삼킨다)
+        try {
+            await checkRateLimitByUid("submitOrgApplicationOcr", "__global__", OCR_DAILY_GLOBAL_MAX, 86400);
+        } catch {
+            log("WARNING", "submitOrgApplication", "OCR 일일 총량 캡 초과 → 사전 판별 생략하고 접수", { email });
+            return passthrough("ocr_capped");
+        }
+
+        const ocr = await analyzeOrgDocument(base64Data, mimeType, orgName, GEMINI_API_KEY.value());
+        const policy = evaluateOrgDocument(ocr, orgName);
+        return {
+            verdict: policy.verdict,
+            reasonCode: policy.reasonCode,
+            message: policy.message,
+            ocr,
+        };
+    } catch (err) {
+        log("WARNING", "submitOrgApplication", "사전 서류 판별 실패 → 차단하지 않고 접수", {
+            email,
+            error: (err as Error).message,
+        });
+        return passthrough("ocr_unavailable");
+    }
+}
+
 /**
  * submitOrgApplication
  * 기관 가입 신청서 및 비영리 증빙서류 업로드 (익명 로그인 대체용)
  * 미가입 사용자가 호출하므로 request.auth 검사를 생략하지만,
  * applicantEmail 기반으로 Rate Limit을 적용하여 스팸을 방지한다.
  *
- * 접수 단계 서류 심사(2026-08 추가): 업로드 직후 OCR 을 돌려 **명백히 부적합한 서류면 접수를 거부**한다
- * (판독 불가 / 명백한 영리 법인 서류 — 판정은 orgDocumentScreening.screenOrgDocument).
- * 애매한 건은 예전처럼 pending 으로 접수해 superAdmin 수동 검토로 넘긴다.
- * OCR 자체가 실패하면 **차단하지 않고 접수**한다(fail-open) — Gemini 장애가 정상 신청을 막으면 안 된다.
- * OCR 결과는 문서에 함께 저장해 autoApproveOrgApplication 트리거가 재사용하므로 Gemini 호출은 신청당 1회다.
+ * 접수 전 서류 검증(2026-08-13): Storage 업로드·Firestore 생성 **이전에** OCR 로 서류를 판별해,
+ * 명백한 부적격(다른 서류·영리 사업자)과 판독 불가는 접수 자체를 거부하고 신청자에게 사유를 돌려준다.
+ * 그 전에는 무엇이 올라오든 pending 문서가 생겨 superAdmin 이 전부 손으로 걸러야 했다.
+ * 애매한 건은 종전대로 접수 → 수동 검토이며, **OCR 자체가 실패하면(키 없음·타임아웃·쿼터) 차단하지 않는다** —
+ * 신청자 잘못이 아닌 사유로 신규 기관 유입을 막으면 안 된다. 판정 규칙은 utils/orgDocumentPolicy.ts.
+ * 여기서 얻은 OCR 결과는 문서에 함께 저장해 autoApproveOrgApplication 이 재분석 없이 재사용한다(중복 비용 방지).
  */
 export const submitOrgApplication = onCall(
     {
         region: "asia-northeast3",
         memory: "512MiB",
-        // OCR(Gemini) 왕복이 추가돼 여유를 둔다. AI 계열 상한(120s)은 cloud-functions 룰과 동일.
+        // OCR(Gemini) 왕복이 요청 안으로 들어왔다 — ocrDocument 와 동일한 120s.
         timeoutSeconds: 120,
         // 로그인 전 공개 엔드포인트 — App Check 로 봇 차단 (디버그 토큰 등록 완료 2026-06-11)
         enforceAppCheck: true,
@@ -54,34 +115,51 @@ export const submitOrgApplication = onCall(
 
         const email = payload.applicantEmail.trim().toLowerCase();
 
-        // 2. Rate Limit 검사: 동일 이메일로 1시간에 3회 이상 신청 불가 (무단 반복 요청 방지)
-        // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한
-        await checkRateLimitByUid("submitOrgApplication", email, 3, 3600);
+        // 2. Rate Limit 검사: 동일 이메일 기준 시간당 6회 (무단 반복 요청 방지)
+        // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한.
+        // 3회였던 것을 6회로 올렸다(2026-08-13) — 접수 전 서류 판별이 생기면서 "다시 촬영해 올리기"가
+        // 정상 플로우의 일부가 됐고, 차단당한 시도도 이 카운터를 소모하기 때문이다.
+        // 흐릿한 사진 두 번이면 남은 기회가 한 번뿐인 상황을 피한다.
+        await checkRateLimitByUid("submitOrgApplication", email, 6, 3600);
+
+        // 3. Base64 이미지 디코딩 + 용량 검증
+        //    업로드·문서 생성보다 먼저 끝낸다 — 아래 서류 판별에서 차단되면 아무 흔적도 남기지 않기 위해.
+        let fileBuffer: Buffer;
+        let base64Data: string;
+        try {
+            // data: URI prefix가 섞여 왔을 경우를 대비한 안전 제거 정규식
+            base64Data = payload.imageBase64.replace(/^data:([A-Za-z-+/]+);base64,/, '');
+            fileBuffer = Buffer.from(base64Data, "base64");
+        } catch (bufferErr) {
+            log("ERROR", "submitOrgApplication", "이미지 디코딩 실패", { email, error: (bufferErr as Error).message });
+            throw new HttpsError("invalid-argument", "잘못된 이미지 형식입니다.");
+        }
+
+        // 파일 용량 초과 검증 (5MB 제한)
+        if (fileBuffer.byteLength > 5 * 1024 * 1024) {
+            throw new HttpsError("out-of-range", "파일 크기는 5MB를 초과할 수 없습니다.");
+        }
+
+        // 4. 접수 전 서류 판별 — 명백한 부적격/판독 불가는 여기서 접수를 거부한다.
+        const screening = await screenDocument(base64Data, payload.imageMimeType, payload.orgName.trim(), email);
+        if (screening.verdict === "block") {
+            log("INFO", "submitOrgApplication", "증빙서류 부적격 → 접수 거부", {
+                email,
+                reasonCode: screening.reasonCode,
+                documentCategory: screening.ocr?.documentCategory ?? null,
+                entityType: screening.ocr?.entityType ?? null,
+            });
+            throw new HttpsError("failed-precondition", screening.message);
+        }
 
         try {
             const db = getFirestore();
             const storage = getStorage();
             const bucket = storage.bucket(); // 프로젝트 기본 버킷 (ID 하드코딩 금지 — utils/serviceUrls.ts 주석 참고)
 
-            // 3. 새 기관 문서 ID 생성 (사전 발급)
+            // 5. 새 기관 문서 ID 생성 (사전 발급)
             const orgRef = db.collection("organizations").doc();
             const orgId = orgRef.id;
-
-            // 4. Base64 이미지 디코딩 및 Storage 업로드
-            let fileBuffer: Buffer;
-            try {
-                // data: URI prefix가 섞여 왔을 경우를 대비한 안전 제거 정규식
-                const base64Data = payload.imageBase64.replace(/^data:([A-Za-z-+/]+);base64,/, '');
-                fileBuffer = Buffer.from(base64Data, "base64");
-            } catch (bufferErr) {
-                log("ERROR", "submitOrgApplication", "이미지 디코딩 실패", { email, error: (bufferErr as Error).message });
-                throw new HttpsError("invalid-argument", "잘못된 이미지 형식입니다.");
-            }
-
-            // 파일 용량 초과 검증 (5MB 제한)
-            if (fileBuffer.byteLength > 5 * 1024 * 1024) {
-                throw new HttpsError("out-of-range", "파일 크기는 5MB를 초과할 수 없습니다.");
-            }
 
             const isPdf = payload.imageMimeType === "application/pdf";
             const ext = isPdf ? "pdf" : "jpg";
@@ -105,75 +183,45 @@ export const submitOrgApplication = onCall(
             const bucketName = bucket.name;
             const uniqueNumberImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
 
-            // 5. 서류 1차 심사 (OCR) — 명백히 부적합하면 접수 거부.
-            //    OCR 실패는 차단 사유가 아니다(fail-open): screening 은 pass 로 두고 그대로 접수한다.
-            const orgName = payload.orgName.trim();
-            let ocrDetail: Record<string, unknown> | null = null;
-            let screening = { blocked: false, reason: null as string | null, message: "" };
-            try {
-                const base64ForOcr = fileBuffer.toString("base64");
-                const ocr = await analyzeOrgDocument(base64ForOcr, payload.imageMimeType, orgName, GEMINI_API_KEY.value());
-                ocrDetail = {
-                    documentType: ocr.documentType,
-                    uniqueNumber: ocr.uniqueNumber,
-                    extractedName: ocr.extractedName,
-                    nameMatch: ocr.nameMatch,
-                    address: ocr.address,
-                };
-                screening = screenOrgDocument(ocr, orgName);
-            } catch (ocrErr) {
-                // Gemini 장애·타임아웃 등 — 정상 신청을 막지 않는다. 트리거가 나중에 다시 시도한다.
-                captureError(ocrErr as Error, { context: "submitOrgApplication.ocr", orgId });
-                log("WARNING", "submitOrgApplication", "OCR 실패 → 심사 생략하고 접수", {
-                    orgId,
-                    email,
-                    error: (ocrErr as Error).message,
-                });
-            }
-
             // 6. Firestore 문서 생성
+            //    OCR 을 이미 돌렸으면 그 결과를 함께 저장한다 → autoApproveOrgApplication 이 재분석 없이 재사용.
             const now = FieldValue.serverTimestamp();
-            const baseDoc: Record<string, unknown> = {
-                name: orgName,
+            const ocr = screening.ocr;
+            await orgRef.set({
+                name: payload.orgName.trim(),
                 applicantName: payload.applicantName.trim(),
                 applicantEmail: email,
                 applicantPhone: payload.applicantPhone.trim(),
                 applicantUid: "anonymous-app", // 익명 로그인 대체 플래그
                 message: payload.message ? payload.message.trim() : "",
-                aiVerified: false,
+                status: "pending",
+                aiVerified: ocr ? ocr.aiVerified : false,
                 uniqueNumberImageUrl,
+                ...(ocr
+                    ? {
+                        uniqueNumber: ocr.uniqueNumber || "",
+                        address: ocr.address || "",
+                        aiVerifyDetail: {
+                            documentType: ocr.documentType,
+                            documentCategory: ocr.documentCategory,
+                            entityType: ocr.entityType,
+                            legible: ocr.legible,
+                            uniqueNumber: ocr.uniqueNumber,
+                            extractedName: ocr.extractedName,
+                            nameMatch: ocr.nameMatch,
+                            address: ocr.address,
+                        },
+                    }
+                    : {}),
                 createdAt: now,
                 updatedAt: now,
-            };
-            if (ocrDetail) {
-                // 트리거(autoApproveOrgApplication)가 이 값을 재사용해 Gemini 를 다시 호출하지 않는다.
-                baseDoc.aiVerifyDetail = ocrDetail;
-                baseDoc.ocrSource = "submit";
-                baseDoc.uniqueNumber = (ocrDetail.uniqueNumber as string) || "";
-                baseDoc.address = (ocrDetail.address as string) || "";
-            }
+            });
 
-            if (screening.blocked) {
-                // 접수 거부 — 기록은 남긴다(superAdmin 이 어떤 서류가 거부됐는지 확인·구제 가능).
-                await orgRef.set({
-                    ...baseDoc,
-                    status: "rejected",
-                    autoRejected: true,
-                    rejectionReasonCode: screening.reason,
-                    rejectionReasonDetail: screening.message,
-                    rejectedAt: now,
-                });
-                log("INFO", "submitOrgApplication", "서류 심사 불합격 → 접수 거부", {
-                    orgId,
-                    email,
-                    reason: screening.reason,
-                });
-                throw new HttpsError("failed-precondition", screening.message, { reason: screening.reason });
-            }
-
-            await orgRef.set({ ...baseDoc, status: "pending" });
-
-            log("INFO", "submitOrgApplication", "신청 완료", { orgId, email });
+            log("INFO", "submitOrgApplication", "신청 완료", {
+                orgId,
+                email,
+                screening: screening.reasonCode,
+            });
 
             return {
                 success: true,
@@ -181,8 +229,7 @@ export const submitOrgApplication = onCall(
                 uniqueNumberImageUrl,
             };
         } catch (err: unknown) {
-            // 의도적으로 던진 사용자 오류(파일 크기 초과, 서류 심사 불합격 등)는 그대로 전달한다.
-            // 여기서 internal 로 덮으면 신청자가 "시스템 오류"만 보고 원인을 알 수 없다.
+            // 의도적으로 던진 클라이언트 에러(용량 초과·서류 부적격 등)는 사유를 잃지 않도록 그대로 전파한다.
             if (err instanceof HttpsError) throw err;
             log("ERROR", "submitOrgApplication", "업로드 또는 저장 처리 중 시스템 오류", {
                 email,

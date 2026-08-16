@@ -107,7 +107,9 @@
 | **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
 | **응답 형식** | `{ success: true, orgId, uniqueNumberImageUrl }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
-| **비고** | `memory: 512MiB`, `timeout: 60s`, `enforceAppCheck: true`. Rate Limit: 동일 이메일로 시간당 3회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |
+| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`, `secrets: [GEMINI_API_KEY]`. Rate Limit: 동일 이메일로 시간당 6회 + OCR 전역 300회/일. 파일 크기 5MB 제한 |
+| **접수 전 서류 검증** | 업로드·문서 생성 **이전에** OCR(`analyzeOrgDocument`) → 정책 판정(`utils/orgDocumentPolicy.evaluateOrgDocument`). `block`(판독 불가 · 인정되지 않는 서류 · 영리 사업자)이면 `failed-precondition` 으로 거부하고 Storage·Firestore에 **아무것도 남기지 않는다**. `pass`/`review` 면 종전대로 `pending` 문서를 생성하되 OCR 결과를 `aiVerifyDetail` 에 함께 저장해 `autoApproveOrgApplication` 이 재분석 없이 재사용한다. OCR 자체가 실패하면 차단하지 않고 접수한다 |
+| **자동 승인(`pass`) 조건** | 비영리 판별 + 기관명 일치 + (고유번호 추출 **또는** 서류가 고유번호증 자체). 번호를 못 읽은 건은 `autoApproveOrgApplication` 이 기관명으로 중복 검사한다(`organizations` 에 `name`+`status` 복합 인덱스 필요) |
 
 ---
 
@@ -423,7 +425,7 @@
 
 | Secret 이름 | 사용 함수 |
 |-------------|----------|
-| `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft` |
+| `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft`, `submitOrgApplication`, `autoApproveOrgApplication` |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
 | `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled`, `autoApproveOrgApplication` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |

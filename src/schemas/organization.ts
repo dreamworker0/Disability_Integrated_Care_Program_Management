@@ -36,6 +36,11 @@ export const organizationSchema = z.object({
     aiVerified: z.boolean().optional().catch(undefined),
     aiVerifyDetail: z.object({
         documentType: z.string().optional().catch(undefined),
+        // 접수 전 서류 판별(orgDocumentPolicy)이 쓰는 정규화 값. 자유 문자열인 documentType 과 달리
+        // 폐쇄 목록이라 재판정에 그대로 쓸 수 있다. 2026-08-13 이전 문서에는 없다.
+        documentCategory: z.string().optional().catch(undefined),
+        entityType: z.string().optional().catch(undefined),
+        legible: z.boolean().optional().catch(undefined),
         uniqueNumber: z.string().optional().catch(undefined),
         extractedName: z.string().optional().catch(undefined),
         nameMatch: z.boolean().optional().catch(undefined),
