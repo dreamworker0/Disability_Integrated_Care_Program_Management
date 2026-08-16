@@ -1,6 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { X, Loader2, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { resolveNewProgramDefaults } from '../../../lib/activityPlanProgramCategory';
+
+// 활동계획·활동기록 화면과 공유하는 '새로운 프로그램 분류 지정' 모달
+const ActivityPlanNewProgramModal = lazy(() => import('../ActivityPlan/ActivityPlanNewProgramModal'));
 import { getActivityPlansByDateAndGroup, replaceGroupActivityPlansBatch } from '../../../lib/firestore/activityPlans';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { ActivityPlan } from '../../../types/activityPlan';
@@ -40,6 +44,10 @@ export default function GroupActivityPlanPanel({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // '새로운 프로그램 분류 지정' 모달 상태
+  const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
+  const [pendingNewPrograms, setPendingNewPrograms] = useState<{ subCategory: string; mainCategory: string; midCategory: string }[]>([]);
+
   useEffect(() => {
     if (!orgId) return;
     getPrograms(orgId)
@@ -76,7 +84,25 @@ export default function GroupActivityPlanPanel({
     }));
   };
 
-  const handleSave = async () => {
+  /** 분류표 등록 여부 판별용 이름 집합 — 다른 입력 화면과 동일하게 trim 후 비교한다. */
+  const knownProgramNames = useMemo(
+    () => new Set(programObjects.map(p => p.subCategory.trim()).filter(Boolean)),
+    [programObjects]
+  );
+
+  /** 지금 입력된 값 중 분류표에 없는 프로그램명 (중복 제거) */
+  const collectUnknownPrograms = (): string[] => {
+    const names = new Set<string>();
+    for (const perSlot of Object.values(programs)) {
+      for (const raw of Object.values(perSlot)) {
+        const name = (raw || '').trim();
+        if (name && !knownProgramNames.has(name)) names.add(name);
+      }
+    }
+    return [...names];
+  };
+
+  const doSave = async () => {
     setSaving(true);
     try {
       const plans: Parameters<typeof replaceGroupActivityPlansBatch>[3] = [];
@@ -107,6 +133,28 @@ export default function GroupActivityPlanPanel({
     } finally {
       setSaving(false);
     }
+  };
+
+  /**
+   * 저장 전에 분류표에 없는 프로그램이 있으면 대분류/중분류를 먼저 지정하게 한다.
+   * 활동계획·활동기록 화면과 동일한 흐름이다 — 이 패널만 이 단계가 빠져 있어,
+   * 여기서 입력한 프로그램은 분류표에 등록되지 않은 채 저장되고 월별 보고서에서
+   * 대분류가 '내부'로 잘못 집계됐다.
+   */
+  const handleSave = async () => {
+    const unknown = collectUnknownPrograms();
+    if (unknown.length > 0) {
+      setPendingNewPrograms(resolveNewProgramDefaults(unknown, []));
+      setNewProgramModalOpen(true);
+      return;
+    }
+    await doSave();
+  };
+
+  /** 신규 프로그램 등록 후 분류표를 다시 읽어 재판별에 반영한다. */
+  const handleNewProgramSuccess = () => {
+    if (!orgId) return;
+    getPrograms(orgId).then(setProgramObjects).catch(() => { /* 목록 갱신 실패는 저장을 막지 않는다 */ });
   };
 
   const membersWithTemplate = groupMembers.filter(m =>
@@ -231,6 +279,19 @@ export default function GroupActivityPlanPanel({
           </option>
         ))}
       </datalist>
+
+      {/* 분류표에 없는 프로그램명으로 저장하려 할 때 대분류/중분류를 먼저 지정하게 한다 */}
+      <Suspense fallback={null}>
+        <ActivityPlanNewProgramModal
+          isOpen={newProgramModalOpen}
+          onClose={() => setNewProgramModalOpen(false)}
+          pendingNewPrograms={pendingNewPrograms}
+          setPendingNewPrograms={setPendingNewPrograms}
+          submitCallback={doSave}
+          setSubmitCallback={() => { /* 저장 콜백이 고정이라 외부에서 바꿀 일이 없다 */ }}
+          onSuccess={handleNewProgramSuccess}
+        />
+      </Suspense>
     </div>
   );
 }

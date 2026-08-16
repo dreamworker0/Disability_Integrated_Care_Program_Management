@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
+import { useScheduleExclusion } from '../../hooks/useScheduleExclusion';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend } from 'date-fns';
 import toast from 'react-hot-toast';
 import type { ClassMatching } from '../../types/classMatching';
@@ -12,6 +13,7 @@ import TodayHeader from './TodayDashboard/TodayHeader';
 import GroupTabs from './TodayDashboard/GroupTabs';
 import BeneficiaryList from './TodayDashboard/BeneficiaryList';
 import RecordModal, { ModalState, RecordFormData } from './TodayDashboard/RecordModal';
+import NonWorkingDayNotice from './TodayDashboard/NonWorkingDayNotice';
 
 export default function TodayDashboard() {
   const [activeModal, setActiveModal] = useState<ModalState | null>(null);
@@ -46,11 +48,17 @@ export default function TodayDashboard() {
 
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
 
+  // 휴무일 판정은 기관 설정(주말·공휴일 제외 이력)을 따른다. 예전에는 isWeekend()가
+  // 하드코딩돼 있어, 토요일에도 운영하는 기관의 직원은 이전/다음 버튼으로 토요일에
+  // 도달할 수조차 없었다(달력에서 직접 고르는 수밖에).
+  const { resolveExclusion, scheduleSettingsLoading } = useScheduleExclusion();
+
   const isNonWorkingDay = useCallback((date: Date): boolean => {
-    if (isWeekend(date)) return true;
     const dateStr = format(date, 'yyyy-MM-dd');
-    return !!holidays[dateStr];
-  }, [holidays]);
+    const { excludeWeekends, excludeHolidays } = resolveExclusion(dateStr.slice(0, 7));
+    if (excludeWeekends && isWeekend(date)) return true;
+    return excludeHolidays && !!holidays[dateStr];
+  }, [holidays, resolveExclusion]);
 
   const findNextWorkingDay = useCallback((fromDate: Date, direction: 'prev' | 'next'): Date => {
     const step = direction === 'prev' ? -1 : 1;
@@ -63,6 +71,32 @@ export default function TodayDashboard() {
     }
     return candidate;
   }, [isNonWorkingDay]);
+
+  // 오늘이 휴무일이면 최근 운영일로 열어 준다. 빈 화면을 띄우고 사용자가 스스로
+  // 원인을 짐작하게 두지 않는다 — 어떤 날짜를 왜 열었는지는 아래 안내 배너가 밝히고,
+  // [오늘 보기]로 언제든 되돌아갈 수 있다.
+  //
+  // 휴일 맵·기관 설정이 비동기로 도착하므로 둘 다 준비된 뒤 한 번만 판정한다.
+  // 사용자가 이미 날짜를 옮겼다면 건드리지 않는다.
+  const autoAdjustedRef = useRef(false);
+  const userPickedDateRef = useRef(false);
+  // 배너는 "자동으로 옮겨 준 그 날짜를 보고 있을 때"만 띄운다. 사용자가 직접 다른 날로
+  // 이동한 경우까지 띄우면 사실과 다른 설명이 된다.
+  const [autoAdjustedTo, setAutoAdjustedTo] = useState<Date | null>(null);
+  useEffect(() => {
+    if (autoAdjustedRef.current || userPickedDateRef.current) return;
+    // holidays 는 useTodayDashboard 가 비동기로 채운다. isLoading 이 풀리기 전에 판정하면
+    // 공휴일(주말이 아닌 휴무일)을 놓쳐 그대로 빈 화면이 열린다.
+    if (scheduleSettingsLoading || isLoading) return;
+    autoAdjustedRef.current = true;
+    const now = startOfDay(new Date());
+    if (!isNonWorkingDay(now)) return;
+    const fallbackDay = findNextWorkingDay(now, 'prev');
+    setSelectedDate(fallbackDay);
+    setAutoAdjustedTo(fallbackDay);
+    // isNonWorkingDay/findNextWorkingDay 는 holidays 도착 시 갱신되지만, 이 효과는
+    // 최초 1회만 도는 것이 의도다(autoAdjustedRef 가드).
+  }, [scheduleSettingsLoading, isLoading, isNonWorkingDay, findNextWorkingDay]);
 
   const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
 
@@ -94,7 +128,7 @@ export default function TodayDashboard() {
       endTime: '',
       attendance: 'present',
     });
-  }, []);
+  }, [setRecordData]);
 
   const handleOpenEditModal = useCallback((record: ActivityRecord) => {
     setActiveModal({
@@ -114,7 +148,7 @@ export default function TodayDashboard() {
       endTime: record.endTime || '',
       attendance: record.status === 'absent' ? 'absent' : 'present',
     });
-  }, []);
+  }, [setRecordData]);
 
   const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,15 +247,29 @@ export default function TodayDashboard() {
     );
   }
 
-  const handlePrevDay = () => setSelectedDate(findNextWorkingDay(selectedDate, 'prev'));
-  const handleNextDay = () => setSelectedDate(findNextWorkingDay(selectedDate, 'next'));
+  const markUserPicked = () => { userPickedDateRef.current = true; };
+  const handlePrevDay = () => { markUserPicked(); setSelectedDate(findNextWorkingDay(selectedDate, 'prev')); };
+  const handleNextDay = () => { markUserPicked(); setSelectedDate(findNextWorkingDay(selectedDate, 'next')); };
   const handleDateSelect = (date: Date) => {
+    markUserPicked();
     setSelectedDate(startOfDay(date));
     setShowCalendar(false);
   };
 
+  // 자동으로 열어 준 그 날짜를 그대로 보고 있을 때만 이유를 밝힌다.
+  const showNonWorkingDayNotice = !!autoAdjustedTo && isSameDay(selectedDate, autoAdjustedTo);
+
   return (
     <div className="space-y-8 animate-fade-in pb-20">
+      {showNonWorkingDayNotice && (
+        <NonWorkingDayNotice
+          today={today}
+          shownDate={selectedDate}
+          holidayName={holidays[format(today, 'yyyy-MM-dd')]}
+          onGoToToday={() => handleDateSelect(today)}
+        />
+      )}
+
       <TodayHeader
         selectedDate={selectedDate}
         onPrevDay={handlePrevDay}

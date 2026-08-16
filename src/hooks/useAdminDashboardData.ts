@@ -5,6 +5,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { auth } from '../lib/firebase';
 import { refreshTokenSilently } from '../lib/tokenRefresh';
+import { isPermissionDenied } from '../lib/permissionError';
 import { getOrganizationMembers, getOrganization } from '../lib/firestore';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
 import { getPendingReviewRecords, getTodayActivities } from '../lib/firestore/activityRecords';
@@ -106,8 +107,7 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
             setMemberCount(members.length);
         } catch (err) {
             const firebaseErr = err as { code?: string; message?: string };
-            const isPermError = firebaseErr.code === 'permission-denied'
-                || firebaseErr.message?.includes('Missing or insufficient permissions');
+            const isPermError = isPermissionDenied(err);
 
             if (isPermError && retryCount < 2) {
                 const delayMs = 1500 * Math.pow(2, retryCount);
@@ -141,14 +141,22 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
     }, [userData?.organizationId]);
 
     useEffect(() => {
-        if (!loading && !benLoading && userData?.organizationId) {
-            if (AdminOnboardingWizard.shouldShow(beneficiaries.length, memberCount)) {
-                setShowOnboarding(true);
-                getOrganization(userData.organizationId).then(org => {
-                    setInviteCode((org as Organization)?.inviteCode || '');
-                }).catch(() => {});
-            }
-        }
+        if (loading || benLoading || !userData?.organizationId) return;
+        // 건너뛰기 여부가 기관 문서에 있으므로 org 를 먼저 읽고 판정한다.
+        // (예전에는 localStorage 를 보고 즉시 판정했는데, 그 값이 기기에 갇혀 있어
+        //  같은 기관의 다른 관리자·다른 기기에서 안내가 되살아났다)
+        let cancelled = false;
+        getOrganization(userData.organizationId)
+            .then(org => {
+                if (cancelled) return;
+                const organization = org as Organization | null;
+                setInviteCode(organization?.inviteCode || '');
+                if (AdminOnboardingWizard.shouldShow(beneficiaries.length, memberCount, organization)) {
+                    setShowOnboarding(true);
+                }
+            })
+            .catch(() => { /* 안내를 못 띄우는 것뿐이라 조용히 넘어간다 */ });
+        return () => { cancelled = true; };
     }, [loading, benLoading, beneficiaries.length, memberCount, userData?.organizationId]);
 
     // 모달 닫힐 때 데이터 리프레시 (승인 처리 반영)
