@@ -68,7 +68,7 @@ export async function deleteProgram(id: string): Promise<void> {
  * 프로그램이 0건으로 보여 삭제를 허용하게 된다(삭제 가드에서 거짓 음성은 거짓 양성보다
  * 나쁘다). 껍데기 기록 때문에 생기는 가짜 사용량은 만드는 쪽에서 막고
  * (useActivityRecordModal.handleSaveAll — 계획 없는 슬롯은 기록을 만들지 않는다),
- * 이미 쌓인 잔재는 scripts/cleanup-empty-activity-records.ts 로 정리한다.
+ * 이미 쌓인 잔재는 `scripts/cleanup-empty-records.ts --target=activityRecords` 로 정리한다.
  */
 export async function countProgramUsage(
   orgId: string,
