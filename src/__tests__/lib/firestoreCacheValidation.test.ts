@@ -135,8 +135,27 @@ describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
         commit: vi.fn().mockResolvedValue(undefined),
       });
 
-      await deleteBeneficiary('b1');
+      await deleteBeneficiary('org1', 'b1');
       expect(cacheCb).toHaveBeenCalledTimes(2);
+    });
+
+    // hourHistories 의 read 규칙은 resource.data.orgId 로 판정하는데 list 평가에서는
+    // resource 가 비어 있어, 등가 필터가 없으면 규칙이 통째로 거부된다. 이 테스트는
+    // 필터가 빠지는 회귀를 잡는다(실제 거부 여부는 tests/firestore-rules 에서 검증).
+    it('deleteBeneficiary 는 hourHistories 조회에 orgId 등가 필터를 건다', async () => {
+      mockGetDocs.mockResolvedValue({ docs: [] });
+      mockWriteBatch.mockReturnValue({
+        delete: vi.fn(),
+        commit: vi.fn().mockResolvedValue(undefined),
+      });
+      mockQuery.mockClear();
+
+      await deleteBeneficiary('org1', 'b1');
+
+      // getDocs 가 raw CollectionReference 가 아니라 query() 결과를 받아야 한다
+      expect(mockQuery).toHaveBeenCalled();
+      const { where } = await import('firebase/firestore');
+      expect(where).toHaveBeenCalledWith('orgId', '==', 'org1');
     });
   });
 
