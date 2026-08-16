@@ -8,6 +8,7 @@ import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
 import { getBeneficiaryHoursForMonth, isBeneficiaryTerminated } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
+import { isPermissionDenied } from '../lib/permissionError';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -367,7 +368,11 @@ export function useBeneficiaryManager() {
   };
 
   const handleDelete = useCallback(async (b: Beneficiary) => {
-    if (!userData?.organizationId) return;
+    const orgId = userData?.organizationId;
+    if (!orgId) {
+      toast.error('기관 정보를 불러올 수 없습니다. 다시 로그인해 주세요.');
+      return;
+    }
 
     // 안내 문구는 실제 동작과 일치해야 한다 — 여기 적힌 "함께 삭제"·"삭제되지 않습니다" 는
     // deleteBeneficiary 안의 가드가 실제로 수행한다(clearBeneficiaryReferences / assertBeneficiaryDeletable).
@@ -385,7 +390,7 @@ export function useBeneficiaryManager() {
 
     if (isConfirmed) {
       try {
-        await deleteBeneficiary(userData.organizationId, b.id, b.name);
+        await deleteBeneficiary(orgId, b.id, b.name);
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
@@ -395,11 +400,14 @@ export function useBeneficiaryManager() {
         if (error instanceof BeneficiaryDeletionError) {
           toast.error(error.message, { duration: 8000 });
         } else {
-          toast.error('삭제에 실패했습니다.');
+          // 권한 문제인지 네트워크 문제인지도 구분해 준다.
+          toast.error(isPermissionDenied(error)
+            ? '권한이 없어 삭제하지 못했습니다. 기관 관리자 권한인지 확인해 주세요.'
+            : '삭제에 실패했습니다.');
         }
       }
     }
-  }, [confirm, fetchData, userData]);
+  }, [confirm, fetchData, userData?.organizationId]);
 
   const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
