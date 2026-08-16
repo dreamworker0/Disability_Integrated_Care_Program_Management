@@ -183,8 +183,7 @@ export default function useOrgApplication() {
                 ? String((err as { code?: unknown }).code)
                 : '';
 
-            if (err instanceof Error) {
-                const errorMsg = err.message;
+            if (err instanceof Error) {                const errorMsg = err.message;
                 if (code === 'functions/failed-precondition') {
                     // 서류 부적격으로 접수가 거부된 경우 — 서버가 내려준 사유를 그대로 보여줘야
                     // 신청자가 어떤 서류를 다시 올려야 하는지 알 수 있다. 일반 문구로 덮지 말 것.

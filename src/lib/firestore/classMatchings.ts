@@ -19,6 +19,28 @@ export async function getClassMatchings(organizationId: string, yearMonth: strin
   }, 60000);
 }
 
+/**
+ * "아직 서버에 없는데 내용도 없는" 매칭인지 — 저장할 가치가 없는 껍데기다.
+ *
+ * 반별 매칭 화면(useClassMatchingManager.fetchData)은 그달 활성 이용자 **전원**에게
+ * 화면 표시용 임시 매칭(temp- ID, group='')을 만들어 둔다. 미배정 영역을 그리기 위한
+ * 편의 장치인데, 예전에는 [저장] 시 이 임시 항목까지 전부 문서로 기록돼 매달
+ * 이용자 수만큼 빈 문서가 쌓였다(트랜잭션 크기도 함께 커졌다).
+ *
+ * **이미 존재하는 문서는 비어도 저장한다** — 사용자가 방금 반에서 빼낸 경우이고,
+ * 그 변경을 기록하지 않으면 미배정 처리가 반영되지 않는다. 새로 만들어진(temp-)
+ * 항목만 걸러 낸다.
+ */
+export function isEmptyNewMatching(match: ClassMatching): boolean {
+  const isNew = !match.id || match.id.startsWith('temp-');
+  if (!isNew) return false;
+  return !match.group
+    && !match.staffId
+    && !(match.staffIds && match.staffIds.length > 0)
+    && !match.staffNameOverride?.trim()
+    && !match.reasonForReducedHours?.trim();
+}
+
 export async function saveClassMatchings(organizationId: string, matchings: ClassMatching[]): Promise<void> {
   // 간단하게 일괄 처리를 위해 batch를 사용할 수 있지만, 여기서는 setDoc과 deleteDoc을 조합하거나
   // 편의상 넘어온 matchings를 각각 upsert.
@@ -63,8 +85,9 @@ export async function saveClassMatchingsAndGroups(
       transaction.delete(docRef);
     }
 
-    // 3. 신규 및 수정 매칭 저장
+    // 3. 신규 및 수정 매칭 저장 (내용 없는 신규 항목은 문서를 만들지 않는다)
     for (const match of matchings) {
+      if (isEmptyNewMatching(match)) continue;
       let matchId = match.id;
       if (!matchId || matchId.startsWith('temp-')) {
         matchId = doc(collection(db, COLLECTION_NAME)).id;
@@ -77,7 +100,11 @@ export async function saveClassMatchingsAndGroups(
   });
 
   localCache.invalidatePrefix(`${COLLECTION_NAME}_${organizationId}`);
-  localCache.invalidatePrefix(`organizations_${organizationId}`);
+  // 이 트랜잭션은 organizations 문서(beneficiaryGroups·groupHistory)도 함께 바꾼다.
+  // 다만 getOrganization 은 localCache 를 쓰지 않으므로 여기서 무효화할 캐시가 없다.
+  // 나중에 기관 문서에 캐시를 붙인다면 그 키를 여기서 함께 비워야 한다
+  // (예전에는 `organizations_${organizationId}` 를 비우는 줄이 있었지만, 그런 키로
+  //  읽는 곳이 없어 아무 일도 하지 않는 죽은 호출이었다).
 }
 
 export async function deleteClassMatching(id: string): Promise<void> {

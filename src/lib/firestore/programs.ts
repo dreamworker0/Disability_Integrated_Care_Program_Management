@@ -61,6 +61,14 @@ export async function deleteProgram(id: string): Promise<void> {
  * - activityRecords: `programCategory` 필드가 프로그램명을 담는다.
  * 등가 필터만 사용하므로 기본 단일필드 인덱스로 충족(복합 인덱스 불필요).
  * getCountFromServer 실패 시 limit(1) 존재 확인으로 폴백한다.
+ *
+ * 여기서 "내용이 있는 기록만" 걸러내려는 시도는 하지 말 것. 일정 삽입
+ * (useActivityRecordManager.handleCommonProgramSubmit)이 만드는 기록은 supportContent 가
+ * 비어 있어도 **의도적으로 배정된 프로그램**이라, 내용 유무로 거르면 실제 사용 중인
+ * 프로그램이 0건으로 보여 삭제를 허용하게 된다(삭제 가드에서 거짓 음성은 거짓 양성보다
+ * 나쁘다). 껍데기 기록 때문에 생기는 가짜 사용량은 만드는 쪽에서 막고
+ * (useActivityRecordModal.handleSaveAll — 계획 없는 슬롯은 기록을 만들지 않는다),
+ * 이미 쌓인 잔재는 `scripts/cleanup-empty-records.ts --target=activityRecords` 로 정리한다.
  */
 export async function countProgramUsage(
   orgId: string,

@@ -20,26 +20,38 @@ interface Props {
   hidden?: boolean;
 }
 
-const COMPLETE_KEY = 'admin-workflow-complete';
+/**
+ * 조회 생략 플래그의 키. 조직·월 단위다.
+ *
+ * 예전에는 `admin-workflow-complete` 하나에 'true' 를 영구 기록했다. 그 결과
+ * (1) 같은 기관의 다른 관리자에게는 가이드가 계속 떴고, (2) 한 번 완료한 기기에서는
+ * **다음 달에 아무 준비가 안 된 상태에서도** 가이드가 영영 뜨지 않았으며,
+ * (3) 키에 조직이 없어 기관을 옮긴 사용자의 새 기관에서도 숨겨졌다.
+ *
+ * 이 플래그는 "이 기관의 이 달은 이미 확인했다"는 **조회 절약용 힌트**일 뿐이고,
+ * 달이 바뀌면 자연히 만료된다. 조직 전체가 공유해야 하는 사실이라면 기기가 아니라
+ * organizations 문서에 두어야 한다 — 여기서는 그럴 필요가 없다(신호를 매번 다시 계산한다).
+ */
+const completeKey = (orgId: string, yearMonth: string) => `admin-workflow-complete:${orgId}:${yearMonth}`;
 
 export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, hidden }: Props) {
   const navigate = useNavigate();
   const [signals, setSignals] = useState<{ matching: boolean; plan: boolean; record: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const yearMonth = format(new Date(), 'yyyy-MM');
 
   useEffect(() => {
     if (!organizationId || hidden) return;
-    // 이미 모든 준비가 끝났다고 기록된 기관은 추가 조회 없이 건너뛴다.
-    try { if (localStorage.getItem(COMPLETE_KEY) === 'true') return; } catch { /* noop */ }
+    // 이 기관의 이번 달을 이미 완료로 확인했으면 추가 조회 없이 건너뛴다.
+    try { if (localStorage.getItem(completeKey(organizationId, yearMonth)) === 'true') return; } catch { /* noop */ }
 
     let cancelled = false;
     (async () => {
       try {
-        const ym = format(new Date(), 'yyyy-MM');
         const [matchings, plans, records] = await Promise.all([
-          getClassMatchings(organizationId, ym),
-          getActivityPlansByMonth(organizationId, ym),
-          getActivityRecordsByMonth(organizationId, ym),
+          getClassMatchings(organizationId, yearMonth),
+          getActivityPlansByMonth(organizationId, yearMonth),
+          getActivityRecordsByMonth(organizationId, yearMonth),
         ]);
         if (cancelled) return;
         setSignals({
@@ -52,7 +64,7 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
       }
     })();
     return () => { cancelled = true; };
-  }, [organizationId, hidden]);
+  }, [organizationId, hidden, yearMonth]);
 
   if (hidden || dismissed || !signals) return null;
 
@@ -66,7 +78,9 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
 
   const coreDone = steps.slice(0, 4).every(s => s.done);
   if (coreDone) {
-    try { localStorage.setItem(COMPLETE_KEY, 'true'); } catch { /* noop */ }
+    if (organizationId) {
+      try { localStorage.setItem(completeKey(organizationId, yearMonth), 'true'); } catch { /* noop */ }
+    }
     return null;
   }
 

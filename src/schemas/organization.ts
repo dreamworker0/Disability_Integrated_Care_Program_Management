@@ -68,6 +68,13 @@ export const organizationSchema = z.object({
         groups: z.array(z.string()).catch([]),
     })).optional().catch(undefined),
     departments: z.array(z.string()).optional().catch(undefined),
+    /**
+     * 시작 가이드(온보딩 위자드)를 이 기관이 이미 마쳤는지. 조직 단위 사실이므로
+     * 기기(localStorage)가 아니라 기관 문서에 둔다 — 한 관리자가 건너뛰면 같은 기관의
+     * 다른 관리자·다른 기기에서도 반영돼야 하고, 기관을 옮긴 사용자에게 새 기관의
+     * 안내가 그대로 떠야 한다. 값은 ISO 문자열(닫은 시각).
+     */
+    onboardingDismissedAt: z.string().optional().catch(undefined),
     excludeWeekends: z.boolean().optional().catch(undefined),
     excludeHolidays: z.boolean().optional().catch(undefined),
     dailyPlanTemplate: z.array(dailyPlanTemplateItemSchema).optional().catch(undefined),

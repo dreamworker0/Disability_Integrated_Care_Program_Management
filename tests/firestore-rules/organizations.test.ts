@@ -52,6 +52,28 @@ describe('organizations — admin update field guard', () => {
     );
   });
 
+  // 시작 가이드 건너뛰기는 조직 단위 사실이라 기관 문서에 기록한다(기기 localStorage 아님).
+  // 이 쓰기가 규칙에 막히면 안내가 조용히 계속 뜨므로 여기서 고정한다.
+  it('admin can record onboarding dismissal (onboardingDismissedAt)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        onboardingDismissedAt: '2026-08-16T00:00:00.000Z',
+      }),
+    );
+  });
+
+  it('admin of another org CANNOT record onboarding dismissal on org A', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        onboardingDismissedAt: '2026-08-16T00:00:00.000Z',
+      }),
+    );
+  });
+
   it('admin can regenerate inviteCode (legitimate flow — not blocked)', async () => {
     await seedOrg(ORG_A, 'applicant-A');
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);

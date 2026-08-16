@@ -30,6 +30,16 @@ export interface ReadinessResult {
   noPlanWithRecords: Beneficiary[];
 }
 
+/**
+ * 내용이 있는 기록인지 — 출력 점검에서 '기록 있음'으로 셀 자격.
+ * 결석(absent)은 내용이 비어도 그 자체가 확정된 사실이므로 포함한다.
+ */
+export function hasContent(r: ActivityRecord): boolean {
+  if (r.status === 'hidden') return false;
+  if (r.status === 'absent') return true;
+  return !!(r.programCategory?.trim() || r.supportContent?.trim() || r.specialNote?.trim());
+}
+
 export function computeReportReadiness({
   beneficiaries,
   classMatchings,
@@ -39,7 +49,11 @@ export function computeReportReadiness({
   activeClients,
 }: ReadinessInput): ReadinessResult {
   const assigned = new Set(classMatchings.filter(m => m.group).map(m => m.beneficiaryId));
-  const recordedIds = new Set(records.map(r => r.beneficiaryId));
+  // '기록이 있다'의 기준은 내용이 있는 기록이다. 슬롯을 숨기려고 만든 tombstone
+  // (status:'hidden')이나 내용 없이 껍데기만 저장된 기록까지 세면, 실제로는 기록이 없는
+  // 이용자가 "기록은 있는데 반편성이 없음(가장 시급)"으로 잘못 올라오고 동시에
+  // unassignedActive 에서는 빠져 두 목록이 모두 틀어진다.
+  const recordedIds = new Set(records.filter(hasContent).map(r => r.beneficiaryId));
   const empIds = new Set(employees.map(e => e.id));
 
   const unassignedWithRecords = beneficiaries.filter(b => !assigned.has(b.id) && recordedIds.has(b.id));
