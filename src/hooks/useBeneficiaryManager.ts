@@ -7,6 +7,7 @@ import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
 import { getBeneficiaryHoursForMonth, isBeneficiaryTerminated } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
+import { isPermissionDenied } from '../lib/permissionError';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -366,6 +367,12 @@ export function useBeneficiaryManager() {
   };
 
   const handleDelete = useCallback(async (b: Beneficiary) => {
+    const orgId = userData?.organizationId;
+    if (!orgId) {
+      toast.error('기관 정보를 불러올 수 없습니다. 다시 로그인해 주세요.');
+      return;
+    }
+
     const isConfirmed = await confirm({
       title: '삭제 확인',
       message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
@@ -375,15 +382,18 @@ export function useBeneficiaryManager() {
 
     if (isConfirmed) {
       try {
-        await deleteBeneficiary(b.id);
+        await deleteBeneficiary(orgId, b.id);
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
         logger.error('Error deleting:', error);
-        toast.error('삭제에 실패했습니다.');
+        // 원인을 일반 문구로 뭉개면 권한 문제인지 네트워크 문제인지 구분할 수 없다.
+        toast.error(isPermissionDenied(error)
+          ? '권한이 없어 삭제하지 못했습니다. 기관 관리자 권한인지 확인해 주세요.'
+          : '삭제에 실패했습니다.');
       }
     }
-  }, [confirm, fetchData]);
+  }, [confirm, fetchData, userData?.organizationId]);
 
   const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
