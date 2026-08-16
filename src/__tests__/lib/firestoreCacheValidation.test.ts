@@ -12,6 +12,7 @@ const mockRunTransaction = vi.fn();
 const mockWriteBatch = vi.fn();
 const mockOnSnapshot = vi.fn();
 const mockGetDocsFromCache = vi.fn();
+const mockGetCountFromServer = vi.fn();
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -23,6 +24,8 @@ vi.mock('firebase/firestore', () => ({
   updateDoc: (...args: any[]) => mockUpdateDoc(...args),
   deleteDoc: (...args: any[]) => mockDeleteDoc(...args),
   query: (...args: any[]) => mockQuery(...args),
+  getCountFromServer: (...args: any[]) => mockGetCountFromServer(...args),
+  arrayRemove: (...args: any[]) => ({ __arrayRemove: args }),
   where: vi.fn(),
   orderBy: vi.fn(),
   limit: vi.fn(),
@@ -128,10 +131,19 @@ describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
       await updateBeneficiary('b1', { name: '이름변경' } as any);
       expect(cacheCb).toHaveBeenCalledTimes(1);
 
-      // deleteBeneficiary 호출 (hourHistories 삭제 위해 subcollection 조회 mock 필요)
-      mockGetDocs.mockResolvedValueOnce({ docs: [] }); // subcollection mock
+      // deleteBeneficiary 호출.
+      // 삭제 가드가 앞단에 붙었으므로 (1) 기관 확인용 getDoc, (2) 보존 대상 집계,
+      // (3) 참조 정리 조회까지 mock 이 필요하다.
+      mockGetDoc.mockResolvedValue({
+        exists: () => true,
+        id: 'b1',
+        data: () => ({ orgId: 'org1', name: '테스트이용자' }),
+      });
+      mockGetCountFromServer.mockResolvedValue({ data: () => ({ count: 0 }) }); // 보존 대상 없음
+      mockGetDocs.mockResolvedValue({ docs: [], size: 0 }); // 참조 정리 + subcollection
       mockWriteBatch.mockReturnValue({
         delete: vi.fn(),
+        update: vi.fn(),
         commit: vi.fn().mockResolvedValue(undefined),
       });
 

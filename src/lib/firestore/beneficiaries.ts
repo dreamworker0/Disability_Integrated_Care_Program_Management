@@ -8,6 +8,12 @@ import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/benefi
 import { localCache } from '../localCache';
 import { createDocParser } from './parseDoc';
 import { logger } from '../logger';
+import {
+  BeneficiaryDeletionError,
+  assertBeneficiaryDeletable,
+  clearBeneficiaryReferences,
+  invalidateBeneficiaryReferenceCaches,
+} from './beneficiaryDeletionGuard';
 
 const COL = 'beneficiaries';
 
@@ -123,7 +129,20 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
   localCache.invalidatePrefix(`${COL}_`);
 }
 
-export async function deleteBeneficiary(orgId: string, id: string): Promise<void> {
+export async function deleteBeneficiary(orgId: string, id: string, beneficiaryName?: string): Promise<void> {
+  // 기관 확인을 먼저 — 이 값이 틀리면 이후 참조 조회가 엉뚱한 기관을 훑는다.
+  // getBeneficiary 는 문서가 없거나 기관이 다르면 null 을 준다(둘 다 삭제를 진행하면 안 되는 상황).
+  const target = await getBeneficiary(orgId, id);
+  if (!target) {
+    throw new BeneficiaryDeletionError(
+      'check-failed',
+      '이용자 정보를 확인할 수 없어 삭제를 중단했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.',
+    );
+  }
+
+  await assertBeneficiaryDeletable(orgId, id, beneficiaryName ?? target.name);
+  await clearBeneficiaryReferences(orgId, id);
+
   // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제.
   //
   // where('orgId','==',orgId) 는 선택이 아니라 필수다. hourHistories 의 read 규칙은
@@ -142,5 +161,9 @@ export async function deleteBeneficiary(orgId: string, id: string): Promise<void
   });
   batch.delete(doc(db, COL, id));
   await batch.commit();
+
+  // 기관 단위로만 비운다 — 삭제한 기관의 목록만 다시 읽으면 된다.
   localCache.invalidatePrefix(`${COL}_${orgId}`);
+  // 참조를 지워도 캐시가 살아 있으면 화면에는 유령이 그대로 남는다 (반별 매칭 캐시 TTL 60초).
+  invalidateBeneficiaryReferenceCaches(orgId);
 }

@@ -31,6 +31,8 @@
     "audit": "tsx scripts/security-audit.ts",
     "health": "tsx scripts/check-functions-health.ts",
     "db-count": "tsx scripts/db-count.ts",
+    "diagnose:orphan-refs": "tsx scripts/diagnose-orphan-beneficiary-refs.ts",
+    "cleanup:orphan-refs": "tsx scripts/cleanup-orphan-beneficiary-refs.ts",
     "db-export": "tsx scripts/db-export.ts",
     "db-seed": "tsx scripts/seed-db.ts",
     "test:e2e": "playwright test",
