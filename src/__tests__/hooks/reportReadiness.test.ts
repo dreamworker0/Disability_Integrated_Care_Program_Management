@@ -9,7 +9,15 @@ import type { ActivityPlan } from '../../types/activityPlan';
 const ben = (id: string, name: string, isActive = true) => ({ id, name, isActive } as Beneficiary);
 const match = (beneficiaryId: string, group: string, extra: Partial<ClassMatching> = {}) =>
   ({ beneficiaryId, group, staffId: '', ...extra } as ClassMatching);
-const rec = (beneficiaryId: string) => ({ beneficiaryId } as ActivityRecord);
+/** 내용이 있는 기록 — 출력 점검에서 '기록 있음'으로 세어지는 정상 케이스 */
+const rec = (beneficiaryId: string) =>
+  ({ beneficiaryId, status: 'completed', programCategory: '체육', supportContent: '참여함' } as ActivityRecord);
+/** 화면 편의로 만들어진 껍데기 기록 — 세면 안 된다 */
+const emptyRec = (beneficiaryId: string) =>
+  ({ beneficiaryId, status: 'completed', programCategory: '', supportContent: '' } as ActivityRecord);
+/** 슬롯 숨김 tombstone — 세면 안 된다 */
+const hiddenRec = (beneficiaryId: string) =>
+  ({ beneficiaryId, status: 'hidden', programCategory: '', supportContent: '' } as ActivityRecord);
 const ids = (arr: Beneficiary[]) => arr.map(b => b.id).sort();
 
 describe('computeReportReadiness', () => {
@@ -83,5 +91,40 @@ describe('computeReportReadiness', () => {
     });
 
     expect(ids(r.noPlanWithRecords)).toEqual(['E']);
+  });
+
+  // 회귀: '기록 있음' 판정이 status·내용을 보지 않던 시절, 슬롯 숨김 tombstone 이나
+  // 활동기록 모달의 일괄 완료가 만든 껍데기 기록만 있는 이용자가 "기록은 있는데 반편성이 없음
+  // (가장 시급)"으로 올라오고, 동시에 unassignedActive 에서는 빠져 두 목록이 함께 틀어졌다.
+  it('빈 기록·숨김 tombstone 은 "기록 있음"으로 세지 않는다', () => {
+    const P = ben('P', '껍데기만');   // 내용 없는 기록만 → 미배정(활성)으로 잡혀야 한다
+    const Q = ben('Q', '숨김만');     // hidden tombstone 만 → 마찬가지
+    const R = ben('R', '진짜기록');   // 내용 있는 기록 → unassignedWithRecords
+
+    const r = computeReportReadiness({
+      beneficiaries: [P, Q, R],
+      classMatchings: [],
+      records: [emptyRec('P'), hiddenRec('Q'), rec('R')],
+      employees: [{ id: 's1' }],
+      plans: [],
+      activeClients: [],
+    });
+
+    expect(ids(r.unassignedWithRecords)).toEqual(['R']);
+    expect(ids(r.unassignedActive)).toEqual(['P', 'Q']);
+  });
+
+  it('결석 기록은 내용이 비어도 "기록 있음"으로 센다', () => {
+    const S = ben('S', '결석자');
+    const r = computeReportReadiness({
+      beneficiaries: [S],
+      classMatchings: [],
+      records: [{ beneficiaryId: 'S', status: 'absent', programCategory: '', supportContent: '' } as ActivityRecord],
+      employees: [],
+      plans: [],
+      activeClients: [],
+    });
+
+    expect(ids(r.unassignedWithRecords)).toEqual(['S']);
   });
 });

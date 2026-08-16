@@ -129,22 +129,6 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
   localCache.invalidatePrefix(`${COL}_`);
 }
 
-/**
- * 이용자 하드 삭제.
- *
- * 검사를 호출부가 아니라 **여기서** 한다. 화면마다 검사를 두면 일괄 처리·새로 생긴 삭제
- * 경로가 반드시 우회하지만, 삭제 함수 자신이 부르면 빠뜨릴 수 없다.
- *
- * 순서가 중요하다 — 보존 검사 → 참조 정리 → 부모 삭제. 부모를 먼저 지우면 중간 실패 시
- * 되돌릴 수 없는 고아가 남는다. 이 순서면 어느 단계에서 멈춰도 부모가 살아 있어 재시도할 수 있다.
- *
- * 보존 대상(활동기록·활동계획)이 남아 있으면 `BeneficiaryDeletionError`(reason: 'blocked')
- * 를 던진다. 호출부는 그 message 를 그대로 사용자에게 보여주면 된다 — 무엇이 몇 건 걸렸고
- * 대신 무엇을 하면 되는지가 담겨 있다.
- *
- * @param orgId 삭제를 요청한 기관. 참조 조회가 rules 를 통과하려면 반드시 필요하고,
- *              다른 기관 문서를 지우지 못하게 하는 방어선이기도 하다.
- */
 export async function deleteBeneficiary(orgId: string, id: string, beneficiaryName?: string): Promise<void> {
   // 기관 확인을 먼저 — 이 값이 틀리면 이후 참조 조회가 엉뚱한 기관을 훑는다.
   // getBeneficiary 는 문서가 없거나 기관이 다르면 null 을 준다(둘 다 삭제를 진행하면 안 되는 상황).
@@ -159,9 +143,17 @@ export async function deleteBeneficiary(orgId: string, id: string, beneficiaryNa
   await assertBeneficiaryDeletable(orgId, id, beneficiaryName ?? target.name);
   await clearBeneficiaryReferences(orgId, id);
 
-  // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
+  // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제.
+  //
+  // where('orgId','==',orgId) 는 선택이 아니라 필수다. hourHistories 의 read 규칙은
+  // `isOrgMember(resource.data.orgId)` 인데, Firestore 의 list 평가에서 resource 는 빈
+  // 객체라 등가 필터로 그 필드를 채워 주지 않으면 규칙이 통째로 거부된다
+  // ("Property orgId is undefined on object. for 'list'"). 필터가 없던 시절에는
+  // superAdmin(isSuperAdmin() 우회)만 이용자를 삭제할 수 있었고, 기관 관리자에게는
+  // 항상 permission-denied 였다. 쓰기 경로(addBeneficiary/updateBeneficiary)가 모든
+  // 이력 문서에 orgId 를 저장하므로 이 필터로 누락되는 문서는 없다.
   const subColRef = collection(db, `${COL}/${id}/hourHistories`);
-  const snapshot = await getDocs(subColRef);
+  const snapshot = await getDocs(query(subColRef, where('orgId', '==', orgId)));
   const { writeBatch } = await import('firebase/firestore');
   const batch = writeBatch(db);
   snapshot.docs.forEach(doc => {
@@ -170,7 +162,8 @@ export async function deleteBeneficiary(orgId: string, id: string, beneficiaryNa
   batch.delete(doc(db, COL, id));
   await batch.commit();
 
-  localCache.invalidatePrefix(`${COL}_`);
+  // 기관 단위로만 비운다 — 삭제한 기관의 목록만 다시 읽으면 된다.
+  localCache.invalidatePrefix(`${COL}_${orgId}`);
   // 참조를 지워도 캐시가 살아 있으면 화면에는 유령이 그대로 남는다 (반별 매칭 캐시 TTL 60초).
   invalidateBeneficiaryReferenceCaches(orgId);
 }

@@ -351,14 +351,20 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
             </button>
           ) : (
             <>
+              {/*
+                이 화면은 필드 단위 자동저장이다(입력을 마치면 그 자리에서 서버에 기록된다).
+                되돌릴 대상이 없으므로 '취소'라고 부르지 않는다 — 되돌아갈 것처럼 보이는
+                버튼이 실제로는 아무것도 되돌리지 않으면 사용자는 저장된 줄 모르고 떠난다.
+                아래 버튼도 모달을 닫지 않으므로 '닫기'를 뺀다.
+              */}
               <button onClick={() => modalState.setIsRecordEditing(false)} className="btn btn-outline">
-                취소
+                편집 종료
               </button>
               <button
                 onClick={modalState.handleSaveAll}
                 className="btn btn-primary"
               >
-                저장 및 닫기
+                기록 완료
               </button>
             </>
           )}

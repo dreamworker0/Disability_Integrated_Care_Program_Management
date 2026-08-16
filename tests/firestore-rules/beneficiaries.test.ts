@@ -4,7 +4,9 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import {
+  collection, doc, getDoc, getDocs, query, setDoc, updateDoc, deleteDoc, where, writeBatch,
+} from 'firebase/firestore';
 import {
   ADMIN_A,
   ADMIN_B,
@@ -126,5 +128,71 @@ describe('beneficiaries — write authorization', () => {
     await seedBeneficiary(ORG_A, 'ben-1');
     const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);
     await assertFails(deleteDoc(doc(ctx.firestore(), 'beneficiaries', 'ben-1')));
+  });
+});
+
+describe('beneficiaries/hourHistories — 서브컬렉션 목록 조회(list)', () => {
+  const seedHistories = async (orgId: string, benId: string) => {
+    await seedBeneficiary(orgId, benId);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'beneficiaries', benId, 'hourHistories', '2026-01'), {
+        orgId,
+        appliedYearMonth: '2026-01',
+        hours: 10,
+      });
+      await setDoc(doc(ctx.firestore(), 'beneficiaries', benId, 'hourHistories', '2026-02'), {
+        orgId,
+        appliedYearMonth: '2026-02',
+        hours: 12,
+      });
+    });
+  };
+
+  // deleteBeneficiary() 가 실제로 쓰는 쿼리. list 평가에서 resource 는 빈 객체라
+  // where('orgId','==',...) 없이는 `isOrgMember(resource.data.orgId)` 규칙이 통째로
+  // 거부된다 — 필터가 빠지면 기관 관리자의 이용자 삭제가 전부 실패한다.
+  it('admin can list own-org hourHistories when the query filters by orgId', async () => {
+    await seedHistories(ORG_A, 'ben-1');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(
+      getDocs(query(
+        collection(ctx.firestore(), 'beneficiaries', 'ben-1', 'hourHistories'),
+        where('orgId', '==', ORG_A),
+      )),
+    );
+  });
+
+  it('unfiltered hourHistories list is rejected (regression: deleteBeneficiary)', async () => {
+    await seedHistories(ORG_A, 'ben-1');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      getDocs(collection(ctx.firestore(), 'beneficiaries', 'ben-1', 'hourHistories')),
+    );
+  });
+
+  it('admin of another org cannot list hourHistories even with a filter', async () => {
+    await seedHistories(ORG_A, 'ben-1');
+    const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);
+    await assertFails(
+      getDocs(query(
+        collection(ctx.firestore(), 'beneficiaries', 'ben-1', 'hourHistories'),
+        where('orgId', '==', ORG_A),
+      )),
+    );
+  });
+
+  it('admin can delete hourHistories together with the parent (deleteBeneficiary path)', async () => {
+    await seedHistories(ORG_A, 'ben-1');
+    const db = authed(env, ADMIN_A.uid, ADMIN_A.claims).firestore();
+    await assertSucceeds((async () => {
+      const snap = await getDocs(query(
+        collection(db, 'beneficiaries', 'ben-1', 'hourHistories'),
+        where('orgId', '==', ORG_A),
+      ));
+      const batch = writeBatch(db);
+      snap.docs.forEach(d => batch.delete(d.ref));
+      batch.delete(doc(db, 'beneficiaries', 'ben-1'));
+      await batch.commit();
+    })());
   });
 });
