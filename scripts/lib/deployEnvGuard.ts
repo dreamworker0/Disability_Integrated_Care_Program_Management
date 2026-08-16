@@ -78,9 +78,55 @@ export function parseGeneratedSwConfig(source: string): Record<string, string> {
     return found;
 }
 
+export interface EnvSource {
+    /** 표시용 경로 (예: `functions/.env`) */
+    file: string;
+    /** 그 파일만 파싱한 값 */
+    values: Record<string, string>;
+}
+
+/**
+ * 같은 키를 두 파일이 **다른 값으로** 정의하는 경우를 찾는다.
+ *
+ * `deploy.yml` 은 `ENV_FILE` 시크릿 **하나**로 루트 `.env` 와 `functions/.env` 를 둘 다
+ * 만든다. 그래서 로컬에서 두 파일이 같은 키에 다른 값을 갖고 있으면, `ENV_FILE` 로는 그
+ * 상태를 재현할 수 없다 — 한쪽 값이 조용히 사라진다. 로컬에선 잘 되는데 CI 배포만 이상해지는
+ * 종류의 사고라, 값을 합치기 전에 드러내야 한다.
+ *
+ * 값 자체는 담지 않는다(로그에 남는 문장이다).
+ */
+export function conflictingEnvValues(sources: readonly EnvSource[], keys: readonly string[]): string[] {
+    const problems: string[] = [];
+
+    for (const key of keys) {
+        const defining = sources
+            .map(source => ({ file: source.file, value: source.values[key]?.trim() }))
+            .filter((entry): entry is { file: string; value: string } => Boolean(entry.value));
+
+        const distinct = new Set(defining.map(entry => entry.value));
+        if (distinct.size > 1) {
+            problems.push(
+                `${key}: ${defining.map(e => e.file).join(' 와 ')} 가 서로 다른 값을 갖고 있다 ` +
+                    `— ENV_FILE 하나로는 둘을 동시에 만족시킬 수 없으니 값을 먼저 일치시킬 것`
+            );
+        }
+    }
+
+    return problems;
+}
+
 export interface DeployEnvInput {
-    /** `.env` 를 읽어 해석한 값 */
+    /**
+     * 해석된 환경변수.
+     *
+     * CI 에서는 `ENV_FILE` 로 만든 `.env` 하나지만, **로컬에서는 프런트엔드용 루트 `.env` 와
+     * 백엔드용 `functions/.env` 로 나뉘어 있다.** `ENV_FILE` 은 그 둘의 합집합이므로, 로컬에서
+     * 검증할 때도 합쳐서 넘겨야 한다 — 루트 `.env` 만 보면 `ALIMTALK_PROXY_URL` 같은 백엔드
+     * 변수가 없다고 잘못 실패한다(실제로 그랬다).
+     */
     env: Record<string, string | undefined>;
+    /** 파일별 파싱 결과. 주어지면 파일 간 값 충돌을 함께 본다. */
+    sources?: readonly EnvSource[];
     /** 커밋된 `public/firebase-messaging-sw.js` 원문. 없으면 일치 검사를 건너뛴다. */
     swFileSource?: string;
     /** 이 저장소의 운영 프로젝트 ID */
@@ -96,8 +142,12 @@ export interface DeployEnvInput {
  * 고쳐야 할 순서대로 읽힌다.
  */
 export function deployEnvProblems(input: DeployEnvInput): string[] {
-    const { env, swFileSource, expectedProjectId = EXPECTED_PROJECT_ID, deployTargetProjectId } = input;
+    const { env, sources, swFileSource, expectedProjectId = EXPECTED_PROJECT_ID, deployTargetProjectId } = input;
     const problems: string[] = [];
+
+    if (sources) {
+        problems.push(...conflictingEnvValues(sources, WATCHED_VALUE_KEYS));
+    }
 
     const missing = missingEnvKeys(env, REQUIRED_DEPLOY_ENV_KEYS);
     for (const key of missing) {
@@ -123,11 +173,19 @@ export function deployEnvProblems(input: DeployEnvInput): string[] {
         const swConfig = parseGeneratedSwConfig(swFileSource);
         for (const [envKey, field] of Object.entries(SW_FIELD_BY_ENV_KEY)) {
             const envValue = env[envKey]?.trim();
-            if (!envValue) continue; // 필수가 아닌 키가 비어 있는 것은 여기서 따지지 않는다
             const swValue = swConfig[field];
             if (swValue === undefined) {
                 problems.push(
                     `public/firebase-messaging-sw.js 에서 ${field} 필드를 찾지 못했다 — 생성 형식이 바뀌었는지 확인할 것`
+                );
+            } else if (!envValue) {
+                // 커밋된 파일에는 값이 있는데 env 에 없다 → ENV_FILE 로는 그 파일을 재현할 수 없고,
+                // 번들에도 그 설정이 빠진 채 배포된다. 초기 버전은 이 경우를 그냥 넘겼는데
+                // (필수 키 목록에 없으면 조용히 skip), 2026-08-05 에 로컬 env 에서
+                // VITE_FIREBASE_STORAGE_BUCKET 이 빠진 것을 그대로 통과시켰다.
+                problems.push(
+                    `${envKey} 가 비어 있는데 커밋된 public/firebase-messaging-sw.js 의 ${field} 에는 값이 있다 ` +
+                        `— 번들과 서비스워커에서 이 설정이 빠진 채 배포된다. ENV_FILE 에 이 키를 넣을 것`
                 );
             } else if (swValue !== envValue) {
                 problems.push(
