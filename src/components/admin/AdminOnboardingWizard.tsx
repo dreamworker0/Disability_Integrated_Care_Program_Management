@@ -6,13 +6,16 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../hooks/useToast';
 import { buildInviteLink } from '../../lib/serviceUrl';
+import { updateOrganization } from '../../lib/firestore';
+import { logger } from '../../lib/logger';
+import type { Organization } from '../../types/organization';
 
 interface Props {
     inviteCode: string;
+    /** 건너뛰기/완료를 기관 문서에 기록하기 위한 기관 ID */
+    organizationId: string;
     onDismiss: () => void;
 }
-
-const LS_KEY = 'admin-onboarding-dismissed';
 
 const STEPS = [
     {
@@ -45,7 +48,7 @@ const STEPS = [
     },
 ];
 
-export default function AdminOnboardingWizard({ inviteCode, onDismiss }: Props) {
+export default function AdminOnboardingWizard({ inviteCode, organizationId, onDismiss }: Props) {
     const [step, setStep] = useState(0);
     const navigate = useNavigate();
     const { showToast } = useToast();
@@ -53,8 +56,11 @@ export default function AdminOnboardingWizard({ inviteCode, onDismiss }: Props) 
     const isLast = step === STEPS.length - 1;
 
     const handleDismiss = () => {
-        try { localStorage.setItem(LS_KEY, 'true'); } catch { /* noop */ }
+        // 화면은 즉시 닫고(사용자를 기다리게 하지 않는다), 기록은 기관 문서에 남긴다.
+        // 실패해도 안내가 다시 뜰 뿐이라 토스트로 방해하지 않고 로깅만 한다.
         onDismiss();
+        updateOrganization(organizationId, { onboardingDismissedAt: new Date().toISOString() })
+            .catch(err => logger.error('온보딩 완료 기록 실패', err));
     };
 
     const handleAction = () => {
@@ -159,11 +165,20 @@ export default function AdminOnboardingWizard({ inviteCode, onDismiss }: Props) 
     );
 }
 
-/** 위자드를 표시할지 판단하는 헬퍼 */
-AdminOnboardingWizard.shouldShow = (beneficiaryCount: number, employeeCount: number) => {
-    try {
-        if (localStorage.getItem(LS_KEY) === 'true') return false;
-    } catch { /* noop */ }
+/**
+ * 위자드를 표시할지 판단하는 헬퍼.
+ *
+ * 건너뛰기 여부는 **기관 문서**(organization.onboardingDismissedAt)에서 읽는다.
+ * 예전에는 localStorage 키 하나(`admin-onboarding-dismissed`)에 기록해, 한 관리자가
+ * PC 에서 건너뛰어도 휴대폰에서는 다시 처음부터 떴고, 키에 기관이 없어 기관을 옮긴
+ * 사용자에게는 새 기관의 안내까지 숨겨졌다.
+ */
+AdminOnboardingWizard.shouldShow = (
+    beneficiaryCount: number,
+    employeeCount: number,
+    organization: Pick<Organization, 'onboardingDismissedAt'> | null | undefined,
+) => {
+    if (organization?.onboardingDismissedAt) return false;
     // 이용자가 0명이고 직원이 본인 1명뿐일 때 표시
     return beneficiaryCount === 0 && employeeCount <= 1;
 };

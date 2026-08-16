@@ -30,6 +30,11 @@ export function useClassMatchingManager() {
   const [matchings, setMatchings] = useState<ClassMatching[]>([]);
   const [savedMatchings, setSavedMatchings] = useState<ClassMatching[]>([]); // 저장된 스냅샷
   const [deletedMatchingIds, setDeletedMatchingIds] = useState<string[]>([]);
+  // 반 목록/이력도 [저장] 이 서버에 함께 보내는 대상이다. 미저장 변경 감지(isDirty)가
+  // 이 스냅샷을 빼먹으면, 반을 새로 추가만 하고 이용자를 옮기지 않은 경우 matchings 가
+  // 그대로라 dirty 가 false 로 남아 경고 없이 변경이 유실된다.
+  const [savedGroups, setSavedGroups] = useState<string[]>([]);
+  const [savedGroupHistory, setSavedGroupHistory] = useState<{ yearMonth: string; groups: string[] }[]>([]);
 
   const today = new Date();
   const [selectedYear, setSelectedYear] = useState(today.getFullYear());
@@ -77,9 +82,13 @@ export function useClassMatchingManager() {
       // (새 담당자로 "배정 가능한" 후보는 아래 assignableStaffs에서 재직자만 추린다)
       setStaffs(staffData.filter(s => s.role !== 'superAdmin') as User[]);
       if (orgData) {
+        const nextGroups = getGroupsForYearMonth(orgData as Organization, yearMonth);
+        const nextHistory = (orgData as Organization).groupHistory || [];
         setOrganization(orgData as Organization);
-        setGroups(getGroupsForYearMonth(orgData as Organization, yearMonth));
-        setGroupHistory((orgData as Organization).groupHistory || []);
+        setGroups(nextGroups);
+        setGroupHistory(nextHistory);
+        setSavedGroups(nextGroups);
+        setSavedGroupHistory(nextHistory);
       }
       const tmplData = await getDailyPlanTemplates(userData.organizationId);
       setTemplates(tmplData);
@@ -239,9 +248,14 @@ export function useClassMatchingManager() {
     [unassigned, getBeneficiaryName, unassignedSearch]
   );
 
-  // 현재 상태와 저장된 스냅샷 비교 → 미저장 변경 감지
+  // 현재 상태와 저장된 스냅샷 비교 → 미저장 변경 감지.
+  // [저장]이 서버로 보내는 값(matchings + deletedMatchingIds + groups + groupHistory)을
+  // 빠짐없이 비교해야 한다. 하나라도 빠지면 그 항목만 바꾼 사용자는 경고 없이 변경을 잃는다.
   const isDirty = useMemo(() => {
     if (deletedMatchingIds.length > 0) return true;
+    // 반 목록은 순서까지 저장되므로(beneficiaryGroups 배열) 정렬 없이 그대로 비교한다.
+    if (JSON.stringify(groups) !== JSON.stringify(savedGroups)) return true;
+    if (JSON.stringify(groupHistory) !== JSON.stringify(savedGroupHistory)) return true;
     if (matchings.length !== savedMatchings.length) return true;
     const toKey = (m: ClassMatching) => JSON.stringify({
       id: m.id.startsWith('temp-') ? '__new__' : m.id,
@@ -256,7 +270,19 @@ export function useClassMatchingManager() {
     if (currentKeys.size !== savedKeys.size) return true;
     for (const k of currentKeys) if (!savedKeys.has(k)) return true;
     return false;
-  }, [deletedMatchingIds, matchings, savedMatchings]);
+  }, [deletedMatchingIds, matchings, savedMatchings, groups, savedGroups, groupHistory, savedGroupHistory]);
+
+  // 새로고침·탭 닫기로 미저장 변경이 날아가는 것을 막는다. 앱 내 라우팅 이동은
+  // BrowserRouter(데이터 라우터 아님)라 useBlocker 를 쓸 수 없어 화면의 '미저장' 배지가 담당한다.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   // 새로 배정 가능한 후보 = 재직(active) 직원만. status 미설정 레거시 데이터는 재직으로 간주.
   const assignableStaffs = useMemo(() => staffs.filter(s => (s.status ?? 'active') === 'active'), [staffs]);
