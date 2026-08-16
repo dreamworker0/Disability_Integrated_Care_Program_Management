@@ -19,23 +19,36 @@
  *                    (group·담당자·사유가 모두 빈 문서). 화면은 이 문서 없이도
  *                    미배정 영역을 그리므로 지워도 표시에 변화가 없다.
  *
+ * ## 먼저 배포할 것
+ *
+ * 껍데기를 **만드는 쪽**의 수정이 배포되기 전에 정리부터 하면, 사용자가 화면을 쓰는
+ * 즉시 같은 문서가 다시 쌓인다. 반드시 앱 배포가 끝난 뒤에 실행한다.
+ *
  * ## 실행
  *
  *   # ① 에뮬레이터 드라이런 (기본 — 아무 설정 없이)
  *   npx tsx scripts/cleanup-empty-records.ts --target=activityRecords
  *
  *   # ② 운영 드라이런 — 기관 하나부터 (백업 먼저: npm run db-export)
+ *   #    gcloud ADC 사용 시:
+ *   npx tsx scripts/cleanup-empty-records.ts --target=classMatchings --org=<orgId> --prod
+ *   #    서비스 계정 키 사용 시(--prod 불필요):
  *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> \
  *     npx tsx scripts/cleanup-empty-records.ts --target=classMatchings --org=<orgId>
  *
  *   # ③ 운영 실제 삭제
- *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_MIGRATION_PROD_CONFIRM=YES \
- *     npx tsx scripts/cleanup-empty-records.ts --target=classMatchings --org=<orgId> --execute
+ *   FIREBASE_MIGRATION_PROD_CONFIRM=YES \
+ *     npx tsx scripts/cleanup-empty-records.ts --target=classMatchings --org=<orgId> --prod --execute
  *
  *   --target   activityRecords | classMatchings (필수)
  *   --org      특정 기관만 (권장: 소수 기관부터 --execute 검증 후 전체)
  *   --month    특정 월(YYYY-MM)만
+ *   --prod     운영 프로젝트를 대상으로 한다 (gcloud ADC 를 쓸 때 필요).
+ *              GOOGLE_APPLICATION_CREDENTIALS 를 지정했다면 생략해도 된다.
  *   --execute  실제 삭제 수행. 없으면 드라이런(쓰기 없음)
+ *
+ * 어느 쪽을 향하는지는 시작 로그로 확인한다 —
+ * `🧪 에뮬레이터 모드` 또는 `🔗 대상 프로젝트: disability-integrated-care`.
  *
  * --execute 시 삭제 대상 원본 전체를 `backups/` 아래 JSON 으로 먼저 저장한다(롤백 보조).
  * `backups/` 는 .gitignore 에 있어 운영 문서가 저장소로 새지 않는다.
@@ -109,7 +122,11 @@ const ONLY_ORG = getArg('org');
 const ONLY_MONTH = getArg('month');
 const EXECUTE = hasFlag('execute');
 
-const isProduction = !!process.env.GOOGLE_APPLICATION_CREDENTIALS;
+// 운영 대상 판정: 서비스 계정 키(GOOGLE_APPLICATION_CREDENTIALS)를 지정했거나,
+// gcloud ADC 를 쓰면서 --prod 를 명시했을 때. ADC 는 환경변수를 남기지 않으므로
+// (db-count 등 이 저장소의 조회 스크립트가 쓰는 방식) 키 파일 유무만 보면
+// ADC 사용자가 운영을 겨냥하고도 조용히 에뮬레이터에 붙는다.
+const isProduction = !!process.env.GOOGLE_APPLICATION_CREDENTIALS || hasFlag('prod');
 if (isProduction && EXECUTE && process.env.FIREBASE_MIGRATION_PROD_CONFIRM !== 'YES') {
   console.error('\n🛑 운영 데이터 삭제가 감지되었습니다.');
   console.error('   FIREBASE_MIGRATION_PROD_CONFIRM=YES 를 함께 전달해 2차 컨펌하세요.');
@@ -117,7 +134,7 @@ if (isProduction && EXECUTE && process.env.FIREBASE_MIGRATION_PROD_CONFIRM !== '
   process.exit(1);
 }
 if (!isProduction) {
-  // 자격증명이 없으면 에뮬레이터로 간다 (migrate-template 과 동일한 기본값)
+  // 자격증명도 --prod 도 없으면 에뮬레이터로 간다 (migrate-template 과 동일한 기본값)
   process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
   process.env.FIREBASE_PROJECT_ID ??= 'demo-project';
 }
