@@ -179,14 +179,20 @@ export default function useOrgApplication() {
             setOcrStatus('done');
             setSuccess(true);
         } catch (err: unknown) {
-            // 서류 심사 불합격(failed-precondition)은 서버가 보낸 안내 문구를 그대로 보여준다 —
-            // 어떤 서류를 다시 올려야 하는지가 메시지에 들어 있다.
-            const code = (err as { code?: unknown })?.code;
-            if (typeof code === 'string' && code.includes('failed-precondition') && err instanceof Error) {
-                setError(err.message);
-            } else if (err instanceof Error) {
-                const errorMsg = err.message;
-                if (errorMsg.includes('resource-exhausted') || errorMsg.includes('요청이 너무 많습니다')) {
+            const code = typeof err === 'object' && err !== null && 'code' in err
+                ? String((err as { code?: unknown }).code)
+                : '';
+
+            if (err instanceof Error) {                const errorMsg = err.message;
+                if (code === 'functions/failed-precondition') {
+                    // 서류 부적격으로 접수가 거부된 경우 — 서버가 내려준 사유를 그대로 보여줘야
+                    // 신청자가 어떤 서류를 다시 올려야 하는지 알 수 있다. 일반 문구로 덮지 말 것.
+                    setError(errorMsg);
+                    // 반려된 파일을 그대로 남겨두면 같은 파일로 재제출하기 쉬우므로 선택을 비운다.
+                    setImageFile(null);
+                    setImagePreview(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                } else if (code === 'functions/resource-exhausted' || errorMsg.includes('resource-exhausted') || errorMsg.includes('요청이 너무 많습니다')) {
                     setError('요청 횟수를 초과했습니다. 나중에 다시 시도해주세요.');
                 } else {
                     setError('신청 중 오류가 발생했습니다. 다시 시도해주세요.');

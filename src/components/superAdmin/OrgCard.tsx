@@ -110,7 +110,8 @@ export default memo(function OrgCard({
                                         ID: <code className="bg-surface-100 dark:bg-surface-700 px-1 py-0.5 rounded text-xs font-mono">{org.id.slice(0, 8)}…</code>
                                     </span>
                                     <span>•</span>
-                                    <span>고유번호: {org.uniqueNumber}</span>
+                                    {/* 서류에서 번호를 못 읽어도 승인될 수 있다(고유번호증 + 기관명 일치) → 빈칸 대신 상태를 밝힌다 */}
+                                    <span>고유번호: {org.uniqueNumber || '미확인'}</span>
                                     <span>•</span>
                                     <span>직원 {visibleMembers.length}명</span>
                                     <span>•</span>
