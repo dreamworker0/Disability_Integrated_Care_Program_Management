@@ -365,8 +365,13 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
           }
         } else {
           if (!organizationId || !userId) continue;
+          // 계획도 없고 사용자가 입력한 것도 없는 슬롯까지 기록을 만들면, 내용이 전혀 없는
+          // 문서가 서버에 쌓인다. 그 빈 기록은 나중에 프로그램 삭제 가드(countProgramUsage)와
+          // 기록지 출력 점검(computeReportReadiness)에서 실제 활동처럼 세어져 가짜 경고를 만든다.
+          // 계획이 있는 슬롯은 그 계획을 기록으로 확정하는 의미가 있으므로 그대로 생성한다.
+          if (!currentPlan) continue;
           const defTime = getSlotDefaultTime(slot);
-          
+
           const newRecordData: ActivityRecordFormData = {
             date: selectedDate,
             beneficiaryId: selectedClient,

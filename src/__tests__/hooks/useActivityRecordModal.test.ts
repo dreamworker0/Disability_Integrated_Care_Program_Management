@@ -78,16 +78,22 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
     mockGetActivityRecordById.mockResolvedValue(null);
   });
 
-  it('handleSaveAll: 빈 슬롯에 대해 status="completed" 기록을 일괄 생성한다', async () => {
+  it('handleSaveAll: 계획이 있는 슬롯만 기록으로 확정한다', async () => {
     const setRecords = vi.fn();
-    const { result } = renderHook(() => useActivityRecordModal(makeProps({ setRecords })));
+    const plans = [
+      { date: DATE, timeSlot: '오전', clientId: 'c1', program: '체육', startTime: '09:30', endTime: '12:00' },
+      { date: DATE, timeSlot: '오후1', group: 'A반', program: '음악', startTime: '13:00', endTime: '15:00' },
+    ] as unknown as Parameters<typeof useActivityRecordModal>[0]['plans'];
+    const { result } = renderHook(() => useActivityRecordModal(makeProps({ setRecords, plans })));
 
     await act(async () => {
       await result.current.handleSaveAll();
     });
 
-    // 기본 6개 슬롯(REQUIRED_SLOTS)에 대해 신규 기록 생성
-    expect(mockAddActivityRecord).toHaveBeenCalledTimes(6);
+    // 개인 계획 1건 + 반 공통 계획 1건 = 2건만 생성된다.
+    expect(mockAddActivityRecord).toHaveBeenCalledTimes(2);
+    const created = mockAddActivityRecord.mock.calls.map(c => c[2]);
+    expect(created.map(d => d.timeSlot).sort()).toEqual(['오전', '오후1']);
     for (const call of mockAddActivityRecord.mock.calls) {
       const [orgId, userId, data] = call;
       expect(orgId).toBe(ORG);
@@ -95,9 +101,24 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
       expect(data.status).toBe('completed');
       expect(data.date).toBe(DATE);
       expect(data.beneficiaryId).toBe('c1');
+      expect(data.programCategory).toBeTruthy(); // 계획에서 가져온 프로그램이 실려 있다
     }
     expect(setRecords).toHaveBeenCalled();
     expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  // 회귀: 예전에는 계획도 기록도 없는 슬롯까지 전부 문서를 만들어, 내용이 전혀 없는
+  // 기록이 서버에 쌓였다. 그 껍데기가 나중에 프로그램 삭제 가드와 기록지 출력 점검에서
+  // 실제 활동처럼 세어져 가짜 경고를 만들었다.
+  it('handleSaveAll: 계획도 기록도 없는 슬롯에는 빈 기록을 만들지 않는다', async () => {
+    const { result } = renderHook(() => useActivityRecordModal(makeProps()));
+
+    await act(async () => {
+      await result.current.handleSaveAll();
+    });
+
+    expect(mockAddActivityRecord).not.toHaveBeenCalled();
+    expect(mockToastSuccess).toHaveBeenCalled(); // 완료 처리 자체는 정상적으로 끝난다
   });
 
   it('handleAddOrUpdate: 신규 기록을 status="completed" 로 추가한다', async () => {
