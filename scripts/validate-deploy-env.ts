@@ -9,20 +9,41 @@
 //
 // prebuild 가드(generate-sw-config.ts)와 달리 **문제가 있으면 exit 1 로 죽는다.**
 // 저쪽은 추적 파일을 보존하고 빌드를 계속해도 되지만, 이쪽은 이미 프로덕션으로 가는 길목이다.
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { config } from 'dotenv';
-import { deployEnvProblems } from './lib/deployEnvGuard';
+import { config, parse } from 'dotenv';
+import { deployEnvProblems, type EnvSource } from './lib/deployEnvGuard';
 import { EXPECTED_PROJECT_ID } from './lib/swConfigGuard';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
 
-// generate-sw-config.ts 와 같은 우선순위: 이미 설정된 process.env > .env.local > .env.
-// (CI 에서는 deploy.yml 이 ENV_FILE 시크릿으로 .env 를 만들어 둔 상태로 호출된다)
-config({ path: join(rootDir, '.env.local'), quiet: true });
-config({ path: join(rootDir, '.env'), quiet: true });
+/**
+ * 읽을 env 파일 — 우선순위 순(먼저 온 것이 이긴다. dotenv 는 기존 값을 덮지 않는다).
+ *
+ * **`functions/` 를 함께 읽는 이유**: CI 에서는 `ENV_FILE` 시크릿 하나로 루트 `.env` 와
+ * `functions/.env` 를 둘 다 만들지만, 로컬에서는 프런트엔드용(`.env`)과 백엔드용
+ * (`functions/.env`)으로 나뉘어 있다. `ENV_FILE` 은 그 둘의 합집합이므로 검증도 합쳐서 봐야
+ * 한다. 루트만 읽던 초기 버전은 `ALIMTALK_PROXY_URL` 이 `functions/.env` 에 정상적으로 있는
+ * 상태에서도 "값이 없다"고 실패했다 — 로컬에서 못 쓰는 검사는 반쪽이고, 거짓 경보는 경고를
+ * 무시하는 습관을 만든다.
+ */
+const ENV_FILES = [
+    '.env.local',
+    '.env',
+    join('functions', '.env.local'),
+    join('functions', '.env'),
+] as const;
+
+const sources: EnvSource[] = [];
+for (const relative of ENV_FILES) {
+    const path = join(rootDir, relative);
+    if (!existsSync(path)) continue;
+    config({ path, quiet: true });
+    // 파일별 값도 따로 보관한다 — 파일 간 값 충돌을 판정부가 볼 수 있게.
+    sources.push({ file: relative.replace(/\\/g, '/'), values: parse(readFileSync(path)) });
+}
 
 /** `--project <id>` 를 읽는다. 없으면 undefined. */
 function parseProjectArg(argv: string[]): string | undefined {
@@ -44,10 +65,15 @@ try {
 
 const problems = deployEnvProblems({
     env: process.env,
+    sources,
     swFileSource,
     expectedProjectId: EXPECTED_PROJECT_ID,
     deployTargetProjectId,
 });
+
+// 어떤 파일을 봤는지 항상 밝힌다 — 실패했을 때 "그 파일을 안 읽었나?"를 되묻지 않게.
+const checked = sources.length > 0 ? sources.map(source => source.file).join(', ') : '(env 파일 없음 — process.env 만)';
+console.log(`읽은 env 파일: ${checked}`);
 
 if (problems.length > 0) {
     console.error('\n❌ 배포 전 .env 검증 실패 — 배포를 중단합니다\n');
