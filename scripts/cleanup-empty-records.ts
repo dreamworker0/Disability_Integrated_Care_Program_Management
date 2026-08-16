@@ -68,6 +68,19 @@ const hasFlag = (name: string) => process.argv.includes(`--${name}`);
 /** 문자열 필드에 사람이 넣은 내용이 있는지 */
 const hasText = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
 
+/**
+ * createdAt 을 ISO 문자열로 — 이 저장소는 컬렉션마다 저장 형상이 다르다.
+ * classMatchings 는 'YYYY-MM-DD' 문자열(toLocalDateStr), activityRecords 는
+ * Firestore Timestamp 다. 판정 불가면 undefined.
+ */
+function toIsoStamp(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v.trim();
+  if (v && typeof v === 'object' && typeof (v as { toDate?: unknown }).toDate === 'function') {
+    return (v as { toDate: () => Date }).toDate().toISOString();
+  }
+  return undefined;
+}
+
 interface CleanupTarget {
   collection: string;
   /** 이 컬렉션의 조직 격리 필드 이름 (컬렉션마다 다르다) */
@@ -191,6 +204,24 @@ async function main(): Promise<void> {
   }
   console.log('\n   기관 / 월별 분포:');
   for (const [key, n] of [...byOrg.entries()].sort()) console.log(`     ${key.padEnd(44)} ${n}건`);
+
+  // 문서가 **언제 만들어졌는지** 함께 보여 준다. 월 필드(yearMonth·date)는 "어느 달의
+  // 데이터인가"일 뿐 "언제 입력했는가"가 아니라서, 둘을 혼동하면 최근 작업물을 지우는
+  // 것처럼 보인다. 삭제 판단은 내용(isEmpty)으로 하지만, 확인은 이 값으로 한다.
+  const stamps = victims
+    .map(v => toIsoStamp(v.data.createdAt))
+    .filter((s): s is string => !!s)
+    .sort();
+  console.log('\n   생성 시각(createdAt):');
+  if (stamps.length === 0) {
+    console.log('     (기록 없음 — 이 문서들에는 createdAt 이 없다)');
+  } else {
+    console.log(`     가장 오래된 것: ${stamps[0]}`);
+    console.log(`     가장 최근 것  : ${stamps[stamps.length - 1]}`);
+    if (stamps.length < victims.length) {
+      console.log(`     (${victims.length - stamps.length}건은 createdAt 없음)`);
+    }
+  }
 
   if (!EXECUTE) {
     console.log('\n   🔵 드라이런이라 아무것도 삭제하지 않았습니다. 실제 삭제는 --execute 를 붙이세요.\n');
