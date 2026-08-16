@@ -123,10 +123,18 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
   localCache.invalidatePrefix(`${COL}_`);
 }
 
-export async function deleteBeneficiary(id: string): Promise<void> {
-  // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
+export async function deleteBeneficiary(orgId: string, id: string): Promise<void> {
+  // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제.
+  //
+  // where('orgId','==',orgId) 는 선택이 아니라 필수다. hourHistories 의 read 규칙은
+  // `isOrgMember(resource.data.orgId)` 인데, Firestore 의 list 평가에서 resource 는 빈
+  // 객체라 등가 필터로 그 필드를 채워 주지 않으면 규칙이 통째로 거부된다
+  // ("Property orgId is undefined on object. for 'list'"). 필터가 없던 시절에는
+  // superAdmin(isSuperAdmin() 우회)만 이용자를 삭제할 수 있었고, 기관 관리자에게는
+  // 항상 permission-denied 였다. 쓰기 경로(addBeneficiary/updateBeneficiary)가 모든
+  // 이력 문서에 orgId 를 저장하므로 이 필터로 누락되는 문서는 없다.
   const subColRef = collection(db, `${COL}/${id}/hourHistories`);
-  const snapshot = await getDocs(subColRef);
+  const snapshot = await getDocs(query(subColRef, where('orgId', '==', orgId)));
   const { writeBatch } = await import('firebase/firestore');
   const batch = writeBatch(db);
   snapshot.docs.forEach(doc => {
@@ -134,5 +142,5 @@ export async function deleteBeneficiary(id: string): Promise<void> {
   });
   batch.delete(doc(db, COL, id));
   await batch.commit();
-  localCache.invalidatePrefix(`${COL}_`);
+  localCache.invalidatePrefix(`${COL}_${orgId}`);
 }

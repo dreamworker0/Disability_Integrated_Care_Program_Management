@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
+import { isBeneficiaryActiveOnDate } from '../../lib/beneficiaryUtils';
 
 export interface StaffPopoverInfo {
   anchor: { top: number; left: number };
@@ -49,7 +50,8 @@ function ActivityCalendarCell({
   onStaffRecordClick,
 }: ActivityCalendarCellProps) {
   const dayClientsData = useMemo(() => {
-    return activeClients.map(ben => {
+    // 종결일자가 지난 날짜에는 해당 이용자를 이 날의 입력 대상에서 제외한다.
+    return activeClients.filter(ben => isBeneficiaryActiveOnDate(ben, dateStr)).map(ben => {
       let completedCount = 0;
       let totalWithPlan = 0;
       const userGroup = getUserGroup(ben.id);
@@ -107,7 +109,7 @@ function ActivityCalendarCell({
       }
       return true;
     });
-  }, [activeClients, dayPlans, dayRecords, dynamicSlots, filterTypes, getUserGroup]);
+  }, [activeClients, dateStr, dayPlans, dayRecords, dynamicSlots, filterTypes, getUserGroup]);
 
   return (
     <div

@@ -5,8 +5,9 @@ import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
-import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
+import { getBeneficiaryHoursForMonth, isBeneficiaryTerminated } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
+import { isPermissionDenied } from '../lib/permissionError';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -61,6 +62,7 @@ export function useBeneficiaryManager() {
     cityGroupType: null,
     isActive: true,
     registrationDate: today,
+    endDate: '',
     appliedYearMonth: currentYM,
     changeReason: '',
   });
@@ -75,6 +77,7 @@ export function useBeneficiaryManager() {
     emoji: undefined,
     note: '',
     registrationDate: today,
+    endDate: '',
     isActive: true,
     assignedStaffUids: [],
     appliedYearMonth: currentYM,
@@ -131,6 +134,7 @@ export function useBeneficiaryManager() {
       emoji: b.emoji || undefined,
       note: b.note || '',
       registrationDate: b.registrationDate || today,
+      endDate: b.endDate || '',
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
       appliedYearMonth: currentYM,
@@ -152,6 +156,7 @@ export function useBeneficiaryManager() {
       emoji: undefined,
       note: '',
       registrationDate: today,
+      endDate: '',
       isActive: true,
       assignedStaffUids: [],
       appliedYearMonth: currentYM,
@@ -213,6 +218,7 @@ export function useBeneficiaryManager() {
       cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
       isActive: b.isActive,
       registrationDate: b.registrationDate || today,
+      endDate: b.endDate || '',
       appliedYearMonth: currentYM,
       changeReason: '정책 및 배정 정보 변경',
     });
@@ -222,9 +228,27 @@ export function useBeneficiaryManager() {
     setEditingAdditionalId(null);
   };
 
+  /** 종결일자가 등록일자보다 빠르면 안 된다. 문제가 있으면 토스트를 띄우고 false 반환. */
+  const validateEndDate = (registrationDate: string | undefined, endDate: string | undefined) => {
+    if (endDate && registrationDate && endDate < registrationDate) {
+      toast.error('종결일자는 등록일자보다 빠를 수 없습니다.');
+      return false;
+    }
+    return true;
+  };
+
+  /**
+   * 종결일자가 **이미 지났으면** 비활성으로 저장한다.
+   * 종결일자 당일까지는 서비스를 이용하므로, 미래 날짜(종결 예정)는 활성 상태를 유지한다.
+   * 종결 월이 지난 뒤 목록에서 빠지는 처리는 isBeneficiaryActiveInMonth 가 월 단위로 담당한다.
+   */
+  const resolveIsActive = (endDate: string | undefined, isActive: boolean) =>
+    (endDate && endDate < today ? false : isActive);
+
   const handleSaveAdditional = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId || !editingAdditionalId) return;
+    if (!validateEndDate(additionalFormData.registrationDate, additionalFormData.endDate)) return;
 
     try {
       const original = beneficiaries.find(b => b.id === editingAdditionalId);
@@ -236,6 +260,7 @@ export function useBeneficiaryManager() {
       const cityGroupType = additionalFormData.cityHours
         ? (additionalFormData.cityGroupType || null)
         : null;
+      const isActive = resolveIsActive(additionalFormData.endDate, additionalFormData.isActive);
 
       // 항상 명시적으로 이력 추가
       const historyItem = {
@@ -243,7 +268,7 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive,
         updatedAt: new Date().toISOString(),
         reason: additionalFormData.changeReason || '정책 정보 변경'
       };
@@ -257,8 +282,9 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive,
         registrationDate: additionalFormData.registrationDate,
+        endDate: additionalFormData.endDate || '',
         history: newHistory
       });
 
@@ -274,9 +300,13 @@ export function useBeneficiaryManager() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userData?.organizationId) return;
+    if (!validateEndDate(formData.registrationDate, formData.endDate)) return;
 
     try {
-      const { appliedYearMonth, changeReason, ...rawFormData } = formData;
+      const { appliedYearMonth, changeReason, ...formFields } = formData;
+      // 종결일자가 있으면 활성 여부와 무관하게 비활성으로 저장한다.
+      const isActive = resolveIsActive(formData.endDate, formData.isActive);
+      const rawFormData = { ...formFields, isActive };
 
       if (editingId) {
         const original = beneficiaries.find(b => b.id === editingId);
@@ -285,8 +315,9 @@ export function useBeneficiaryManager() {
         const isPolicyChanged = !original ||
           original.allottedHours !== formData.allottedHours ||
           original.cityHours !== formData.cityHours ||
-          original.isActive !== formData.isActive ||
+          original.isActive !== isActive ||
           original.registrationDate !== formData.registrationDate ||
+          (original.endDate || '') !== (formData.endDate || '') ||
           original.note !== formData.note;
 
         if (isPolicyChanged) {
@@ -294,9 +325,9 @@ export function useBeneficiaryManager() {
             appliedYearMonth: formData.appliedYearMonth || currentYM,
             allottedHours: formData.allottedHours,
             cityHours: formData.cityHours || null,
-            isActive: formData.isActive,
+            isActive,
             updatedAt: new Date().toISOString(),
-            reason: formData.changeReason || '정책 정보 변경'
+            reason: formData.changeReason || (formData.endDate ? '서비스 종결' : '정책 정보 변경')
           };
           
           newHistory = [
@@ -316,7 +347,7 @@ export function useBeneficiaryManager() {
           appliedYearMonth: firstYM,
           allottedHours: formData.allottedHours,
           cityHours: formData.cityHours || null,
-          isActive: formData.isActive,
+          isActive,
           updatedAt: new Date().toISOString(),
           reason: '최초 시스템 등록'
         }];
@@ -336,6 +367,12 @@ export function useBeneficiaryManager() {
   };
 
   const handleDelete = useCallback(async (b: Beneficiary) => {
+    const orgId = userData?.organizationId;
+    if (!orgId) {
+      toast.error('기관 정보를 불러올 수 없습니다. 다시 로그인해 주세요.');
+      return;
+    }
+
     const isConfirmed = await confirm({
       title: '삭제 확인',
       message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
@@ -345,15 +382,18 @@ export function useBeneficiaryManager() {
 
     if (isConfirmed) {
       try {
-        await deleteBeneficiary(b.id);
+        await deleteBeneficiary(orgId, b.id);
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
         logger.error('Error deleting:', error);
-        toast.error('삭제에 실패했습니다.');
+        // 원인을 일반 문구로 뭉개면 권한 문제인지 네트워크 문제인지 구분할 수 없다.
+        toast.error(isPermissionDenied(error)
+          ? '권한이 없어 삭제하지 못했습니다. 기관 관리자 권한인지 확인해 주세요.'
+          : '삭제에 실패했습니다.');
       }
     }
-  }, [confirm, fetchData]);
+  }, [confirm, fetchData, userData?.organizationId]);
 
   const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -363,7 +403,13 @@ export function useBeneficiaryManager() {
       const now = new Date();
       const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const nextActive = !b.isActive;
-      
+
+      // 이미 종결일자가 지난 당사자는 다시 활성화할 수 없다 (종결일자를 먼저 지워야 한다).
+      if (nextActive && isBeneficiaryTerminated(b, today)) {
+        toast.error('종결 처리된 당사자입니다. 활성화하려면 추가정보에서 종결일자를 먼저 지워주세요.');
+        return;
+      }
+
       const historyItem = {
         appliedYearMonth: currentYM,
         allottedHours: b.allottedHours,
@@ -389,7 +435,7 @@ export function useBeneficiaryManager() {
       logger.error('Error toggling active status:', error);
       toast.error('상태 변경에 실패했습니다.');
     }
-  }, [userData?.organizationId, fetchData]);
+  }, [userData?.organizationId, fetchData, today]);
 
   const filtered = beneficiaries
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))

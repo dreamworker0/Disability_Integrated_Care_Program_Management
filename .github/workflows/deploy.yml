@@ -20,6 +20,23 @@ on:
         description: '운영 배포를 확인하려면 배포 대상 프로젝트 ID를 그대로 입력'
         required: true
         type: string
+      # 배포 범위 — **수동 실행에만** 적용된다. 자동 경로(workflow_run)는 항상 전체를 배포하므로
+      # 이 입력을 추가해도 머지 시 동작은 달라지지 않는다.
+      #
+      # 좁게 시작할 수단이 필요한 이유: 배포용 서비스 계정의 IAM 역할은 **실제로 배포해 보기
+      # 전에는 충분한지 확정할 수 없다**(docs/deploy-service-account.md 4.2 — "한두 번의 반복을
+      # 예상하는 것이 정상"). 전체 배포로 처음 시도하면 hosting 은 나가고 functions 에서
+      # 실패하는 부분 배포가 되기 쉽다. hosting 만 먼저 돌려 계정이 실제로 동작하는지 확인한 뒤
+      # 넓히면 그 상태를 피할 수 있다.
+      scope:
+        description: '배포 범위 (수동 실행 전용 — 자동 배포는 항상 all)'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - hosting
+          - functions-rules-indexes
 
 # 프로덕션 배포는 동시 실행을 직렬화하되, 진행 중인 배포는 취소하지 않는다(중단 위험 방지).
 concurrency:
@@ -101,19 +118,28 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # master 푸시는 PR 머지 커밋 단위이므로 first-parent diff가 해당 푸시의 변경 전체다.
-          CHANGED=$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)
-          echo "변경 파일:"
-          echo "$CHANGED"
-          if [ -z "$CHANGED" ]; then
-            echo "::warning::diff 산출 실패 또는 빈 diff — 안전하게 배포를 진행합니다."
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED" | grep -qvE '^\.github/|\.md$'; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::워크플로/문서만 변경된 푸시 — 배포를 생략합니다."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
+          # CI 가 통과한 master 푸시는 그대로 배포한다 — 변경 파일로 거르지 않는다.
+          #
+          # 예전에는 `git diff --name-only HEAD^ HEAD` 로 걸러 워크플로/문서만 바뀐 푸시의
+          # 배포를 생략했다. 그 전제는 **"master 푸시 = PR 머지 커밋 하나"** 였는데,
+          # 이 저장소는 master 이력이 선형이라 rebase 로 머지한다. 그러면 한 번의 푸시에
+          # 커밋이 N 개 올라가고 `HEAD^..HEAD` 는 **마지막 하나만** 보게 된다.
+          #
+          # 2026-08-08 실측: PR #6(커밋 8개)을 rebase 머지했더니 마지막 커밋이
+          # `.github/workflows/deploy.yml` 만 건드린 것이어서 `deploy=false` 로 판정됐다.
+          # 리팩토링 코드 전부가 master 에 올라갔는데도 배포가 조용히 생략됐고, 워크플로는
+          # **초록으로 끝나** 아무도 눈치채지 못할 뻔했다. "배포가 안 나가는데 실패 신호도
+          # 없는" 종류라 사고로서는 나쁜 축이다.
+          #
+          # squash 머지에서도 같은 문제가 생길 수 있고(푸시 단위가 커밋 단위와 어긋남),
+          # 머지 방식은 리포 설정이라 워크플로 파일만 보고는 알 수 없다. 그래서 판정 자체를
+          # 없앴다 — 배포가 몇 분 더 도는 낭비보다, 배포가 조용히 빠지는 쪽이 훨씬 비싸다.
+          #
+          # 문서만 바뀐 푸시는 여전히 배포되지 않는다. ci.yml 의 `paths-ignore`(`**.md`,
+          # `docs/**`)가 CI 자체를 돌리지 않아 workflow_run 이 발생하지 않기 때문이다.
+          # 남는 낭비는 `.github/**` 만 바꾼 푸시뿐이고, 그건 드물다.
+          echo "::notice::CI 통과한 master 푸시 — 배포를 진행합니다."
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: gate
@@ -210,7 +236,19 @@ jobs:
           esac
           echo "배포 대상: $FIREBASE_PROJECT_ID"
 
+      # 배포 범위 안내 — 로그만 봐도 이번 실행이 무엇을 배포했는지 알 수 있게 한다.
+      # (부분 배포를 나중에 되짚을 때 이 줄이 기준점이 된다)
+      - name: Announce deploy scope
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::notice::수동 배포 범위: ${{ inputs.scope }}"
+          else
+            echo "::notice::자동 배포 — 전체(hosting + functions + rules + indexes)"
+          fi
+
       - name: Deploy Hosting
+        # 자동 경로(workflow_run)에는 inputs 가 없으므로 event_name 검사로 먼저 걸러 전체 배포를 유지한다.
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'hosting'
         # firebase-tools CLI로 직접 배포한다(아래 Functions 단계와 동일한 검증된 방식).
         # 알려진 무해 오류: 릴리스가 라이브에 실제로 적용된 뒤에도 firebase-tools가
         # HTTP 400("supplied version ... is the current active version")을 던지며 exit 1
@@ -239,9 +277,11 @@ jobs:
           fi
 
       - name: Build Functions
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'functions-rules-indexes'
         run: cd functions && npm run build
 
       - name: Deploy Functions & Rules & Indexes
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'functions-rules-indexes'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -260,7 +300,10 @@ jobs:
       #
       # 양방향으로 본다 — 공개 대상에 바인딩이 없으면 기능 장애, 공개 대상이 아닌 함수(트리거·
       # 스케줄러)에 바인딩이 있으면 의도치 않은 노출. 정책은 scripts/lib/publicInvokerPolicy.ts.
+      #
+      # hosting 만 배포한 실행에서는 함수가 바뀌지 않았으므로 건너뛴다(위 Deploy Functions 와 같은 조건).
       - name: Verify Cloud Run invoker bindings
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'functions-rules-indexes'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
