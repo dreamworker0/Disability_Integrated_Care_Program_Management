@@ -162,6 +162,50 @@ describe('useClassMatchingManager', () => {
 
             expect(result.current.isDirty).toBe(true);
         });
+
+        // 회귀: isDirty 가 matchings 만 비교하던 시절, 반을 새로 추가하기만 하면
+        // (이용자를 옮기지 않으므로) matchings 가 그대로라 dirty 가 false 로 남아
+        // '미저장' 경고 없이 반 목록 변경이 통째로 유실됐다.
+        it('반을 새로 추가하기만 해도 isDirty가 true가 된다', async () => {
+            mockGetClassMatchings.mockResolvedValue([
+                { id: 'current1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' }
+            ]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(result.current.isDirty).toBe(false);
+
+            act(() => {
+                result.current.setLocalGroups(['A반', 'B반', 'C반']); // 반 관리 모달에서 C반 추가
+            });
+            act(() => {
+                result.current.handleSaveGroups(); // 모달의 '저장' — 로컬 상태만 반영된다
+            });
+
+            expect(result.current.groups).toEqual(['A반', 'B반', 'C반']);
+            expect(result.current.isDirty).toBe(true);
+        });
+
+        // 반 목록을 원래 값으로 되돌려도 dirty 는 유지된다 — handleSaveGroups 가
+        // groupHistory 에 '이 달의 반 목록' 항목을 명시적으로 추가하고, 그 항목 자체가
+        // 저장 대상이기 때문이다(이전에는 그 달 항목이 없어 기관 문서 폴백을 탔다).
+        it('반 목록을 되돌려도 groupHistory 변경이 남아 isDirty가 유지된다', async () => {
+            mockGetClassMatchings.mockResolvedValue([
+                { id: 'current1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' }
+            ]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            act(() => { result.current.setLocalGroups(['A반', 'B반', 'C반']); });
+            act(() => { result.current.handleSaveGroups(); });
+            expect(result.current.isDirty).toBe(true);
+
+            act(() => { result.current.setLocalGroups(['A반', 'B반']); });
+            act(() => { result.current.handleSaveGroups(); });
+            expect(result.current.groups).toEqual(['A반', 'B반']);
+            expect(result.current.isDirty).toBe(true);
+        });
     });
 
     describe('반 배정 로직 (assignToGroup / removeFromGroup)', () => {

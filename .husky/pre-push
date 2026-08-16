@@ -13,7 +13,12 @@ UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null ||
 if [ "$PREPUSH_FULL" = "1" ]; then
   echo "▶ PREPUSH_FULL=1 — 경로 선택 없이 전체 검증을 실행한다."
   CHANGED="ALL"
-elif [ -n "$UPSTREAM" ]; then
+# `@{u}` 는 브랜치 설정만 보므로, 원격 브랜치가 사라져도 **이름은 여전히 해석된다.**
+# PR 이 머지되면 GitHub 이 head 브랜치를 자동 삭제하고 `git remote prune` 이 추적 ref 를
+# 지우는데, 그때 `@{u}` 는 origin/<브랜치> 를 돌려주지만 그 ref 는 없어서 아래 diff 가
+# "ambiguous argument" 로 죽는다(exit 128 → 푸시 자체가 막힌다). 머지 후 같은 브랜치명으로
+# 다시 작업하는 흐름에서 매번 재발하므로, 이름뿐 아니라 **ref 존재까지** 확인한다.
+elif [ -n "$UPSTREAM" ] && git rev-parse --verify --quiet "$UPSTREAM" >/dev/null 2>&1; then
   CHANGED=$(git diff --name-only "$UPSTREAM"...HEAD)
 else
   echo "⚠️  upstream 브랜치가 없어 변경 범위를 특정할 수 없다 — 전체 검증을 실행한다."

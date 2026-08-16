@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
 import { FileSpreadsheet, RefreshCw, CalendarX2, Upload } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
+import { isBeneficiaryActiveOnDate } from '../../lib/beneficiaryUtils';
 import ActivityRecordCalendar from './ActivityRecord/ActivityRecordCalendar';
 import { StaffRecordPopover } from './ActivityRecord/StaffRecordPopover';
 import type { StaffPopoverInfo } from './ActivityCalendarCell';
@@ -124,11 +125,18 @@ function ActivityRecordManager() {
             />
           </div>
           <div className="max-h-56 overflow-y-auto space-y-0.5">
-            {managerState.activeClients.length === 0 ? (
-              <p className="text-xs text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>
-            ) : (
-              managerState.activeClients
+            {(() => {
+              // 종결일자가 지난 날짜에는 그 이용자의 기록을 새로 넣을 수 없다.
+              const selectableClients = managerState.activeClients
                 .filter(ben => ben.name.toLowerCase().includes(managerState.searchTerm.toLowerCase()))
+                .filter(ben => isBeneficiaryActiveOnDate(ben, managerState.popoverDate!));
+              if (managerState.activeClients.length === 0) {
+                return <p className="text-xs text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>;
+              }
+              if (selectableClients.length === 0) {
+                return <p className="text-xs text-surface-400 px-1 py-2">이 날짜에 기록을 넣을 수 있는 이용자가 없습니다. (종결일자 이후이거나 검색 결과 없음)</p>;
+              }
+              return selectableClients
                 .map(ben => {
                   const dayRecords = managerState.recordsByDate[managerState.popoverDate!] || [];
                   const hasRecord = dayRecords.some(r => r.status !== 'hidden');
@@ -146,8 +154,8 @@ function ActivityRecordManager() {
                     {hasRecord && <span className="text-[10px] bg-primary-100 dark:bg-primary-800/40 text-primary-600 dark:text-primary-300 px-1.5 py-0.5 rounded-full">기록있음</span>}
                   </button>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
           <button
             onClick={() => managerState.setPopoverDate(null)}

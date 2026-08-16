@@ -35,9 +35,10 @@ export default function AdminDashboard() {
 
     return (
         <div className="w-full mx-auto animate-fade-in">
-            {showOnboarding && (
+            {showOnboarding && userData?.organizationId && (
                 <AdminOnboardingWizard
                     inviteCode={inviteCode}
+                    organizationId={userData.organizationId}
                     onDismiss={() => setShowOnboarding(false)}
                 />
             )}

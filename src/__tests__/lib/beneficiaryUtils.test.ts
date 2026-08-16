@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import { getBeneficiaryHoursForMonth, isBeneficiaryActiveInMonth, isBeneficiaryActiveOnDate, isBeneficiaryTerminated } from '../../lib/beneficiaryUtils';
 import type { Beneficiary } from '../../types/beneficiary';
 
 describe('getBeneficiaryHoursForMonth', () => {
@@ -200,5 +200,64 @@ describe('getBeneficiaryHoursForMonth', () => {
     const result = getBeneficiaryHoursForMonth(beneficiary, '2026-04');
     expect(result.cityGroupType).toBe('2인');
     expect(result.cityHours).toBe(44);
+  });
+});
+
+describe('isBeneficiaryActiveInMonth / isBeneficiaryTerminated — 종결일자 판정', () => {
+  const base = {
+    id: 'b1',
+    orgId: 'org1',
+    name: '홍길동',
+    birthDate: '1990-01-01',
+    gender: '남',
+    allottedHours: 132,
+    cityHours: null,
+    disabilityType: '지적',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    history: []
+  } satisfies Beneficiary;
+
+  it('종결일자가 없으면 isActive 를 그대로 따른다', () => {
+    expect(isBeneficiaryActiveInMonth({ ...base, endDate: '' }, '2026-08')).toBe(true);
+    expect(isBeneficiaryActiveInMonth({ ...base, endDate: '', isActive: false }, '2026-08')).toBe(false);
+  });
+
+  it('8/31 종결이면 8월까지는 대상, 9월부터 제외된다', () => {
+    const b = { ...base, endDate: '2026-08-31' };
+    expect(isBeneficiaryActiveInMonth(b, '2026-07')).toBe(true);
+    expect(isBeneficiaryActiveInMonth(b, '2026-08')).toBe(true);
+    expect(isBeneficiaryActiveInMonth(b, '2026-09')).toBe(false);
+  });
+
+  it('종결일이 지나 비활성이 된 뒤에도 종결 월 이전 기록은 계속 입력할 수 있다', () => {
+    const b = { ...base, endDate: '2026-08-31', isActive: false };
+    expect(isBeneficiaryActiveInMonth(b, '2026-08')).toBe(true);
+    expect(isBeneficiaryActiveInMonth(b, '2026-09')).toBe(false);
+  });
+
+  it('종결일자 다음 날짜부터는 그 날의 기록을 넣을 수 없다 (일 단위 판정)', () => {
+    const b = { ...base, endDate: '2026-08-31' };
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-30')).toBe(true);
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-31')).toBe(true);  // 종결일 당일까지는 이용
+    expect(isBeneficiaryActiveOnDate(b, '2026-09-01')).toBe(false);
+  });
+
+  it('종결일자가 월 중간이면 그 날 이후 날짜는 같은 달이어도 막힌다', () => {
+    const b = { ...base, endDate: '2026-08-15' };
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-15')).toBe(true);
+    expect(isBeneficiaryActiveOnDate(b, '2026-08-16')).toBe(false);
+  });
+
+  it('종결일자가 없으면 날짜 판정도 isActive 를 따른다', () => {
+    expect(isBeneficiaryActiveOnDate({ ...base, endDate: '' }, '2026-08-20')).toBe(true);
+    expect(isBeneficiaryActiveOnDate({ ...base, endDate: '', isActive: false }, '2026-08-20')).toBe(false);
+  });
+
+  it('종결일자 당일까지는 종결로 보지 않는다', () => {
+    expect(isBeneficiaryTerminated({ endDate: '2026-08-31' }, '2026-08-31')).toBe(false);
+    expect(isBeneficiaryTerminated({ endDate: '2026-08-31' }, '2026-09-01')).toBe(true);
+    expect(isBeneficiaryTerminated({ endDate: '' }, '2026-09-01')).toBe(false);
   });
 });

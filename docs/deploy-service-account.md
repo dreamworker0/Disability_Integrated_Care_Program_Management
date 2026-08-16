@@ -58,9 +58,14 @@ export PROJECT_ID=disability-integrated-care
 export SA_NAME=github-deploy
 export SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 
-# 런타임 SA(함수가 실제로 실행될 때의 신분) — 기본값은 Compute 기본 SA 다
-export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-export RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+# 런타임 SA(함수가 실제로 실행될 때의 신분)
+# ⚠️ 이 프로젝트는 App Engine 기본 SA 다 — Compute 기본 SA 가 아니다(2026-08-08 실측).
+export RUNTIME_SA="${PROJECT_ID}@appspot.gserviceaccount.com"
+
+# 참고: Compute 기본 SA 를 쓰는 프로젝트라면 아래 형태다. 어느 쪽인지는 **추측하지 말고**
+# 3.4 의 방법으로 확인한다.
+# export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+# export RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 ```
 
 ### 3.2 계정 생성
@@ -121,12 +126,33 @@ done
 그 SA 에 대한 `iam.serviceAccountUser` 가 필요하다. 프로젝트 수준으로 주면 *모든* 서비스
 계정을 가장할 수 있게 되므로, **해당 SA 리소스에만** 준다.
 
+> ⚠️ **이 단계를 빼먹으면 3절의 프로젝트 수준 역할을 전부 제대로 줘도 functions 배포만
+> 실패한다.** 그리고 **프로젝트 IAM 화면(`iam-admin/iam`)에는 이 바인딩이 보이지 않는다** —
+> 서비스 계정 리소스에 붙는 권한이라 그 목록의 대상이 아니다. 2026-08-08 에 실제로
+> 겪었다: 프로젝트 IAM 만 보고 "역할이 충분하다"고 판단했으나 배포가 아래 에러로 멈췄다.
+>
+> ```
+> Error: Missing permissions required for functions deploy. You must have permission
+> iam.serviceAccounts.ActAs on service account disability-integrated-care@appspot.gserviceaccount.com.
+> ```
+>
+> 이 에러 메시지가 런타임 SA 의 정확한 주소를 알려주므로, **런타임 SA 를 모르겠으면 일부러
+> 한 번 실패시켜 확인하는 것이 가장 빠르다.** (하나만 배포되는 상태를 만들지 않으려면
+> `deploy.yml` 의 `scope: functions-rules-indexes` 로 좁혀서 시도한다.)
+>
+> 현재 상태 확인은 이렇게 한다:
+> ```bash
+> gcloud iam service-accounts get-iam-policy "$RUNTIME_SA" --project "$PROJECT_ID"
+> ```
+
 ```bash
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
   --project "$PROJECT_ID" \
   --member "serviceAccount:${SA_EMAIL}" \
   --role roles/iam.serviceAccountUser
 ```
+
+> PowerShell 에서는 줄바꿈이 `\` 가 아니라 백틱(`` ` ``)이다. 헷갈리면 **한 줄로** 붙여넣는다.
 
 ### 3.5 넓은 역할로 시작하고 싶다면
 

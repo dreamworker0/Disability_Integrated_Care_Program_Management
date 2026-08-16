@@ -207,7 +207,9 @@ export default function BulkAbsenceModal({
     setStep('input');
   };
 
-  const canProceedToConfirm = selectedBeneficiaryId && startDate && endDate && startDate <= endDate && reason.trim();
+  // 종결일자 이후 날짜에는 기록을 만들 수 없다 (직접 입력한 날짜도 여기서 막는다).
+  const exceedsTermination = !!selectedBeneficiary?.endDate && !!endDate && endDate > selectedBeneficiary.endDate;
+  const canProceedToConfirm = selectedBeneficiaryId && startDate && endDate && startDate <= endDate && reason.trim() && !exceedsTermination;
 
   if (!isOpen) return null;
 
@@ -289,6 +291,7 @@ export default function BulkAbsenceModal({
                       type="date"
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
+                      max={selectedBeneficiary?.endDate || undefined}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                     />
                     <span className="text-surface-400 font-medium shrink-0">~</span>
@@ -297,9 +300,15 @@ export default function BulkAbsenceModal({
                       value={endDate}
                       onChange={e => setEndDate(e.target.value)}
                       min={startDate}
+                      max={selectedBeneficiary?.endDate || undefined}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                     />
                   </div>
+                  {selectedBeneficiary?.endDate && (
+                    <p className={`mt-1.5 text-xs ${exceedsTermination ? 'text-red-500' : 'text-surface-400'}`}>
+                      종결일자({selectedBeneficiary.endDate}) 이후 날짜에는 기록을 넣을 수 없습니다.
+                    </p>
+                  )}
                   {targetInfo && (
                     <p className="mt-1.5 text-xs text-surface-500 dark:text-surface-400">
                       총 {targetInfo.totalDays}일 중 평일 <strong className="text-surface-700 dark:text-surface-200">{targetInfo.allWeekdays.length}</strong>일

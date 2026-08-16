@@ -14,7 +14,15 @@ import {
 
 export type ActivityCalendarViewType = 'month' | 'week' | 'day';
 
-export function useActivityCalendarView(focusMonth: string | null, excludeWeekends: boolean) {
+/**
+ * @param resolveExcludeWeekends 표시 중인 달(YYYY-MM)의 주말 제외 여부.
+ *   주말 설정은 월 단위 이력이라 boolean 하나로는 달 이동을 따라갈 수 없어 함수로 받는다.
+ *   주/일 뷰가 달을 걸치는 경우 기준 날짜(currentMonth)가 속한 달의 설정을 쓴다.
+ */
+export function useActivityCalendarView(
+  focusMonth: string | null,
+  resolveExcludeWeekends: (yearMonth: string) => boolean,
+) {
   const [currentMonth, setCurrentMonth] = useState(() => {
     if (focusMonth) {
       const parsedDate = parseISO(focusMonth + '-01');
@@ -36,6 +44,9 @@ export function useActivityCalendarView(focusMonth: string | null, excludeWeeken
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusMonth]);
+
+  // 표시 중인 달 기준으로 매 렌더 재계산 — 달을 옮기면 그 달의 설정이 따라온다.
+  const excludeWeekends = resolveExcludeWeekends(format(currentMonth, 'yyyy-MM'));
 
   const displayDays = useMemo(() => {
     let startDay, endDay;

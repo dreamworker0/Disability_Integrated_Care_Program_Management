@@ -15,17 +15,43 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 
 ## 2. 표준 배포 경로 — 로컬 Firebase CLI
 
-**표준 배포는 로컬에서 Firebase CLI로 직접 수행**한다. 이 프로젝트에 GitHub Actions 자동 배포 경로는 **없다**.
+**표준 배포는 이제 GitHub Actions다**(ADR-0006 완료, 2026-08-08). 로컬 Firebase CLI 배포도
+그대로 동작하며 폴백으로 남는다.
 
-- **"푸시함 ≠ 배포됨"**: `origin` 푸시는 백업일 뿐 프로덕션에 아무 영향이 없다.
-  아래 배포 명령을 직접 실행해야 배포가 완료된 것이다.
-- `origin`(`dreamworker0/Disability_Integrated_Care_Program_Management`, PRIVATE, `master`만)은 **백업용**이며
-  레포 단위로 **Actions가 비활성화**되어 있다(`gh api repos/.../actions/permissions` → `enabled: false`).
-  master 푸시로 `deploy.yml`이 실행되는 일은 없으므로 `gh run list` / `gh run watch`를 기다리지 않는다.
+- ⚠️ **"푸시함 ≠ 배포됨"은 더 이상 사실이 아니다.** master에 머지하면 `ci.yml` 통과 후
+  `deploy.yml`이 hosting·functions·rules·indexes를 **프로덕션에 배포한다.** 예전에 이 문서와
+  CLAUDE.md에 적혀 있던 "백업 remote", "Actions 비활성" 서술은 폐기됐다.
+- master에 머지하는 것은 **곧 릴리스**다. 머지 전에 그 사실을 인지하고 판단할 것.
+- 배포 계정은 `github-deploy@disability-integrated-care.iam.gserviceaccount.com`(최소권한).
+  Firestore **데이터 접근 권한은 없다** — 색인 관리자만 있고 `datastore.user` 계열은 없다.
+- **좁은 수동 배포**가 필요하면 Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
+  `confirm`에 프로젝트 ID를 그대로 타이핑하고, `scope`로 `hosting` / `functions-rules-indexes`
+  중 하나를 고른다. 수동 경로는 대상 커밋의 **CI 성공까지 확인**하므로 우회 수단이 아니다.
+- `preview.yml`은 **Actions UI에서 수동 비활성**(`Disabled`)이다. ⚠️ 이 비활성은 리포 설정에만
+  있고 파일에는 없다 — 워크플로 파일만 읽어서는 알 수 없고 `Enable workflow` 한 번이면
+  되살아난다. 켜면 PR마다 프로덕션 프로젝트에 **인증 없이 접근 가능한 공개 프리뷰 URL**이
+  생긴다(2026-08-08에 1회 실증).
+
+### 배포가 조용히 빠지는 함정 (2026-08-08 실측)
+
+- `gate`의 옛 변경 판정(`git diff --name-only HEAD^ HEAD`)은 **rebase/squash 머지에서
+  오작동**했다. 이 저장소는 이력이 선형이라 rebase로 머지하는데, 그러면 한 푸시에 커밋이
+  여러 개 올라가 마지막 하나만 판정 대상이 된다. PR #6에서 실제로 **초록인데 배포 skip**이
+  발생했다. 판정 자체를 제거해 해결했다.
+- **워크플로가 초록이라고 배포된 것이 아니다.** 잡이 skip돼도 실행은 success로 끝난다.
+  배포 여부는 `deploy` 잡의 **스텝 단위 결론**으로 확인한다(15초짜리 초록은 배포가 아니다).
 - `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
-- `.github/workflows/*`는 포크에서 물려받은 **dormant** 파일이다. **Actions를 다시 켜지 말 것** —
-  시크릿이 없어 `ci.yml`은 실패하고, `deploy.yml`은 `workflow_dispatch`가 열려 있어
-  실수로 프로덕션(`disability-integrated-care`)에 배포될 수 있다.
+- `.github/workflows/*`는 포크에서 물려받았지만 이 용도에 맞게 만들어져 있다(ADR-0006 분석).
+  **임의로 Actions를 켜지 말 것** — 켜는 것은 ADR-0006의 단계별 절차를 따라야 하고,
+  Phase 0(최소권한 배포 서비스 계정·시크릿·환경 등록)은 리포/GCP 관리 권한이 있는 **사람만**
+  할 수 있다.
+  - 다만 예전에 여기 적혀 있던 "시크릿이 없어 `ci.yml`이 실패한다"는 **사실이 아니다**
+    (2026-08-08 실측: 빈 `ENV_FILE`로도 빌드 `exit 0` — prebuild 가드가 추적된 SW 파일을
+    보존하고 경고만 남긴다). 시크릿 없이 켜면 실제로 빨개지는 것은 `preview.yml`이다
+    (`vars.FIREBASE_PROJECT_ID` 미설정 → 매 PR 실패 체크).
+  - `deploy.yml`의 `workflow_dispatch`는 Phase 3-a에서 세 겹으로 제한됐고(확인 입력 ·
+    대상 커밋 CI 성공 확인 · `production-manual` 환경 승인), 배포 잡은 `firebase deploy` 전에
+    `validate:deploy-env`를 돌리므로 시크릿 없는 실행은 배포 이전에 중단된다.
 
 ### 배포 명령
 
