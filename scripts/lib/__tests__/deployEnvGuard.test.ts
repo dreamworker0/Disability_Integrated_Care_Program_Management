@@ -31,6 +31,7 @@ function validEnv(): Record<string, string> {
         VITE_FIREBASE_MESSAGING_SENDER_ID: '000000000000',
         VITE_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000000000',
         ALIMTALK_PROXY_URL: 'https://example.invalid/alimtalk',
+        HOLIDAY_API_KEY: 'holiday-key-placeholder',
     };
 }
 
@@ -292,15 +293,38 @@ describe('deployEnvProblems', () => {
     });
 });
 
+describe('누락 안내 문구', () => {
+    // 키마다 출처가 다르다. HOLIDAY_API_KEY 는 ENV_FILE 이 아니라 별도 시크릿에서 오는데
+    // 모두 "ENV_FILE 을 확인하라"고 안내하면 엉뚱한 곳을 뒤지게 된다.
+    it('ENV_FILE 에서 오는 키는 ENV_FILE 을 가리킨다', () => {
+        const env = validEnv();
+        delete env.ALIMTALK_PROXY_URL;
+        const problems = deployEnvProblems({ env });
+        expect(problems.some(p => p.includes('ALIMTALK_PROXY_URL') && p.includes('ENV_FILE'))).toBe(true);
+    });
+
+    it('별도 시크릿에서 오는 키는 그 사실을 알린다', () => {
+        const env = validEnv();
+        delete env.HOLIDAY_API_KEY;
+        const problems = deployEnvProblems({ env });
+        const hit = problems.find(p => p.startsWith('HOLIDAY_API_KEY'));
+        expect(hit).toBeDefined();
+        expect(hit).toContain('secrets.HOLIDAY_API_KEY');
+    });
+});
+
 describe('키 목록', () => {
-    // ADR-0001 이 정한 목록이다. 여기에 키를 더하는 것은 새로운 배포 실패 모드를 만드는
-    // 일이라, 의도적으로 바꿀 때만 이 테스트를 함께 고치도록 고정한다.
-    it('필수 키는 ADR-0001 의 4개다', () => {
+    // ADR-0001 이 정한 4개 + 이후 사고로 추가된 것. 여기에 키를 더하는 것은 새로운 배포
+    // 실패 모드를 만드는 일이라, 의도적으로 바꿀 때만 이 테스트를 함께 고치도록 고정한다.
+    it('필수 키 목록이 의도대로다', () => {
         expect([...REQUIRED_DEPLOY_ENV_KEYS]).toEqual([
             'VITE_FIREBASE_API_KEY',
             'VITE_FIREBASE_PROJECT_ID',
             'VITE_FIREBASE_APP_ID',
             'ALIMTALK_PROXY_URL',
+            // 2026-08-17: 값이 비어도 배포가 통과해, 주 1회 도는 syncHolidays 가
+            // 실패할 때에야 드러났다. 그 사이 임시공휴일이 반영되지 않는다.
+            'HOLIDAY_API_KEY',
         ]);
     });
 

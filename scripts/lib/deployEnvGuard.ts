@@ -40,7 +40,22 @@ export const REQUIRED_DEPLOY_ENV_KEYS = [
     'VITE_FIREBASE_PROJECT_ID',
     'VITE_FIREBASE_APP_ID',
     'ALIMTALK_PROXY_URL',
+    // 값이 비어도 배포는 통과하고, 주 1회 도는 syncHolidays 스케줄이 실패할 때에야
+    // 드러난다 — 그 사이 임시공휴일이 반영되지 않는다. (2026-08-17)
+    'HOLIDAY_API_KEY',
 ] as const;
+
+/**
+ * 누락 사유 문구에 덧붙일 키별 힌트.
+ *
+ * 대부분의 키는 `ENV_FILE` 시크릿 하나에서 오지만 전부 그런 것은 아니다. 출처가 다른 키까지
+ * "ENV_FILE 을 확인하라"고 안내하면 엉뚱한 곳을 뒤지게 된다 (deploy.yml 의 `.env` 생성 단계 참고).
+ */
+const MISSING_KEY_HINTS: Record<string, string> = {
+    HOLIDAY_API_KEY: 'ENV_FILE 이 아니라 별도 시크릿(secrets.HOLIDAY_API_KEY)에서 온다',
+};
+
+const DEFAULT_MISSING_HINT = 'ENV_FILE 시크릿을 확인할 것';
 
 /**
  * 형태 검사 대상 — Firebase 웹 설정 6개(= SW 템플릿이 쓰는 키)와 알림톡 프록시 URL.
@@ -151,7 +166,7 @@ export function deployEnvProblems(input: DeployEnvInput): string[] {
 
     const missing = missingEnvKeys(env, REQUIRED_DEPLOY_ENV_KEYS);
     for (const key of missing) {
-        problems.push(`${key}: .env 에 값이 없다 — ENV_FILE 시크릿을 확인할 것`);
+        problems.push(`${key}: .env 에 값이 없다 — ${MISSING_KEY_HINTS[key] ?? DEFAULT_MISSING_HINT}`);
     }
 
     const projectId = env.VITE_FIREBASE_PROJECT_ID?.trim();
