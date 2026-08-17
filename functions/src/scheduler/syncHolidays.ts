@@ -8,6 +8,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineString } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
+import { buildHolidayApiUrl, redactServiceKey } from "../utils/holidayApi";
 import { log } from "../utils/helpers";
 
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
@@ -31,9 +32,7 @@ export const syncHolidaysScheduled = onSchedule(
             const holidaysData: Record<string, Record<string, string>> = {};
 
             for (const year of yearsToFetch) {
-                const url =
-                    `https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo` +
-                    `?serviceKey=${apiKey}&solYear=${year}&numOfRows=100&_type=json`;
+                const url = buildHolidayApiUrl(apiKey, year, 100);
 
                 try {
                     const response = await fetchWithRetry(url, {
@@ -41,7 +40,14 @@ export const syncHolidaysScheduled = onSchedule(
                         retries: 2,
                     });
                     if (!response.ok) {
-                        log("ERROR", "syncHolidays", `공휴일 API 응답 오류 (${year}년): ${response.status}`);
+                        // 상태 코드만으로는 원인을 가릴 수 없다 — 400(키 형태 깨짐)과
+                        // 401(키 없음·미등록)이 겉보기에 같은 실패로 보인다. data.go.kr 은
+                        // 사유를 본문에 담아 주므로(SERVICE_KEY_IS_NOT_REGISTERED_ERROR 등)
+                        // 함께 남긴다. 이게 없어서 2026-08-17 원인 추적이 길어졌다.
+                        const body = await response.text().catch(() => "");
+                        log("ERROR", "syncHolidays", `공휴일 API 응답 오류 (${year}년): ${response.status}`, {
+                            responseBody: redactServiceKey(body).slice(0, 500),
+                        });
                         continue;
                     }
 

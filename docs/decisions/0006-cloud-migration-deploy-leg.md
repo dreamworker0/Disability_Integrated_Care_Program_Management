@@ -104,7 +104,7 @@ grep -q "^${key}=.\+" .env || exit 1
 **해소 방법**: 값 위생 기준을 `scripts/lib/firebaseEnvChecks.ts` 로 모으고, 두 경로가 같은
 기준을 쓰되 **정책만 다르게** 한다 — prebuild 는 보존(skip), 배포는 중단(exit 1).
 `deploy.yml` 의 인라인 `for key in ...` 검사는 `npm run validate:deploy-env` 호출로 대체했다.
-필수 키 목록은 ADR-0001 의 4개를 그대로 유지했다(새 배포 실패 모드를 만들지 않기 위해).
+필수 키 목록은 ADR-0001 의 4개로 시작했다(새 배포 실패 모드를 만들지 않기 위해). 이후 2026-08-17 에 `HOLIDAY_API_KEY` 를 더해 5개다 — 값이 비어도 배포가 통과해, 주 1회 도는 `syncHolidays` 가 실패할 때에야 드러났기 때문이다. 이 키는 `ENV_FILE` 이 아니라 동명의 별도 시크릿에서 오므로 누락 안내도 그렇게 나온다.
 
 #### (2) `ENV_FILE` 과 커밋된 SW 파일의 어긋남 ✅ **해소됨 (Phase 2)**
 
@@ -239,8 +239,10 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
    `public/firebase-messaging-sw.js` 와의 일치**까지 한 번에 본다(그래서 "눈으로 39자 세기"
    보다 강하다). 통과한 `.env` 전체를 그대로 시크릿 값으로 넣는다.
    필수 키는 `VITE_FIREBASE_API_KEY` · `VITE_FIREBASE_PROJECT_ID` · `VITE_FIREBASE_APP_ID` ·
-   `ALIMTALK_PROXY_URL` 4개이고(`REQUIRED_DEPLOY_ENV_KEYS`), SW 대조를 위해 나머지 Firebase
-   웹 설정 3개(`AUTH_DOMAIN`·`STORAGE_BUCKET`·`MESSAGING_SENDER_ID`)도 함께 넣는다.
+   `ALIMTALK_PROXY_URL` · `HOLIDAY_API_KEY` 5개이고(`REQUIRED_DEPLOY_ENV_KEYS`), SW 대조를 위해
+   나머지 Firebase 웹 설정 3개(`AUTH_DOMAIN`·`STORAGE_BUCKET`·`MESSAGING_SENDER_ID`)도 함께 넣는다.
+   `HOLIDAY_API_KEY` 는 워크플로가 별도 시크릿에서 `.env` 와 `functions/.env` 양쪽에 덧붙이므로,
+   `ENV_FILE` 자체에는 없어도 된다(검증은 두 파일의 합집합을 본다).
 3. 리포 변수 `FIREBASE_PROJECT_ID = disability-integrated-care` 등록.
 4. 시크릿 등록: `ENV_FILE`, `FIREBASE_SERVICE_ACCOUNT`, `EMAILJS_PRIVATE_KEY`, `HOLIDAY_API_KEY`.
    `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다**(위 (6)).
