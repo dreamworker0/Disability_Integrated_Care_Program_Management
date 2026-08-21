@@ -26,10 +26,12 @@ export interface BulkRecordRow {
   isAbsent: boolean;
   /** 상태='미참여' */
   isNotParticipated: boolean;
-  /** 대체인력 — 등록 직원으로 매칭된 ID (', ' 결합, 없으면 null) */
-  subId: string | null;
-  /** 대체인력 표기 이름 (등록 직원은 등록명, 미등록은 적힌 이름 그대로) */
-  subName: string | null;
+  /** 등록 직원으로 매칭된 대체인력 ID */
+  subIds: string[];
+  /** 위 ID에 대응하는 등록명 */
+  subNames: string[];
+  /** 미등록(퇴사자 등) 대체인력 이름 — substituteStaffNameOverride 로 저장 */
+  subOverrides: string[];
   /** 특이사항 (같은 날 여러 행에 있으면 합쳐서 하루 단위로 저장) */
   note: string;
 }
@@ -41,7 +43,7 @@ export interface BulkRecordRow {
  * - 미참여 슬롯: `status: 'hidden'` 기록 → 계획에 있던 슬롯을 기록지·시간 계산에서 제외한다.
  *   기록이 아예 없으면 계획값이 그대로 표시되므로("미변경"), 슬롯을 없애려면 이 기록이 반드시
  *   필요하다. (일별 편집화면의 슬롯 삭제와 같은 표현 — ActivityRestoreSection 으로 되살릴 수 있다)
- * - 그 외: 슬롯별 `status: 'completed'` 기록 + 하루 종합 특이사항은 '기타' 기록의 activityNote
+ * - 그 외: 슬롯별 `status: 'completed'` 기록 + 하루 종합 특이사항·대체인력은 '기타' 기록에 저장
  *
  * 엑셀 행 순서를 보존한다(같은 날 안에서도 행 순서 유지).
  */
@@ -62,6 +64,19 @@ export function buildActivityRecordsFromBulkRows(rows: BulkRecordRow[]): Activit
     const noteText = notes.join(' / ');
     const dayAbsent = group.some(r => r.isAbsent);
 
+    // 일일 대체인력 = 그날 행들에 적힌 대체인력의 합집합.
+    // 기록지(computeDailyRow)·읽기전용 화면·편집기의 서비스제공자 칸은 모두 '기타'(일일)
+    // 기록의 대체인력만 읽으므로, 슬롯 기록뿐 아니라 '기타' 기록에도 반드시 함께 저장해야 한다.
+    const daySubIds = Array.from(new Set(group.flatMap(r => r.subIds)));
+    const daySubNames = Array.from(new Set(group.flatMap(r => r.subNames)));
+    const daySubOverrides = Array.from(new Set(group.flatMap(r => r.subOverrides)));
+    const hasDaySub = daySubIds.length > 0 || daySubOverrides.length > 0;
+    const daySubFields = {
+      substituteStaffId: daySubIds.length > 0 ? daySubIds.join(', ') : null,
+      substituteStaffName: daySubNames.length > 0 ? daySubNames.join(', ') : null,
+      substituteStaffNameOverride: daySubOverrides.length > 0 ? daySubOverrides.join(', ') : null,
+    };
+
     if (dayAbsent) {
       records.push({
         beneficiaryId: first.beneficiaryId,
@@ -71,6 +86,7 @@ export function buildActivityRecordsFromBulkRows(rows: BulkRecordRow[]): Activit
         programCategory: '',
         supportContent: '',
         specialNote: noteText || '결석',
+        ...daySubFields,
         status: 'absent',
         paymentApproved: false,
         paymentModified: false,
@@ -108,8 +124,9 @@ export function buildActivityRecordsFromBulkRows(rows: BulkRecordRow[]): Activit
         // 시간을 비우면 출력 시 계획(활동계획) 시간이 자동 적용됨
         startTime: r.startTime || null,
         endTime: r.endTime || null,
-        substituteStaffId: r.subId,
-        substituteStaffName: r.subName,
+        substituteStaffId: r.subIds.length > 0 ? r.subIds.join(', ') : null,
+        // 슬롯 기록은 표기용이라 등록명·미등록명을 한 칸에 합쳐 둔다 (override 는 '기타' 기록이 갖는다)
+        substituteStaffName: [...r.subNames, ...r.subOverrides].join(', ') || null,
         status: 'completed',
         paymentApproved: false,
         paymentModified: false,
@@ -117,7 +134,8 @@ export function buildActivityRecordsFromBulkRows(rows: BulkRecordRow[]): Activit
     });
 
     // 하루 종합 특이사항 → '기타' 기록의 activityNote (출력지 특이사항 칸)
-    if (noteText) {
+    // 특이사항이 없어도 대체인력이 있으면 '기타' 기록을 만들어야 화면·출력지에 반영된다.
+    if (noteText || hasDaySub) {
       records.push({
         beneficiaryId: first.beneficiaryId,
         beneficiaryName: first.beneficiaryName,
@@ -125,7 +143,8 @@ export function buildActivityRecordsFromBulkRows(rows: BulkRecordRow[]): Activit
         timeSlot: '기타',
         programCategory: '',
         supportContent: '',
-        activityNote: noteText,
+        activityNote: noteText || null,
+        ...daySubFields,
         status: 'completed',
         paymentApproved: false,
         paymentModified: false,
