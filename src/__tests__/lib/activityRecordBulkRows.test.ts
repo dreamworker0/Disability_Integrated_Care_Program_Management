@@ -4,6 +4,7 @@ import {
   BULK_UPLOAD_STATUSES,
   type BulkRecordRow,
 } from '../../lib/excel/activityRecordBulkRows';
+import { ActivityRecordFormDataSchema } from '../../schemas/activityRecord';
 
 const BEN = { id: 'ben-1', name: '이용자1' };
 
@@ -17,8 +18,9 @@ const row = (over: Partial<BulkRecordRow>): BulkRecordRow => ({
   endTime: '',
   isAbsent: false,
   isNotParticipated: false,
-  subId: null,
-  subName: null,
+  subIds: [],
+  subNames: [],
+  subOverrides: [],
   note: '',
   ...over,
 });
@@ -113,12 +115,109 @@ describe('buildActivityRecordsFromBulkRows', () => {
     ]);
   });
 
-  it('대체인력은 그 슬롯의 완료 기록에 저장한다', () => {
+  // 기록지(computeDailyRow)·읽기전용 화면·편집기의 서비스제공자 칸은 모두 '기타'(일일)
+  // 기록의 대체인력만 읽는다 — 슬롯 기록에만 저장하면 어디에도 표시되지 않는다.
+  it('대체인력은 슬롯 기록과 하루(기타) 기록에 모두 저장한다', () => {
     const records = buildActivityRecordsFromBulkRows([
-      row({ timeSlot: '오전', program: '음악활동', subId: 'staff-1', subName: '직원1' }),
+      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['직원1'] }),
+      row({ timeSlot: '점심', isNotParticipated: true }),
+    ]);
+
+    expect(records).toHaveLength(3);
+    expect(records[0]).toMatchObject({ substituteStaffId: 'staff-1', substituteStaffName: '직원1' });
+    expect(records[2]).toMatchObject({
+      timeSlot: '기타', substituteStaffId: 'staff-1', substituteStaffName: '직원1',
+    });
+  });
+
+  it('특이사항이 없어도 대체인력만 있으면 하루(기타) 기록을 만든다', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['직원1'] }),
+    ]);
+
+    expect(records).toHaveLength(2);
+    expect(records[1]).toMatchObject({ timeSlot: '기타', activityNote: null, substituteStaffId: 'staff-1' });
+  });
+
+  it('대체인력이 없으면 하루(기타) 기록을 만들지 않는다', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', program: '음악활동' }),
     ]);
 
     expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ substituteStaffId: 'staff-1', substituteStaffName: '직원1' });
+    expect(records[0].timeSlot).toBe('오전');
+  });
+
+  // 미등록 이름을 substituteStaffName 에 두면 편집기에서 체크박스를 건드리는 순간
+  // ID 기준으로 이름이 다시 만들어지면서 지워진다 → override 필드에 따로 담는다.
+  it('미등록 대체인력 이름은 하루 기록의 override 필드로 저장한다', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', program: '음악활동', subOverrides: ['퇴사자'] }),
+    ]);
+
+    expect(records).toHaveLength(2);
+    // 슬롯 기록은 표기용 — 등록명·미등록명을 한 칸에 합쳐 둔다
+    expect(records[0]).toMatchObject({ substituteStaffId: null, substituteStaffName: '퇴사자' });
+    expect(records[1]).toMatchObject({
+      timeSlot: '기타', substituteStaffName: null, substituteStaffNameOverride: '퇴사자',
+    });
+  });
+
+  it('등록 직원과 미등록 이름이 섞이면 ID·등록명·override 를 각각 나눠 담는다', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['직원1'], subOverrides: ['퇴사자'] }),
+    ]);
+
+    expect(records[0]).toMatchObject({ substituteStaffId: 'staff-1', substituteStaffName: '직원1, 퇴사자' });
+    expect(records[1]).toMatchObject({
+      timeSlot: '기타',
+      substituteStaffId: 'staff-1',
+      substituteStaffName: '직원1',
+      substituteStaffNameOverride: '퇴사자',
+    });
+  });
+
+  it('하루 대체인력은 그날 여러 행의 합집합이다 (중복 제거)', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['직원1'] }),
+      row({ timeSlot: '오후1', program: '산책활동', subIds: ['staff-1', 'staff-2'], subNames: ['직원1', '직원2'] }),
+    ]);
+
+    const daily = records.find(r => r.timeSlot === '기타');
+    expect(daily).toMatchObject({
+      substituteStaffId: 'staff-1, staff-2',
+      substituteStaffName: '직원1, 직원2',
+    });
+  });
+
+  // Firestore 는 undefined 값을 거부한다(ignoreUndefinedProperties 미설정). 필드를 늘리다가
+  // 값 없는 키를 넣으면 업로드가 런타임에서만 깨지므로, 실제 쓰기 경로의 파싱으로 확인한다.
+  it('업로드 페이로드에 undefined 값이 없다', () => {
+    const cases: BulkRecordRow[][] = [
+      [row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['직원1'] })],
+      [row({ timeSlot: '오전', program: '음악활동', subOverrides: ['퇴사자'] })],
+      [row({ timeSlot: '오전', isNotParticipated: true })],
+      [row({ timeSlot: '오전', isAbsent: true, note: '병원 진료', subIds: ['staff-1'], subNames: ['직원1'] })],
+      [row({ timeSlot: '오전', note: '메모' })],
+    ];
+    for (const rows of cases) {
+      const records = buildActivityRecordsFromBulkRows(rows);
+      expect(records.length).toBeGreaterThan(0);
+      for (const r of records) {
+        const parsed = ActivityRecordFormDataSchema.parse(r);
+        expect(Object.entries(parsed).filter(([, v]) => v === undefined).map(([k]) => k)).toEqual([]);
+      }
+    }
+  });
+
+  it('결석일 기록에도 그날 대체인력을 저장한다', () => {
+    const records = buildActivityRecordsFromBulkRows([
+      row({ timeSlot: '오전', isAbsent: true, note: '병원 진료', subIds: ['staff-1'], subNames: ['직원1'] }),
+    ]);
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      status: 'absent', substituteStaffId: 'staff-1', substituteStaffName: '직원1',
+    });
   });
 });

@@ -351,13 +351,15 @@ export default function ActivityRecordBulkUploadModal({
         }
         const ben = benMatches[0];
 
-        // 대체인력 매칭 (선택). 미등록(퇴사자 등) 이름은 그대로 저장해 출력지 서비스제공자에 표시한다.
-        let subId: string | null = null;
-        let subResolvedName: string | null = null;
+        // 대체인력 매칭 (선택). 등록 직원은 ID까지 연결하고, 미등록(퇴사자 등) 이름은
+        // 화면 편집기와 같은 규칙으로 substituteStaffNameOverride 쪽에 따로 담는다
+        // (ID 없는 이름을 substituteStaffName 에 두면 편집기에서 체크박스를 건드리는
+        //  순간 ID 기준으로 이름이 다시 만들어지면서 지워진다).
+        const subIds: string[] = [];
+        const subNames: string[] = [];
+        const subOverrides: string[] = [];
         if (subName) {
           const names = subName.split(',').map(n => n.trim()).filter(Boolean);
-          const resolvedIds: string[] = [];
-          const resolvedNames: string[] = [];
           let hasError = false;
 
           for (const name of names) {
@@ -368,18 +370,15 @@ export default function ActivityRecordBulkUploadModal({
               break;
             }
             if (staffMatches && staffMatches.length === 1) {
-              resolvedIds.push(staffMatches[0].id);
-              resolvedNames.push(staffMatches[0].name || name);
+              subIds.push(staffMatches[0].id);
+              subNames.push(staffMatches[0].name || name);
             } else {
               // 등록되지 않은 이름 → ID 없이 이름만 유지
-              resolvedNames.push(name);
+              subOverrides.push(name);
             }
           }
 
           if (hasError) continue;
-
-          subId = resolvedIds.length > 0 ? resolvedIds.join(', ') : null;
-          subResolvedName = resolvedNames.length > 0 ? resolvedNames.join(', ') : null;
         }
 
         parsed.push({
@@ -387,7 +386,7 @@ export default function ActivityRecordBulkUploadModal({
           beneficiaryName: ben.name,
           date: dateStr, timeSlot, program, startTime, endTime,
           isAbsent, isNotParticipated,
-          subId, subName: subResolvedName, note,
+          subIds, subNames, subOverrides, note,
         });
       }
 
@@ -562,6 +561,7 @@ export default function ActivityRecordBulkUploadModal({
               <li>계획에는 있지만 <span className="font-medium text-surface-700 dark:text-surface-300">그 시간대를 진행하지 않았다면 상태를 <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">미참여</code></span>로 지정하세요. 그 슬롯이 기록지에서 제거되고 활동시간에서도 빠집니다. (늦은 등원·조퇴 등 — 프로그램 칸만 비워도 슬롯은 남습니다)</li>
               <li>상태가 <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">결석</code>이면 프로그램은 비워도 됩니다. (그 날 하루 전체가 결석 처리)</li>
               <li>이용자/대체인력 이름은 등록된 이름과 정확히 같아야 하며, <span className="text-amber-600 dark:text-amber-400">동명이인이 있으면 해당 행은 차단</span>됩니다.</li>
+              <li>대체인력은 <span className="font-medium text-surface-700 dark:text-surface-300">하루 단위로 적용</span>됩니다. 같은 날 아무 행에나 적으면 그 날 전체(기록지 서비스제공자 칸)에 반영되고, 여러 행에 나눠 적으면 합쳐집니다. 미등록(퇴사자 등) 이름도 그대로 유지됩니다.</li>
               <li>같은 날짜·같은 이용자의 기존 기록은 새 내용으로 <span className="font-medium text-surface-700 dark:text-surface-300">교체(덮어쓰기)</span>됩니다.</li>
             </ul>
         </BulkUploadStep>
