@@ -19,8 +19,9 @@ import { getGroupTypeRate } from '../../types/cityGroupTypeSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import type { ActivityCompositionHours } from '../../lib/activityComposition';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
-import { computeDailyRow } from './computeDailyRow';
+import { computeDailyRow, type DailyRow } from './computeDailyRow';
 import { computeCityReportData } from './computeCityReportData';
 import type { DiscrepanciesByClient } from './types';
 
@@ -166,6 +167,67 @@ export function aggregateCitySettlement(
     result.push({ beneficiaryId: b.id, beneficiaryName: b.name, groupType, cityHours, unitPrice, amount });
   });
   return result.sort((a, b) => b.amount - a.amount);
+}
+
+/**
+ * 시비 표가 비었을 때 **어느 조건에서 걸렸는지** 세어 돌려준다.
+ *
+ * `aggregateCitySettlement` 은 두 관문(그룹형태 지정 / 국비 초과)을 모두 통과한 당사자만
+ * 남기므로, 표가 비면 화면은 "그룹형태가 지정되고 국비를 초과한 당사자가 없습니다"라고만 말할
+ * 수 있었다. 둘 중 어느 쪽인지 알 수 없어, 그룹형태를 지정했는데도 표가 비는 상황(=지정한
+ * **적용 연월**이 조회 월보다 뒤인 경우)을 화면만 보고는 진단할 수 없었다. 그룹형태는
+ * 배정시간과 같은 이력 필드라 `적용 연월 ≤ 조회 월` 인 이력에만 반영된다 — 오늘 지정하면
+ * 이번 달부터 잡히고 지난 달 표는 그대로 빈다.
+ */
+export interface CitySettlementGap {
+  /** 조회 월 기준 시비 그룹형태가 지정된 당사자 수 */
+  withGroupType: number;
+  /** 그룹형태와 무관하게 활동시간이 국비 배정시간을 초과한 당사자 수 */
+  withExcess: number;
+  /**
+   * 국비 초과분은 있는데 **그룹형태가 없어 표에서 빠진** 당사자 이름.
+   *
+   * 표가 완전히 빌 때만 안내를 띄우면, 한 명이라도 통과하는 순간 나머지 누락이 조용히
+   * 감춰진다. 표가 채워진 상태에서도 "빠진 사람이 있다"고 말할 수 있어야 정산 누락을
+   * 눈치챌 수 있다.
+   */
+  excludedNoGroupType: string[];
+  /**
+   * 그룹형태는 지정됐는데 **국비 초과분이 없어** 빠진 당사자와 그 수치.
+   *
+   * 그룹형태를 채워도 표에 안 나오면 남는 원인은 이 관문뿐인데, 화면은 활동시간을 당사자별로
+   * 보여주지 않아 "왜 초과가 아닌지"를 확인할 방법이 없었다. 그 차이를 숫자로 드러낸다.
+   *
+   * 그 달 활동시간이 아예 0인 당사자는 제외한다(목록만 길어지고 정보가 없다).
+   */
+  excludedNoExcess: Array<{ name: string; activityHours: number; allottedHours: number }>;
+}
+
+export function summarizeCitySettlementGap(
+  beneficiaries: Beneficiary[],
+  activityHoursById: Map<string, number>,
+  yearMonth: string,
+): CitySettlementGap {
+  let withGroupType = 0;
+  let withExcess = 0;
+  const excludedNoGroupType: string[] = [];
+  const excludedNoExcess: CitySettlementGap['excludedNoExcess'] = [];
+  beneficiaries.forEach(b => {
+    const info = getBeneficiaryHoursForMonth(b, yearMonth);
+    const activityHours = activityHoursById.get(b.id) ?? 0;
+    const hasExcess = activityHours - info.allottedHours > 0;
+    if (info.cityGroupType) withGroupType++;
+    if (hasExcess) withExcess++;
+    if (hasExcess && !info.cityGroupType) excludedNoGroupType.push(b.name);
+    if (!hasExcess && info.cityGroupType && activityHours > 0) {
+      excludedNoExcess.push({
+        name: b.name,
+        activityHours: Math.round(activityHours * 10) / 10,
+        allottedHours: info.allottedHours,
+      });
+    }
+  });
+  return { withGroupType, withExcess, excludedNoGroupType, excludedNoExcess };
 }
 
 export interface DiscrepancyContext {
@@ -437,6 +499,155 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
     return stats;
 }
 
+/**
+ * 기록지가 집계 대상으로 삼는 날짜만 남긴다.
+ *
+ * 주말은 기본 제외하되, 완료된 기록(또는 완료/특이사항 있는 계획)이 있는 날은 공휴일과 같은
+ * 규칙으로 포함한다 — 토요일 운영 활동이 기록지 행·합계에서 누락되어 불일치 검사
+ * (computeDiscrepancies 의 isWeekend 분기)와 모순되던 문제 수정 (2026-06).
+ */
+function filterReportDays(
+  daysInMonth: Date[],
+  selectedClient: string,
+  plansByDate: Map<string, ActivityPlan[]>,
+  recordsByDate: Map<string, ActivityRecord[]>,
+): Date[] {
+  return daysInMonth.filter(day => {
+    if (!isWeekend(day)) return true;
+    const dateStr = format(day, 'yyyy-MM-dd');
+    const dayRecords = recordsByDate.get(dateStr) || [];
+    const dayPlans = plansByDate.get(dateStr) || [];
+    return dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
+           dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
+  });
+}
+
+/** 기록지의 한 달 활동시간 집계 결과 (재원 분리 이전, 카테고리별 합계) */
+export interface MonthlyActivityTotals {
+  rows: DailyRow[];
+  tPlanned: number;
+  tInternal: number;
+  tExternal: number;
+  tCoop: number;
+  tTrans: number;
+  /** 총 활동시간 = 내부+외부+협력+송영 (기록지 헤더의 '총 활동시간') */
+  tActivity: number;
+}
+
+export interface MonthlyActivityTotalsContext {
+  daysInMonth: Date[];
+  selectedClient: string;
+  plansByDate: Map<string, ActivityPlan[]>;
+  recordsByDate: Map<string, ActivityRecord[]>;
+  holidays: Record<string, string>;
+  activeTemplate: TemplateSlot[];
+  matching: ClassMatching | undefined;
+  providerName?: string;
+  getSlotCategory: (programName: string) => string;
+  dailyPlanTemplatesData?: DailyPlanTemplate[];
+  monthlyActivities: BeneficiaryMonthlyActivity[];
+  discrepancies?: DiscrepanciesByClient;
+}
+
+/**
+ * 한 당사자·한 달의 기록지 활동시간을 집계한다 — 기록지(computeReportData)와 통계가 **같은 함수**를
+ * 쓰게 하려고 분리했다.
+ *
+ * 통계가 활동기록(activityRecords)의 시작~종료만 단순 합산하던 동안, 기록지는 여기 규칙대로
+ * 계산했다. 그래서 같은 달·같은 사람인데 두 화면의 활동시간이 갈렸다 — 활동기록 입력이 비어
+ * 있고 계획만 있는 날이 많으면 통계 쪽이 훨씬 작게 나오고, 그 결과 국비 배정시간을 넘지 못해
+ * 시비 정산표에서 통째로 빠진다. 기록지가 관에 내는 공식 서류이므로 통계도 이 기준을 따른다.
+ *
+ * 기록지 규칙 중 통계와 갈리던 지점:
+ *  - 활동기록이 없는 날은 **계획을 기록으로 간주**해 가산한다 (computeDailyRow 의
+ *    `if (!hasNote && !hasCustomRecord)`)
+ *  - 결석이 등록된 날은 그 날 활동시간을 **전부 0** 으로 만든다
+ *  - 프로그램명이 없는 계획틀 밖 기록 조각은 제외한다
+ */
+export function computeMonthlyActivityTotals(ctx: MonthlyActivityTotalsContext): MonthlyActivityTotals {
+  const {
+    daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,
+    matching, providerName = '', getSlotCategory, dailyPlanTemplatesData, monthlyActivities,
+    discrepancies = {},
+  } = ctx;
+
+  let tPlanned = 0;
+  let tInternal = 0;
+  let tExternal = 0;
+  let tCoop = 0;
+  let tTrans = 0;
+
+  const rows = filterReportDays(daysInMonth, selectedClient, plansByDate, recordsByDate).map(day => {
+    const { row, accumulators } = computeDailyRow({
+      day, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,
+      matching, providerName, getSlotCategory, dailyPlanTemplatesData,
+      monthlyActivities, discrepancies,
+    });
+    tPlanned += accumulators.tPlanned;
+    tInternal += accumulators.tInternal;
+    tExternal += accumulators.tExternal;
+    tCoop += accumulators.tCoop;
+    tTrans += accumulators.tTrans;
+    return row;
+  });
+
+  return {
+    rows,
+    tPlanned, tInternal, tExternal, tCoop, tTrans,
+    tActivity: tInternal + tExternal + tCoop + tTrans,
+  };
+}
+
+export type MultiBeneficiaryTotalsContext =
+  Omit<MonthlyActivityTotalsContext, 'selectedClient' | 'matching' | 'providerName'> & {
+    beneficiaries: Beneficiary[];
+    classMatchings: ClassMatching[];
+  };
+
+/**
+ * 여러 당사자의 한 달 활동시간을 **카테고리별로** 한 번에 집계한다.
+ * 당사자 고유 id → 내부/외부/협력/송영 + 총합. 기록지와 같은 함수를 쓰므로 두 화면 수치가 일치한다.
+ *
+ * 통계의 활동 구성비(내부·외부·협력기관 비율)와 시비 정산이 이 한 번의 집계를 함께 쓴다 —
+ * 총합만 따로 구하고 카테고리를 또 구하면 같은 계산을 두 번 돌리게 된다.
+ */
+export function computeActivityBreakdownByBeneficiary(
+  ctx: MultiBeneficiaryTotalsContext,
+): Map<string, ActivityCompositionHours> {
+  const { beneficiaries, classMatchings, ...rest } = ctx;
+  const result = new Map<string, ActivityCompositionHours>();
+  beneficiaries.forEach(b => {
+    const totals = computeMonthlyActivityTotals({
+      ...rest,
+      selectedClient: b.id,
+      matching: classMatchings.find(m => m.beneficiaryId === b.id),
+    });
+    result.set(b.id, {
+      internal: totals.tInternal,
+      external: totals.tExternal,
+      coop: totals.tCoop,
+      trans: totals.tTrans,
+      total: totals.tActivity,
+    });
+  });
+  return result;
+}
+
+/**
+ * 여러 당사자의 한 달 총 활동시간을 집계한다 (통계의 시비 정산용).
+ * 당사자 고유 id → 총 활동시간(시간). 카테고리별 값까지 필요하면
+ * `computeActivityBreakdownByBeneficiary` 를 쓰고 여기 다시 오지 말 것(계산이 두 번 돈다).
+ */
+export function computeActivityHoursByBeneficiary(
+  ctx: MultiBeneficiaryTotalsContext,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  computeActivityBreakdownByBeneficiary(ctx).forEach((hours, id) => {
+    result.set(id, hours.total);
+  });
+  return result;
+}
+
 /** 선택된 이용자의 월간 보고서 행/합계 생성 (기존 reportData useMemo 본문) */
 export function computeReportData(ctx: ReportDataContext) {
   const {
@@ -446,39 +657,15 @@ export function computeReportData(ctx: ReportDataContext) {
   } = ctx;
     // 등록 직원이 없으면 반편성의 미등록 담당자명(퇴사자 등)을 출력 담당자명으로 사용
     const providerName = assignedStaff?.name || matching?.staffNameOverride || '';
-    let tPlanned = 0;
-    let tInternal = 0;
-    let tExternal = 0;
-    let tCoop = 0;
-    let tTrans = 0;
 
-    // 주말은 기본 제외하되, 완료된 기록(또는 완료/특이사항 있는 계획)이 있는 날은
-    // 공휴일과 같은 규칙으로 포함한다 — 토요일 운영 활동이 기록지 행·합계에서 누락되어
-    // 불일치 검사(computeDiscrepancies의 isWeekend 분기)와 모순되던 문제 수정 (2026-06).
-    const filteredDays = daysInMonth.filter(day => {
-      if (!isWeekend(day)) return true;
-      const dateStr = format(day, 'yyyy-MM-dd');
-      const dayRecords = recordsByDate.get(dateStr) || [];
-      const dayPlans = plansByDate.get(dateStr) || [];
-      return dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
-             dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
+    const {
+      rows: generatedRows, tPlanned, tInternal, tExternal, tCoop, tTrans, tActivity,
+    } = computeMonthlyActivityTotals({
+      daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,
+      matching, providerName, getSlotCategory, dailyPlanTemplatesData, monthlyActivities,
+      discrepancies,
     });
 
-    const generatedRows = filteredDays.map(day => {
-      const { row, accumulators } = computeDailyRow({
-        day, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,
-        matching, providerName, getSlotCategory, dailyPlanTemplatesData,
-        monthlyActivities, discrepancies,
-      });
-      tPlanned += accumulators.tPlanned;
-      tInternal += accumulators.tInternal;
-      tExternal += accumulators.tExternal;
-      tCoop += accumulators.tCoop;
-      tTrans += accumulators.tTrans;
-      return row;
-    });
-
-    const tActivity = tInternal + tExternal + tCoop + tTrans;
     const pTime = tInternal + tExternal + tCoop;
 
     const currentMonthlyActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
