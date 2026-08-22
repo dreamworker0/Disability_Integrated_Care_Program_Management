@@ -166,6 +166,28 @@ firebase functions:log --only ocrDocument
 - **수동 JSON 내보내기**: `npm run db-export` (`scripts/db-export.ts`).
 - **보존**: `backups/` 접두사는 180일 후 자동 삭제(주 1회 기준 약 26세대) — `storage-lifecycle.json`. 규칙 변경 후에는 `gsutil lifecycle set` 재실행이 필요하다.
 
+#### 필요 IAM — 이게 없으면 백업이 조용히 실패한다
+
+2026-08-16 실행 로그가 `Firestore backup failed: 7 PERMISSION_DENIED` 였다. 함수 런타임
+서비스 계정(Compute Engine 기본 SA — `<프로젝트번호>-compute@developer.gserviceaccount.com`,
+Cloud Run 서비스 상세나 배포 감사 로그의 `serviceAccountEmail` 에서 확인)에 내보내기 권한이 없었다.
+
+```bash
+PROJECT=disability-integrated-care
+SA=$(gcloud functions describe backupFirestore --gen2 --region asia-northeast3       --project $PROJECT --format='value(serviceConfig.serviceAccountEmail)')
+
+# 1) Firestore 내보내기 권한 (프로젝트 수준)
+gcloud projects add-iam-policy-binding $PROJECT   --member="serviceAccount:$SA" --role="roles/datastore.importExportAdmin"
+
+# 2) 대상 버킷 쓰기 권한
+gcloud storage buckets add-iam-policy-binding gs://$PROJECT.firebasestorage.app   --member="serviceAccount:$SA" --role="roles/storage.admin"
+```
+
+콘솔로 할 때는 IAM 및 관리자 → 액세스 권한 부여에서 같은 SA 에 두 역할을 준다.
+부여 후 Cloud Scheduler 에서 `firebase-schedule-backupFirestore-asia-northeast3` 를
+**지금 실행**해 로그에 `Firestore backup started:` 가 뜨는지 확인한다.
+과거 실패 이력은 `npx firebase-tools functions:log --only backupFirestore -n 1000` 로 훑는다.
+
 ---
 
 ## 5. 보안 관리
