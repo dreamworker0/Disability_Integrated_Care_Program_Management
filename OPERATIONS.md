@@ -183,6 +183,9 @@ gcloud projects add-iam-policy-binding $PROJECT   --member="serviceAccount:$SA" 
 gcloud storage buckets add-iam-policy-binding gs://$PROJECT.firebasestorage.app   --member="serviceAccount:$SA" --role="roles/storage.admin"
 ```
 
+> **PowerShell 에서는 위 `\` 줄바꿈이 동작하지 않는다**(cmd 는 `^`, PowerShell 은 백틱).
+> 각 명령을 한 줄로 붙여 실행하거나, 아래 콘솔 절차를 쓴다.
+
 콘솔로 할 때는 IAM 및 관리자 → 액세스 권한 부여에서 같은 SA 에 두 역할을 준다.
 부여 후 Cloud Scheduler 에서 `firebase-schedule-backupFirestore-asia-northeast3` 를
 **지금 실행**해 로그에 `Firestore backup started:` 가 뜨는지 확인한다.
