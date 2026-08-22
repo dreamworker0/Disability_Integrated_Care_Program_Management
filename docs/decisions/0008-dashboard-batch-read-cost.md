@@ -76,11 +76,30 @@
 
 ## 함께 고친 것 — 백업이 조용히 실패하고 있었다
 
-비용을 좇다 더 급한 것이 나왔다. `backupFirestore` 는 내보내기 대상을
-`gs://<project>.appspot.com/backups/firestore` 로 하드코딩하고 있었다. 이 프로젝트의 기본
-버킷은 `<project>.firebasestorage.app` 다 — `.agent/workflows/storage-lifecycle.md` 가
-"2024년 이후 생성된 Firebase 프로젝트는 `.appspot.com` 이 아니다"라고 직접 적어둔 그 함정이다.
-게다가 실패를 `catch` 가 삼켜 로그만 남기고 성공처럼 끝났다.
+비용을 좇다 더 급한 것이 나왔다. **백업이 실제로 실패하고 있었다.**
+
+```
+2026-08-16T09:00:07Z  backupfirestore: Firestore backup failed: 7 PERMISSION_DENIED:
+                      The caller does not have permission
+```
+
+09:00 UTC = 일요일 18:00 KST — 당시 크론(`0 18 * * 0` + `timeZone: Asia/Seoul`)이 실제로
+돈 시각이다. 함수는 2026-07-29 에 만들어졌으므로 그 이후 모든 일요일이 같은 실패였을 가능성이
+높다(로그 보존 기간 안에서 확인할 것 — OPERATIONS.md §4.2).
+
+내보내기를 막고 있던 결함은 둘이다.
+
+1. **IAM (근인)** — 런타임 서비스 계정(`<번호>-compute@developer.gserviceaccount.com`)에
+   Firestore 내보내기 권한이 없다. 코드로는 못 고친다.
+   프로젝트 `roles/datastore.importExportAdmin` + 대상 버킷 `roles/storage.admin` 필요.
+2. **버킷 이름 (숨은 두 번째 결함)** — 내보내기 대상이
+   `gs://<project>.appspot.com/backups/firestore` 로 하드코딩돼 있었다. 이 프로젝트의 기본
+   버킷은 `<project>.firebasestorage.app` 다 — `.agent/workflows/storage-lifecycle.md` 가
+   "2024년 이후 생성된 Firebase 프로젝트는 `.appspot.com` 이 아니다"라고 직접 적어둔 그 함정이다.
+   IAM 이 먼저 막고 있어 이 결함은 드러나지도 못했다.
+
+그리고 실패를 `catch` 가 삼켜 로그만 남기고 성공처럼 끝났다. 세 번째 결함이자,
+앞의 둘이 한 달 넘게 보이지 않은 이유다.
 
 - 버킷을 `FIREBASE_CONFIG.storageBucket` 에서 읽는다(하드코딩 제거, `resolveBackupBucket()`).
 - 실패를 다시 throw 한다 — 스케줄러 실행이 실패로 기록되고 재시도·알림 대상이 된다.
@@ -103,6 +122,8 @@
 - [ ] **예산 알림 등록** (콘솔 작업, 코드로 못 함) — 프로젝트 예산 5,000원/월 + 50%·90%·100% 알림.
       비용 사고 2회(R4 상시 워밍 인스턴스, 이번 건) 모두 청구서를 눈으로 보고 알았다.
       계기판이 없다는 것이 진짜 결함이다.
+- [ ] **백업 IAM 부여** (콘솔·gcloud 작업, 코드로 못 함) — 위 §"함께 고친 것" 1번.
+      부여 전까지는 버킷을 고쳐도 백업이 계속 실패한다. 부여 후 스케줄을 수동 실행해 검증할 것.
 - [ ] **Artifact Registry 정리 정책** — 2026-08-08 부터 master 푸시마다 함수 이미지가 쌓이는데
       아무도 지우지 않는다. 비용 2순위 가설이었다.
 - [ ] 배치 읽기가 3만 건 경고선에 닿으면 월별 롤업 아카이브 설계(ADR-0005 다음 단계)를 착수한다.

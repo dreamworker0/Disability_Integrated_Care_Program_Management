@@ -6,10 +6,17 @@
  * 한도(5만/일)를 넘긴다(ADR-0008). 하루 단위 복구가 필요해지면 내보내기 빈도를
  * 올리는 대신 PITR(Point-in-time recovery)이나 관리형 백업 일정을 검토한다.
  *
+ * ⚠️ 실행 서비스 계정에 **IAM 권한이 필요하다**. 2026-08-16 18:00 KST 실행 로그가
+ * `Firestore backup failed: 7 PERMISSION_DENIED` 였다 — 런타임 SA
+ * (`<번호>-compute@developer.gserviceaccount.com`)에 내보내기 권한이 없었다.
+ * 필요한 것은 프로젝트 `roles/datastore.importExportAdmin` +
+ * 대상 버킷 `roles/storage.admin`. 코드로는 못 고치는 부분이라 OPERATIONS.md §4.2 에
+ * 부여 절차를 적어 두었다.
+ *
  * 백업 대상 버킷: FIREBASE_CONFIG 의 storageBucket. 2024년 이후 생성된 Firebase
  * 프로젝트의 기본 버킷은 `<project>.appspot.com` 이 **아니라**
- * `<project>.firebasestorage.app` 이다 — 하드코딩된 `.appspot.com` 때문에
- * 내보내기가 조용히 실패하던 것을 고쳤다(2026-08-22).
+ * `<project>.firebasestorage.app` 이다 — 하드코딩돼 있던 `.appspot.com` 은
+ * IAM 을 고친 뒤 드러날 두 번째 결함이었다(2026-08-22 함께 수정).
  * 이 버킷의 `backups/` 접두사에는 수명 주기 규칙이 필요하다
  * (`storage-lifecycle.json` · `.agent/workflows/storage-lifecycle.md`).
  */
