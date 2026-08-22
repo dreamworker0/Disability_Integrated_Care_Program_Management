@@ -6,6 +6,14 @@ import {
 } from "./dashboard/builder";
 
 /**
+ * 실행당 읽은 문서 수 경고선.
+ * Firestore 무료 읽기는 5만/일이고, 주 1회 백업 내보내기도 문서당 1 read 로
+ * 과금되므로 그 몫을 남겨 3만에서 경고한다. 이 경고가 뜨기 시작하면 빈도로는
+ * 더 못 막는다는 뜻이므로 델타 캐시 설계(ADR-0005)를 착수한다.
+ */
+const READ_WARN_THRESHOLD = 30_000;
+
+/**
  * SuperAdmin 대시보드 통계를 배치 계산하여 system/ 문서에 캐싱.
  * 활동기록은 전체 기간을 조회해 전체/기관 활동시간과 전월 통계를 정확히 계산한다.
  * 스냅샷 역직렬화(parsing) 비용을 1회로 줄이고, 서브모듈(builder)로 위임한다.
@@ -14,6 +22,10 @@ import {
  *   - system/dashboardStats       (카운터 & 요약)
  *   - system/dashboardTimeSeries  (30일 시계열 & 분포)
  *   - system/dashboardOrgRankings (조직별 데이터)
+ *
+ * 전 기간 조회를 30일 윈도로 줄이지 말 것 — 전체·기관 활동시간과 전월 지표가
+ * 틀어진다(회귀 테스트: computeDashboardStats.test.ts, 재도입 금지 R11, ADR-0008).
+ * 비용은 빈도로 조절한다(하루 1회 — computeDashboardStatsScheduler.ts).
  */
 export async function computeAllDashboardStats(): Promise<void> {
     const startTime = Date.now();
@@ -101,6 +113,18 @@ export async function computeAllDashboardStats(): Promise<void> {
         await batch.commit();
     }
 
+    // 실제 읽은 문서 수. 청구서가 아니라 로그에서 비용 추세가 보이게 남긴다
+    // (count() 집계 쿼리는 1 read 로 계산).
+    const docReads = orgSnap.docs.length
+        + userSnap.docs.length
+        + recordSnap.docs.length
+        + beneficiarySnap.docs.length
+        + 1;
+
     const elapsed = Date.now() - startTime;
-    console.log(`[computeDashboardStats] 완료: ${elapsed}ms, orgs=${allStats.dashboardStats.approvedOrgs}, records=${allStats.dashboardStats.totalRecords}, users=${allStats.dashboardStats.totalUsers}, dbWrites=${writeChunks.length}`);
+    console.log(`[computeDashboardStats] 완료: ${elapsed}ms, orgs=${allStats.dashboardStats.approvedOrgs}, records=${allStats.dashboardStats.totalRecords}, users=${allStats.dashboardStats.totalUsers}, dbWrites=${writeChunks.length}, docReads=${docReads}`);
+
+    if (docReads > READ_WARN_THRESHOLD) {
+        console.warn(`[computeDashboardStats] 읽기 ${docReads}건 — 경고선 ${READ_WARN_THRESHOLD} 초과. 하루 1회 실행으로도 Firestore 무료 한도(5만/일)에 접근하고 있다. 빈도를 더 내리는 대신 델타 캐시(ADR-0005)를 착수할 시점이다.`);
+    }
 }

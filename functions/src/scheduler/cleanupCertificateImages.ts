@@ -9,7 +9,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 
 export const cleanupCertificateImages = onSchedule(
     {
-        schedule: "0 19 * * *", // UTC 19:00 = KST 04:00
+        schedule: "0 4 * * *", // 매일 04:00 KST (timeZone 이 Asia/Seoul 이므로 KST 기준)
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },
