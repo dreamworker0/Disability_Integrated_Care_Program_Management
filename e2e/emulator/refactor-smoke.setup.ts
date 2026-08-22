@@ -78,7 +78,13 @@ async function main() {
             beneficiaryName: SMOKE_BEN.name,
             startTime: '10:00',
             endTime: '12:00',
+            // 기록지와 같은 계산기(computeMonthlyActivityTotals)는 계획틀 밖 기록 조각에
+            // programCategory 가 없으면 시간에 넣지 않는다 — 실데이터와 같게 채워 둔다.
+            // (활동기록이 읽는 필드는 programCategory 다. program 은 활동계획 쪽 필드로,
+            //  여기 있어도 집계에 쓰이지 않아 옛 단순합산에서만 4h 가 나왔다.)
+            timeSlot: '오전',
             program: '스모크 프로그램',
+            programCategory: '스모크 프로그램',
             status: 'completed', // 미확인(pending_review) 뱃지 등 다른 스펙 화면에 영향 주지 않도록
             createdAt,
             updatedAt: createdAt,

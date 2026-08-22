@@ -32,6 +32,12 @@ function runAdminScript(fileName: string) {
     execFileSync('npx', ['tsx', script], { stdio: 'inherit', shell: true });
 }
 
+// 이 파일은 beforeAll 에서 바우처를 시드하고 afterAll 에서 지운다. 전역 fullyParallel 설정에서는
+// 파일의 테스트가 워커별로 쪼개져 각 워커가 beforeAll/afterAll 을 따로 돌리므로, 먼저 끝난 워커의
+// teardown 이 아직 실행 중인 다른 테스트의 바우처를 지운다(통계 표가 빈 상태로 보여 실패).
+// 한 워커에서 순차 실행해 시드 수명이 두 테스트를 함께 감싸도록 한다.
+test.describe.configure({ mode: 'serial' });
+
 test.beforeAll(() => {
     runAdminScript('payment-threshold.setup.ts');
 });
