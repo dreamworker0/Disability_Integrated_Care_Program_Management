@@ -148,20 +148,55 @@ firebase functions:log --only ocrDocument
 
 | 함수 | 스케줄 (KST) | 하는 일 |
 |------|-------------|---------|
-| `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → `gs://<프로젝트>.appspot.com/backups/firestore/YYYY-MM-DD/` |
+| `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → `gs://<프로젝트>.firebasestorage.app/backups/firestore/YYYY-MM-DD/` (버킷은 `FIREBASE_CONFIG.storageBucket` 에서 읽는다). 주 1회인 이유: 내보내기는 문서당 1 read 로 과금된다 — [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md) |
 | `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
 | `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
 | `syncHolidaysScheduled` | 매주 월요일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 |
 | `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 |
-| `computeDashboardStats` | 6시간 간격 | 슈퍼관리자 대시보드 통계 사전 집계 (빈도 상향 금지 — [do-not-reintroduce R8](.agent/rules/do-not-reintroduce.md)) |
+| `computeDashboardStats` | 매일 05:00 | 슈퍼관리자 대시보드 통계 사전 집계. 실행당 전 기간 풀스캔(약 2만 read)이라 **빈도 상향 금지** — [R8](.agent/rules/do-not-reintroduce.md) · [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md). 즉시 반영은 대시보드의 "전체 통계 갱신" 버튼(신선도 60초 가드 + 10분 5회 제한) |
 
 ### 4.2 백업 확인·복구
 
 - **자동 백업**: 위 `backupFirestore` — 매주 일요일 03:00 KST, 전체 컬렉션.
 - **확인**: Firebase Console → Storage → `backups/firestore/` 폴더에 최신 일요일 날짜 존재.
-- **복구**: 관리형 export 포맷이므로 `gcloud firestore import gs://<프로젝트>.appspot.com/backups/firestore/<날짜>/` 로 복원한다.
+  로그로도 본다 — `firebase functions:log --only backupFirestore` 에 `Firestore backup started:` 가 있어야 한다.
+  실패 시 함수가 예외를 던지므로(2026-08-22 이전에는 조용히 삼켰다) 스케줄 실행이 실패로 기록된다.
+- **복구**: 관리형 export 포맷이므로 `gcloud firestore import gs://<프로젝트>.firebasestorage.app/backups/firestore/<날짜>/` 로 복원한다.
   ⚠️ import는 기존 문서를 덮어쓴다 — 부분 복구가 필요하면 별도 프로젝트/에뮬레이터에 import 후 필요한 문서만 옮길 것.
 - **수동 JSON 내보내기**: `npm run db-export` (`scripts/db-export.ts`).
+- **보존**: `backups/` 접두사는 180일 후 자동 삭제(주 1회 기준 약 26세대) — `storage-lifecycle.json`. 규칙 변경 후에는 `gsutil lifecycle set` 재실행이 필요하다.
+
+#### 필요 IAM — 이게 없으면 백업이 조용히 실패한다
+
+2026-08-16 실행 로그가 `Firestore backup failed: 7 PERMISSION_DENIED` 였다. 함수 런타임
+서비스 계정(Compute Engine 기본 SA — `<프로젝트번호>-compute@developer.gserviceaccount.com`,
+Cloud Run 서비스 상세나 배포 감사 로그의 `serviceAccountEmail` 에서 확인)에 내보내기 권한이 없었다.
+
+⚠️ **함정**: 이 SA 는 프로젝트 `roles/editor` 를 이미 갖고 있었다. 그런데 Editor 에는
+`datastore.databases.export` 가 **포함되지 않는다** — 내보내기·가져오기는 별도 역할이다.
+"관리자급 권한이 있는데 왜 PERMISSION_DENIED 인가"로 진단이 오래 걸리는 지점이니,
+백업 실패를 볼 때 IAM 페이지의 넓은 역할을 근거로 권한 문제를 배제하지 말 것.
+같은 이유로 버킷 쪽 `roles/storage.admin` 은 Editor 가 이미 덮으므로 보통 불필요하다
+(내보내기가 스토리지 오류로 실패할 때만 추가한다).
+
+```bash
+PROJECT=disability-integrated-care
+SA=$(gcloud functions describe backupFirestore --gen2 --region asia-northeast3       --project $PROJECT --format='value(serviceConfig.serviceAccountEmail)')
+
+# 1) Firestore 내보내기 권한 (프로젝트 수준)
+gcloud projects add-iam-policy-binding $PROJECT   --member="serviceAccount:$SA" --role="roles/datastore.importExportAdmin"
+
+# 2) 대상 버킷 쓰기 권한
+gcloud storage buckets add-iam-policy-binding gs://$PROJECT.firebasestorage.app   --member="serviceAccount:$SA" --role="roles/storage.admin"
+```
+
+> **PowerShell 에서는 위 `\` 줄바꿈이 동작하지 않는다**(cmd 는 `^`, PowerShell 은 백틱).
+> 각 명령을 한 줄로 붙여 실행하거나, 아래 콘솔 절차를 쓴다.
+
+콘솔로 할 때는 IAM 및 관리자 → 액세스 권한 부여에서 같은 SA 에 두 역할을 준다.
+부여 후 Cloud Scheduler 에서 `firebase-schedule-backupFirestore-asia-northeast3` 를
+**지금 실행**해 로그에 `Firestore backup started:` 가 뜨는지 확인한다.
+과거 실패 이력은 `npx firebase-tools functions:log --only backupFirestore -n 1000` 로 훑는다.
 
 ---
 

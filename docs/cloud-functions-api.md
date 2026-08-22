@@ -270,7 +270,7 @@
 | **설명** | Firestore 전체 컬렉션 자동 백업 — Cloud Storage에 날짜별 저장 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`. `@google-cloud/firestore` FirestoreAdminClient 사용. 백업 경로: `gs://{projectId}.appspot.com/backups/firestore/{yyyy-mm-dd}` |
+| **비고** | `retryCount: 1`. `@google-cloud/firestore` FirestoreAdminClient 사용. 백업 경로: `gs://{FIREBASE_CONFIG.storageBucket}/backups/firestore/{yyyy-mm-dd}` (기본 버킷은 `.firebasestorage.app`). 실패 시 예외를 던진다 — [ADR-0008](decisions/0008-dashboard-batch-read-cost.md) |
 
 ---
 
