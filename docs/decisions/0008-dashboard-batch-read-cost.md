@@ -129,8 +129,12 @@
       배포하고 Cloud Scheduler 잡을 수동 실행해 확인했다:
       `2026-08-22 02:51:27 Firestore backup started: gs://…firebasestorage.app/backups/firestore/2026-08-22`.
       7/29 이래 첫 성공이다.
-- [ ] **Artifact Registry 정리 정책** — 2026-08-08 부터 master 푸시마다 함수 이미지가 쌓이는데
-      아무도 지우지 않는다. 비용 2순위 가설이었다.
+- [x] **Artifact Registry — 조치 불필요(2순위 가설 폐기)** — 실측 결과 정리 정책이 **이미 있었다**.
+      Firebase CLI 가 만든 `firebase-functions-cleanup` 이 1일(`olderThan: 86400s`) 지난 이미지를
+      지운다. `firebase.json` 에 `cleanupPolicyDays` 가 없다고 정책이 없는 것이 아니다 —
+      정책은 레지스트리 자원에 붙는다. 저장소 크기도 612MB 로 무료 0.5GB 를 100MB 남짓
+      넘길 뿐(월 15원 수준)이라 28.5원의 정체가 될 수 없다. 소거법으로 읽기 가설이 강해졌다.
+      확인: `gcloud artifacts repositories describe gcf-artifacts --location asia-northeast3`
 - [ ] 배치 읽기가 3만 건 경고선에 닿으면 월별 롤업 아카이브 설계(ADR-0005 다음 단계)를 착수한다.
 
 ## 참고
