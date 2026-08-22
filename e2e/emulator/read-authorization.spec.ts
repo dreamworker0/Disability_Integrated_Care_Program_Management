@@ -1,22 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { signInAs } from './helpers';
+import { readDoc, signInAs } from './helpers';
 import { E2E_USERS } from './constants';
 
 // firestore.rules 의 읽기 인가를 실제 에뮬레이터로 검증한다(보안 점검 후속 Phase 1).
 // users 컬렉션: 본인 + 같은 기관 admin + superAdmin 만 읽기 가능 — employee 는 본인 문서만.
-
-interface E2EWindow {
-    __E2E__?: {
-        readDoc: (path: string) => Promise<{ ok: boolean; exists?: boolean; code?: string }>;
-    };
-}
-
-function readDoc(page: import('@playwright/test').Page, path: string) {
-    return page.evaluate(
-        (p) => (window as E2EWindow).__E2E__!.readDoc(p),
-        path
-    );
-}
+//
+// readDoc 은 helpers 의 브릿지 관문을 거친다 — 스펙 안에서 맨 page.evaluate 로 호출하던
+// 동안, 로그인 직후 리다이렉트와 겹쳐 "Execution context was destroyed" 로 간헐 실패했다.
 
 test.describe('읽기 인가 — users 컬렉션 (Phase 1)', () => {
     test('employee는 본인 users 문서만 읽고 동료 문서는 거부된다', async ({ page }) => {
