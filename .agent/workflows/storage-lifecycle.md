@@ -4,16 +4,15 @@ description: Cloud Storage의 임시 폴더에 쌓이는 데이터에 수명 주
 
 # Cloud Storage 자동 삭제(Lifecycle) 설정 워크플로우
 
-> ✅ **2026-08-22 최초 적용** — 이 문서는 오랫동안 "일회성 설정 완료"라고 적혀 있었지만
-> **실제로는 한 번도 적용된 적이 없었다.** 그날 확인해 보니 버킷의 수명 주기가 `null` 이었다
-> (`temp/`·`ocr_images/` 가 그동안 무제한 누적됐다는 뜻이다). `backups/` 180일 규칙을 더해
-> 두 규칙을 그때 처음 걸었다 — 배경은 [ADR-0008](../../docs/decisions/0008-dashboard-batch-read-cost.md).
+> ✅ **2026-08-22 확인 완료** — 프로덕션 버킷에 규칙 **2개**가 걸려 있음을 실측했다:
+> `temp/`·`temp_exports/`·`ocr_images/` 30일, `backups/` 180일. 후자는 주 1회 Firestore
+> 내보내기가 무한 누적되는 것을 막으려고 그날 추가했다
+> ([ADR-0008](../../docs/decisions/0008-dashboard-batch-read-cost.md)).
 >
-> **적용 명령의 성공 메시지도 믿지 말 것.** `storage-lifecycle.json` 이 예전에
-> `{"lifecycle": {"rule": [...]}}` 형태였는데, gsutil·gcloud 가 기대하는 것은 래퍼 없는
-> **`{"rule": [...]}`** 다. 래퍼가 있으면 적용 명령이 `Completed 1` 로 성공을 보고하고도
-> 규칙은 하나도 걸리지 않는다 — 2026-08-22 에 실제로 이 일이 벌어졌고, 파일을 올바른
-> 형태로 고친 뒤에야 적용됐다. 그래서 반드시 **3번 확인 명령의 출력**을 근거로 삼는다.
+> ⚠️ **확인할 때 필드 이름을 조심하라.** `gcloud storage buckets describe` 가 내놓는 필드명은
+> `lifecycle` 이 아니라 **`lifecycle_config`** 다. `--format="default(lifecycle)"` 로 조회하면
+> 규칙이 멀쩡히 걸려 있어도 `null` 이 나온다 — 2026-08-22 에 이것 때문에 "규칙이 하나도 없다"고
+> 두 번 오판했다. `gsutil lifecycle get` 은 정상적으로 보여준다.
 >
 > 규칙을 바꾸면 다시 적용해야 한다. 적용은 **기존 규칙을 파일 내용으로 통째 교체**하므로,
 > 반드시 이 저장소의 `storage-lifecycle.json` 전체를 그대로 적용할 것 — 일부만 담긴 파일을
@@ -49,8 +48,9 @@ gsutil lifecycle get gs://[YOUR_BUCKET_NAME]
 gcloud storage buckets describe gs://[YOUR_BUCKET_NAME] --format="default(lifecycle)"
 ```
 
-**규칙 개수를 눈으로 세라.** `null` 이면 하나도 걸려 있지 않은 것이고, 현재 기대값은 2개다
+**규칙 개수를 눈으로 세라.** 현재 기대값은 2개다
 (`temp/`·`temp_exports/`·`ocr_images/` 30일, `backups/` 180일).
+gcloud 로 볼 때 `lifecycle` 이 아니라 `lifecycle_config` 임에 유의 — 위 경고 참고.
 
 위 명령어들을 통해 30일이 초과한 임시 폴더의 이미지와 180일이 초과한 Firestore 백업 내보내기는
 완전히 자동 삭제되어 추가 요금 청구를 막아줍니다. 주 1회 백업 기준으로 약 26세대가 남는다.
