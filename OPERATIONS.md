@@ -172,6 +172,13 @@ firebase functions:log --only ocrDocument
 서비스 계정(Compute Engine 기본 SA — `<프로젝트번호>-compute@developer.gserviceaccount.com`,
 Cloud Run 서비스 상세나 배포 감사 로그의 `serviceAccountEmail` 에서 확인)에 내보내기 권한이 없었다.
 
+⚠️ **함정**: 이 SA 는 프로젝트 `roles/editor` 를 이미 갖고 있었다. 그런데 Editor 에는
+`datastore.databases.export` 가 **포함되지 않는다** — 내보내기·가져오기는 별도 역할이다.
+"관리자급 권한이 있는데 왜 PERMISSION_DENIED 인가"로 진단이 오래 걸리는 지점이니,
+백업 실패를 볼 때 IAM 페이지의 넓은 역할을 근거로 권한 문제를 배제하지 말 것.
+같은 이유로 버킷 쪽 `roles/storage.admin` 은 Editor 가 이미 덮으므로 보통 불필요하다
+(내보내기가 스토리지 오류로 실패할 때만 추가한다).
+
 ```bash
 PROJECT=disability-integrated-care
 SA=$(gcloud functions describe backupFirestore --gen2 --region asia-northeast3       --project $PROJECT --format='value(serviceConfig.serviceAccountEmail)')

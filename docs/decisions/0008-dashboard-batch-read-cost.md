@@ -91,7 +91,10 @@
 
 1. **IAM (근인)** — 런타임 서비스 계정(`<번호>-compute@developer.gserviceaccount.com`)에
    Firestore 내보내기 권한이 없다. 코드로는 못 고친다.
-   프로젝트 `roles/datastore.importExportAdmin` + 대상 버킷 `roles/storage.admin` 필요.
+   프로젝트 `roles/datastore.importExportAdmin` 을 부여해 해결했다(2026-08-22).
+   함정은 이 SA 가 **이미 `roles/editor` 를 갖고 있었다는 것** — Editor 에
+   `datastore.databases.export` 는 들어 있지 않다. 넓은 역할을 근거로 권한 문제를
+   배제하면 진단이 어긋난다. 버킷 쓰기는 Editor 가 덮으므로 별도 부여가 불필요했다.
 2. **버킷 이름 (숨은 두 번째 결함)** — 내보내기 대상이
    `gs://<project>.appspot.com/backups/firestore` 로 하드코딩돼 있었다. 이 프로젝트의 기본
    버킷은 `<project>.firebasestorage.app` 다 — `.agent/workflows/storage-lifecycle.md` 가
