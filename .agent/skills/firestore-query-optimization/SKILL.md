@@ -15,7 +15,8 @@ Firestore는 문서 읽기(read) 건수로 과금된다. 이 프로젝트는 **�
 > 매 실행이 `organizations`/`users`/`beneficiaries` 전체 + 최근 30일 `activityRecords` 등을
 > 풀스캔한다(실행당 수만 read). 매시간 돌리면 이 스케줄러만으로 무료 읽기 한도(5만/일)를 초과한다.
 >
-> - 현행: **6시간 주기** (`functions/src/scheduler/computeDashboardStatsScheduler.ts`) — 이 주기를 좁히지 마라.
+> - 현행: **하루 1회(05:00 KST)** (`functions/src/scheduler/computeDashboardStatsScheduler.ts`) — 이 주기를 좁히지 마라.
+>   6시간 주기가 하루 8만 read 로 무료 한도(5만/일)를 넘겨 고정 청구를 만든 이력이 있다([ADR-0008](../../../docs/decisions/0008-dashboard-batch-read-cost.md)).
 > - 로직: `functions/src/caching/computeDashboardStats.ts` → `system/dashboardStats` 등 3개 문서에 캐싱.
 > - 즉시 갱신이 필요하면 superAdmin용 `refreshDashboardStats` onCall(`functions/src/caching/refreshDashboardStats.ts`)로 수동 갱신한다.
 > - 근거: [do-not-reintroduce.md R8](../../rules/do-not-reintroduce.md)

@@ -22,3 +22,4 @@
 | [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |
 | [0006](0006-cloud-migration-deploy-leg.md) | 클라우드 이전 — 배포 leg 과 Actions 재활성화 | Accepted (2026-08-08 완료 · CI 배포 가동) |
 | [0007](0007-schedule-exclusion-single-source.md) | 주말·공휴일 제외 설정 단일 출처 — scheduleSettings 이력 | Accepted (기관 문서 레거시 필드 폴백 정리만 잔여) |
+| [0008](0008-dashboard-batch-read-cost.md) | 대시보드 배치 읽기 비용 — 빈도로 막고 윈도로는 막지 않는다 | Accepted (예산 알림 등록·SKU 확정만 잔여) |

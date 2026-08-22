@@ -9,7 +9,7 @@ import { revokeManyUserAccess } from "../utils/authRevocation";
 
 export const autoPurgeOrgs = onSchedule(
     {
-        schedule: "0 19 * * 0", // UTC 19:00 = KST 일요일 04:00
+        schedule: "0 4 * * 0", // 매주 일요일 04:00 KST (timeZone 이 Asia/Seoul 이므로 KST 기준)
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },
