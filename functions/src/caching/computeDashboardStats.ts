@@ -7,11 +7,16 @@ import {
 
 /**
  * 실행당 읽은 문서 수 경고선.
- * Firestore 무료 읽기는 5만/일이고, 주 1회 백업 내보내기도 문서당 1 read 로
- * 과금되므로 그 몫을 남겨 3만에서 경고한다. 이 경고가 뜨기 시작하면 빈도로는
- * 더 못 막는다는 뜻이므로 델타 캐시 설계(ADR-0005)를 착수한다.
+ *
+ * Firestore 무료 읽기는 5만/일이다. 이 배치는 6시간 주기(하루 4회)이므로 실행당 1만이면
+ * 하루 4만 — 백업 내보내기(주 1회, 문서당 1 read)와 사용자 트래픽 몫까지 감안한 실질 상한이다.
+ * 2026-08 실측은 실행당 약 750 문서(`records=716, users=16, orgs=2`)로 이 값의 13분의 1 이다.
+ *
+ * 처음에는 3만으로 뒀는데, 실규모의 40배라 영구히 울리지 않는 장식이었다(ADR-0008 진단 철회).
+ * 경고선은 "언젠가 넘을 수 있는 값"이어야 의미가 있다. 이 경고가 뜨면 빈도 조절로는
+ * 부족하다는 뜻이므로 월별 롤업 아카이브(ADR-0005 다음 단계)를 착수한다.
  */
-const READ_WARN_THRESHOLD = 30_000;
+const READ_WARN_THRESHOLD = 10_000;
 
 /**
  * SuperAdmin 대시보드 통계를 배치 계산하여 system/ 문서에 캐싱.
@@ -25,7 +30,9 @@ const READ_WARN_THRESHOLD = 30_000;
  *
  * 전 기간 조회를 30일 윈도로 줄이지 말 것 — 전체·기관 활동시간과 전월 지표가
  * 틀어진다(회귀 테스트: computeDashboardStats.test.ts, 재도입 금지 R11, ADR-0008).
- * 비용은 빈도로 조절한다(하루 1회 — computeDashboardStatsScheduler.ts).
+ * 읽기량은 빈도로 조절한다(6시간 주기 — computeDashboardStatsScheduler.ts).
+ * 단, 하루 30원 고정 청구의 원인은 이 배치가 아니라 Cloud Scheduler 잡 요금이었다
+ * — 잡 개수당 과금이라 실행 빈도와 무관하다(ADR-0008).
  */
 export async function computeAllDashboardStats(): Promise<void> {
     const startTime = Date.now();
@@ -125,6 +132,6 @@ export async function computeAllDashboardStats(): Promise<void> {
     console.log(`[computeDashboardStats] 완료: ${elapsed}ms, orgs=${allStats.dashboardStats.approvedOrgs}, records=${allStats.dashboardStats.totalRecords}, users=${allStats.dashboardStats.totalUsers}, dbWrites=${writeChunks.length}, docReads=${docReads}`);
 
     if (docReads > READ_WARN_THRESHOLD) {
-        console.warn(`[computeDashboardStats] 읽기 ${docReads}건 — 경고선 ${READ_WARN_THRESHOLD} 초과. 하루 1회 실행으로도 Firestore 무료 한도(5만/일)에 접근하고 있다. 빈도를 더 내리는 대신 델타 캐시(ADR-0005)를 착수할 시점이다.`);
+        console.warn(`[computeDashboardStats] 읽기 ${docReads}건 — 경고선 ${READ_WARN_THRESHOLD} 초과. 6시간 주기(하루 4회)면 하루 ${docReads * 4}건으로 Firestore 무료 한도(5만/일)에 접근한다. 월별 롤업 아카이브(ADR-0005)를 착수할 시점이다.`);
     }
 }

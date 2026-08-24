@@ -153,7 +153,12 @@ firebase functions:log --only ocrDocument
 | `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
 | `syncHolidaysScheduled` | 매주 월요일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 |
 | `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 |
-| `computeDashboardStats` | 매일 05:00 | 슈퍼관리자 대시보드 통계 사전 집계. 실행당 전 기간 풀스캔(약 2만 read)이라 **빈도 상향 금지** — [R8](.agent/rules/do-not-reintroduce.md) · [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md). 즉시 반영은 대시보드의 "전체 통계 갱신" 버튼(신선도 60초 가드 + 10분 5회 제한) |
+| `computeDashboardStats` | 6시간 간격 (00·06·12·18시) | 슈퍼관리자 대시보드 통계 사전 집계. 실행당 전 기간 풀스캔(2026-08 실측 약 750 문서)이라 **빈도 상향은 `docReads=` 로그를 보고 판단** — [R8](.agent/rules/do-not-reintroduce.md) · [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md). 즉시 반영은 대시보드의 "전체 통계 갱신" 버튼(신선도 60초 가드 + 10분 5회 제한) |
+
+> 💡 **스케줄 함수는 잡 개수당 과금된다** — Cloud Scheduler 잡당 $0.10/월(결제 계정당 3잡-월 무료).
+> 현재 6개로 월 약 ₩360이다. 무료 한도가 월 중반에 소진돼 그때부터 하루 28원이 찍히는 패턴이
+> 매달 반복된다(2026-08 확인 — [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md)).
+> 스케줄 함수를 추가하면 잡당 월 ₩140 이 붙는다. 실행 빈도는 이 요금과 무관하다.
 
 ### 4.2 백업 확인·복구
 
