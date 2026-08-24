@@ -1,30 +1,28 @@
 {
-  "lifecycle": {
-    "rule": [
-      {
-        "action": {
-          "type": "Delete"
-        },
-        "condition": {
-          "age": 30,
-          "matchesPrefix": [
-            "temp/",
-            "temp_exports/",
-            "ocr_images/"
-          ]
-        }
+  "rule": [
+    {
+      "action": {
+        "type": "Delete"
       },
-      {
-        "action": {
-          "type": "Delete"
-        },
-        "condition": {
-          "age": 180,
-          "matchesPrefix": [
-            "backups/"
-          ]
-        }
+      "condition": {
+        "age": 30,
+        "matchesPrefix": [
+          "temp/",
+          "temp_exports/",
+          "ocr_images/"
+        ]
       }
-    ]
-  }
+    },
+    {
+      "action": {
+        "type": "Delete"
+      },
+      "condition": {
+        "age": 180,
+        "matchesPrefix": [
+          "backups/"
+        ]
+      }
+    }
+  ]
 }
