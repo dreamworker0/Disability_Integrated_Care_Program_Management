@@ -79,7 +79,7 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 
 ## 4. 배포 주의
 
-- **커밋·푸시로는 아무것도 배포되지 않는다.** 배포는 로컬 Firebase CLI로 직접 실행해야 한다 ([`/deploy`](../../workflows/deploy.md)).
+- **master 머지가 곧 프로덕션 배포다**(ADR-0006 — `ci.yml` 통과 후 `deploy.yml` 자동 실행). 콘텐츠 변경도 master에 반영돼야 라이브에 나간다. 긴급 시에만 로컬 CLI 폴백([`/deploy`](../../workflows/deploy.md)).
 - 이 스킬이 다루는 파일(`faqData.ts`, `releaseNotes.ts`, `LandingPage.tsx`)은 전부 **코드(.ts/.tsx)라서 실제 배포가 필요하다.** "콘텐츠만 고쳤으니 배포는 필요 없겠지"라고 착각하지 말 것 — 일반 릴리스와 동일하게 배포 전 검증(type-check·lint·build)을 거친다.
 - 반대로 릴리스노트만 `.md`로 옮기자는 제안은 하지 말 것 — 소식 페이지는 TS 데이터에서 렌더링되는 현 구조가 정본.
 

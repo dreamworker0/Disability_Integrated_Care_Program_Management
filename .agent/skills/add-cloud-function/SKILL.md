@@ -230,11 +230,11 @@ API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cl
 
 ## 배포 및 검증
 
-**배포는 로컬 Firebase CLI로 직접 수행**한다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 커밋·푸시만으로는 배포되지 않는다 — `origin`은 Actions가 꺼진 백업 레포다.
+**표준 배포는 GitHub Actions다** — `master` 머지가 `ci.yml` 통과 후 `deploy.yml`로 자동 배포된다(ADR-0006, 2026-08-08). **머지는 곧 릴리스다.** 로컬 Firebase CLI 배포(`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md))는 긴급 폴백으로만 쓴다.
 
-**배포 후 Cloud Run invoker 바인딩을 반드시 확인한다** — 새 callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에서 CORS 에러로 나타난다.
+**배포 후 Cloud Run invoker 바인딩을 반드시 확인한다** — 새 callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에서 CORS 에러로 나타난다 (`deploy.yml`은 `npm run verify:invoker-bindings`를 자동 실행하고, 로컬 폴백 배포에서는 직접 돌린다).
 
-배포 명령:
+폴백 배포 명령:
 
 ```bash
 # Functions만 배포 (특정 함수: --only functions:함수명)

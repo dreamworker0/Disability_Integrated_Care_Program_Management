@@ -38,5 +38,6 @@ git commit -m "feat: 변경 사항 요약"
 git push
 ```
 
-> ⚠️ **푸시는 배포가 아니다.** `origin`은 Actions가 꺼진 백업 레포이므로 master 푸시로 프로덕션에
-> 반영되는 것은 없다. 배포는 `/deploy` 워크플로우(로컬 Firebase CLI)로 별도 수행한다.
+> ⚠️ **master 푸시는 배포다.** `master` 머지·푸시는 `ci.yml` 통과 후 `deploy.yml`을 통해
+> 프로덕션에 자동 배포된다(ADR-0006, 2026-08-08). 작업 브랜치 푸시는 자유롭지만, master 반영은
+> 곧 릴리스이므로 먼저 [deploy-guard](../rules/deploy-guard.md)를 확인한다.

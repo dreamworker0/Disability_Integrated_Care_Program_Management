@@ -13,7 +13,7 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 
 ---
 
-## 2. 표준 배포 경로 — 로컬 Firebase CLI
+## 2. 표준 배포 경로 — GitHub Actions (ADR-0006)
 
 **표준 배포는 이제 GitHub Actions다**(ADR-0006 완료, 2026-08-08). 로컬 Firebase CLI 배포도
 그대로 동작하며 폴백으로 남는다.
@@ -68,8 +68,9 @@ callable 함수에 `allUsers`/`roles/run.invoker`가 없으면 브라우저에�
 
 ## 3. 배포 전 필수 검증 순서
 
-**배포는 pre-push 훅을 거치지 않는다** — 푸시는 백업이고 배포는 별개 명령이다. 따라서 배포 전에는
-훅과 같은 검증을 손으로 한 번 돌려야 한다. 두 명령이면 된다:
+**master 머지는 곧 배포다(§2)** — pre-push 훅은 변경 경로별 선택 실행이라 전체를 보장하지 않고,
+CI 실패로 배포가 막히면 왕복이 8분씩 든다. 그래서 master 반영(또는 로컬 폴백 배포) 전에는
+훅과 같은 검증을 전체로 한 번 돌린다. 두 명령이면 된다:
 
 ```bash
 npm run lint                          # 훅에 없는 유일한 항목
@@ -84,7 +85,7 @@ Step 2: npm run lint
 Step 3: npm run build
 Step 4: npm test                        # 65파일·609테스트 — 파일 수가 줄면 워커 기동 실패다
 Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
-Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 유일한 자동 검증
+Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 핵심 자동 검증 (ci.yml에서도 돈다)
 ```
 
 > **모든 단계를 통과한 경우에만** 배포를 진행한다.
