@@ -19,6 +19,11 @@
  *  [ERROR] 4. md→md 상대링크 실재성 — 문서가 링크하는 .md 파일이 실제로 존재하는지.
  *            (과거 사례: 존재한 적 없는 구현계획서.md 를 3개 문서가 참조,
  *             OPERATIONS.md 가 삭제된 docs/API_FALLBACK.md 링크 유지)
+ *  [ERROR] 5. stale 산문 트립와이어 — ADR 로 뒤집힌 주장(예: "푸시는 백업일 뿐")이
+ *            docs/decisions/ 밖의 문서·훅 주석에 남아 있으면 실패. 표·링크 검사가
+ *            못 잡는 "지침이 코드보다 빨리 늙는" 산문층을 겨냥한다.
+ *            (실사례: ADR-0006 뒤에도 옛 배포 모델 서술이 10여 곳에 남아
+ *             배포 진단을 정반대로 안내했다 — 2026-08-29 발견)
  *
  * 사용법:   npx tsx scripts/check-agent-docs.ts
  * package.json:  "check:agent-docs": "tsx scripts/check-agent-docs.ts"
@@ -209,11 +214,66 @@ function scanMdLinks(file: string, label: string): void {
     }
 }
 
+// ── 5. stale 산문 트립와이어 (ADR 로 뒤집힌 주장) ──────────────────────────
+// 1번 실패 모드(지침이 코드보다 빨리 늙는 것)는 표·링크 검사로는 못 잡는 **산문 주장**으로도
+// 나타난다. 실례: ADR-0006(2026-08-08, master 머지 = 프로덕션 배포) 이후에도 "푸시는 백업일
+// 뿐"류 서술이 훅 주석·스킬·워크플로 10여 곳에 남아 배포 진단을 정반대로 안내했다(2026-08-29 발견).
+// ADR 가 현실을 뒤집으면 폐기된 주장의 문구를 여기 등록한다. 규칙:
+//  - docs/decisions/ (ADR — 역사 기록)는 검사하지 않는다
+//  - allowRe: 같은 줄이 부정·폐기 문맥("폐기됐다", "no longer" 등)이면 인용으로 보고 허용
+const STALE_CLAIMS: { re: RegExp; why: string; allowRe?: RegExp }[] = [
+    {
+        re: /CI ?가 없(다|음|어|으므로)|there is no CI/,
+        why: 'ADR-0006: ci.yml 이 모든 PR·master 푸시에서 돈다',
+    },
+    {
+        re: /푸시는 배포가 아니|푸시는 백업|원격 백업|푸시(만으?)?로는 .{0,8}배포되지 않|커밋·푸시만으로는 배포되지 않/,
+        why: 'ADR-0006: master 머지는 deploy.yml 을 통해 프로덕션 배포로 이어진다',
+        allowRe: /폐기|더 이상 사실이 아니/,
+    },
+    {
+        re: /푸시함 ≠ 배포됨|pushed ≠ deployed/,
+        why: 'ADR-0006 으로 폐기된 명제 — 부정 문맥의 인용만 허용된다',
+        allowRe: /더 이상|아니다|no longer|폐기/,
+    },
+    {
+        re: /Actions ?[가는를]? ?(비활성|꺼져|꺼진)/,
+        why: 'ADR-0006: Actions 는 활성이며 표준 배포 경로다',
+        allowRe: /폐기|더 이상|아니다|당시|이전/,
+    },
+    {
+        re: /dormant/i,
+        why: 'ADR-0006: .github/workflows/* 는 live 배포 경로다',
+        allowRe: /아니|do not|않는|폐기/,
+    },
+    {
+        re: /유일한 자동 (테스트 게이트|검증 지점)|only automated test gate/,
+        why: 'ci.yml 이 상위집합을 CI 에서 재실행한다 — "마지막 로컬 게이트" 로 표현할 것',
+    },
+];
+
+const STALE_EXEMPT_RE = /^docs\/decisions\//;
+
+function scanStaleClaims(file: string, label: string): void {
+    if (STALE_EXEMPT_RE.test(label)) return;
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    lines.forEach((line, i) => {
+        for (const { re, why, allowRe } of STALE_CLAIMS) {
+            if (re.test(line) && !(allowRe && allowRe.test(line))) {
+                errors.push(
+                    `stale 산문: ${label}:${i + 1} — "${line.trim().slice(0, 70)}" → ${why}`
+                );
+            }
+        }
+    });
+}
+
 function checkDoc(file: string): void {
     if (!fs.existsSync(file)) return;
     const label = path.relative(root, file);
     scanRefs(file, label);
     scanMdLinks(file, label);
+    scanStaleClaims(file, label);
 }
 
 function walkMd(dir: string): void {

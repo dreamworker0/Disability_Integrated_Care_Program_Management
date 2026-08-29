@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SessionStart 훅 — 클라우드(웹) 세션의 부트스트랩.
 #
-# 이 저장소에는 CI가 없다(origin은 Actions 비활성 백업 레포). 따라서 husky의
-# pre-commit/pre-push가 유일한 자동 검증 지점이다 — 그런데 husky는 `npm ci`의
+# husky의 pre-commit/pre-push가 푸시 전 마지막 로컬 검증 지점이다(ci.yml이 CI에서
+# 상위집합을 재실행하지만, master 머지가 곧 프로덕션 배포인 지금(ADR-0006) 로컬에서
+# 먼저 잡아야 CI 왕복을 아낀다) — 그런데 husky는 `npm ci`의
 # prepare 단계에서 `core.hooksPath`를 배선한다. 클라우드 세션은 매번 fresh clone
 # 으로 시작해 node_modules가 없으므로, 설치 전에는:
 #   1. lint·type-check·테스트가 아예 실행 불가
@@ -67,14 +68,14 @@ echo "  · 커밋·푸시 게이트 배선 확인: core.hooksPath=$(git config c
 # Firestore Rules 테스트(다기관 격리의 유일한 자동 검증)는 에뮬레이터 JAR를 처음 실행할 때
 # 내려받는다. 컨테이너 상태는 이 훅이 끝난 뒤 캐시되므로 여기서 미리 받아두면
 # 이후 세션의 `npm run test:rules:ci`가 곧바로 뜬다. 네트워크 정책이 막을 수 있으니 비치명적.
-if command -v firebase >/dev/null 2>&1; then
-    if firebase setup:emulators:firestore >/dev/null 2>&1; then
-        echo "  · Firestore 에뮬레이터 JAR 준비됨"
-    else
-        echo "  · ⚠ 에뮬레이터 JAR 사전 다운로드 실패 — test:rules:ci 첫 실행 시 받는다"
-    fi
+# firebase-tools 는 버전 고정 devDependency 다 — 클라우드 이미지의 전역 `firebase` CLI 가
+# 사라진 것이 2026-08-29 확인됐고(2026-08-04 검증 당시에는 있었다), 전역 CLI 에 기대면
+# rules 변경 푸시가 "검증 실패"가 아니라 "명령 없음"으로 죽는다. npm ci 뒤에는
+# node_modules/.bin/firebase 가 항상 있고, npm 스크립트(test:rules:ci)가 그걸 쓴다.
+if npx --no-install firebase-tools setup:emulators:firestore >/dev/null 2>&1; then
+    echo "  · Firestore 에뮬레이터 JAR 준비됨"
 else
-    echo "  · ⚠ firebase CLI 없음 — test:rules:ci는 npx firebase-tools로 돌려야 한다"
+    echo "  · ⚠ 에뮬레이터 JAR 사전 다운로드 실패 — test:rules:ci 첫 실행 시 받는다"
 fi
 
 cat <<'EOS'

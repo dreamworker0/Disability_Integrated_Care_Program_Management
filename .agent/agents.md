@@ -77,6 +77,9 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 | `functions/src/` 변경 | ✅ | ✅ (functions) | ✅ (functions) | ✅ (관련 테스트) |
 | 다수 파일 / 구조 변경 | ✅ | ✅ | ✅ | ✅ (전체) |
 
+> 표의 "—"는 lint/tsc/build/test를 생략한다는 뜻이지 무검증이 아니다 — `.agent/**`·`CLAUDE.md`·`AGENTS_SHARED.md`
+> 편집은 Claude Code의 PostToolUse 훅이 `check:agent-docs`(문서↔디스크 동기화 검사)를 자동 실행한다.
+
 ### 2.3 재시도 규칙
 
 | 규칙 | 내용 |
@@ -107,7 +110,7 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ### 2.5 예외 상황
 
 - **문서만 수정** (`.md`, 주석 변경): 검증 생략
-- **에이전트 설정만 수정** (`.agent/` 내부): 검증 생략
+- **에이전트 설정만 수정** (`.agent/` 내부): lint/tsc/build/test 생략 — 문서 동기화(`check:agent-docs`)는 PostToolUse 훅이 자동 검사한다
 - **사용자가 "검증 생략"을 명시적으로 요청**: 생략 가능
 
 ---
@@ -115,7 +118,8 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
 Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 동기화 검사) → lint-staged(ESLint --fix + `vitest related`)**를 자동 실행한다.
-푸시 시에는 `pre-push` 훅이 **type-check + build + `npm run audit`**, 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
+푸시 시에는 `pre-push` 훅이 **type-check(항상) + 변경 경로별 선택 실행**(빌드+audit / 단위 테스트 / functions tsc+Jest / scripts·e2e·테스트코드 타입 검사 / Firestore Rules 에뮬레이터)을 돌린다 — 전체 강제는 `PREPUSH_FULL=1 sh .husky/pre-push`. 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
+푸시 후에는 `ci.yml`이 같은 게이트의 상위집합을 CI에서 재실행하고, **master 머지는 `deploy.yml`을 통해 프로덕션 배포로 이어진다**(ADR-0006, 2026-08-08 — [deploy-guard](rules/deploy-guard.md)).
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
 **클라우드(웹) 세션 주의** — husky는 `npm ci`의 `prepare`에서 `core.hooksPath`를 배선한다. 클라우드 세션은
@@ -160,10 +164,9 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 
 - [ ] 이번 배포에 포함된 업데이트 소식(`src/lib/releaseNotes.ts`)·FAQ(`src/lib/faqData.ts`) 변경사항 반영
 - [ ] `장애인통합돌봄앱_구현계획서.md` 체크리스트·히스토리 최신 상태로 갱신
-- [ ] Git 스테이징 → 커밋 → 푸시 (원격 백업)
-- [ ] Node.js 22 확인: `fnm use 22 && node --version`
-- [ ] 자동 교정 루프 전체 통과 → §2
-- [ ] `/deploy` 워크플로우 실행 (빌드 + 배포 자동화)
+- [ ] 자동 교정 루프 전체 통과 → §2 (+ master 반영 전 `PREPUSH_FULL=1 sh .husky/pre-push` 권장)
+- [ ] **master 머지 = 프로덕션 배포**(ADR-0006) — 머지 전 [deploy-guard](rules/deploy-guard.md) 확인, 배포 여부는 Actions `deploy` 잡의 **스텝 단위 결론**으로 확인 ([deploy-gh-actions](workflows/deploy-gh-actions.md))
+- [ ] 긴급 폴백(로컬 CLI 배포)일 때만: Node.js 22 확인(`fnm use 22 && node --version`) 후 `/deploy` 워크플로우 실행, 이후 master에도 동일 변경 반영
 
 ---
 

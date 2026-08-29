@@ -1,41 +1,52 @@
 ---
 name: deploy-gh-actions
-description: (해당 없음) 이 프로젝트는 GitHub Actions로 배포하지 않는다 — /deploy 워크플로우를 쓸 것
+description: 표준 배포 경로 — master 머지가 ci.yml 통과 후 deploy.yml로 프로덕션에 자동 배포된다 (ADR-0006)
 ---
 
-# ⛔ GitHub Actions 배포 — 이 프로젝트에는 해당 없음
+# 🚀 GitHub Actions 배포 — 표준 경로
 
-이 워크플로우는 포크 원본(주간활동 레포)의 흔적이다. **이 프로젝트에서는 사용하지 않는다.**
+**이 프로젝트의 표준 배포는 GitHub Actions다** (ADR-0006 완료, 2026-08-08).
+예전 이 문서에 있던 "Actions는 사용하지 않는다, 배포는 로컬 CLI" 서술은 폐기됐다.
 
-`origin`(`dreamworker0/Disability_Integrated_Care_Program_Management`, PRIVATE, `master`만)은 **백업용**이며
-레포 단위로 **Actions가 비활성화**되어 있다:
+## 배포 흐름
 
-```bash
-gh api repos/dreamworker0/Disability_Integrated_Care_Program_Management/actions/permissions
-# → {"enabled": false, ...}
+```
+PR 머지(master) → ci.yml   (린트·타입·테스트·커버리지·Rules·E2E·번들, 약 8분)
+                → 성공 시 deploy.yml 자동 실행 (약 4분)
+                → Hosting + Functions + Firestore Rules/Indexes 배포
+                → Cloud Run invoker 바인딩 자동 검증 (verify:invoker-bindings)
 ```
 
-따라서:
+**머지는 곧 릴리스다.** 머지 전에 [deploy-guard](../rules/deploy-guard.md)의 검증
+(`PREPUSH_FULL=1 sh .husky/pre-push` + `npm run lint`)을 끝낸다.
+배포 계정은 최소권한 `github-deploy@`이며 Firestore 데이터 접근 권한이 없다.
 
-- master 푸시로 `deploy.yml`이 실행되는 일은 **없다**. `gh run list` / `gh run watch`를 기다리지 말 것 —
-  실행 이력 자체가 생기지 않는다.
-- `.github/workflows/*`(`ci.yml`·`deploy.yml`·`preview.yml`·`lighthouse.yml`·`pr-review-gemini.yml`)는
-  전부 포크에서 물려받은 **dormant** 파일이다. 배포 경로로 취급하지 않는다.
-- `.github/dependabot.yml`은 **제거했다.** Dependabot은 Actions 설정과 무관하게 동작해서, 레포 생성
-  직후 검증 불가능한 의존성 PR 3건을 열었다 (재도입 금지 [R10](../rules/do-not-reintroduce.md)).
-  의존성 업데이트는 로컬에서 전체 테스트를 돌려 진행한다.
+## 배포 상태 확인
 
-## 배포하려면
+- GitHub → Actions → `Deploy — 프로덕션 배포`, 또는 `gh run list` / `gh run view`.
+- 🚨 **워크플로가 초록이라고 배포된 것이 아니다.** 잡이 skip돼도 실행은 success로 끝난다.
+  `deploy` 잡의 **스텝 단위 결론**으로 확인한다 — `Deploy Hosting`과
+  `Deploy Functions & Rules & Indexes`가 success여야 하고, 1분 미만 실행은 skip이다
+  (2026-08-08 실제 사례). 상세: OPERATIONS.md §0.
 
-→ [`/deploy`](deploy.md) 워크플로우 (로컬 Firebase CLI). 선행 규칙은 [deploy-guard](../rules/deploy-guard.md).
+## 좁은 수동 배포
 
-## Actions를 켜려고 한다면
+Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 
-**그냥 켜지 말 것.** 먼저 아래를 해결해야 한다.
+| 입력 | 값 |
+|---|---|
+| `confirm` | `disability-integrated-care` (그대로 타이핑해야 통과) |
+| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 |
 
-1. 새 레포에는 시크릿(`ENV_FILE`·`FIREBASE_SERVICE_ACCOUNT` 등)이 없어 `ci.yml`은 전부 실패한다 —
-   시크릿 구성은 `docs/decisions/0001-deploy-env-and-secret-hardening.md` 참고.
-2. `deploy.yml`은 `workflow_dispatch`가 열려 있어 **실수로 프로덕션(`disability-integrated-care`)에
-   배포될 수 있다.** 이 트리거를 어떻게 다룰지 먼저 정해야 한다.
-3. `ci.yml`의 Firestore Rules 스텝은 과거 false-green 이력이 있다(rules 테스트 0건 실행 후 통과).
-   켜기 전에 `npm run test:rules:ci` 경로로 교체되었는지 확인한다.
+수동 실행도 **대상 커밋의 CI 성공을 확인**하므로 검증 우회 수단이 아니다.
+
+## 주의
+
+- `preview.yml`은 **Actions UI에서 수동 비활성** 상태다 — 이 비활성은 레포 설정에만 있어
+  워크플로 파일만 읽어서는 알 수 없고, `Enable workflow` 한 번이면 되살아난다. 켜면 PR마다
+  프로덕션 프로젝트에 인증 없이 접근 가능한 공개 프리뷰 URL이 생긴다(2026-08-08 실증).
+- 로컬 CLI 배포는 폴백으로 남는다 → [/deploy](deploy.md). **로컬 배포는 일시적이다** —
+  master가 CI/CD의 정본이라 다음 master 배포가 덮어쓴다. 롤백도 같다: 로컬 롤백 후
+  master를 revert해야 확정된다(ROLLBACK.md).
+- `.github/dependabot.yml`은 재도입 금지 목록에 있다 — ci.yml이 켜진 지금은 재검토
+  가능하지만 사람이 결정한다 ([R10](../rules/do-not-reintroduce.md)).

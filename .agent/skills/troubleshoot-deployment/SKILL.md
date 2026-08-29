@@ -11,20 +11,20 @@ Firebase 배포(Hosting, Functions, Firestore Rules)가 실패했을 때의 진�
 
 ## 0. 이 저장소의 배포 모델 — 먼저 이해할 것
 
-**배포는 로컬 Firebase CLI로만 한다.** `origin`은 Actions가 비활성화된 백업 레포이므로 **master 푸시로는 아무것도 배포되지 않는다** ("푸시함 ≠ 배포됨"). `.github/workflows/*`는 포크에서 물려받은 dormant 파일이라 실행 이력 자체가 없다 — `gh run list`로 진단할 대상이 없다. 상세 절차: [deploy 워크플로우](../../workflows/deploy.md), 배포 전 검증 규칙: [deploy-guard](../../rules/deploy-guard.md).
+**표준 배포는 GitHub Actions다** (ADR-0006 완료, 2026-08-08). `master` 머지가 `ci.yml` 통과 후 `deploy.yml`로 Hosting·Functions·Rules·Indexes를 프로덕션에 배포한다. 배포 문제는 **Actions 실행 이력부터 진단한다** — `gh run list` / `gh run view`로 `deploy` 잡의 **스텝 단위 결론**을 확인한다(잡이 skip돼도 실행은 초록으로 끝난다 — 1분 미만 실행은 배포가 아니다, [OPERATIONS.md §0](../../../OPERATIONS.md) 참고). 로컬 Firebase CLI 배포는 **긴급 폴백**이다: [deploy 워크플로우](../../workflows/deploy.md), 배포 전 검증 규칙: [deploy-guard](../../rules/deploy-guard.md).
 
-배포 실패는 **에이전트가 CLI 출력으로 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
+로컬 폴백 배포의 실패는 **에이전트가 CLI 출력으로 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
 
 ```bash
 npx firebase-tools deploy --only hosting --project disability-integrated-care --debug
 npx firebase-tools functions:log --limit 20
 ```
 
-### ⚠️ 로컬 배포는 deploy.yml의 안전망 3개가 없다
+### ⚠️ 로컬 폴백 배포는 deploy.yml의 안전망 3개가 없다
 
-포크 시절 `deploy.yml`이 자동으로 막아 주던 것들이 로컬 배포에는 **없다.** 아래를 사람이 직접 확인한다.
+CI 배포(`deploy.yml`)가 자동으로 막아 주는 것들이 로컬 폴백 배포에는 **없다.** 아래를 사람이 직접 확인한다.
 
-1. **`.env` 검증** — deploy.yml의 "Validate .env" 스텝이 사전 차단하던 항목. 빌드 전 `.env`의 `VITE_FIREBASE_*` 값이 온전한지 확인한다(훼손 시 빌드는 성공하고 라이브에서 `auth/invalid-api-key`가 난다 — 2026-06-10 장애 패턴).
+1. **`.env` 검증** — deploy.yml의 `npm run validate:deploy-env` 스텝이 사전 차단하는 항목. 로컬에서도 같은 명령을 직접 돌린다(훼손 시 빌드는 성공하고 라이브에서 `auth/invalid-api-key`가 난다 — 2026-06-10 장애 패턴).
 2. **Secret Manager 키 중복 필터** — deploy.yml이 grep으로 걸러 주던 항목. `functions/.env`에 `TOSS_SECRET_KEY`·`GEMINI_API_KEY`·`GMAIL_APP_PASSWORD`·`ALIMTALK_PROXY_TOKEN`이 남아 있으면 Functions 배포가 400 `"Secret environment variable overlaps non secret environment variable"`로 실패한다.
 3. **무해한 Hosting 400 처리** — deploy.yml이 성공으로 흘려주던 항목. 아래 표 참고.
 
@@ -35,7 +35,7 @@ npx firebase-tools functions:log --limit 20
 | Hosting 배포가 400 `"...is the current active version"`으로 exit 1 | firebase-tools의 알려진 **무해** 오류(콘텐츠 무변경·릴리스 재시도 레이스). 릴리스는 이미 라이브 반영됨 — Hosting 콘솔에서 릴리스 시각을 확인하고 성공으로 취급한다. 그 외 400은 진짜 실패. (2026-06-26 커밋 `60f5e25`·`70d6032` 참고) |
 | Functions 배포 400 `"Secret environment variable overlaps non secret environment variable"` | `functions/.env`에서 위 §0-2의 Secret Manager 키를 제거하고 재배포. |
 | 빌드는 성공했는데 라이브가 `auth/invalid-api-key` | `.env`의 Firebase 설정 훼손. 위 §0-1 확인. |
-| PR 프리뷰 채널 409 `"already exists"` | **해당 없음** — `preview.yml`이 dormant이고 이 레포에는 PR 파이프라인이 없다. (과거 해결 이력: 커밋 `73b8ec6`→`9fae896`→`583c557`→`e6b740b`) |
+| PR 프리뷰 채널 409 `"already exists"` | **재활성화 전에는 해당 없음** — `preview.yml`은 Actions UI에서 수동 비활성 상태다(이 비활성은 레포 설정에만 있어 워크플로 파일만 읽어서는 안 보인다). 켜기 전에 [deploy-guard §2](../../rules/deploy-guard.md)를 읽을 것. (과거 해결 이력: 커밋 `73b8ec6`→`9fae896`→`583c557`→`e6b740b`) |
 
 ---
 
@@ -149,7 +149,7 @@ firebase deploy --only firestore:rules 실패?
 
 ## 4. 배포 전 로컬 게이트 실패
 
-CI가 없으므로 `.husky` 훅과 로컬 명령이 유일한 게이트다.
+`.husky` 훅은 푸시 전 마지막 로컬 게이트다 — 여기서 잡히는 것은 `ci.yml`에서도 실패해 배포(`deploy.yml`)까지 막으므로, 로컬에서 먼저 고치는 편이 빠르다.
 
 ```
 pre-push (type-check + build + audit) 실패?

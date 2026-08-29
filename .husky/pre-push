@@ -1,9 +1,10 @@
-# 이 프로젝트에는 CI가 없다 — origin은 Actions를 비활성화한 백업 레포다.
-# 따라서 이 훅이 유일한 자동 검증 지점이다. 셋을 무조건 다 돌리면 푸시마다 6분이 걸려
-# --no-verify로 우회하게 되므로, 옛 ci.yml의 paths-ignore처럼 변경 경로에 해당하는
-# 테스트만 선택 실행한다. 생략한 항목은 항상 로그에 남긴다(조용한 축소 금지).
+# 푸시 전 마지막 로컬 게이트. ci.yml이 모든 PR·master 푸시에서 이 게이트의 상위집합을
+# 재실행하고, master 머지는 deploy.yml을 통해 프로덕션 배포로 이어진다(ADR-0006, 2026-08-08).
+# 여기서 먼저 잡을수록 CI 왕복(약 8분)을 아낀다. 셋을 무조건 다 돌리면 푸시마다 6분이 걸려
+# --no-verify로 우회하게 되므로, ci.yml의 paths-ignore처럼 변경 경로에 해당하는
+# 테스트만 선택 실행한다. 생략한 항목은 항상 로그에 남긴다(조용한 축소 금지) — 생략분은 CI가 잡는다.
 #
-# 배포는 이 훅과 무관하다 — 푸시는 백업일 뿐이다. 배포 전 검증은 .agent/rules/deploy-guard.md.
+# master 머지는 곧 릴리스다 — 머지 전 검증 절차는 .agent/rules/deploy-guard.md.
 
 set -e
 
@@ -98,7 +99,7 @@ else
   echo "⏭  E2E 타입 검사 생략 — e2e/ 변경 없음"
 fi
 
-# Rules 테스트는 다기관 격리의 유일한 자동 검증이다. 에뮬레이터 기동까지 약 90초.
+# Rules 테스트는 다기관 격리의 핵심 자동 검증이다(ci.yml에서도 돈다). 에뮬레이터 기동까지 약 90초.
 if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^(firestore\.rules$|storage\.rules$|tests/firestore-rules/)')" ]; then
   echo "── Firestore Rules 테스트 (에뮬레이터) ──"
   npm run test:rules:ci
