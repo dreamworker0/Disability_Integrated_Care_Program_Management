@@ -8,13 +8,11 @@ import {
     initializeTestApp,
     clearFirestoreData,
     clearAuthUsers,
-    getTestFirestore,
 } from "./emulator.setup";
 import { getAuth } from "firebase-admin/auth";
 
 initializeTestApp();
 
-const db = getTestFirestore();
 const auth = getAuth();
 
 /**
