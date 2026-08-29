@@ -178,7 +178,7 @@ useEffect(() => {
    const token = await auth.currentUser?.getIdTokenResult();
    console.log(token?.claims);  // orgId, role 값 확인
    ```
-4. **배포 여부 확인**: 규칙 변경 후 배포했는가? (`firebase deploy --only firestore:rules` — 커밋·푸시로는 배포되지 않는다)
+4. **배포 여부 확인**: 규칙 변경이 프로덕션에 나갔는가? (master 머지가 CI를 거쳐 자동 배포된다 — ADR-0006. Actions `deploy` 잡의 스텝 단위 결론으로 확인하고, 긴급 시에만 `firebase deploy --only firestore:rules` 로컬 폴백)
 5. **SuperAdmin 우회 테스트**: SuperAdmin 계정으로 접근 시 성공하면 일반 규칙 문제
 
 ---
