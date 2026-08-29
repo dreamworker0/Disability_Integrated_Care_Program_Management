@@ -15,7 +15,7 @@
 - **플래그는 lint-staged(커밋 게이트)와 같아야 한다.** 이 저장소의 핵심 규칙인 `no-explicit-any` 등이 `'warn'` 이라, `--max-warnings=0` 이 없으면 eslint 가 0 으로 끝나 **세션 중 게이트가 커밋 게이트보다 약해진다** — 결국 커밋 시점에야 알게 된다. (배선 시 레포 전체 경고 0건을 확인하고 켰다.)
 - 실패 시에만 stderr 로 요약 + `exit 2` → Claude 에게 피드백되어 자동 수정을 유도한다. 성공하면 침묵한다.
 - 도구 오류를 검증 실패로 보고하지 않는다: 저장소 밖 경로·**존재하지 않는 경로**는 통과시킨다(없는 파일을 넘기면 eslint 가 "No files matching the pattern" 으로 죽는다).
-- ⚠️ **`functions/` 는 eslint `globalIgnores` 대상이라 이 훅이 검사하지 않는다.** Cloud Functions 편집은 pre-push 의 `functions tsc + Jest` 가 유일한 자동 방어선이다.
+- **`functions/` 도 이 훅이 검사한다**(2026-08-29 배선). 그전까지는 eslint `globalIgnores` 대상이라 Cloud Functions 편집의 자동 방어선이 pre-push 의 `functions tsc + Jest` 뿐이었다. 이제 `eslint.config.js` 의 `functions/**/*.ts` 블록이 Node 전역과 브라우저 전용 규칙 해제(`no-restricted-globals` 등 — useConfirm/useToast 대안이 서버에 없다)를 적용한다. 산출물(`functions/lib`)과 prebuild 복사본(`faqData.ts`)은 계속 무시한다.
 - 타입 검사는 일부러 넣지 않았다 — 전체 `tsc` 는 수십 초라 편집마다 돌릴 수 없다. 그 층은 pre-commit(`type-check`)·pre-push(`type-check:tests` 등)이 담당한다.
 
 ## 1. pre-commit — 검증 범위 (`.husky/pre-commit` 실제 내용 기준)
@@ -52,7 +52,7 @@
 | `src/` `tests/` `vitest.config` `tsconfig.test.json` `package*.json` | `npm run type-check:tests` — 테스트 코드 타입 검사(수초) |
 | `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
 | `src/` `tests/`(rules 제외) `scripts/` `vitest.config` `package*.json` | `npm test` — 65파일·609테스트, 약 80초 |
-| `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 8스위트·38테스트 |
+| `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 11스위트·69테스트 |
 | `e2e/` | `npm run type-check:e2e` — E2E 실행은 너무 느려 제외, 타입만 검사(수초) |
 | `scripts/` | `npm run type-check:scripts` — 관리 스크립트는 자동 실행이 불가능하니 타입이 유일한 방어선이다 |
 | `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 7파일·70테스트, 에뮬레이터 포함 약 90초 |

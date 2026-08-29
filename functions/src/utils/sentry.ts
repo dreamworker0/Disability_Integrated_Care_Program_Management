@@ -28,6 +28,10 @@ function getSentry(): SentryLike | null {
     
     if (DSN && !IS_TEST) {
         try {
+            // 지연 로드 의도: DSN 미설정·테스트 환경에서 @sentry/node 를 아예 로드하지 않아
+            // 콜드스타트를 아낀다. 이 함수는 동기 경로라 dynamic import() 로 바꿀 수 없고,
+            // tsconfig 가 module: commonjs 이므로 require 는 런타임에 실재한다.
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
             _sentry = require("@sentry/node");
             _sentry?.init({
                 dsn: DSN,
@@ -51,7 +55,7 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
     const sentry = getSentry();
     if (!sentry) return;
     
-    let errorMessage = "Unknown Error";
+    let errorMessage: string;
 
     if (error instanceof Error) {
         errorMessage = error.message;

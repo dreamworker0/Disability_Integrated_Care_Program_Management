@@ -9,7 +9,12 @@ import tseslint from 'typescript-eslint'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
-export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'ios', 'android', 'public', 'scripts/print-css-repro']), {
+export default defineConfig([globalIgnores([
+  'dist', 'coverage', 'ios', 'android', 'public', 'scripts/print-css-repro',
+  // functions/ 는 소스만 린트한다 — lib/ 는 tsc 산출물, faqData.ts 는 prebuild 가
+  // src/lib/faqData.ts 에서 복사해 넣는 생성물이라 원본 쪽에서 이미 린트된다.
+  'functions/lib', 'functions/node_modules', 'functions/src/utils/faqData.ts', 'functions/src/lib/faqData.ts',
+]), {
   files: ['**/*.{js,jsx}'],
   extends: [
     js.configs.recommended,
@@ -97,6 +102,18 @@ export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'io
     'react-hooks/refs': 'off',
     'react-hooks/immutability': 'off',
     'react-hooks/set-state-in-effect': 'off',
+  },
+}, {
+  // Cloud Functions — Node 서버 코드. 위 **/*.{ts,tsx} 블록이 기본으로 적용되고,
+  // 여기서 브라우저 전용 규칙만 되돌린다 (useConfirm/useToast 대안은 서버에 없다).
+  files: ['functions/**/*.ts'],
+  languageOptions: {
+    globals: globals.node,
+  },
+  rules: {
+    'no-restricted-globals': 'off',
+    'no-restricted-properties': 'off',
+    'react-refresh/only-export-components': 'off',
   },
 }, {
   files: ['scripts/**/*.js', '*.config.js', '*.config.ts'],
