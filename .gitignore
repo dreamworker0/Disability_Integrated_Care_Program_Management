@@ -102,6 +102,9 @@ backups/
 # Agent / AI
 .gemini/
 .superpowers/
+# Claude Code 머신별 개인 설정 — 권한 허용 목록은 팀 공유가 아니라 머신 단위다.
+# 팀 전체에 배포할 허용은 .claude/settings.json에 넣는다(리뷰를 거쳐서).
+.claude/settings.local.json
 # Multi-agent orchestration scratch (BRIEFING/handoff/progress/etc.) — not project source
 .agents/
 ..agents/
