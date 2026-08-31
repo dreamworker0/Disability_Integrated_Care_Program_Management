@@ -3,85 +3,240 @@
  *
  * 임시공휴일(대통령 선거일 등)이 수시로 지정될 수 있으므로 매주 갱신한다.
  * 클라이언트는 Firestore 캐시만 읽고, 공공 API를 직접 호출하지 않는다.
+ *
+ * ## 실패는 하루 단위로 무시하고, 일주일 단위로만 알린다
+ *
+ * 공휴일 캐시는 하루 늦게 갱신돼도 서비스에 영향이 없다(이미 저장된 캐시를 계속 읽는다).
+ * 반대로 몇 주째 갱신이 안 되면 임시공휴일이 누락돼 실제 문제가 된다.
+ * 그래서 개별 호출 실패는 WARNING 으로만 남기고(= Discord/Sentry 알림 없음),
+ * **마지막 성공이 HOLIDAY_STALE_ALERT_DAYS(7일) 이상 지났을 때만** ERROR 로 승격한다.
+ * 승격 후에도 같은 주기(7일)마다 한 번씩만 알린다 — `_sync.lastAlertAt` 참고.
+ *
+ * 2026-08-31 사고: data.go.kr 타임아웃 한 번에 Discord 알림이 8건 쏟아졌다.
+ *   - 실패한 연도마다 ERROR 로그 → 연 2건
+ *   - 연도를 순차로 돌아 10s×3회 + 백오프 = 연당 약 33초, 2개 연도면 60초 timeoutSeconds 초과
+ *   - 타임아웃으로 함수가 실패 처리되어 retryCount: 3 만큼 재시도 → 총 4회 실행 → 2×4 = 8건
+ * 그래서 (1) 연도별 호출을 병렬로 돌려 예산을 연 1회분으로 줄이고,
+ * (2) timeoutSeconds 에 여유를 두고, (3) 스케줄 재시도를 끈다(프로젝트 관례: retryCount 0).
+ * 주 1회 스케줄이므로 한 번 걸러도 다음 주에 따라잡고, 그 사이 캐시는 그대로 유효하다.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineString } from "firebase-functions/params";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, type DocumentData } from "firebase-admin/firestore";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
 import { buildHolidayApiUrl, redactServiceKey } from "../utils/holidayApi";
 import { log } from "../utils/helpers";
 
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 이 기간 이상 "한 번도 성공하지 못한" 상태가 이어지면 ERROR(=알림)로 승격한다. */
+export const HOLIDAY_STALE_ALERT_DAYS = 7;
+
+/**
+ * 동기화 상태 메타데이터. `system/holidays` 문서에 `_sync` 필드로 함께 저장한다.
+ *
+ * 이 문서는 연도 문자열을 키로 쓰지만(`{ "2026": { ... } }`), 읽는 쪽(클라이언트
+ * `fetchPublicHolidays`, `sendInactiveOrgAlimtalkScheduled`)은 모두 연도 키로 직접
+ * 인덱싱하므로 키를 순회하지 않는다. 따라서 밑줄로 시작하는 메타 필드를 같은 문서에
+ * 두어도 안전하다(별도 문서로 나누면 읽기가 한 번 더 늘어난다).
+ */
+export interface HolidaySyncState {
+    /** 요청한 연도를 모두 받아온 마지막 시각(ISO) */
+    lastSuccessAt?: string;
+    /** 마지막 성공 이후 처음 실패한 시각(ISO). 성공하면 지운다. */
+    failingSince?: string;
+    /** 마지막 실패 시각(ISO) */
+    lastFailureAt?: string;
+    /** 마지막 실패 사유(서비스 키는 가린 상태) */
+    lastFailureReason?: string;
+    /** 연속 실패 횟수 */
+    consecutiveFailures?: number;
+    /** 마지막으로 ERROR(=알림)까지 올린 시각(ISO) */
+    lastAlertAt?: string;
+}
+
+export interface StaleDecision {
+    /** 이번 실패를 남길 심각도. ERROR 만 Discord/Sentry 알림으로 이어진다. */
+    severity: "WARNING" | "ERROR";
+    /** 마지막 성공(없으면 최초 실패) 이후 경과 일수 */
+    staleDays: number;
+}
+
+function parseMs(iso: string | undefined): number | null {
+    if (!iso) return null;
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * 실패를 그냥 넘길지(WARNING) 알림까지 올릴지(ERROR) 판단한다.
+ *
+ * - 기준 시점은 `lastSuccessAt`, 없으면 `failingSince`(=이번 연속 실패의 시작), 둘 다 없으면 지금.
+ *   → 메타데이터가 없는 기존 문서/신규 배포 직후에는 항상 WARNING 에서 시작한다.
+ * - `staleDays >= HOLIDAY_STALE_ALERT_DAYS` 이고 마지막 알림으로부터 같은 기간이 지났을 때만 ERROR.
+ *   → 고장이 이어져도 알림은 7일에 한 번이다.
+ */
+export function decideStaleSeverity(
+    state: HolidaySyncState | undefined,
+    nowMs: number,
+    staleAlertDays: number = HOLIDAY_STALE_ALERT_DAYS,
+): StaleDecision {
+    const since = parseMs(state?.lastSuccessAt) ?? parseMs(state?.failingSince) ?? nowMs;
+    const staleDays = Math.max(0, Math.floor((nowMs - since) / DAY_MS));
+
+    if (staleDays < staleAlertDays) return { severity: "WARNING", staleDays };
+
+    const lastAlertMs = parseMs(state?.lastAlertAt);
+    if (lastAlertMs !== null && nowMs - lastAlertMs < staleAlertDays * DAY_MS) {
+        return { severity: "WARNING", staleDays };
+    }
+    return { severity: "ERROR", staleDays };
+}
+
+type HolidayApiItem = { isHoliday: string; locdate: number; dateName: string };
+
+/** 한 해 공휴일을 조회해 `{ 'YYYY-MM-DD': '공휴일명' }` 으로 돌려준다. 실패하면 throw. */
+async function fetchHolidaysForYear(apiKey: string, year: number): Promise<Record<string, string>> {
+    const response = await fetchWithRetry(buildHolidayApiUrl(apiKey, year, 100), {
+        timeoutMs: 10000,
+        retries: 2,
+    });
+
+    if (!response.ok) {
+        // 상태 코드만으로는 원인을 가릴 수 없다 — 400(키 형태 깨짐)과
+        // 401(키 없음·미등록)이 겉보기에 같은 실패로 보인다. data.go.kr 은
+        // 사유를 본문에 담아 주므로(SERVICE_KEY_IS_NOT_REGISTERED_ERROR 등)
+        // 함께 남긴다. 이게 없어서 2026-08-17 원인 추적이 길어졌다.
+        const body = await response.text().catch(() => "");
+        throw new Error(`HTTP ${response.status} ${redactServiceKey(body).slice(0, 300)}`.trim());
+    }
+
+    const data = await response.json() as {
+        response?: { body?: { items?: { item?: HolidayApiItem[] | HolidayApiItem } } };
+    };
+    const items = data?.response?.body?.items?.item;
+
+    const map: Record<string, string> = {};
+    if (items) {
+        const list = Array.isArray(items) ? items : [items];
+        list.forEach((item) => {
+            if (item.isHoliday === "Y") {
+                const locdate = String(item.locdate);
+                const dateStr = `${locdate.slice(0, 4)}-${locdate.slice(4, 6)}-${locdate.slice(6, 8)}`;
+                map[dateStr] = item.dateName;
+            }
+        });
+    }
+    return map;
+}
+
 export const syncHolidaysScheduled = onSchedule(
     {
         schedule: "0 6 * * 1",   // 매주 월요일 오전 6시
         timeZone: "Asia/Seoul",
-        retryCount: 3,
-        timeoutSeconds: 60,
+        // 실패해도 다음 주에 따라잡으면 되는 작업이다. 재시도를 켜 두면 같은 장애에
+        // 알림만 4배로 늘어난다(2026-08-31). 프로젝트 관례도 스케줄은 retryCount: 0.
+        retryCount: 0,
+        // 연도별 호출은 병렬이라 최악이 약 33초지만, 백오프·콜드스타트 여유를 둔다.
+        timeoutSeconds: 120,
     },
     async () => {
+        const db = getFirestore();
+        const docRef = db.collection("system").doc("holidays");
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+
         try {
-            const db = getFirestore();
             const apiKey = HOLIDAY_API_KEY.value();
             const currentYear = new Date().getFullYear();
             const yearsToFetch = [currentYear, currentYear + 1];
 
-            const docRef = db.collection("system").doc("holidays");
+            // 이전 동기화 상태를 먼저 읽는다(신선도 판단 기준).
+            let prevState: HolidaySyncState | undefined;
+            try {
+                const snap = await docRef.get();
+                prevState = (snap.data() as DocumentData | undefined)?._sync as HolidaySyncState | undefined;
+            } catch (readErr: unknown) {
+                // 상태를 못 읽어도 동기화 자체는 계속한다. 판단만 보수적으로(=WARNING) 간다.
+                log("WARNING", "syncHolidays", "이전 동기화 상태 조회 실패", { error: (readErr as Error).message });
+            }
+
+            const settled = await Promise.all(
+                yearsToFetch.map(async (year) => {
+                    try {
+                        const map = await fetchHolidaysForYear(apiKey, year);
+                        return { year, map };
+                    } catch (fetchErr: unknown) {
+                        return { year, error: redactServiceKey((fetchErr as Error).message) };
+                    }
+                }),
+            );
 
             const holidaysData: Record<string, Record<string, string>> = {};
-
-            for (const year of yearsToFetch) {
-                const url = buildHolidayApiUrl(apiKey, year, 100);
-
-                try {
-                    const response = await fetchWithRetry(url, {
-                        timeoutMs: 10000,
-                        retries: 2,
-                    });
-                    if (!response.ok) {
-                        // 상태 코드만으로는 원인을 가릴 수 없다 — 400(키 형태 깨짐)과
-                        // 401(키 없음·미등록)이 겉보기에 같은 실패로 보인다. data.go.kr 은
-                        // 사유를 본문에 담아 주므로(SERVICE_KEY_IS_NOT_REGISTERED_ERROR 등)
-                        // 함께 남긴다. 이게 없어서 2026-08-17 원인 추적이 길어졌다.
-                        const body = await response.text().catch(() => "");
-                        log("ERROR", "syncHolidays", `공휴일 API 응답 오류 (${year}년): ${response.status}`, {
-                            responseBody: redactServiceKey(body).slice(0, 500),
-                        });
-                        continue;
-                    }
-
-                    const data = await response.json() as {
-                        response?: { body?: { items?: { item?: { isHoliday: string; locdate: number; dateName: string }[] | { isHoliday: string; locdate: number; dateName: string } } } };
-                    };
-                    const items = data?.response?.body?.items?.item;
-
-                    const map: Record<string, string> = {};
-                    if (items) {
-                        const list = Array.isArray(items) ? items : [items];
-                        list.forEach((item) => {
-                            if (item.isHoliday === "Y") {
-                                const locdate = String(item.locdate);
-                                const dateStr = `${locdate.slice(0, 4)}-${locdate.slice(4, 6)}-${locdate.slice(6, 8)}`;
-                                map[dateStr] = item.dateName;
-                            }
-                        });
-                    }
-
-                    holidaysData[year] = map;
-                    log("INFO", "syncHolidays", `${year}년 공휴일 ${Object.keys(map).length}개 조회 완료`);
-                } catch (fetchErr: unknown) {
-                    log("ERROR", "syncHolidays", `${year}년 공휴일 API 호출 실패`, { error: (fetchErr as Error).message });
+            const failures: string[] = [];
+            for (const result of settled) {
+                if (result.map) {
+                    holidaysData[result.year] = result.map;
+                    log("INFO", "syncHolidays", `${result.year}년 공휴일 ${Object.keys(result.map).length}개 조회 완료`);
+                } else {
+                    // 개별 연도 실패는 여기서 알리지 않는다. 아래에서 신선도로 한 번만 판단한다.
+                    failures.push(`${result.year}년: ${result.error}`);
+                    log("WARNING", "syncHolidays", `${result.year}년 공휴일 API 호출 실패`, { error: result.error });
                 }
             }
 
-            if (Object.keys(holidaysData).length > 0) {
-                await docRef.set(holidaysData, { merge: true });
+            if (failures.length === 0) {
+                // merge: true 는 중첩 맵도 병합하므로, 회복했을 때 실패 흔적을 명시적으로 지운다.
+                // 남겨 두면 다음 장애의 신선도·알림 주기 계산이 지난 장애 값에 끌려간다.
+                const cleared = FieldValue.delete();
+                await docRef.set({
+                    ...holidaysData,
+                    _sync: {
+                        lastSuccessAt: nowIso,
+                        consecutiveFailures: 0,
+                        failingSince: cleared,
+                        lastFailureAt: cleared,
+                        lastFailureReason: cleared,
+                        lastAlertAt: cleared,
+                    },
+                }, { merge: true });
                 log("INFO", "syncHolidays", "Firestore 공휴일 캐시 갱신 완료");
+                return;
+            }
+
+            // 일부라도 받아왔으면 캐시는 갱신한다(있는 데이터를 버릴 이유가 없다).
+            const decision = decideStaleSeverity(prevState, nowMs);
+            const reason = failures.join(" / ");
+            const syncState: HolidaySyncState = {
+                ...(prevState?.lastSuccessAt ? { lastSuccessAt: prevState.lastSuccessAt } : {}),
+                failingSince: prevState?.failingSince ?? nowIso,
+                lastFailureAt: nowIso,
+                lastFailureReason: reason.slice(0, 500),
+                consecutiveFailures: (prevState?.consecutiveFailures ?? 0) + 1,
+                ...(decision.severity === "ERROR"
+                    ? { lastAlertAt: nowIso }
+                    : (prevState?.lastAlertAt ? { lastAlertAt: prevState.lastAlertAt } : {})),
+            };
+            await docRef.set({ ...holidaysData, _sync: syncState }, { merge: true });
+
+            const detail = {
+                staleDays: decision.staleDays,
+                consecutiveFailures: syncState.consecutiveFailures,
+                reason: syncState.lastFailureReason,
+                lastSuccessAt: syncState.lastSuccessAt ?? "기록 없음",
+            };
+            if (decision.severity === "ERROR") {
+                log("ERROR", "syncHolidays",
+                    `공휴일 동기화가 ${decision.staleDays}일째 실패 중 — 임시공휴일이 누락될 수 있습니다`, detail);
             } else {
-                log("WARNING", "syncHolidays", "가져온 공휴일 데이터 없음, Firestore 갱신 건너뜀");
+                // 하루 이틀 실패는 캐시가 그대로 유효하므로 알리지 않는다.
+                log("WARNING", "syncHolidays",
+                    `공휴일 동기화 실패(캐시 유지, ${HOLIDAY_STALE_ALERT_DAYS}일 이상 이어지면 알림)`, detail);
             }
         } catch (error: unknown) {
+            // 예기치 못한 실패(권한·쓰기 오류 등)는 API 장애와 성격이 다르므로 그대로 알린다.
             log("ERROR", "syncHolidays", "공휴일 동기화 실패", { error: (error as Error).message });
         }
     }
