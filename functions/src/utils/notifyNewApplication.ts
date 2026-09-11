@@ -127,7 +127,21 @@ export const notifyNewApplication = onDocumentWritten(
                 await transporter.sendMail(mailOptions);
                 console.log(`신청 알림 이메일 전송 완료: org=${orgId}, name=${orgName}, to=${adminEmail}`);
             } catch (err: unknown) {
-                console.error("신청 알림 이메일 전송 실패:", (err as Error).message);
+                const message = (err as Error).message;
+                console.error("신청 알림 이메일 전송 실패:", message);
+                // 신청 접수 자체는 위(1번)에서 이미 Discord 로 알렸지만, 메일 실패는 알림이
+                // 없어 조용히 묻혔다(2026-09-11). 메일로만 신청을 받는 담당자가 있으면
+                // 놓치게 되므로 실패 사실은 따로 알린다.
+                await sendDiscordAlert({
+                    title: "🚨 ✉️ 신규 기관 신청 알림 메일 전송 실패",
+                    description: `**${orgName}** 신청 접수 알림 메일을 보내지 못했습니다. 위 접수 알림은 정상이니 신청 자체는 유효합니다.
+
+**오류**: ${message}`,
+                    fields: [
+                        { name: "기관", value: orgName, inline: true },
+                        { name: "기관 ID", value: orgId, inline: true },
+                    ],
+                }).catch(e => console.error("Discord alert error:", e));
             }
         } 
         
