@@ -14,6 +14,7 @@ vi.mock('../../lib/firestore/cityHoursSettings', () => ({ getCityHoursSettings: 
 vi.mock('../../lib/firestore/holidays', () => ({ getCustomHolidays: vi.fn() }));
 vi.mock('../../lib/holidayApi', () => ({ fetchPublicHolidays: vi.fn() }));
 
+import { FirebaseError } from '@firebase/util';
 import { fetchMonthlyOrgData, peekMonthlyOrgData, clearMonthlyOrgDataSnapshots } from '../../lib/firestore/monthlyOrgData';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
@@ -198,5 +199,37 @@ describe('peekMonthlyOrgData (stale-while-revalidate 스냅샷)', () => {
     expect(peekMonthlyOrgData(ORG, YM, { plans: true })).toEqual({
       plans: [{ id: 'p1' }, { id: 'p2' }],
     });
+  });
+});
+
+describe('fetchMonthlyOrgData — 일시적 네트워크 오류 재시도', () => {
+  // 프로덕션 Sentry 이슈(FirebaseError: Connection failed.)와 같은 에러.
+  // 전송 계층이 한 번 끊겼다고 월 화면 전체가 빈 채로 실패하면 안 된다.
+  const transient = () => new FirebaseError('unavailable', 'Connection failed.');
+
+  it('일시적 실패 후 재시도해 데이터를 돌려준다', async () => {
+    vi.mocked(getActivityPlansByMonth).mockRejectedValueOnce(transient());
+
+    const result = await fetchMonthlyOrgData(ORG, YM, { plans: true });
+
+    expect(result.plans).toEqual([]);
+    expect(getActivityPlansByMonth).toHaveBeenCalledTimes(2);
+  });
+
+  it('재시도해도 소용없는 에러는 즉시 전파한다 (재조회 없음)', async () => {
+    const denied = new FirebaseError('permission-denied', 'Missing or insufficient permissions.');
+    vi.mocked(getActivityPlansByMonth).mockRejectedValue(denied);
+
+    await expect(fetchMonthlyOrgData(ORG, YM, { plans: true })).rejects.toBe(denied);
+    expect(getActivityPlansByMonth).toHaveBeenCalledTimes(1);
+  });
+
+  it('캐시 모드는 재시도하지 않는다 — 빨리 실패하고 서버 페칭으로 넘어가야 한다', async () => {
+    vi.mocked(getActivityPlansByMonth).mockRejectedValue(transient());
+
+    await expect(
+      fetchMonthlyOrgData(ORG, YM, { plans: true }, { source: 'cache' }),
+    ).rejects.toThrow('Connection failed.');
+    expect(getActivityPlansByMonth).toHaveBeenCalledTimes(1);
   });
 });
