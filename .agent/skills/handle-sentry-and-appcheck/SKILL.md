@@ -38,11 +38,46 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 노이즈(인앱 브라우저·브라우저 확장·인프라성 에러) 필터는 이미 광범위하게 구현되어 있다. 새 노이즈 패턴을 억제하려면:
 
 1. **`src/lib/sentry.ts`의 `ignoreErrors` 배열** — 1차 수단. 에러 메시지 문자열/정규식 매칭. 이미 App Check·reCAPTCHA, Facebook WebView, iOS IndexedDB, SW 업데이트 경합, ChunkLoadError 등 수십 개 패턴이 각각 사유 주석과 함께 등록되어 있다. **새 항목도 반드시 "왜 앱 버그가 아닌지" 주석을 단다.**
-2. **`sentry.ts`의 `beforeSend`** — 메시지 매칭으로 부족할 때. 현재: DEV 환경 전량 차단, 스택프레임이 `firebase-*` 번들/`recaptcha`에서 발생한 에러 드랍, DOM `removeChild`류 NotFoundError 드랍.
+2. **`sentry.ts`의 `beforeSend`** — 메시지 매칭으로 부족할 때. 현재: DEV 환경 전량 차단, **Firestore 전송 계층 에러를 `code`로 드랍(§2.1)**, 스택프레임이 `firebase-*` 번들/`recaptcha`에서 발생한 에러 드랍, DOM `removeChild`류 NotFoundError 드랍.
 3. **`sentry.ts`의 `denyUrls`** — 브라우저 확장(`chrome-extension://` 등) 출처 차단.
 4. **`src/lib/firebase.ts`의 전역 `error`/`unhandledrejection` 핸들러** — Sentry 도달 전 억제 계층. Firestore persistence/IndexedDB 노이즈 억제(+ 캐시 손상 자동 복구), `permission-denied` 중복 보고 억제, reCAPTCHA 타임아웃 억제.
 
 주의: 중요 에러(사용자 동작 실패, DB 기록 실패)까지 삼키는 과잉 패턴을 넣지 않는다. 패턴은 가능한 한 좁게.
+
+### 2.1 ⚠️ FirebaseError 는 메시지·스택으로 못 거른다 — `code` 로만 판별한다
+
+`ignoreErrors`(문자열 매칭)와 `beforeSend`의 스택프레임 필터는 **FirebaseError 에 대해 둘 다 동작하지 않는다.**
+2026-09-11 프로덕션 이슈(`FirebaseError: Connection failed.` @ `/admin/activity-records`)로 확인된 사실:
+
+1. **message 에 code 가 들어가지 않는다.** Firestore 전송 실패는
+   `FirestoreError(code='unavailable', message='Connection failed.')` 이다.
+   `ignoreErrors` 는 `message` 와 `` `${type}: ${message}` `` 만 보므로,
+   한때 등록돼 있던 `/FirebaseError.*unavailable/` 는 **단 한 번도 매칭된 적이 없었다.**
+2. **stack 프레임이 0개다.** `FirebaseError` 생성자가
+   `Error.captureStackTrace(this, ErrorFactory.prototype.create)` 를 호출하는데 `create` 가
+   실제 호출 스택에 없어 V8 이 **모든 프레임을 제거**한다. stack 은 헤더 한 줄뿐이라
+   `beforeSend` 의 `filename.includes('/firebase-')` 필터에도 절대 걸리지 않는다.
+   (그 필터가 잡는 건 SDK 안에서 터진 *일반* 예외 — TypeError 등 — 이다.)
+
+→ 그래서 판별은 **원본 예외의 `code`** 로 한다. `beforeSend(event, hint)` 의
+`hint.originalException` 이 `captureException` 에 넘긴 에러 객체다
+(`@sentry/core` 의 `Scope.captureException` 이 항상 채운다).
+
+```ts
+// src/lib/sentry.ts — beforeSend
+if (isFirebaseTransportError(hint?.originalException)) return null;
+```
+
+판별 함수와 근거는 **`src/lib/transientError.ts`** 한 곳에 모여 있다.
+`isFirebaseTransportError` 가 억제하는 코드는 전송 계층 3종뿐이다 —
+`unavailable`·`deadline-exceeded`·`cancelled`. `resource-exhausted`(할당량 초과)와
+`aborted`(트랜잭션 경합)는 **일부러 제외**했다: 재시도 대상이긴 해도 진짜 신호라 Sentry 에서 보여야 한다.
+
+이 전제는 `src/__tests__/lib/transientError.test.ts` 의 "FirebaseError 의 실제 모양" describe 가
+회귀로 고정한다. 거기가 깨지면 필터 설계를 다시 검토해야 한다.
+
+**재도입 금지**: `ignoreErrors` 에 `/FirebaseError.*unavailable/` 류의 code 기반 정규식을 다시 넣지 말 것.
+동작하지 않으면서 "이미 걸러진다"는 착각만 만든다.
 
 ---
 
@@ -90,6 +125,7 @@ grep -rn "enforceAppCheck: true" functions/src --include=*.ts | wc -l         # 
 
 1. [ ] `@sentry/react` import가 `sentryApi.ts` 이외 파일에 추가되지 않았는가? (`grep -rn "@sentry/react" src/`로 확인)
 2. [ ] 새 노이즈 필터에 "왜 앱 버그가 아닌지" 주석을 달았는가?
+2-1. [ ] Firebase 에러를 거르려 한다면 message/스택이 아니라 `code` 로 판별했는가? (§2.1)
 3. [ ] `logger.error`와 `captureError`를 같은 에러에 중복 사용하지 않았는가?
 4. [ ] App Check 초기화 코드(위치·프로바이더 분기)를 건드렸다면 Firestore 무한 로딩 회귀를 실기기/에뮬레이터로 확인했는가?
 4-1. [ ] 새 callable 에 `enforceAppCheck: true` 를 **명시**했는가? (생략하면 기본값 `false` — §3.1)
