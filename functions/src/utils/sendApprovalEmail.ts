@@ -10,6 +10,7 @@ import { checkRateLimitByUid } from "./rateLimit";
 import { RATE_LIMITS } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { getServiceUrl } from "./serviceUrls";
+import { sendDiscordAlert } from "./discord";
 
 const SERVICE_URL = getServiceUrl();
 
@@ -23,6 +24,32 @@ function createTransporter() {
     });
 }
 
+/**
+ * 승인 메일 발송 실패를 Discord 로 알린다.
+ *
+ * 이 경로에는 알림이 하나도 없었다(2026-09-11 발견). 실패하면 승인된 기관이 초대코드를
+ * 못 받는데 console.error 만 남아 Cloud Logging 을 직접 열어보기 전까지 아무도 몰랐다.
+ * functions 쪽 Sentry 는 SENTRY_DSN_FUNCTIONS 미설정으로 프로덕션에서 no-op 이라
+ * Discord 가 유일하게 살아 있는 채널이다.
+ *
+ * 수신자 메일 주소를 함께 싣는 것은 notifyNewApplication 의 "기관 이메일" 필드와 같은
+ * 기준이다 — 어느 기관의 어느 주소로 못 갔는지가 곧 대응 정보다.
+ * sendDiscordAlert 는 실패를 자체 흡수하고 웹훅 미설정 시 no-op 이라 호출이 안전하지만,
+ * 기존 호출부 관례대로 catch 를 한 번 더 붙인다.
+ */
+async function notifyEmailFailure(orgName: string, recipientEmail: string, reason: string): Promise<void> {
+    await sendDiscordAlert({
+        title: "🚨 ✉️ 기관 승인 이메일 전송 실패",
+        description: `**${orgName}** 기관의 승인 메일을 보내지 못했습니다. 초대코드가 전달되지 않았으니 수동 안내가 필요합니다.
+
+**오류**: ${reason}`,
+        fields: [
+            { name: "기관", value: orgName, inline: true },
+            { name: "수신자", value: recipientEmail, inline: true },
+        ],
+    }).catch(e => console.error("Discord alert error:", e));
+}
+
 export async function sendApprovalEmailHelper(
     recipientEmail: string,
     orgName: string,
@@ -32,6 +59,8 @@ export async function sendApprovalEmailHelper(
     // Gmail 환경변수 확인
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
         console.error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다.");
+        // 이 분기는 승인 메일이 **전건** 실패한다는 뜻이라 조용히 두면 안 된다.
+        await notifyEmailFailure(orgName, recipientEmail, "GMAIL_USER/GMAIL_APP_PASSWORD 환경변수 미설정");
         return { success: false, message: "GMAIL 설정 미비" };
     }
 
@@ -75,8 +104,10 @@ export async function sendApprovalEmailHelper(
         console.log(`승인 이메일 전송 완료: to=${recipientEmail}, org=${orgName}`);
         return { success: true };
     } catch (err: unknown) {
-        console.error("승인 이메일 전송 실패:", (err as Error).message);
-        return { success: false, message: (err as Error).message };
+        const message = (err as Error).message;
+        console.error("승인 이메일 전송 실패:", message);
+        await notifyEmailFailure(orgName, recipientEmail, message);
+        return { success: false, message };
     }
 }
 
