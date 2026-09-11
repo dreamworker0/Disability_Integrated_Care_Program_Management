@@ -215,22 +215,55 @@ gcloud storage buckets add-iam-policy-binding gs://$PROJECT.firebasestorage.app 
 | 키 | 위치 | 갱신 방법 |
 |----|------|----------|
 | `GEMINI_API_KEY` `TOSS_SECRET_KEY` `GMAIL_APP_PASSWORD` `ALIMTALK_PROXY_TOKEN` | Secret Manager | `firebase functions:secrets:set <키>` → `firebase deploy --only functions` (**`functions/.env`에 같은 키가 남아 있으면 배포가 400으로 실패**) |
-| `GMAIL_USER` `ALIMTALK_PROXY_URL` `NEW_ORG_ALERT_EMAIL` `HOLIDAY_API_KEY` `DISCORD_WEBHOOK_URL` `SENTRY_DSN_FUNCTIONS` | `functions/.env` | 값 수정 → `firebase deploy --only functions` |
+| `GMAIL_USER` `ALIMTALK_PROXY_URL` `NEW_ORG_ALERT_EMAIL` `HOLIDAY_API_KEY` `DISCORD_WEBHOOK_URL` `SENTRY_DSN_FUNCTIONS` | 로컬 `functions/.env` + **GitHub `ENV_FILE` 시크릿**(프로덕션 정본) | 아래 절차 참고. 로컬 파일만 고치면 폴백 CLI 배포에만 반영된다 |
 | `VITE_SENTRY_DSN` 등 `VITE_*` | **GitHub `ENV_FILE` 시크릿**(정본) + 로컬 `.env` | 아래 절차 참고 |
 
-**`ENV_FILE` 갱신 절차** — CI 가 배포하므로 이 시크릿이 프로덕션 번들의 정본이다:
+**`ENV_FILE` 갱신 절차** — CI 가 배포하므로 이 시크릿이 프로덕션의 정본이다.
 
-1. 로컬 `.env` 를 고친 뒤 `npm run validate:deploy-env -- --project disability-integrated-care`
-   가 `exit 0` 인지 확인한다. 누락 키·말줄임표 오염·API 키 형태·**커밋된
+> ⚠️ **`ENV_FILE` 은 로컬 `.env` 와 `functions/.env` 의 합집합이다.** `deploy.yml` 이 이 시크릿
+> 하나로 두 파일을 만든다(백엔드용은 Secret Manager 키를 걸러낸 뒤 — `deploy.yml` 의
+> `Create .env files` 참고). **`.env` 만 올리면 `ALIMTALK_PROXY_URL` 이 빠져 배포가 막힌다** —
+> 그 키는 `functions/.env` 소속이면서 필수 키다. 두 파일에 같은 키가 겹치지 않는 것이 전제이며,
+> 겹치는데 값이 다르면 검증이 실패한다.
+
+1. 로컬 `.env` / `functions/.env` 를 고친 뒤
+   `npm run validate:deploy-env -- --project disability-integrated-care` 가 `exit 0` 인지
+   확인한다. 두 파일을 함께 읽으며 누락 키·말줄임표 오염·API 키 형태·**커밋된
    `public/firebase-messaging-sw.js` 와의 일치**까지 한 번에 본다.
-2. 통과한 `.env` **전문**을 GitHub → Settings → Secrets and variables → Actions →
-   `ENV_FILE` 에 붙여넣는다.
-3. Firebase 웹 설정 6개를 바꿨다면 `public/firebase-messaging-sw.js` 도 함께 갱신·커밋해야
+
+2. 두 파일을 합쳐 파일로 만들고 **`gh secret set` 으로 올린다. 브라우저 텍스트박스에
+   붙여넣지 않는다** — 전체 선택이 덜 된 채 붙여넣어지거나 잘려도 아무 경고가 없다.
+
+   ```powershell
+   $out = Join-Path $env:TEMP 'env_file_upload.txt'
+   $a = ((Get-Content .env -Raw) -replace "`r`n","`n").TrimEnd("`n")
+   $b = ((Get-Content functions/.env -Raw) -replace "`r`n","`n").TrimEnd("`n")
+   [System.IO.File]::WriteAllText($out, "$a`n$b`n", (New-Object System.Text.UTF8Encoding $false))
+   cmd /c "gh secret set ENV_FILE --repo dreamworker0/Disability_Integrated_Care_Program_Management < $out"
+   Remove-Item $out   # 평문 시크릿이므로 반드시 지운다
+   ```
+
+   PowerShell 은 `<` 리다이렉트를 지원하지 않아 `cmd /c` 로 감쌌다. 파이프(`|`)로 넘기면
+   인코딩·줄바꿈이 바뀔 수 있으니 쓰지 않는다.
+
+3. **올린 뒤 반드시 배포로 검증한다.** GitHub 시크릿은 다시 읽을 수 없어, 실제 배포가 유일한
+   확인 수단이다. 좁게 돌리려면 0절의 수동 배포(`scope=functions-rules-indexes`)를 쓴다.
+   배포가 성공하면 실제로 반영된 키를 확인한다:
+
+   ```bash
+   gcloud run services describe sendapprovalemail --region asia-northeast3 --project disability-integrated-care --format='value(spec.template.spec.containers[0].env[].name)'
+   ```
+
+4. Firebase 웹 설정 6개를 바꿨다면 `public/firebase-messaging-sw.js` 도 함께 갱신·커밋해야
    한다. 그러지 않으면 번들과 FCM 서비스워커가 서로 다른 프로젝트를 가리키고, 배포 단계의
    일치 검사가 `exit 1` 로 막는다.
 
-> 2026-06-10 로그인 전면 장애(`auth/invalid-api-key`)가 훼손된 `ENV_FILE` 때문이었다
-> ([ADR-0001](docs/decisions/0001-deploy-env-and-secret-hardening.md)). 1번을 건너뛰지 말 것.
+> **왜 이렇게까지 하나** — 2026-06-10 로그인 전면 장애(`auth/invalid-api-key`)가 훼손된
+> `ENV_FILE` 때문이었다([ADR-0001](docs/decisions/0001-deploy-env-and-secret-hardening.md)).
+> 2026-09-11 에는 `SENTRY_DSN_FUNCTIONS` 한 줄을 추가하려다 브라우저 붙여넣기가 두 번 연속
+> 실패해 필수 키 4개(`VITE_FIREBASE_API_KEY`·`VITE_FIREBASE_PROJECT_ID`·`VITE_FIREBASE_APP_ID`·
+> `ALIMTALK_PROXY_URL`)가 사라졌다. 두 번 모두 `Validate .env` 가 막아 프로덕션은 무사했고,
+> `gh secret set` 으로 파일에서 올리자 한 번에 통과했다. **1번을 건너뛰지 말 것.**
 
 ### 5.2 Firebase 보안 규칙
 
