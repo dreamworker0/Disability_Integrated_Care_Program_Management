@@ -7,6 +7,7 @@ import { useToast } from './useToast';
 import { captureError } from '../lib/sentry';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
+import { isNetworkError } from '../lib/transientError';
 
 interface RetryRunOptions {
     errorMessage?: string;
@@ -14,22 +15,6 @@ interface RetryRunOptions {
     onError?: (err: unknown) => boolean | void;
     /** 실행 타임아웃 (밀리초). 지정하지 않으면 대기(pending)합니다. */
     timeoutMs?: number;
-}
-
-/**
- * 네트워크/서버 에러인지 판별
- */
-function isNetworkError(err: unknown) {
-    if (!err) return false;
-    const e = err as { message?: string; code?: string };
-    const msg = (e.message || '').toLowerCase();
-    // 네트워크 오류 패턴
-    if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout')) return true;
-    if (msg.includes('failed to get document') || msg.includes('unavailable')) return true;
-    // Firebase 에러 코드
-    if (e.code === 'unavailable' || e.code === 'deadline-exceeded') return true;
-    if (e.code === 'resource-exhausted' || e.code === 'aborted') return true;
-    return false;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { toast } from 'react-hot-toast';
 import { withSentry, type SentryApi } from './sentryLazy';
+import { isFirebaseTransportError } from './transientError';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -23,7 +24,10 @@ export function initSentry() {
             'Network request failed',
             /is not a function or its return value is not iterable/,
             'Failed to get document because the client is offline',
-            /FirebaseError.*unavailable/,
+            // NOTE: 여기에 있던 /FirebaseError.*unavailable/ 는 **한 번도 매칭된 적이 없다**.
+            // FirebaseError 의 message 에는 code 가 들어가지 않는다(code='unavailable' 이어도
+            // message 는 'Connection failed.'). ignoreErrors 는 message/`type: message` 만 보므로
+            // 이 패턴으로는 영원히 못 거른다 → 아래 beforeSend 에서 code 로 판정한다.
             /is not a valid JavaScript MIME type/,
             // 배포 후 구버전 청크 로드 에러
             'ChunkLoadError',
@@ -90,11 +94,21 @@ export function initSentry() {
             /^chrome-extension:\/\//i,
             /^moz-extension:\/\//i,
         ],
-        beforeSend(event) {
+        beforeSend(event, hint) {
             // 개발 환경에서는 전송하지 않음
             if (import.meta.env.DEV) return null;
 
+            // Firestore 전송 계층 실패(unavailable "Connection failed." 등) 필터링.
+            // 앱 버그가 아니라 사용자 네트워크 환경 문제이고, fetchMonthlyOrgData 등이
+            // 이미 백오프 재시도로 복구를 시도한 뒤 남은 실패다.
+            // 반드시 원본 예외의 code 로 판정한다 — FirebaseError 는 message 에 code 가 없고,
+            // 생성자의 Error.captureStackTrace 때문에 stack 프레임도 0개라 아래 프레임
+            // 필터에도 걸리지 않는다. (자세한 배경: src/lib/transientError.ts)
+            if (isFirebaseTransportError(hint?.originalException)) return null;
+
             // Firebase SDK 번들 내부 에러 필터링 (Vite 빌드: firebase-{hash}.js)
+            // 주의: FirebaseError 자체는 스택 프레임이 없어 여기 걸리지 않는다.
+            // 이 필터가 잡는 건 SDK 안에서 터진 일반 예외(TypeError 등)다.
             const frames = event.exception?.values?.[0]?.stacktrace?.frames;
             if (frames?.some(f =>
                 f.filename?.includes('/firebase-') ||

@@ -270,7 +270,11 @@ function scanStaleClaims(file: string, label: string): void {
 
 function checkDoc(file: string): void {
     if (!fs.existsSync(file)) return;
-    const label = path.relative(root, file);
+    // 구분자를 POSIX 로 정규화한다. Windows 에서는 path.relative 가 'docs\decisions\...' 를
+    // 돌려줘 STALE_EXEMPT_RE(/^docs\/decisions\//) 가 매칭되지 않았고, 역사 기록이라
+    // 검사 대상이 아닌 ADR 이 stale 산문으로 걸려 **로컬 pre-commit 만** 빨갛게 됐다
+    // (CI 는 Linux 라 초록 — OS 로 갈리는 게이트였다). 에러 메시지 경로 표기도 함께 통일된다.
+    const label = path.relative(root, file).replace(/\\/g, '/');
     scanRefs(file, label);
     scanMdLinks(file, label);
     scanStaleClaims(file, label);
