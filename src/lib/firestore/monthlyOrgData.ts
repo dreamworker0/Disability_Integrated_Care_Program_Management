@@ -36,6 +36,7 @@ import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import type { VoucherPayment } from '../../types/voucherPayment';
+import { retryOnTransient } from '../transientError';
 
 /** 가져올 데이터 블록 선택 옵션 (요청한 블록만 페칭/반환된다) */
 export interface MonthlyOrgDataOptions {
@@ -196,21 +197,11 @@ export async function fetchMonthlyOrgData(
   const wantHolidays = options.publicHolidays || options.customHolidays;
   const fromCache = fetchOpts?.source === 'cache';
 
-  const [
-    plans,
-    records,
-    beneficiaries,
-    classMatchings,
-    programs,
-    members,
-    organization,
-    templates,
-    monthlyActivities,
-    cityHoursSettings,
-    vouchers,
-    publicHolidays,
-    customHolidays,
-  ] = await Promise.all([
+  // 전송 계층이 한 번 끊겼다고(예: unavailable "Connection failed.") 월 화면 전체가
+  // 빈 채로 실패하지 않도록, 일시적 네트워크 오류에 한해 백오프 재시도한다.
+  // 캐시 모드는 재시도하지 않는다 — 콜드 로딩 첫 화면용이라 빨리 실패하고
+  // 뒤따르는 서버 페칭으로 넘어가야 한다.
+  const runFetch = () => Promise.all([
     options.plans ? (fromCache ? getActivityPlansByMonth(orgId, yearMonth, { fromCache: true }) : getActivityPlansByMonth(orgId, yearMonth)) : undefined,
     options.records ? (fromCache ? getActivityRecordsByMonth(orgId, yearMonth, { fromCache: true }) : getActivityRecordsByMonth(orgId, yearMonth)) : undefined,
     options.beneficiaries ? getBeneficiaries(orgId) : undefined,
@@ -225,6 +216,24 @@ export async function fetchMonthlyOrgData(
     wantHolidays ? fetchPublicHolidays(year) : undefined,
     options.customHolidays ? getCustomHolidays(orgId) : undefined,
   ]);
+
+  const [
+    plans,
+    records,
+    beneficiaries,
+    classMatchings,
+    programs,
+    members,
+    organization,
+    templates,
+    monthlyActivities,
+    cityHoursSettings,
+    vouchers,
+    publicHolidays,
+    customHolidays,
+  ] = fromCache
+    ? await runFetch()
+    : await retryOnTransient(runFetch, { label: 'fetchMonthlyOrgData' });
 
   const result: MonthlyOrgData = {};
   if (options.plans) result.plans = plans;
