@@ -60,8 +60,9 @@ jobs:
     #      호스티드는 잡이 끝나면 VM 째 폐기되지만 로컬 러너는 남는다(게다가 hosting/
     #      functions 스텝의 rm -f 는 실패 경로에서 돌지 않는다).
     #  (2) 로컬 러너는 PC 가 꺼져 있으면 큐에 쌓여 프로덕션 배포가 무한정 늦어진다.
-    # 옮기려면 변수를 설정하기 전에 WSL 에 jq 부터 깔아야 한다 — 배포 스텝이 jq 로
-    # 서비스 계정 JSON 을 검증하는데 ubuntu-latest 와 달리 WSL 에는 없다.
+    # 옮긴다면 이 gate 잡의 `gh api` 를 먼저 봐야 한다 — gh 는 ubuntu-latest 에만 기본
+    # 설치돼 있고 WSL 러너에는 없다(2026-09-14 확인). 서비스 계정 JSON 검증에 쓰던 jq
+    # 의존성은 node 로 바꿔 없앴다(아래 배포 스텝 참고).
     runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     if: >-
@@ -270,7 +271,11 @@ jobs:
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
+          # 셀프호스티드 러너(DEPLOY_RUNNER)로 옮기는 순간 "command not found" 로 막힌다.
+          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           set +e
           OUT=$(npx firebase-tools deploy --only hosting --force --project "$FIREBASE_PROJECT_ID" 2>&1)
           CODE=$?
@@ -297,7 +302,11 @@ jobs:
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
+          # 셀프호스티드 러너(DEPLOY_RUNNER)로 옮기는 순간 "command not found" 로 막힌다.
+          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
