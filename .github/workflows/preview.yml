@@ -20,8 +20,11 @@ jobs:
   preview:
     # 같은 repo 의 사람 PR 에서만 실행. Dependabot 은 시크릿(ENV_FILE)이 없어 빌드/배포가 헛돌므로 제외.
     if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 러너 전환 스위치 — ci.yml 의 CI_RUNNER 주석 참고.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # 10분은 호스티드 기준. Weekly 리포(#320)에서 이 잡이 npm ci 도중 10분 타임아웃으로
+    # 실패한 전례가 있어 로컬 러너 속도에 맞춰 올린다(ci.yml timeout-minutes 주석 참고).
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
