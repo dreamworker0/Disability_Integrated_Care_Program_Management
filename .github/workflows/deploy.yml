@@ -54,7 +54,15 @@ jobs:
   # workflow_run 트리거에는 paths-ignore가 없어 워크플로/문서만 바뀐 푸시도 이벤트가
   # 오므로, 여기서 diff로 걸러 기존 paths-ignore('.github/**', '**.md') 의미를 유지한다.
   gate:
-    runs-on: ubuntu-latest
+    # 러너 전환 스위치 — ci.yml 의 CI_RUNNER 와 같은 방식이되 배포는 따로 끊는다.
+    # 지금은 DEPLOY_RUNNER 를 일부러 설정하지 않아 배포만 호스티드로 남긴다. 이유 두 가지:
+    #  (1) 아래 배포 스텝이 운영 서비스 계정 JSON 을 러너 디스크에 mktemp 로 쓴다.
+    #      호스티드는 잡이 끝나면 VM 째 폐기되지만 로컬 러너는 남는다(게다가 hosting/
+    #      functions 스텝의 rm -f 는 실패 경로에서 돌지 않는다).
+    #  (2) 로컬 러너는 PC 가 꺼져 있으면 큐에 쌓여 프로덕션 배포가 무한정 늦어진다.
+    # 옮기려면 변수를 설정하기 전에 WSL 에 jq 부터 깔아야 한다 — 배포 스텝이 jq 로
+    # 서비스 계정 JSON 을 검증하는데 ubuntu-latest 와 달리 WSL 에는 없다.
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -144,7 +152,8 @@ jobs:
   deploy:
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
-    runs-on: ubuntu-latest
+    # gate 와 같은 스위치 — 위 gate 의 DEPLOY_RUNNER 주석 참고.
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     # ── 수동 배포 전용 가드 ③ 환경 승인 ──
     # 자동 경로(CI 통과 후)와 수동 경로에 서로 다른 환경을 붙여, 승인 요구를 수동에만
