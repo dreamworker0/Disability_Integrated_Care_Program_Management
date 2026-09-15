@@ -10,13 +10,19 @@ updates:
   # 또 open-pull-requests-limit 은 version updates 에만 걸리고 보안 업데이트에는
   # 적용되지 않으므로, 보안 쪽 PR 수를 억제하는 수단은 그룹핑이 유일하다.
   #
-  # 주기(weekly)는 형제 리포(Disability_Weekly, performance-management)의 관례를
-  # 그대로 따랐다. 이 파일의 목적은 PR 폭주를 막는 것이지 주기 조정이 아니다.
+  # 주기는 monthly 다(2026-09-15, weekly 에서 변경 — 형제 리포도 함께 낮췄다).
+  # Dependabot 은 셀프호스티드 러너로 옮길 수 없는 유일한 영역이다: 업데이트 잡이
+  # GitHub 인프라에서 돌아 러너를 바꿔도 분이 그대로 청구된다. 실측(09-01~14 보름)
+  # 으로 계정 전체 Dependabot 이 162분이었다. 에코시스템 3개를 weekly 로 돌리면
+  # 월 12~13회, monthly 면 3회다.
+  #
+  # 보안은 손해보지 않는다: automated-security-fixes 가 켜져 있어 보안 PR 은 이
+  # 스케줄과 무관하게 취약점 공개 즉시 올라온다. 늦어지는 것은 일반 버전 bump 뿐이다.
+  # 대가는 한 PR 에 묶이는 변경이 커지는 것이고, 부담되면 weekly 로 되돌리면 된다.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -37,8 +43,7 @@ updates:
   - package-ecosystem: npm
     directory: /functions
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     labels:
       - dependencies
@@ -60,8 +65,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     labels:
       - dependencies
