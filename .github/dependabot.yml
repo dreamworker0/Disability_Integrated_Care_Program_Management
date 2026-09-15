@@ -1,0 +1,81 @@
+version: 2
+updates:
+  # 2026-09 추가 — Dependabot alerts 를 켜자 취약점 41건(high 21)이 드러났는데,
+  # 이 리포에는 dependabot.yml 이 없어 보안 업데이트가 취약점 건당 개별 PR을 열고
+  # 각각 CI를 태우고 있었다. 머지할 때마다 나머지 PR이 리베이스→CI 재실행되는
+  # 캐스케이드까지 겹쳐 Actions 분 소모가 커진다.
+  #
+  # 핵심: groups 는 applies-to 를 생략하면 version updates 에만 적용된다.
+  # 보안 PR 을 묶으려면 applies-to: security-updates 를 따로 선언해야 한다.
+  # 또 open-pull-requests-limit 은 version updates 에만 걸리고 보안 업데이트에는
+  # 적용되지 않으므로, 보안 쪽 PR 수를 억제하는 수단은 그룹핑이 유일하다.
+  #
+  # 주기(weekly)는 형제 리포(Disability_Weekly, performance-management)의 관례를
+  # 그대로 따랐다. 이 파일의 목적은 PR 폭주를 막는 것이지 주기 조정이 아니다.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    groups:
+      all-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - major
+          - minor
+          - patch
+      security-all:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /functions
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - functions
+    groups:
+      all-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - major
+          - minor
+          - patch
+      security-all:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - ci
+    groups:
+      all-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - major
+          - minor
+          - patch
+      security-all-actions:
+        applies-to: security-updates
+        patterns:
+          - "*"
