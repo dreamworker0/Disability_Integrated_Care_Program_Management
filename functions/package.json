@@ -52,6 +52,7 @@
         }
     },
     "private": true,
+    "//overrides": "ts-deepmerge 를 여기에 추가하지 말 것 — do-not-reintroduce R12. 취약(<8.0.0)을 피하려 8.0.0 을 강제하면 firebase-functions-test 가 호출하는 default export 가 사라져 CloudEvent 생성이 깨지는데, 현재 테스트가 그 경로를 밟지 않아 초록으로 통과하며 잠복한다(false-green). dev 전용이라 위험을 수용했다.",
     "overrides": {
         "minimatch": ">=9.0.5",
         "uuid": "$uuid",
