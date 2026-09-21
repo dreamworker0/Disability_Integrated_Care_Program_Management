@@ -9,7 +9,8 @@
  * 공휴일 캐시는 하루 늦게 갱신돼도 서비스에 영향이 없다(이미 저장된 캐시를 계속 읽는다).
  * 반대로 몇 주째 갱신이 안 되면 임시공휴일이 누락돼 실제 문제가 된다.
  * 그래서 개별 호출 실패는 WARNING 으로만 남기고(= Discord/Sentry 알림 없음),
- * **마지막 성공이 HOLIDAY_STALE_ALERT_DAYS(7일) 이상 지났을 때만** ERROR 로 승격한다.
+ * **마지막 성공이 HOLIDAY_STALE_ALERT_DAYS(7일) 이상 지났고, 그게 첫 실패도 아닐 때만**
+ * ERROR 로 승격한다 — 두 조건이 모두 필요하다(HOLIDAY_MIN_CONSECUTIVE_FAILURES 주석 참고).
  * 승격 후에도 같은 주기(7일)마다 한 번씩만 알린다 — `_sync.lastAlertAt` 참고.
  *
  * 2026-08-31 사고: data.go.kr 타임아웃 한 번에 Discord 알림이 8건 쏟아졌다.
@@ -31,8 +32,25 @@ const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** 이 기간 이상 "한 번도 성공하지 못한" 상태가 이어지면 ERROR(=알림)로 승격한다. */
+/** 이 기간 이상 "한 번도 성공하지 못한" 상태가 이어지면 ERROR(=알림) 후보가 된다. */
 export const HOLIDAY_STALE_ALERT_DAYS = 7;
+
+/**
+ * ERROR 로 올리기 전에 필요한 최소 연속 실패 횟수(이번 실패 포함).
+ *
+ * 2026-09-21 사고: 주 1회 스케줄에서 **첫 실패가 곧바로 알림**이 됐다.
+ * 마지막 성공이 언제나 "직전 주 실행"이므로 staleDays 는 항상 정확히 7 로 떨어지고,
+ * 임계값도 7이라 `staleDays >= HOLIDAY_STALE_ALERT_DAYS` 가 그 경계에서 바로 참이 된다.
+ * 실제 이벤트: `consecutiveFailures=1, staleDays=7`, 원인은 data.go.kr 타임아웃 한 번.
+ * 임계값(7일)과 스케줄 주기(7일)가 같은 탓에 "며칠째 실패인가"만으로는
+ * **한 번 거른 것**과 **몇 주째 고장난 것**을 구분할 수 없었다 — 위 헤더가 무시하겠다고
+ * 적어 둔 바로 그 경우가 매번 알림이 된 셈이다.
+ *
+ * 그래서 일수와 **별개로** "이번이 첫 실패는 아닐 것"을 함께 요구한다.
+ * 일수만 올리면(예: 14일) 두 번째 실패가 다시 같은 경계에 정확히 걸쳐서, 스케줄이 조금만
+ * 일찍 돌아도 알림이 통째로 한 주기 밀린다. 그래서 주기와 무관한 조건을 쓴다.
+ */
+export const HOLIDAY_MIN_CONSECUTIVE_FAILURES = 2;
 
 /**
  * 동기화 상태 메타데이터. `system/holidays` 문서에 `_sync` 필드로 함께 저장한다.
@@ -73,10 +91,15 @@ function parseMs(iso: string | undefined): number | null {
 /**
  * 실패를 그냥 넘길지(WARNING) 알림까지 올릴지(ERROR) 판단한다.
  *
+ * `state` 는 **이번 실패를 반영하기 전** 값이다(호출 측 `prevState`). 따라서 이번 실패까지
+ * 포함한 연속 실패 횟수는 `(state.consecutiveFailures ?? 0) + 1` 이다.
+ *
  * - 기준 시점은 `lastSuccessAt`, 없으면 `failingSince`(=이번 연속 실패의 시작), 둘 다 없으면 지금.
  *   → 메타데이터가 없는 기존 문서/신규 배포 직후에는 항상 WARNING 에서 시작한다.
- * - `staleDays >= HOLIDAY_STALE_ALERT_DAYS` 이고 마지막 알림으로부터 같은 기간이 지났을 때만 ERROR.
- *   → 고장이 이어져도 알림은 7일에 한 번이다.
+ * - ERROR 는 아래 셋이 모두 맞을 때만:
+ *   1. `staleDays >= staleAlertDays` — 캐시가 실제로 낡았고,
+ *   2. 연속 실패가 `HOLIDAY_MIN_CONSECUTIVE_FAILURES` 회 이상 — 한 번 거른 게 아니라 못 따라잡았고,
+ *   3. 마지막 알림으로부터 `staleAlertDays` 가 지났다 — 고장이 이어져도 알림은 7일에 한 번이다.
  */
 export function decideStaleSeverity(
     state: HolidaySyncState | undefined,
@@ -87,6 +110,11 @@ export function decideStaleSeverity(
     const staleDays = Math.max(0, Math.floor((nowMs - since) / DAY_MS));
 
     if (staleDays < staleAlertDays) return { severity: "WARNING", staleDays };
+
+    // 스케줄 주기와 임계값이 같으면 첫 실패가 곧바로 임계에 걸린다(2026-09-21). 일수와 별개로,
+    // "다음 실행도 따라잡지 못했다"는 증거인 연속 실패 횟수를 함께 요구한다.
+    const failureCount = (state?.consecutiveFailures ?? 0) + 1;
+    if (failureCount < HOLIDAY_MIN_CONSECUTIVE_FAILURES) return { severity: "WARNING", staleDays };
 
     const lastAlertMs = parseMs(state?.lastAlertAt);
     if (lastAlertMs !== null && nowMs - lastAlertMs < staleAlertDays * DAY_MS) {
