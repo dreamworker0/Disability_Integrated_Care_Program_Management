@@ -48,5 +48,5 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 - 로컬 CLI 배포는 폴백으로 남는다 → [/deploy](deploy.md). **로컬 배포는 일시적이다** —
   master가 CI/CD의 정본이라 다음 master 배포가 덮어쓴다. 롤백도 같다: 로컬 롤백 후
   master를 revert해야 확정된다(ROLLBACK.md).
-- `.github/dependabot.yml`은 재도입 금지 목록에 있다 — ci.yml이 켜진 지금은 재검토
-  가능하지만 사람이 결정한다 ([R10](../rules/do-not-reintroduce.md)).
+- `.github/dependabot.yml`은 2026-09-15 재도입했다(월 1회, 보안 PR 그룹핑 —
+  [R10](../rules/do-not-reintroduce.md) 해제). Dependabot PR 도 master 머지는 곧 배포다.
