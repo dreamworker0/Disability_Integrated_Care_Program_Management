@@ -22,6 +22,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run type-check` | `tsc --noEmit` (root — `src` only) |
 | `npm run type-check:tests` | `tsc --noEmit -p tsconfig.test.json` — `src/__tests__` + `tests/` (outside the root project) |
 | `npm test` | Vitest unit tests (jsdom) |
+| `npm run test:verified` | Full unit run that also fails if any collected test file did not run (what pre-push and CI use; append `-- --coverage` for the CI gate) |
 | `npm run test:e2e` | Playwright (mock 인증, 비로그인 화면 위주) |
 | `npm run test:e2e:emulator` | Playwright + Firebase Auth/Firestore 에뮬레이터 — 실제 인증·rules·실데이터 플로우 (`e2e/emulator/README.md` 참고) |
 | `npm run test:rules` | Firestore security rules unit tests (`npm run test:rules:ci` wraps in emulator) |
@@ -55,6 +56,7 @@ Three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged
 **The last local test gate before a push** (`ci.yml` re-runs a superset in CI, and a `master` merge deploys — see ADR-0006 below): it always type-checks, then runs build + audit, unit tests, `functions/` tsc + Jest, and the Firestore Rules emulator suite **selectively by changed path** (like `ci.yml`'s `paths-ignore`), logging every skip.
 
 - Docs-only pushes finish in seconds; a full run is ~4 min. Force everything with `PREPUSH_FULL=1 sh .husky/pre-push` — worth doing before a deploy.
+- The Rules step first checks for Java and `node_modules/.bin/firebase` and names what is missing (a missing tool used to fail as "command not found", read as a test failure, and got bypassed with `--no-verify`, which skips **every** gate). To skip only that step, use `PREPUSH_SKIP_RULES=1 git push`; the PR's CI Rules job still runs the suite before merge.
 - Root `type-check` excludes `functions/` (tsconfig `include: ["src"]`), so functions get their own `tsc --noEmit` in the hook.
 
 ### Cloud (web) session bootstrap
@@ -67,7 +69,7 @@ Every gate is verified to pass in that environment (2026-08-04): type-check, the
 
 ### Test-suite and type-check traps
 
-- The unit suite pins `maxWorkers: '50%'` in `vitest.config.js` — unbounded workers made jsdom worker startup time out on a 16-core machine, silently dropping 15 of the test files (fixed 2026-08-01; it also got faster). **A run ending with fewer files than expected (65 as of 2026-08-04) is a worker-startup failure, not a regression.**
+- The unit suite pins `maxWorkers: '50%'` in `vitest.config.js` — unbounded workers made jsdom worker startup time out on a 16-core machine, silently dropping 15 of the test files (fixed 2026-08-01; it also got faster). It recurred on a Windows machine on 2026-09-25 (83→79 files), so the gates (pre-push and `ci.yml`) now run `npm run test:verified`: it collects the expected files with `vitest list --filesOnly` and **fails when any of them did not run** (`scripts/lib/testFileCount.ts`). A failure there is a worker-startup problem, not a regression — rerun, and lower `maxWorkers` if it recurs.
 - `scripts/`, `e2e/`, and test code have their own tsconfigs (`npm run type-check:scripts` / `:e2e` / `:tests`) since the root one only covers `src` and explicitly excludes `src/__tests__`.
 - **Vitest strips types with esbuild, so a green suite proves nothing about test-code types** — `tsconfig.test.json` (added 2026-08-02) covers `src/__tests__` + `tests/`; enabling it surfaced fixtures that no longer matched the real schema (`orgId` where the type wants `organizationId`, a field renamed out from under a fixture) yet still passed.
 
