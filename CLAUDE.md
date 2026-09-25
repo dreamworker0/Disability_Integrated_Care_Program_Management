@@ -120,7 +120,7 @@ The check reads Cloud Run v2 IAM and compares both directions against `PUBLIC_IN
 RBAC is the central design constraint (`.agent/rules/role-based-access.md`):
 - `superAdmin` — platform owner; org approval/management
 - `admin` — org manager; org's beneficiaries, staff, plans, records, settings
-- `employee` (활동지원사) — only their assigned beneficiaries and own records
+- `employee` (활동지원사) — works through their **class (반)** assignments: the monthly `classMatchings.staffIds` decide which beneficiaries show up, and staff in the same class see each other's records (co-assignment is the normal workflow). This is a **UI scope, not a security boundary** — `firestore.rules` lets any org member read the org's `beneficiaries`/`activityRecords`/`beneficiaryMonthlyActivities`. `beneficiaries.assignedStaffUids` is never populated in production (no UI writes it), so it cannot back a rule; per-beneficiary rules would need the class assignment denormalized onto those docs first. Admins can also delegate admin menus to employees (`employeeMenuPermissions`)
 
 UI lives in `src/components/{superAdmin,admin,employee,common,auth}/`. Role gating is enforced **twice**: conditionally in React via `useAuth`, AND again in `firestore.rules` + every Cloud Function. Never rely on hidden UI for security.
 
