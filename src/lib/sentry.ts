@@ -11,8 +11,10 @@ export function initSentry() {
     Sentry.init({
         dsn: SENTRY_DSN,
         environment: import.meta.env.MODE,
-        // 프로덕션에서만 100% 샘플링, 개발 시 0%
-        tracesSampleRate: import.meta.env.PROD ? 1.0 : 0,
+        // 성능 트레이스 샘플링: 프로덕션 20%, 개발 0%. 에러 보고는 샘플링과 무관하게 전부 전송된다.
+        // 100% 는 트레이스 쿼터·비용만 키우고 통계적으로 얻는 것이 없다. Web Vitals 도 트레이스에
+        // 붙어 수집되므로 같은 비율로 표본이 된다(추세 파악에는 충분).
+        tracesSampleRate: import.meta.env.PROD ? 0.2 : 0,
         // 브라우저 성능 및 라우팅 트레이싱 활성화
         integrations: [
             Sentry.browserTracingIntegration(),
