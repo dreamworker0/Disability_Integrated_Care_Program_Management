@@ -36,16 +36,18 @@ export type ActivityRecord = z.infer<typeof ActivityRecordSchema>;
 새로 함수를 만들었다면 반드시 `src/lib/firestore/index.ts` 파일에서 re-export 해야 컴포넌트가 접근할 수 있습니다.
 
 ```typescript
-// 예: src/lib/firestore/organizations.ts
+// 예: src/lib/firestore/groups.ts
 
-export const createOrganization = async (data: Record<string, unknown>) => {
-    // 새 필드를 반영할 땐 서버 시간 동기화를 잊지 마세요.
-    const docRef = await addDoc(collection(db, 'organizations'), {
-        ...data,
-        createdAt: serverTimestamp(),
-    });
-    return docRef.id;
-};
+export async function addGroup(orgId: string, data: GroupFormData): Promise<string> {
+  // 새 필드를 반영할 땐 서버 시간 동기화를 잊지 마세요.
+  const ref = await addDoc(collection(db, COL), {
+    ...data,
+    orgId,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
 
 // ...
 ```

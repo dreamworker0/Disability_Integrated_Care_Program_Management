@@ -99,9 +99,11 @@ service cloud.firestore {
       allow read: if isSuperAdmin()
                   || isOrgMember(orgId)
                   || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
-      allow create: if isSignedIn()
-                    && request.resource.data.keys().hasAll(['name', 'applicantUid'])
-                    && request.resource.data.applicantUid == request.auth.uid;
+      // 기관 신청은 submitOrgApplication(Admin SDK — 규칙 우회)만 만든다. 서버가 status·OCR 결과를
+      // 직접 채우므로 클라이언트 생성 경로는 필요 없다. 예전 규칙(name·applicantUid만 검사)은
+      // 로그인 사용자가 status:'approved'+임의 inviteCode 로 문서를 만든 뒤 joinOrganization 으로
+      // admin 권한을 얻거나, 위조 aiVerifyDetail 로 autoApproveOrgApplication 을 통과할 수 있었다.
+      allow create: if isSuperAdmin();
       // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
       // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
