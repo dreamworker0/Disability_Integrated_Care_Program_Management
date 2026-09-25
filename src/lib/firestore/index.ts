@@ -19,7 +19,6 @@ export {
 
 // 기관 (Organizations)
 export {
-    createOrganization,
     getOrganization,
     updateOrganization,
     deleteOrganization,
