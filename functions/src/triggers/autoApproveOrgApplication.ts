@@ -34,23 +34,11 @@ import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
+import { certificatePathOf } from "../utils/certificatePath";
 
 /** 초대 코드 생성 (6자리 영숫자) — 클라이언트 generateInviteCode 와 동일 규칙 */
 function generateInviteCode(): string {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
-}
-
-/**
- * Storage 다운로드 URL → 객체 경로. 이미 경로 형태면 그대로 반환.
- * 예: https://firebasestorage.googleapis.com/v0/b/<bucket>/o/organizations%2F{id}%2Fx.jpg?alt=media&token=..
- *   → organizations/{id}/x.jpg
- */
-function extractStoragePath(urlOrPath: string): string {
-    const marker = "/o/";
-    const idx = urlOrPath.indexOf(marker);
-    if (idx < 0) return urlOrPath;
-    const encoded = urlOrPath.slice(idx + marker.length).split("?")[0];
-    return decodeURIComponent(encoded);
 }
 
 /**
@@ -114,8 +102,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
         const prefilled = after.aiVerifyDetail;
         const hasPrefilled = !!prefilled && typeof prefilled === "object";
 
-        const imageUrl = after.uniqueNumberImageUrl as string | undefined;
-        if (!imageUrl && !hasPrefilled) {
+        const imagePath = certificatePathOf(after);
+        if (!imagePath && !hasPrefilled) {
             // 증빙 없음 → 자동 판별 불가. pending 유지, superAdmin 수동 검토.
             console.log(`[AutoApprove] 증빙서류 없음 → pending 유지: ${orgId}`);
             return;
@@ -140,8 +128,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 ocr = ocrFromDetail(prefilled as Record<string, unknown>, orgName);
                 console.log(`[AutoApprove] 접수 단계 OCR 결과 재사용: ${orgId}`);
             } else {
-                const storagePath = extractStoragePath(imageUrl as string);
-                const { base64, mimeType } = await downloadFileAsBase64(storagePath);
+                const { base64, mimeType } = await downloadFileAsBase64(imagePath as string);
                 ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
             }
 

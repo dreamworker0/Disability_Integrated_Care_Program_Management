@@ -5,7 +5,8 @@
 import { memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import { getRejectionReasonLabel } from '../../lib/constants';
-import DocumentViewer from '../common/DocumentViewer';
+import CertificateViewer from './CertificateViewer';
+import { certificatePathOf } from '../../lib/certificate';
 import type { Organization } from '../../types';
 
 interface OrgAppCardProps {
@@ -33,6 +34,7 @@ export default memo(function OrgAppCard({
     onAiReanalyze,
     onToggleImage,
 }: OrgAppCardProps) {
+    const certificatePath = certificatePathOf(app);
     return (
         <div className="glass-card p-5 hover:shadow-glass-lg transition-shadow">
             <div className="flex flex-col md:flex-row md:items-start gap-4">
@@ -144,7 +146,7 @@ export default memo(function OrgAppCard({
                     )}
 
                     {/* 고유번호증 사본 토글 */}
-                    {app.uniqueNumberImageUrl && (
+                    {certificatePath && (
                         <div>
                             <button
                                 onClick={() => onToggleImage(app.id)}
@@ -153,13 +155,13 @@ export default memo(function OrgAppCard({
                                 {selectedApp === app.id ? '사본 닫기 ▲' : '증빙서류 사본 보기 ▼'}
                             </button>
                             {selectedApp === app.id && (
-                                <DocumentViewer url={app.uniqueNumberImageUrl || ''} />
+                                <CertificateViewer path={certificatePath} />
                             )}
                         </div>
                     )}
 
                     {/* AI 분석 미완료 시 분석 버튼 */}
-                    {!app.aiVerifyDetail && app.uniqueNumberImageUrl && (
+                    {!app.aiVerifyDetail && certificatePath && (
                         <div className="mt-2">
                             <button
                                 type="button"
