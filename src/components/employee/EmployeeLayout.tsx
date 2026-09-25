@@ -13,8 +13,6 @@ import ErrorBoundary from '../common/ErrorBoundary';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 
 const TodayDashboard = lazyWithRetry(() => import('./TodayDashboard'));
-const ActivityPlanTab = lazyWithRetry(() => import('./ActivityPlanTab'));
-const ActivityRecordTab = lazyWithRetry(() => import('./ActivityRecordTab'));
 const MyRecords = lazyWithRetry(() => import('./MyRecords'));
 const MorePage = lazyWithRetry(() => import('./MorePage'));
 
@@ -133,11 +131,12 @@ export default function EmployeeLayout() {
                 <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 spinner" /></div>}>
                     <Routes>
                         <Route path="today" element={<TodayDashboard />} />
-                        <Route path="plan" element={<ActivityPlanTab />} />
-                        <Route path="record" element={<ActivityRecordTab />} />
                         <Route path="my-records" element={<MyRecords />} />
                         <Route path="more" element={<MorePage />} />
                         <Route path="" element={<Navigate to="today" replace />} />
+                        {/* 예전 plan/record 탭(2026-09 제거 — 기관 전체 이용자·기록을 노출하고 아무 이용자에게나
+                            기록할 수 있던 메뉴 밖 화면) 북마크 등 알 수 없는 경로는 하루활동으로 보낸다 */}
+                        <Route path="*" element={<Navigate to="today" replace />} />
                     </Routes>
                 </Suspense>
                 </ErrorBoundary>

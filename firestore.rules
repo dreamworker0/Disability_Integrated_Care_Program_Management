@@ -255,10 +255,25 @@ service cloud.firestore {
 
     // === 실제 활동기록 — 직원 작성 가능, 관리자도 수정 가능 ===
     match /activityRecords/{docId} {
+      // 기록 대상 이용자가 실제로 같은 기관 소속인지. 일반 직원이 다른 기관(또는 존재하지 않는)
+      // 이용자 ID 로 기록을 만들거나, 자기 기록의 대상을 그렇게 바꾸는 것을 막는다.
+      //
+      // 관리자·메뉴 위임 직원에게는 적용하지 않는다(아래 canWriteMenu 가 먼저 참이 되어 단락 평가).
+      // 엑셀 일괄 업로드(uploadActivityRecordsBatch)는 배치 하나에 서로 다른 이용자 기록을 최대
+      // 450건 쓰는데, 규칙의 문서 조회는 배치당 20회로 제한되므로 기록마다 get() 하면 깨진다.
+      function beneficiaryInOrg(data) {
+        return get(/databases/$(database)/documents/beneficiaries/$(data.beneficiaryId)).data.orgId == data.orgId;
+      }
+      function trustedRecordWriter(orgId) {
+        return canWriteMenu(orgId, 'activityRecords') || canWriteMenu(orgId, 'monthlyActivityReport');
+      }
+
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       // 작성자(createdBy)를 본인 uid로 고정 — 작성 권한·14일 자가수정 창의 위변조 방지
       allow create: if (isOrgMember(request.resource.data.orgId)
-                        && request.resource.data.createdBy == request.auth.uid)
+                        && request.resource.data.createdBy == request.auth.uid
+                        && (trustedRecordWriter(request.resource.data.orgId)
+                            || beneficiaryInOrg(request.resource.data)))
                     || isSuperAdmin();
       allow update: if (
                          (
@@ -268,6 +283,9 @@ service cloud.firestore {
                            // 작성자·작성시각 위변조 차단 — createdAt 을 갱신해 14일 자가수정 창을
                            // 무한 연장하는 행위 방지 (관리자 경로는 canWriteMenu 로 허용됨)
                            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt'])
+                           // 대상 이용자를 바꾸는 경우에만 새 대상이 같은 기관인지 확인한다
+                           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beneficiaryId'])
+                               || beneficiaryInOrg(request.resource.data))
                          )
                          || canWriteMenu(resource.data.orgId, 'activityRecords')
                          || canWriteMenu(resource.data.orgId, 'monthlyActivityReport')
