@@ -118,22 +118,12 @@ match /organizations/{orgId} {
 
 ## 4. Storage Rules
 
-`storage.rules`도 동일하게 **Custom Claims 헬퍼**(`isSuperAdmin()`, `isOrgMember(orgId)`)를 최상단에 정의해 사용한다. `allow read, write: if request.auth != null` 같은 **로그인만 확인하는 전역 규칙은 금지** — 실제 파일은 경로별로 좁게 연다:
+`storage.rules`도 동일하게 **Custom Claims 헬퍼**(`isSuperAdmin()`, `isOrgAdmin(orgId)`)를 최상단에 정의해 사용한다. `allow read, write: if request.auth != null` 같은 **로그인만 확인하는 전역 규칙은 금지** — 실제 파일은 경로별로 좁게 연다:
 
-- `organizations/{orgId}/**` — 기관 고유번호증 사본. read/write 모두 기관 소속(claims) 또는 신청자 본인(`firestore.get()`으로 `applicantUid` 확인 — 신청자는 아직 claims가 없어 Firestore fallback 유지)으로 제한.
-- `feedbacks/{userId}/…`, `feedbacks/ocr-report/{userId}/…` — 본인 폴더만 읽기/쓰기.
+- `organizations/{orgId}/**` — 기관 고유번호증 사본. **클라이언트 쓰기 전면 금지**(`allow write: if false`) — 업로드는 `submitOrgApplication`, 삭제는 `cleanupCertificateImages`(둘 다 Admin SDK). 읽기는 superAdmin·해당 기관 admin만. 예전의 기관 멤버 쓰기 허용과 신청자 `firestore.get()` 폴백은 2026-09-26 제거했다(직원의 고유번호증 덮어쓰기·임의 파일 호스팅 구멍, 폴백은 `applicantUid`가 항상 `"anonymous-app"`이라 한 번도 참이 된 적 없음).
+- `feedbacks/{userId}/{fileName}` — 본인 폴더에 **새 파일 생성만**(`resource == null` — Storage 에서는 덮어쓰기도 create 로 평가된다), 파일명 형식 고정, 덮어쓰기·삭제 불가.
 
-새 업로드 경로를 열 때는 기존 패턴대로 **크기·타입 제한**을 반드시 포함한다:
-
-```
-match /organizations/{orgId}/{allPaths=**} {
-    allow write: if request.auth != null
-                 && request.resource.size < 5 * 1024 * 1024  // 5MB 제한
-                 && (request.resource.contentType.matches('image/.*')
-                     || request.resource.contentType == 'application/pdf')
-                 && isOrgMember(orgId);
-}
-```
+새 업로드 경로를 열 때는 **크기·타입 제한**과 **파일명/경로를 좁히는 조건**을 반드시 포함하고, `tests/firestore-rules/storage.test.ts` 에 테스트를 추가한다(`npm run test:rules:ci` 가 Storage 에뮬레이터를 함께 띄운다). Storage 규칙은 `deploy.yml` 의 별도 스텝(`--only storage`)으로 배포된다.
 
 ---
 

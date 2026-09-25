@@ -27,12 +27,13 @@
 ## 2. 이 저장소가 실제로 배포하는 것
 
 역할 목록은 여기서 나온다. `deploy.yml` 은 `hosting`, `functions`, `firestore:rules`,
-`firestore:indexes` 를 배포한다.
+`firestore:indexes` 를 배포하고, 2026-09-26 부터 별도 스텝으로 `storage`(Storage 규칙)도 배포한다.
 
 | 배포 대상 | 내용 | 권한에 미치는 영향 |
 |---|---|---|
 | Hosting | 정적 번들 | Hosting 릴리스 생성 |
 | Firestore rules | `firestore.rules` | Firebase Rules 배포 |
+| Storage rules | `storage.rules` | Firebase Rules 배포(버킷 대상) — `firebaserules.admin` + `storage.admin` + `firebase.viewer` 로 충분할 것으로 보나, 첫 자동 배포로 확인 전. 실패하면 이 스텝만 빨간불이 된다 |
 | Firestore indexes | `firestore.indexes.json` | Datastore 인덱스 관리 |
 | Functions — callable/HTTP | 19 callable + `holidayProxy`(onRequest) | **2세대 = Cloud Run + Artifact Registry + Cloud Build** |
 | Functions — Firestore 트리거 | 5개 (`setCustomClaims` 등) | **Eventarc + Pub/Sub** |
