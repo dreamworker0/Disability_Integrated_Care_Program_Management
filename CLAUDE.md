@@ -29,7 +29,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run validate:deploy-env` | Pre-deploy env validation — reads `.env`/`.env.local` **and `functions/.env`** (the local split that `ENV_FILE` is the union of) and `exit 1`s on missing/malformed values, mismatch with the committed `firebase-messaging-sw.js`, or the same key differing between files. Needs filled env files, so it fails by design in cloud sessions |
 | `npm run verify:invoker-bindings` | Post-`--only functions` check that Cloud Run `allUsers`/`run.invoker` bindings match policy, both directions (needs GCP credentials — unavailable in cloud sessions) |
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
-| `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests run separately via `npm run test:emulator` |
+| `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests (`*.emulator.test.ts`) run separately via `npm run test:emulator` under auth+firestore emulators — `npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"`. CI runs them (`ci.yml` "Functions emulator tests"); pre-push does not |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
 | `firebase deploy` / `--only functions` / `--only firestore:rules,storage` | Deploy |
 
@@ -84,7 +84,7 @@ Every gate is verified to pass in that environment (2026-08-04): type-check, the
 **`master` merges now deploy to production through GitHub Actions — "pushed ≠ deployed" is no longer true** (ADR-0006 completed 2026-08-08; the earlier "backup remote, Actions disabled" description is obsolete).
 
 - `ci.yml` runs on every PR and master push and is a superset of the local pre-push gate (adds lint, the coverage thresholds as a real gate, E2E + authed E2E on master push, bundle size).
-- `deploy.yml` then runs on CI success and ships hosting + functions + rules + indexes with the least-privilege `github-deploy@` service account; it also supports `workflow_dispatch` with a `scope` input (`all`/`hosting`/`functions-rules-indexes`) for narrow manual deploys, gated by a typed project-ID confirmation and a check that the target commit has a green CI run.
+- `deploy.yml` then runs on CI success and ships hosting + functions + Firestore rules + indexes, plus Storage rules in a separate step (added 2026-09-26 — before that `storage.rules` was never deployed by CI, and the Rules test suite never exercised it either), with the least-privilege `github-deploy@` service account; it also supports `workflow_dispatch` with a `scope` input (`all`/`hosting`/`functions-rules-indexes`) for narrow manual deploys, gated by a typed project-ID confirmation and a check that the target commit has a green CI run.
 - `preview.yml` is **manually disabled in the Actions UI** — note that this disable lives in repo settings, not in the files, so reading `.github/workflows/*` will not show it and one `Enable workflow` click restores it (it publishes a real, publicly reachable preview channel to the production project on every PR).
 - `.github/workflows/*` came from the fork but is now the live deploy path — do not describe it as dormant.
 - Local `firebase deploy` still works and remains the fallback. Cloud-migration plan for enabling Actions: `docs/decisions/0006-cloud-migration-deploy-leg.md`.

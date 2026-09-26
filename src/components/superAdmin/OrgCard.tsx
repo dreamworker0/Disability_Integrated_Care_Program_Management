@@ -5,7 +5,8 @@
  */
 import { memo, useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
-import DocumentViewer from '../common/DocumentViewer';
+import CertificateViewer from './CertificateViewer';
+import { certificatePathOf } from '../../lib/certificate';
 import OrgCardHeader from './orgCard/OrgCardHeader';
 import OrgEditForm from './orgCard/OrgEditForm';
 import OrgMemberTable from './orgCard/OrgMemberTable';
@@ -42,6 +43,7 @@ export default memo(function OrgCard({
 }: OrgCardProps) {
     const [editing, setEditing] = useState(false);
     const [showImage, setShowImage] = useState(false);
+    const certificatePath = certificatePathOf(org);
 
     // 익명 계정 필터링 (이름이 없거나 '-'인 계정 제외)
     const visibleMembers = members.filter(m => m.name && m.name !== '-');
@@ -141,7 +143,7 @@ export default memo(function OrgCard({
                                 )}
 
                                 {/* 증빙서류 보기 토글 */}
-                                {org.uniqueNumberImageUrl && (
+                                {certificatePath && (
                                     <div className="mt-1">
                                         <button
                                             onClick={(e) => { e.stopPropagation(); setShowImage(v => !v); }}
@@ -150,7 +152,7 @@ export default memo(function OrgCard({
                                             {showImage ? '증빙서류 닫기 ▲' : '📋 증빙서류 보기 ▼'}
                                         </button>
                                         {showImage && (
-                                            <DocumentViewer url={org.uniqueNumberImageUrl || ''} stopPropagation />
+                                            <CertificateViewer path={certificatePath} stopPropagation />
                                         )}
                                     </div>
                                 )}

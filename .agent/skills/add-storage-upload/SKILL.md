@@ -61,7 +61,8 @@ const url = await getDownloadURL(storageRef);   // URL은 Firestore 문서에 �
 경로에 **소유자 식별자(uid 또는 orgId)를 반드시 포함**한다 — rules가 경로 변수로 소유권을 검증하기 때문.
 
 ### B. 서버 사이드 업로드 (익명/미인증 사용자)
-`functions/src/api/submitOrgApplication.ts` 참고: 클라이언트는 파일을 base64로 변환해 콜러블에 전달 → 서버가 디코딩·5MB 재검증 → `bucket.file(path).save(buffer, { metadata: { contentType, metadata: { firebaseStorageDownloadTokens: uuidv4() } } })` → 클라이언트 SDK와 동일 형식의 다운로드 URL을 직접 조립해 Firestore에 저장. rate limit(`checkRateLimitByUid`) 필수.
+`functions/src/api/submitOrgApplication.ts` 참고: 클라이언트는 파일을 base64로 변환해 콜러블에 전달 → 서버가 디코딩·5MB 재검증 → `bucket.file(path).save(buffer, { metadata: { contentType, metadata: { firebaseStorageDownloadTokens: uuidv4() } } })` → Firestore에는 **객체 경로만** 저장(`uniqueNumberImagePath`)하고, 화면은 열람 시점에 `getDownloadURL(ref(storage, path))`로 URL을 받는다(`src/lib/certificate.ts`·`CertificateViewer`). rate limit(`checkRateLimitByUid`) 필수.
+  - ⚠️ **토큰 다운로드 URL을 Firestore에 저장하지 말 것.** 토큰 URL은 Storage 규칙을 거치지 않으므로, 그 문서를 읽을 수 있는 사람(예: 기관 문서를 읽는 직원) 누구나 파일을 연다. 2026-09-26 까지 고유번호증이 이렇게 노출됐다. 토큰 메타데이터 자체는 붙인다 — 없으면 클라이언트 `getDownloadURL`이 실패한다.
 
 ### C. Firestore data URI (출력물용 소형 이미지)
 `src/hooks/useSettings.ts`의 `handleSealUpload` 참고: 압축(PNG) → `blobToDataUrl` → 길이 안전선 검사 → `updateOrganization(orgId, { sealImageDataUrl: dataUrl })`. Storage를 전혀 거치지 않는다.
@@ -70,7 +71,7 @@ const url = await getDownloadURL(storageRef);   // URL은 Firestore 문서에 �
 
 ## 4. storage.rules 확장 패턴
 
-`storage.rules`는 Firestore rules와 **별개 파일·별개 헬퍼**다. Custom Claims 기반 `isSuperAdmin()` / `isOrgMember(orgId)` (`request.auth.token.orgId` — Firestore `get()` 호출 최소화)를 쓰되, Claims가 아직 없는 사용자(기관 신청자)는 `firestore.get(...)` 폴백으로 검증한다.
+`storage.rules`는 Firestore rules와 **별개 파일·별개 헬퍼**다. Custom Claims 기반 `isSuperAdmin()` / `isOrgAdmin(orgId)` (`request.auth.token` — Firestore `get()` 호출 없음)를 쓴다. Claims가 없는 사용자(기관 신청자)는 클라이언트 업로드 대신 **B. 서버 사이드 업로드**를 쓴다 — 예전의 `firestore.get(...)` 신청자 폴백은 한 번도 참이 된 적 없이 파일 호스팅 구멍만 만들어 2026-09-26 제거했다.
 
 새 경로 추가 시 기존 블록을 복제한다:
 
@@ -78,16 +79,19 @@ const url = await getDownloadURL(storageRef);   // URL은 Firestore 문서에 �
 // 예: 본인 폴더 업로드 (feedbacks/{userId}/{fileName} 블록과 동일 골격)
 match /myFeature/{userId}/{fileName} {
   allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-  allow write: if request.auth != null
-               && request.auth.uid == userId
-               && request.resource.size < 5 * 1024 * 1024          // ① 크기 상한 필수
-               && request.resource.contentType.matches('image/.*'); // ② MIME 검증 필수
+  allow create: if request.auth != null
+                && resource == null                                  // ③ 덮어쓰기 차단(Storage 는 덮어쓰기도 create)
+                && request.auth.uid == userId
+                && fileName.matches('[0-9]{13}_[0-9]{1,2}[.]jpg')     // ④ 파일명 형식 고정
+                && request.resource.size < 5 * 1024 * 1024          // ① 크기 상한 필수
+                && request.resource.contentType.matches('image/.*'); // ② MIME 검증 필수
 }
 ```
 
-- **①②는 생략 금지** — 클라이언트 검증은 우회 가능하므로 rules가 최종 방어선.
-- 기관 단위 경로면 `/organizations/{orgId}/...` 블록처럼 `isOrgMember(orgId)`로 격리.
-- 배포: `firebase deploy --only firestore:rules,storage` (Storage rules는 코드 배포와 별도).
+- **①②는 생략 금지** — 클라이언트 검증은 우회 가능하므로 rules가 최종 방어선. ③④는 덮어쓰기·임의 파일 호스팅을 막는다.
+- 기관 단위 경로에 클라이언트 쓰기가 필요하면 멤버 전체가 아니라 `isOrgAdmin(orgId)` 로 좁힌다(현재 `/organizations/{orgId}/**` 는 클라이언트 쓰기 금지).
+- 테스트: `tests/firestore-rules/storage.test.ts` 에 추가한다. 에뮬레이터가 테스트 사이에 파일을 확실히 비우지 않으므로 업로드마다 고유 파일명을 쓴다.
+- 배포: master 머지 시 `deploy.yml` 의 "Deploy Storage rules" 스텝이 `--only storage` 로 배포한다. 긴급 로컬 폴백은 `firebase deploy --only storage`.
 - Claims 기반 검증이므로 역할/기관이 갓 바뀐 사용자는 토큰 갱신(`getIdToken(true)`) 전까지 거부될 수 있다 — permission-denied 처리 원칙은 [handle-firebase-auth-stability](../handle-firebase-auth-stability/SKILL.md).
 
 ---

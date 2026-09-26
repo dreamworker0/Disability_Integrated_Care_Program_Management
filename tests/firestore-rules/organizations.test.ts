@@ -43,6 +43,72 @@ beforeEach(async () => {
   await env.clearFirestore();
 });
 
+// 기관 문서는 submitOrgApplication(Admin SDK)만 만든다. 클라이언트 생성이 열려 있으면
+// status:'approved'+inviteCode 로 자가 승인 → joinOrganization 이 첫 가입자를 admin 으로 지정하거나,
+// 위조 aiVerifyDetail 로 autoApproveOrgApplication 을 통과할 수 있다.
+describe('organizations — client create is closed', () => {
+  const NEW_ORG = 'org-new';
+  const USER = { uid: 'user-x', claims: {} };
+
+  it('signed-in user CANNOT create a self-approved org with an invite code', async () => {
+    const ctx = authed(env, USER.uid, USER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '가짜기관',
+        applicantUid: USER.uid,
+        status: 'approved',
+        inviteCode: 'EVIL01',
+      }),
+    );
+  });
+
+  it('signed-in user CANNOT create a pending org with a forged OCR result', async () => {
+    const ctx = authed(env, USER.uid, USER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '가짜기관',
+        applicantUid: USER.uid,
+        status: 'pending',
+        aiVerified: true,
+        aiVerifyDetail: { nameMatch: true, isNonProfit: true, uniqueNumber: '000-00-00000' },
+      }),
+    );
+  });
+
+  it('signed-in user CANNOT create even a minimal pending org', async () => {
+    const ctx = authed(env, USER.uid, USER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '신청기관',
+        applicantUid: USER.uid,
+        status: 'pending',
+      }),
+    );
+  });
+
+  it('org admin CANNOT create another org', async () => {
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '두번째기관',
+        applicantUid: ADMIN_A.uid,
+        status: 'approved',
+      }),
+    );
+  });
+
+  it('superAdmin CAN create an org', async () => {
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '플랫폼등록기관',
+        applicantUid: SUPER.uid,
+        status: 'approved',
+      }),
+    );
+  });
+});
+
 describe('organizations — admin update field guard', () => {
   it('admin can update own org operational field (name)', async () => {
     await seedOrg(ORG_A, 'applicant-A');
@@ -142,5 +208,16 @@ describe('organizations — admin update field guard', () => {
     await assertSucceeds(
       updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { status: 'deleted' }),
     );
+  });
+});
+
+// 고유번호증 경로는 서버만 쓴다 — admin 이 바꾸면 superAdmin 심사 화면이 엉뚱한 파일(또는 외부 URL)을 연다.
+describe('organizations — certificate fields are server-only', () => {
+  it('admin CANNOT change uniqueNumberImagePath or uniqueNumberImageUrl', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    const ref = doc(ctx.firestore(), 'organizations', ORG_A);
+    await assertFails(updateDoc(ref, { uniqueNumberImagePath: 'organizations/org-B/uniqueNumberImage.jpg' }));
+    await assertFails(updateDoc(ref, { uniqueNumberImageUrl: 'https://evil.example/x.jpg' }));
   });
 });
