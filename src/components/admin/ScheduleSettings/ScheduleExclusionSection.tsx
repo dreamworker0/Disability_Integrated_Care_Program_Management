@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ScheduleSetting, ScheduleSettingFormData } from '../../../types/scheduleSetting';
 import { formatYearMonth, getCurrentYearMonth, isCurrentlyActive } from './scheduleSettingsUtils';
 
@@ -44,6 +44,7 @@ function ScheduleSettingForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const fieldId = useId();
     const [form, setForm] = useState<ScheduleSettingFormData>(initial);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -56,19 +57,20 @@ function ScheduleSettingForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${fieldId}-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${fieldId}-from`}
                     type="month"
                     value={form.effectiveFrom}
                     onChange={e => setForm(prev => ({ ...prev, effectiveFrom: e.target.value }))}
                     className="input"
                     required
                 />
-                <p className="text-xs text-surface-400 mt-1">선택한 달부터 이 설정이 적용됩니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 설정이 적용됩니다.</p>
             </div>
             <div>
-                <label className="label mb-2">적용 설정</label>
-                <div className="flex items-center gap-6">
+                <p id={`${fieldId}-options`} className="label mb-2">적용 설정</p>
+                <div role="group" aria-labelledby={`${fieldId}-options`} className="flex items-center gap-6">
                     <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
                             type="checkbox"
@@ -129,7 +131,7 @@ function ScheduleSettingRow({
                     <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
                         {formatYearMonth(setting.effectiveFrom)}
                     </span>
-                    <span className="text-xs text-surface-400">~</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">~</span>
                     <span className="text-xs text-surface-500 dark:text-surface-400">{endLabel}</span>
                     {active && (
                         <span className="text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 px-2 py-0.5 rounded-full">
@@ -143,7 +145,7 @@ function ScheduleSettingRow({
                 <button
                     type="button"
                     onClick={onEdit}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                     title="수정"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -153,7 +155,7 @@ function ScheduleSettingRow({
                 <button
                     type="button"
                     onClick={onDelete}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                     title="삭제"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -197,7 +199,7 @@ export default function ScheduleExclusionSection({ settings, saving, onAdd, onUp
                     </button>
                 )}
             </div>
-            <p className="text-xs text-surface-400 mb-3">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-3">
                 활동기록·활동계획 달력과 활동계획 일괄 생성에 적용될 주말·공휴일 제외 설정의 이력입니다.
                 <br />
                 주말을 달력에 표시하려면 해당 월부터 &lsquo;주말 제외&rsquo; 체크를 해제한 설정을 추가하세요.
@@ -216,7 +218,7 @@ export default function ScheduleExclusionSection({ settings, saving, onAdd, onUp
             )}
 
             {settings.length === 0 ? (
-                <div className="text-center py-6 text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
+                <div className="text-center py-6 text-surface-500 dark:text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
                     <p className="font-medium text-surface-500 dark:text-surface-400">설정 이력이 없습니다.</p>
                     <p className="text-xs mt-1 mb-2">설정 이력이 없으면 기본값이 적용됩니다.</p>
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-500 dark:text-surface-400">

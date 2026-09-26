@@ -122,7 +122,19 @@ jobs:
         # 에뮬레이터는 firebase.json 의 고정 포트를 쓰고 세 리포가 같은 번호를 쓰므로,
         # 두 개가 동시에 뜨면 "port taken" 으로 반드시 깨진다. 잠금을 못 잡으면 앞
         # 잡이 끝날 때까지 기다린다 — 실패가 아니라 대기다.
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore "npm run test:rules"
+        # storage 도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가 storage.rules 를 검증한다
+        # (전에는 storage.rules 가 바뀌어도 Firestore 스위트만 돌고 통과로 표시됐다).
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
+
+      # ── Functions 에뮬레이터 통합 테스트 (functions/src/__tests__/*.emulator.test.ts) ──
+      # 위 "Functions unit tests" 는 firebase-admin 을 mock 하므로 실제 Firestore/Auth 경로
+      # (트랜잭션·Custom Claims·쿼리 조건)는 이 스위트만 검증한다. 2026-09-26 까지 어떤 게이트에서도
+      # 돌지 않았고, 그사이 uuid@14(ESM 전용) 때문에 22개 중 17개가 로드 단계에서 깨져 있었다.
+      # emulator.setup.ts 가 auth(9099)·firestore(8080)와 projectId demo-vehicle-log 를 고정하므로
+      # --only 와 --project 를 그에 맞춘다(demo- 접두사라 실 프로젝트 자원에 닿지 않는다).
+      # 잠금은 Rules 스텝과 같은 이유(고정 포트 공유)로 같은 파일을 쓴다.
+      - name: Functions emulator tests
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.

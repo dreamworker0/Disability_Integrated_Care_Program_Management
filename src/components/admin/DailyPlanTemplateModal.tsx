@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useId } from 'react';
 import { X, Plus, Save, Clock, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
@@ -60,6 +60,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
   const [weekdaySlots, setWeekdaySlots] = useState<SlotsByWeekdayItems>(() => buildInitialState(templates, slotsByWeekday).weekdaySlots);
   const [activeTab, setActiveTab] = useState<Weekday>(() => buildInitialState(templates, slotsByWeekday).activeTab);
   const [isSaving, setIsSaving] = useState(false);
+  const titleId = useId();
 
   const weekdaysWithData = useMemo(
     () => WEEKDAY_ORDER.filter(w => Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0),
@@ -228,11 +229,12 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
   };
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
+    // 시간표 편집 폼 — Esc 한 번에 편집 내용을 잃지 않도록 Esc 닫기를 끈다
+    <ModalShell isOpen={isOpen} onClose={onClose} closeOnEsc={false} ariaLabelledBy={titleId} maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between sticky top-0 bg-white dark:bg-surface-900 z-10">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
               <Clock className="w-5 h-5 text-primary-500" />
               하루 계획틀 설정
             </h2>
@@ -243,7 +245,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
           <button
             aria-label="닫기"
             onClick={onClose}
-            className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
+            className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -314,7 +316,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
           {mode === 'perday' && isDayEmpty ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
               <div className="w-12 h-12 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-3">
-                <Clock className="w-6 h-6 text-surface-400" />
+                <Clock className="w-6 h-6 text-surface-500 dark:text-surface-400" />
               </div>
               <p className="text-base font-medium text-surface-800 dark:text-surface-200 mb-1">
                 {WEEKDAY_LABELS[activeTab]}요일 시간표가 없습니다.

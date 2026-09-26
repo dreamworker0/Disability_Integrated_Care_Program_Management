@@ -4,9 +4,48 @@
  * `<project>.appspot.com` 하드코딩 때문에 내보내기가 조용히 실패하던 것을 고쳤다(ADR-0008).
  * 2024년 이후 생성된 Firebase 프로젝트의 기본 버킷은 `.firebasestorage.app` 이다.
  */
-import { resolveBackupBucket } from "../scheduler/backupFirestore";
+import { resolveBackupBucket, runFirestoreBackup, type BackupClient } from "../scheduler/backupFirestore";
 
 const PROJECT = "disability-integrated-care";
+const OUTPUT = `gs://${PROJECT}.firebasestorage.app/backups/firestore/2026-09-27`;
+
+function fakeClient(exportDocuments: BackupClient["exportDocuments"]): BackupClient {
+    return {
+        databasePath: (projectId, database) => `projects/${projectId}/databases/${database}`,
+        exportDocuments,
+    };
+}
+
+// 실패가 console.error 로만 남으면 아무도 모른다 — ERROR 로그(→ Sentry + Discord)가 나가야 한다.
+describe("runFirestoreBackup", () => {
+    it("성공하면 INFO 만 남기고 ERROR 알림을 보내지 않는다", async () => {
+        const logFn = jest.fn();
+        const exportDocuments = jest.fn().mockResolvedValue([{ name: "operations/123" }]);
+
+        await runFirestoreBackup(fakeClient(exportDocuments), PROJECT, OUTPUT, logFn);
+
+        expect(exportDocuments).toHaveBeenCalledWith({
+            name: `projects/${PROJECT}/databases/(default)`,
+            outputUriPrefix: OUTPUT,
+            collectionIds: [],
+        });
+        expect(logFn).toHaveBeenCalledWith("INFO", "backupFirestore", expect.any(String),
+            expect.objectContaining({ outputUri: OUTPUT, operation: "operations/123" }));
+        expect(logFn).not.toHaveBeenCalledWith("ERROR", expect.anything(), expect.anything(), expect.anything());
+    });
+
+    it("실패하면 ERROR 로그(알림)를 남기고 다시 throw 한다", async () => {
+        const logFn = jest.fn();
+        const failure = new Error("7 PERMISSION_DENIED");
+        const exportDocuments = jest.fn().mockRejectedValue(failure);
+
+        await expect(runFirestoreBackup(fakeClient(exportDocuments), PROJECT, OUTPUT, logFn))
+            .rejects.toBe(failure);
+
+        expect(logFn).toHaveBeenCalledWith("ERROR", "backupFirestore", expect.any(String),
+            expect.objectContaining({ outputUri: OUTPUT, error: "7 PERMISSION_DENIED" }));
+    });
+});
 
 describe("resolveBackupBucket", () => {
     it("FIREBASE_CONFIG 의 storageBucket 을 그대로 쓴다", () => {

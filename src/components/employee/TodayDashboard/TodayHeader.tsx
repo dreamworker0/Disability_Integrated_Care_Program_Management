@@ -58,6 +58,7 @@ export default memo(function TodayHeader({
       <div className="flex items-center gap-2 mt-1">
         <button
           onClick={onPrevDay}
+          aria-label="이전 날"
           className="p-1.5 rounded-full hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400 transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-sm"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -82,6 +83,7 @@ export default memo(function TodayHeader({
               <div className="flex items-center justify-between mb-3">
                 <button
                   onClick={() => setCalendarMonth(m => subMonths(m, 1))}
+                  aria-label="이전 달"
                   className="p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-500 transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -94,6 +96,7 @@ export default memo(function TodayHeader({
                 </button>
                 <button
                   onClick={() => setCalendarMonth(m => addMonths(m, 1))}
+                  aria-label="다음 달"
                   className="p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-500 transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -103,7 +106,7 @@ export default memo(function TodayHeader({
               {/* 요일 헤더 */}
               <div className="grid grid-cols-7 mb-1">
                 {['일','월','화','수','목','금','토'].map((d, i) => (
-                  <div key={d} className={`text-center text-[11px] font-semibold py-1 ${i === 0 ? 'text-red-400' : i === 6 ? 'text-blue-400' : 'text-surface-400 dark:text-surface-500'}`}>
+                  <div key={d} className={`text-center text-[11px] font-semibold py-1 ${i === 0 ? 'text-red-400' : i === 6 ? 'text-blue-400' : 'text-surface-500 dark:text-surface-500'}`}>
                     {d}
                   </div>
                 ))}
@@ -127,7 +130,7 @@ export default memo(function TodayHeader({
                           : isToday2
                           ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 font-bold ring-1 ring-primary-400'
                           : isOld
-                          ? 'text-surface-400 dark:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800'
+                          ? 'text-surface-500 dark:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800'
                           : dow === 0
                           ? 'text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
                           : dow === 6
@@ -145,7 +148,7 @@ export default memo(function TodayHeader({
               </div>
 
               {/* 범례 */}
-              <div className="mt-3 pt-3 border-t border-surface-100 dark:border-surface-800 flex items-center gap-3 text-[10px] text-surface-400 dark:text-surface-500 flex-wrap">
+              <div className="mt-3 pt-3 border-t border-surface-100 dark:border-surface-800 flex items-center gap-3 text-[10px] text-surface-500 dark:text-surface-500 flex-wrap">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-500 inline-block" />선택됨</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-100 ring-1 ring-primary-400 inline-block" />하루</span>
                 <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-300 inline-block" />읽기전용</span>
@@ -156,6 +159,7 @@ export default memo(function TodayHeader({
 
         <button
           onClick={onNextDay}
+          aria-label="다음 날"
           className="p-1.5 rounded-full hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400 transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-sm"
         >
           <ChevronRight className="w-5 h-5" />

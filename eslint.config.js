@@ -11,6 +11,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([globalIgnores([
   'dist', 'coverage', 'ios', 'android', 'public', 'scripts/print-css-repro',
+  // Claude Code 에이전트 격리 작업용 worktree(저장소 사본) — vitest.config.js 의 exclude 와 같은 이유
+  '.claude/worktrees',
   // functions/ 는 소스만 린트한다 — lib/ 는 tsc 산출물, faqData.ts 는 prebuild 가
   // src/lib/faqData.ts 에서 복사해 넣는 생성물이라 원본 쪽에서 이미 린트된다.
   'functions/lib', 'functions/node_modules', 'functions/src/utils/faqData.ts', 'functions/src/lib/faqData.ts',
@@ -95,10 +97,16 @@ export default defineConfig([globalIgnores([
     'jsx-a11y/click-events-have-key-events': 'warn',
     'jsx-a11y/no-static-element-interactions': 'warn',
     'jsx-a11y/no-noninteractive-element-interactions': 'off',
-    'jsx-a11y/label-has-associated-control': 'off',
+    // 2026-09 a11y 기본 정비: label 은 htmlFor(+id) 또는 컨트롤을 감싸는 방식 중 하나로 반드시 연결한다.
+    // 커스텀 입력 컴포넌트(내부에서 <input>/<button> 을 렌더)는 controlComponents 로 컨트롤로 인정한다.
+    'jsx-a11y/label-has-associated-control': ['error', {
+      assert: 'either',
+      depth: 3,
+      controlComponents: ['SearchableSelect', 'SearchableOrgSelect'],
+    }],
     'jsx-a11y/no-autofocus': 'off',
     'jsx-a11y/aria-role': 'off',
-    'jsx-a11y/interactive-supports-focus': 'off',
+    'jsx-a11y/interactive-supports-focus': 'error',
     'react-hooks/refs': 'off',
     'react-hooks/immutability': 'off',
     'react-hooks/set-state-in-effect': 'off',

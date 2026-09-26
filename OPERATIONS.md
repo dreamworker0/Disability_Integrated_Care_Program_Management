@@ -37,7 +37,7 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 | 입력 | 값 |
 |---|---|
 | `confirm` | `disability-integrated-care` (그대로 타이핑해야 통과) |
-| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 |
+| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 (`functions-rules-indexes` 에는 Storage 규칙도 포함 — 2026-09-26 부터 별도 스텝으로 배포) |
 
 수동 실행도 **대상 커밋의 CI 성공을 확인**하므로 검증 우회 수단이 아니다.
 
@@ -164,8 +164,10 @@ firebase functions:log --only ocrDocument
 
 - **자동 백업**: 위 `backupFirestore` — 매주 일요일 03:00 KST, 전체 컬렉션.
 - **확인**: Firebase Console → Storage → `backups/firestore/` 폴더에 최신 일요일 날짜 존재.
-  로그로도 본다 — `firebase functions:log --only backupFirestore` 에 `Firestore backup started:` 가 있어야 한다.
-  실패 시 함수가 예외를 던지므로(2026-08-22 이전에는 조용히 삼켰다) 스케줄 실행이 실패로 기록된다.
+  로그로도 본다 — `firebase functions:log --only backupFirestore` 에 `Firestore 백업 시작` (INFO) 이 있어야 한다.
+  실패 시 ERROR 로그를 남겨 **Sentry + Discord 로 알림**이 가고, 예외를 던져 스케줄 실행도 실패로 기록된다
+  (2026-08-22 이전에는 조용히 삼켰고, 2026-09-26 이전에는 알림 없이 로그에만 남았다).
+  단, 알림은 내보내기 **시작** 실패만 잡는다 — 시작된 작업이 나중에 실패하는 경우는 폴더 존재 여부로 확인한다.
 - **복구**: 관리형 export 포맷이므로 `gcloud firestore import gs://<프로젝트>.firebasestorage.app/backups/firestore/<날짜>/` 로 복원한다.
   ⚠️ import는 기존 문서를 덮어쓴다 — 부분 복구가 필요하면 별도 프로젝트/에뮬레이터에 import 후 필요한 문서만 옮길 것.
 - **수동 JSON 내보내기**: `npm run db-export` (`scripts/db-export.ts`).

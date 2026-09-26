@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { X, Calendar as CalendarIcon, Clock, BookOpen, AlertCircle, LayoutTemplate } from 'lucide-react';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
@@ -25,6 +26,8 @@ export default function ActivityPlanCommonInputModal({
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [program, setProgram] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
   const availableSlots = React.useMemo(() => {
     if (selectedTemplateId === '__fallback__') return fallbackSlots;
@@ -57,6 +60,9 @@ export default function ActivityPlanCommonInputModal({
     setSelectedSlots(prev => prev.filter(s => availableSlots.includes(s)));
   }, [availableSlots]);
 
+  // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+  useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc: false });
+
   if (!isOpen) return null;
 
   const handleToggleSlot = (slot: string) => {
@@ -79,15 +85,16 @@ export default function ActivityPlanCommonInputModal({
 
   return (
     <div className="fixed inset-0 bg-surface-900/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200 focus:outline-none">
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">공통 일정 입력</h2>
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-50">공통 일정 입력</h2>
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">모든 반의 특정 시간대에 동일한 일정을 일괄 적용합니다.</p>
           </div>
           <button 
             onClick={onClose}
-            className="p-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+            aria-label="닫기"
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -96,11 +103,12 @@ export default function ActivityPlanCommonInputModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div className="space-y-4">
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <CalendarIcon className="w-4 h-4 mr-2 text-surface-400" />
+              <label htmlFor={`${titleId}-date`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <CalendarIcon className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 날짜 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
+                id={`${titleId}-date`}
                 type="date"
                 required
                 value={date}
@@ -110,11 +118,12 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <LayoutTemplate className="w-4 h-4 mr-2 text-surface-400" />
+              <label htmlFor={`${titleId}-template`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <LayoutTemplate className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 하루 계획틀 <span className="text-red-500 ml-1">*</span>
               </label>
               <select
+                id={`${titleId}-template`}
                 required
                 value={selectedTemplateId}
                 onChange={e => setSelectedTemplateId(e.target.value)}
@@ -130,11 +139,11 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Clock className="w-4 h-4 mr-2 text-surface-400" />
+              <p id={`${titleId}-slots`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <Clock className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 시간대 (복수 선택) <span className="text-red-500 ml-1">*</span>
-              </label>
-              <div className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
+              </p>
+              <div role="group" aria-labelledby={`${titleId}-slots`} className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
                 {availableSlots.length > 0 ? (
                   availableSlots.map(slot => (
                     <label key={slot} className="flex items-center gap-2 cursor-pointer p-1 hover:bg-surface-100 dark:hover:bg-surface-800 rounded">
@@ -154,11 +163,12 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <BookOpen className="w-4 h-4 mr-2 text-surface-400" />
+              <label htmlFor={`${titleId}-program`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <BookOpen className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 프로그램 내용 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
+                id={`${titleId}-program`}
                 type="text"
                 required
                 value={program}

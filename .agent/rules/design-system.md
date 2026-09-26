@@ -23,7 +23,11 @@ description: 장애인 통합돌봄 프로그램 관리 앱 디자인 시스템 
 
 ### 주요 사용 패턴
 - **배경**: `bg-surface-50` (앱 전체), `bg-white` (카드, 사이드바)
-- **텍스트**: `text-surface-900` (제목), `text-surface-700` (본문), `text-surface-500` (보조), `text-surface-400` (비활성/힌트)
+- **텍스트**: `text-surface-900` (제목), `text-surface-700` (본문), `text-surface-500` (보조·힌트·날짜)
+- ⚠️ **라이트 모드 텍스트에 `text-surface-400`/`text-surface-300` 금지** — 흰 배경 대비 2.55:1 / 1.56:1 로 WCAG AA(4.5:1) 미달이다
+  (2026-09 a11y 정비에서 일괄 교체). 보조 텍스트는 `text-surface-500 dark:text-surface-400`. `surface-500` 은 라이트 모드에서만
+  `#736A84` 로 재정의돼(`index.css` 의 `html:not(.dark)`) 흰 5.09 / surface-50 4.86 / surface-100 4.52 를 확보한다 — 다크 모드는 원래 값.
+  예외: 라이트 모드에서도 **어두운 배경**으로 그리는 화면(랜딩 페이지 `bg-surface-950` 등) 위의 텍스트는 `text-surface-400`(surface-950 위 7.53)을 쓴다.
 - **보더**: `border-surface-100` (구분선), `border-surface-200` (인풋/카드)
 - **아이콘 배경**: `bg-primary-100 text-primary-600` (기본), `bg-accent-50 text-accent-600` (성공), `bg-amber-50 text-amber-600` (경고)
 
@@ -60,8 +64,8 @@ description: 장애인 통합돌봄 프로그램 관리 앱 디자인 시스템 
 | 섹션 제목 | `text-lg font-semibold text-surface-900` |
 | 소제목/그룹 레이블 | `text-sm font-semibold text-surface-600` |
 | 본문 | `text-sm text-surface-700` |
-| 보조 텍스트 | `text-sm text-surface-500` 또는 `text-xs text-surface-400` |
-| 날짜/시간 | `text-sm text-surface-400` |
+| 보조 텍스트 | `text-sm text-surface-500` 또는 `text-xs text-surface-500` |
+| 날짜/시간 | `text-sm text-surface-500` |
 | 숫자/데이터 | `font-mono` 추가 |
 
 ---

@@ -44,7 +44,7 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
                 <span className="text-xs font-semibold text-surface-500 mb-1 relative z-10">결제 승인 건수</span>
                 <span className="text-2xl font-extrabold text-surface-900 dark:text-surface-100 relative z-10">{filteredList.length.toLocaleString()} <span className="text-sm font-medium text-surface-500">건</span></span>
                 {dateRange && (
-                    <p className="text-[10px] text-surface-400 mt-2 relative z-10">{dateRange.min} ~ {dateRange.max}</p>
+                    <p className="text-[10px] text-surface-500 dark:text-surface-400 mt-2 relative z-10">{dateRange.min} ~ {dateRange.max}</p>
                 )}
             </div>
 
@@ -78,11 +78,11 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
                     <span className="text-2xl font-extrabold text-violet-600 dark:text-violet-400">
                         {activeBeneficiariesCount.toLocaleString()} <span className="text-sm font-medium text-violet-700/50">명</span>
                     </span>
-                    <span className="text-xs font-medium text-surface-400 mb-1">
+                    <span className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-1">
                         / 전체 {totalBeneficiariesCount}명
                     </span>
                 </div>
-                <p className="text-[10px] text-surface-400 mt-2 relative z-10">
+                <p className="text-[10px] text-surface-500 dark:text-surface-400 mt-2 relative z-10">
                     결제 내역 없음: <span className="text-rose-500 font-semibold">{inactiveCount}명</span>
                 </p>
             </div>

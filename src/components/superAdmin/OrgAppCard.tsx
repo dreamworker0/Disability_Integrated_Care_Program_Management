@@ -5,7 +5,8 @@
 import { memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import { getRejectionReasonLabel } from '../../lib/constants';
-import DocumentViewer from '../common/DocumentViewer';
+import CertificateViewer from './CertificateViewer';
+import { certificatePathOf } from '../../lib/certificate';
 import type { Organization } from '../../types';
 
 interface OrgAppCardProps {
@@ -33,6 +34,7 @@ export default memo(function OrgAppCard({
     onAiReanalyze,
     onToggleImage,
 }: OrgAppCardProps) {
+    const certificatePath = certificatePathOf(app);
     return (
         <div className="glass-card p-5 hover:shadow-glass-lg transition-shadow">
             <div className="flex flex-col md:flex-row md:items-start gap-4">
@@ -70,26 +72,26 @@ export default memo(function OrgAppCard({
                     {/* 기관 상세 정보 */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                         <div>
-                            <span className="text-surface-400">신청자:</span>
+                            <span className="text-surface-500 dark:text-surface-400">신청자:</span>
                             <span className="ml-2 text-surface-700 dark:text-surface-300 font-medium">{app.applicantName}</span>
                         </div>
                         <div>
-                            <span className="text-surface-400">이메일:</span>
+                            <span className="text-surface-500 dark:text-surface-400">이메일:</span>
                             <span className="ml-2 text-surface-700 dark:text-surface-300">{app.applicantEmail}</span>
                         </div>
                         {app.uniqueNumber && (
                             <div>
-                                <span className="text-surface-400">고유번호:</span>
+                                <span className="text-surface-500 dark:text-surface-400">고유번호:</span>
                                 <span className="ml-2 text-surface-700 dark:text-surface-300 font-mono">{app.uniqueNumber}</span>
                             </div>
                         )}
                         <div>
-                            <span className="text-surface-400">전화번호:</span>
+                            <span className="text-surface-500 dark:text-surface-400">전화번호:</span>
                             <span className="ml-2 text-surface-700 dark:text-surface-300">{app.applicantPhone || '-'}</span>
                         </div>
                         {app.address && (
                             <div className="sm:col-span-2 flex items-center gap-1.5">
-                                <span className="text-surface-400">주소:</span>
+                                <span className="text-surface-500 dark:text-surface-400">주소:</span>
                                 <span className="ml-2 text-surface-700 dark:text-surface-300">{app.address}</span>
                                 <a
                                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(app.address)}`}
@@ -104,7 +106,7 @@ export default memo(function OrgAppCard({
                         )}
                         {tab === 'rejected' && app.rejectedAt && (
                             <div className="sm:col-span-2">
-                                <span className="text-surface-400">거절일:</span>
+                                <span className="text-surface-500 dark:text-surface-400">거절일:</span>
                                 <span className="ml-2 text-surface-700 dark:text-surface-300">
                                     {formatTimestampFull(app.rejectedAt) || '-'}
                                 </span>
@@ -112,7 +114,7 @@ export default memo(function OrgAppCard({
                         )}
                         {app.createdAt && (
                             <div className="sm:col-span-2">
-                                <span className="text-surface-400">신청일시:</span>
+                                <span className="text-surface-500 dark:text-surface-400">신청일시:</span>
                                 <span className="ml-2 text-surface-700 dark:text-surface-300">
                                     {formatTimestampFull(app.createdAt) || '-'}
                                 </span>
@@ -144,7 +146,7 @@ export default memo(function OrgAppCard({
                     )}
 
                     {/* 고유번호증 사본 토글 */}
-                    {app.uniqueNumberImageUrl && (
+                    {certificatePath && (
                         <div>
                             <button
                                 onClick={() => onToggleImage(app.id)}
@@ -153,13 +155,13 @@ export default memo(function OrgAppCard({
                                 {selectedApp === app.id ? '사본 닫기 ▲' : '증빙서류 사본 보기 ▼'}
                             </button>
                             {selectedApp === app.id && (
-                                <DocumentViewer url={app.uniqueNumberImageUrl || ''} />
+                                <CertificateViewer path={certificatePath} />
                             )}
                         </div>
                     )}
 
                     {/* AI 분석 미완료 시 분석 버튼 */}
-                    {!app.aiVerifyDetail && app.uniqueNumberImageUrl && (
+                    {!app.aiVerifyDetail && certificatePath && (
                         <div className="mt-2">
                             <button
                                 type="button"
@@ -193,7 +195,7 @@ export default memo(function OrgAppCard({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm">
                                 <div className="flex items-center gap-1.5">
                                     <span className={`w-2 h-2 rounded-full ${app.aiVerifyDetail.documentType === '고유번호증' || app.aiVerifyDetail.documentType === '사업자등록증(비영리)' ? 'bg-green-500 dark:bg-green-400' : 'bg-red-500 dark:bg-red-400'}`} />
-                                    <span className="text-surface-400">문서 유형:</span>
+                                    <span className="text-surface-500 dark:text-surface-400">문서 유형:</span>
                                     <span className={`font-medium ${app.aiVerifyDetail.documentType === '고유번호증' || app.aiVerifyDetail.documentType === '사업자등록증(비영리)' ? 'text-green-700' : 'text-red-700'}`}>
                                         {app.aiVerifyDetail.documentType || '확인 불가'}
                                     </span>
@@ -201,7 +203,7 @@ export default memo(function OrgAppCard({
                                 {app.aiVerifyDetail.extractedName && (
                                     <div className="flex items-center gap-1.5">
                                         <span className={`w-2 h-2 rounded-full ${app.aiVerifyDetail.nameMatch ? 'bg-green-500' : 'bg-red-500'}`} />
-                                        <span className="text-surface-400">추출 기관명:</span>
+                                        <span className="text-surface-500 dark:text-surface-400">추출 기관명:</span>
                                         <span className={`font-medium ${app.aiVerifyDetail.nameMatch ? 'text-green-700' : 'text-red-700'}`}>
                                             {app.aiVerifyDetail.extractedName}
                                             {app.aiVerifyDetail.nameMatch ? ' ✓' : ' ✗'}
@@ -211,14 +213,14 @@ export default memo(function OrgAppCard({
                                 {app.aiVerifyDetail.uniqueNumber && (
                                     <div className="flex items-center gap-1.5">
                                         <span className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400" />
-                                        <span className="text-surface-400">{app.aiVerifyDetail.documentType === '고유번호증' ? '고유번호:' : '사업자번호:'}</span>
+                                        <span className="text-surface-500 dark:text-surface-400">{app.aiVerifyDetail.documentType === '고유번호증' ? '고유번호:' : '사업자번호:'}</span>
                                         <span className="font-mono text-surface-700 dark:text-surface-300">{app.aiVerifyDetail.uniqueNumber}</span>
                                     </div>
                                 )}
                                 {app.aiVerifyDetail.address && (
                                     <div className="flex items-center gap-1.5 sm:col-span-2">
                                         <span className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400" />
-                                        <span className="text-surface-400">주소:</span>
+                                        <span className="text-surface-500 dark:text-surface-400">주소:</span>
                                         <span className="text-surface-700 dark:text-surface-300">{app.aiVerifyDetail.address}</span>
                                         <a
                                             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(app.aiVerifyDetail.address)}`}
@@ -279,7 +281,7 @@ export default memo(function OrgAppCard({
                         <button
                             onClick={() => onDelete(app)}
                             disabled={!!actionLoading[app.id]}
-                            className="btn-sm text-surface-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-surface-200 dark:border-surface-600 hover:border-red-200 dark:hover:border-red-700 rounded-lg px-3 py-1.5 text-sm transition-colors"
+                            className="btn-sm text-surface-500 dark:text-surface-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-surface-200 dark:border-surface-600 hover:border-red-200 dark:hover:border-red-700 rounded-lg px-3 py-1.5 text-sm transition-colors"
                         >
                             {actionLoading[app.id] === 'delete' ? (
                                 <div className="w-4 h-4 spinner" />
