@@ -11,6 +11,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([globalIgnores([
   'dist', 'coverage', 'ios', 'android', 'public', 'scripts/print-css-repro',
+  // Claude Code 에이전트 격리 작업용 worktree(저장소 사본) — vitest.config.js 의 exclude 와 같은 이유
+  '.claude/worktrees',
   // functions/ 는 소스만 린트한다 — lib/ 는 tsc 산출물, faqData.ts 는 prebuild 가
   // src/lib/faqData.ts 에서 복사해 넣는 생성물이라 원본 쪽에서 이미 린트된다.
   'functions/lib', 'functions/node_modules', 'functions/src/utils/faqData.ts', 'functions/src/lib/faqData.ts',

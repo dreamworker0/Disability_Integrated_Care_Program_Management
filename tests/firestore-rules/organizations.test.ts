@@ -210,3 +210,14 @@ describe('organizations — admin update field guard', () => {
     );
   });
 });
+
+// 고유번호증 경로는 서버만 쓴다 — admin 이 바꾸면 superAdmin 심사 화면이 엉뚱한 파일(또는 외부 URL)을 연다.
+describe('organizations — certificate fields are server-only', () => {
+  it('admin CANNOT change uniqueNumberImagePath or uniqueNumberImageUrl', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    const ref = doc(ctx.firestore(), 'organizations', ORG_A);
+    await assertFails(updateDoc(ref, { uniqueNumberImagePath: 'organizations/org-B/uniqueNumberImage.jpg' }));
+    await assertFails(updateDoc(ref, { uniqueNumberImageUrl: 'https://evil.example/x.jpg' }));
+  });
+});

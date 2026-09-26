@@ -61,7 +61,8 @@ const url = await getDownloadURL(storageRef);   // URL은 Firestore 문서에 �
 경로에 **소유자 식별자(uid 또는 orgId)를 반드시 포함**한다 — rules가 경로 변수로 소유권을 검증하기 때문.
 
 ### B. 서버 사이드 업로드 (익명/미인증 사용자)
-`functions/src/api/submitOrgApplication.ts` 참고: 클라이언트는 파일을 base64로 변환해 콜러블에 전달 → 서버가 디코딩·5MB 재검증 → `bucket.file(path).save(buffer, { metadata: { contentType, metadata: { firebaseStorageDownloadTokens: uuidv4() } } })` → 클라이언트 SDK와 동일 형식의 다운로드 URL을 직접 조립해 Firestore에 저장. rate limit(`checkRateLimitByUid`) 필수.
+`functions/src/api/submitOrgApplication.ts` 참고: 클라이언트는 파일을 base64로 변환해 콜러블에 전달 → 서버가 디코딩·5MB 재검증 → `bucket.file(path).save(buffer, { metadata: { contentType, metadata: { firebaseStorageDownloadTokens: uuidv4() } } })` → Firestore에는 **객체 경로만** 저장(`uniqueNumberImagePath`)하고, 화면은 열람 시점에 `getDownloadURL(ref(storage, path))`로 URL을 받는다(`src/lib/certificate.ts`·`CertificateViewer`). rate limit(`checkRateLimitByUid`) 필수.
+  - ⚠️ **토큰 다운로드 URL을 Firestore에 저장하지 말 것.** 토큰 URL은 Storage 규칙을 거치지 않으므로, 그 문서를 읽을 수 있는 사람(예: 기관 문서를 읽는 직원) 누구나 파일을 연다. 2026-09-26 까지 고유번호증이 이렇게 노출됐다. 토큰 메타데이터 자체는 붙인다 — 없으면 클라이언트 `getDownloadURL`이 실패한다.
 
 ### C. Firestore data URI (출력물용 소형 이미지)
 `src/hooks/useSettings.ts`의 `handleSealUpload` 참고: 압축(PNG) → `blobToDataUrl` → 길이 안전선 검사 → `updateOrganization(orgId, { sealImageDataUrl: dataUrl })`. Storage를 전혀 거치지 않는다.
