@@ -280,10 +280,20 @@
 |------|------|
 | **타입** | `onSchedule` |
 | **스케줄** | `0 19 * * 0` (UTC) = 매주 일요일 새벽 4시 (KST) |
-| **설명** | Soft-deleted 기관을 삭제 후 30일 경과 시 영구 삭제 (소속 사용자 문서 포함) |
+| **설명** | 삭제·탈퇴 후 30일 경과한 기관을 영구 삭제 — 업무 데이터 전부(하위 컬렉션 포함)·사용자 문서·로그인 계정·Storage 파일. 결제 기록(orders·payments)만 보존 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`. `status: "deleted"` + `deletedAt ≤ 30일 전`인 기관 대상. 배치 삭제 처리 |
+| **비고** | `status ∈ {deleted, withdrawn}` + `deletedAt ≤ 30일 전`인 기관 대상. 삭제 본체는 `utils/purgeOrganization.ts`(`purgeOrganization` 콜러블과 공유). 기관 문서를 마지막에 지워 실패 시 다음 실행이 이어서 지우며, 실패는 ERROR 로그로 알린다 |
+
+### 3.3.1 `purgeOrganization`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` (enforceAppCheck, 540초, 512MiB) |
+| **설명** | superAdmin 이 삭제·탈퇴 상태 기관을 즉시 영구 삭제 — `autoPurgeOrgs` 와 같은 범위 |
+| **요청** | `{ orgId: string }` |
+| **응답 형식** | `{ success: true, orgId, deletedDocs, deletedAuthUsers, keptSuperAdmins }` |
+| **권한 요구사항** | 호출자 users 문서의 `role === "superAdmin"`, 대상 기관 `status ∈ {deleted, withdrawn}` |
 
 ---
 

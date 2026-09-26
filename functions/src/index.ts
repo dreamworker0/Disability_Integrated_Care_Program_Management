@@ -27,6 +27,7 @@ export { restoreUser } from "./api/restoreUser";
 export { reactivateUser } from "./api/reactivateUser";
 export { joinOrganization } from "./api/joinOrganization";
 export { withdrawOrganization } from "./api/withdrawOrganization";
+export { purgeOrganization } from "./api/purgeOrganization";
 export { askAI } from "./api/askAI";
 export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";

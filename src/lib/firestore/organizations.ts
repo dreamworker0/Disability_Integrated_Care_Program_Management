@@ -107,20 +107,16 @@ export const deleteOrganization = async (orgId: string) => {
     }
 };
 
-// 영구 삭제 (소속 사용자 + 기관 문서 완전 제거)
+// 영구 삭제 — 서버(purgeOrganization)가 기관의 모든 데이터·로그인 계정·파일을 지운다(결제 기록만 보존).
+// 예전에는 여기서 기관 문서와 users 문서만 지워 이용자 개인정보·활동기록이 남았다. 브라우저로는
+// Storage 일괄 삭제·Auth 계정 삭제를 할 수 없으므로 서버로 옮겼다(30일 자동 영구 삭제와 같은 범위).
 export const permanentDeleteOrganization = async (orgId: string) => {
     try {
-        const usersQuery = query(
-            collection(db, 'users'),
-            where('organizationId', '==', orgId)
-        );
-        const usersSnap = await getDocs(usersQuery);
-        const batch = writeBatch(db);
-        usersSnap.docs.forEach(userDoc => {
-            batch.delete(userDoc.ref);
+        const functions = getFunctions(app, 'asia-northeast3');
+        const callable = httpsCallable<{ orgId: string }, { success: boolean }>(functions, 'purgeOrganization', {
+            timeout: 540_000,
         });
-        batch.delete(doc(db, 'organizations', orgId));
-        await batch.commit();
+        await callable({ orgId });
     } catch (error) {
         captureError(error, { context: 'permanentDeleteOrganization', orgId });
         throw error;

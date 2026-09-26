@@ -93,7 +93,15 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 3. 소속 직원은 즉시 로그인 불가 (실시간 감지)
 4. 30일 이내: "삭제된 기관" 탭에서 복구 가능
 5. 30일 경과: autoPurgeOrgs 함수가 자동 영구 삭제 (매주 일요일 04:00 KST 실행)
+   — "삭제된 기관"/"탈퇴 기관" 탭의 "영구 삭제" 버튼으로 즉시 할 수도 있다(purgeOrganization, superAdmin 전용)
 ```
+
+**영구 삭제 범위** (두 경로 공통 — `functions/src/utils/purgeOrganization.ts`, 2026-09-26 확대):
+이용자·시간 이력·월별 활동·반·반 매칭·프로그램·활동계획·활동기록·바우처·대체인력·알림·의견·즐겨찾기,
+기관 문서와 하위 설정 전부, 소속 직원의 users 문서와 **로그인 계정**, Storage(기관 폴더·직원 의견 첨부)를 지운다.
+**결제 기록(`orders`·`payments`)만 거래 증빙 보관 의무 때문에 남긴다.** 소속으로 잡힌 superAdmin 계정은
+지우지 않고 기관 연결만 끊는다. 기관 문서를 마지막에 지우므로 중간에 실패하면 다음 실행(또는 버튼 재시도)이
+이어서 지운다 — 실패는 ERROR 로그로 Sentry·Discord 에 알린다. 되돌릴 수 없으니 필요하면 먼저 백업한다.
 
 ### 2.3 기관 복구
 
@@ -149,7 +157,7 @@ firebase functions:log --only ocrDocument
 | 함수 | 스케줄 (KST) | 하는 일 |
 |------|-------------|---------|
 | `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → `gs://<프로젝트>.firebasestorage.app/backups/firestore/YYYY-MM-DD/` (버킷은 `FIREBASE_CONFIG.storageBucket` 에서 읽는다). 주 1회인 이유: 내보내기는 문서당 1 read 로 과금된다 — [ADR-0008](docs/decisions/0008-dashboard-batch-read-cost.md) |
-| `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
+| `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관의 모든 데이터·로그인 계정·파일 영구 삭제 (결제 기록만 보존 — 2.2 참고) |
 | `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
 | `syncHolidaysScheduled` | 매주 월요일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 |
 | `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 |
