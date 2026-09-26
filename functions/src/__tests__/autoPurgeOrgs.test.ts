@@ -4,21 +4,24 @@
  * 무엇을 고정하는가:
  *   - 대상 선정: status ∈ {deleted, withdrawn} AND deletedAt <= (now - 30일). 경계(정확히 30일)는 포함,
  *     1ms 모자라면 제외. 그 외 상태(approved/pending/rejected)는 deletedAt 이 오래됐어도 제외.
- *   - 삭제 범위: 기관 문서 + users(organizationId == orgId) 문서 + 그 uid 들의 토큰 폐기.
- *     다른 기관의 users, orgId 로 격리된 업무 컬렉션(activityRecords 등)은 건드리지 않는다.
- *   - 부분 실패: 한 기관이 실패해도 나머지 기관은 계속 처리하고, 스케줄러는 throw 하지 않는다.
- *   - 멱등성: 두 번 돌려도 두 번째 실행은 아무것도 지우지 않는다.
+ *   - 선정된 기관마다 purgeOrg(= purgeOrganizationData)를 한 번씩 부른다. **무엇을 지우는지**는
+ *     purgeOrganization.emulator.test.ts 가 실제 Firestore·Auth 에뮬레이터로 검증한다.
+ *   - 부분 실패: 한 기관이 실패해도 나머지 기관은 계속 처리하고, 실패는 ERROR 로그(알림)로 남기며,
+ *     스케줄러는 throw 하지 않는다.
+ *   - 멱등성: purge 가 기관 문서를 마지막에 지우므로 두 번째 실행은 같은 기관을 다시 고르지 않는다.
  *
- * Firestore 는 조건 필터·배치를 흉내 내는 인메모리 가짜로 대체한다 — 쿼리 조건이 틀리면
- * (예: users 를 orgId 로 조회) 가짜 저장소에서 실제로 엉뚱한 문서가 남거나 지워져 드러난다.
+ * Firestore 는 조건 필터를 흉내 내는 인메모리 가짜로 대체한다 — 선정 쿼리 조건이 틀리면 엉뚱한
+ * 기관이 골라져 드러난다.
  */
 import type { Firestore } from "firebase-admin/firestore";
 
 jest.mock("firebase-admin/firestore", () => ({ getFirestore: jest.fn() }));
-// 기본 revokeManyUserAccess 가 실제 Auth 를 부르지 않도록 — 테스트는 revokeMany 를 주입한다.
-jest.mock("../utils/authRevocation", () => ({ revokeManyUserAccess: jest.fn() }));
+jest.mock("../utils/purgeOrganization", () => ({ purgeOrganizationData: jest.fn(), defaultPurgeDeps: jest.fn() }));
+jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
 
 import { runAutoPurgeOrgs, PURGE_GRACE_DAYS, autoPurgeOrgs } from "../scheduler/autoPurgeOrgs";
+import { log } from "../utils/helpers";
+import type { PurgeReport } from "../utils/purgeOrganization";
 
 // ── 인메모리 Firestore 가짜 ──────────────────────────────────────────────
 
@@ -118,15 +121,24 @@ const THRESHOLD = new Date(NOW.getTime() - PURGE_GRACE_DAYS * DAY_MS);
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * DAY_MS);
 
 let db: FakeFirestore;
-let revokeMany: jest.Mock<Promise<void>, [string[]]>;
+/** 실패시킬 기관 ID → purgeOrg 가 throw */
+let failPurgeFor: Set<string>;
+let purgeOrg: jest.Mock<Promise<PurgeReport>, [string]>;
 
 async function run() {
-    await runAutoPurgeOrgs({ db: db.asFirestore(), now: NOW, revokeMany });
+    await runAutoPurgeOrgs({ db: db.asFirestore(), now: NOW, purgeOrg });
 }
 
 beforeEach(() => {
     db = new FakeFirestore();
-    revokeMany = jest.fn<Promise<void>, [string[]]>().mockResolvedValue(undefined);
+    failPurgeFor = new Set();
+    // 실제 purgeOrganizationData 처럼 성공하면 기관 문서가 (마지막에) 사라진다
+    purgeOrg = jest.fn(async (orgId: string) => {
+        if (failPurgeFor.has(orgId)) throw new Error(`purge failed: ${orgId}`);
+        db.store.get("organizations")?.delete(orgId);
+        return { orgId, deletedDocs: 1, deletedAuthUsers: 0, keptSuperAdmins: 0 };
+    });
+    (log as jest.Mock).mockReset();
     jest.spyOn(console, "log").mockImplementation(() => undefined);
     jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -134,6 +146,8 @@ beforeEach(() => {
 afterEach(() => {
     jest.restoreAllMocks();
 });
+
+const purgedIds = () => purgeOrg.mock.calls.map((c) => c[0]).sort();
 
 describe("autoPurgeOrgs — 대상 선정", () => {
     it("유예 기간은 30일이다", () => {
@@ -145,8 +159,7 @@ describe("autoPurgeOrgs — 대상 선정", () => {
 
         await run();
 
-        expect(db.commits).toEqual([]);
-        expect(revokeMany).not.toHaveBeenCalled();
+        expect(purgeOrg).not.toHaveBeenCalled();
         expect(console.log).toHaveBeenCalledWith("No organizations to purge.");
     });
 
@@ -179,7 +192,7 @@ describe("autoPurgeOrgs — 대상 선정", () => {
         await run();
 
         expect(db.ids("organizations")).toEqual(["almost", "day29"]);
-        expect(db.commits).toEqual([]);
+        expect(purgeOrg).not.toHaveBeenCalled();
     });
 
     it("deleted(운영자 삭제)와 withdrawn(자진 탈퇴)을 모두 삭제한다", async () => {
@@ -195,12 +208,11 @@ describe("autoPurgeOrgs — 대상 선정", () => {
         db.seed("organizations", "approved", { status: "approved", deletedAt: daysAgo(365) });
         db.seed("organizations", "pending", { status: "pending", deletedAt: daysAgo(365) });
         db.seed("organizations", "rejected", { status: "rejected", deletedAt: daysAgo(365) });
-        db.seed("users", "u-approved", { organizationId: "approved" });
 
         await run();
 
         expect(db.ids("organizations")).toEqual(["approved", "pending", "rejected"]);
-        expect(db.ids("users")).toEqual(["u-approved"]);
+        expect(purgeOrg).not.toHaveBeenCalled();
     });
 
     it("deletedAt 이 없는 deleted 기관은 대상에서 빠진다 (삭제 시각을 모르면 지우지 않는다)", async () => {
@@ -222,121 +234,53 @@ describe("autoPurgeOrgs — 대상 선정", () => {
     });
 });
 
-describe("autoPurgeOrgs — 삭제 범위와 기관 격리", () => {
-    beforeEach(() => {
+describe("autoPurgeOrgs — 기관별 purge 호출", () => {
+    it("선정된 기관마다 purgeOrg 를 한 번씩 부르고, 대상이 아닌 기관은 부르지 않는다", async () => {
         db.seed("organizations", "gone", { status: "withdrawn", name: "탈퇴기관", deletedAt: daysAgo(45) });
+        db.seed("organizations", "del", { status: "deleted", name: "삭제기관", deletedAt: daysAgo(31) });
         db.seed("organizations", "other", { status: "approved", name: "다른기관" });
-        db.seed("users", "g-admin", { organizationId: "gone", role: "admin" });
-        db.seed("users", "g-emp", { organizationId: "gone", role: "employee" });
-        db.seed("users", "o-admin", { organizationId: "other", role: "admin" });
-        // users 는 organizationId 가 격리 필드다. orgId 만 가진 문서는 소속 판정 대상이 아니다.
-        db.seed("users", "legacy", { orgId: "gone" });
-        db.seed("activityRecords", "rec-gone", { orgId: "gone" });
-        db.seed("activityRecords", "rec-other", { orgId: "other" });
-        db.seed("beneficiaries", "ben-gone", { orgId: "gone" });
-    });
-
-    it("기관 문서와 소속 users 문서(organizationId 기준)를 한 배치로 삭제한다", async () => {
-        await run();
-
-        expect(db.commits).toHaveLength(1);
-        expect(db.commits[0].sort()).toEqual(["organizations/gone", "users/g-admin", "users/g-emp"]);
-    });
-
-    it("users 는 organizationId 필드로 조회한다 (orgId 가 아니다)", async () => {
-        await run();
-
-        const userQueries = db.queryLog.filter((q) => q.collection === "users");
-        expect(userQueries).toHaveLength(1);
-        expect(userQueries[0].filters).toEqual([{ field: "organizationId", op: "==", value: "gone" }]);
-    });
-
-    it("다른 기관의 기관 문서·users 는 남긴다", async () => {
-        await run();
-
-        expect(db.has("organizations", "other")).toBe(true);
-        expect(db.has("users", "o-admin")).toBe(true);
-    });
-
-    it("삭제된 users 의 uid 로만 토큰 폐기를 요청한다", async () => {
-        await run();
-
-        expect(revokeMany).toHaveBeenCalledTimes(1);
-        expect([...revokeMany.mock.calls[0][0]].sort()).toEqual(["g-admin", "g-emp"]);
-    });
-
-    it("토큰 폐기는 배치 커밋이 성공한 뒤에만 한다", async () => {
-        db.failCommitFor.add("organizations/gone");
 
         await run();
 
-        expect(revokeMany).not.toHaveBeenCalled();
-        expect(db.has("users", "g-admin")).toBe(true);
+        expect(purgedIds()).toEqual(["del", "gone"]);
+        expect(db.ids("organizations")).toEqual(["other"]);
     });
 
-    it("소속 사용자가 없어도 기관 문서는 삭제하고 빈 목록으로 폐기를 호출한다", async () => {
-        db.seed("organizations", "empty", { status: "deleted", deletedAt: daysAgo(31) });
+    it("성공한 기관은 INFO 로그로 남긴다", async () => {
+        db.seed("organizations", "gone", { status: "withdrawn", name: "탈퇴기관", deletedAt: daysAgo(45) });
 
         await run();
 
-        expect(db.has("organizations", "empty")).toBe(false);
-        expect(revokeMany).toHaveBeenCalledWith([]);
-    });
-
-    it("현재 범위: orgId 로 격리된 업무 컬렉션과 organizationId 없는 문서는 지우지 않는다", async () => {
-        // ⚠️ 이 단언은 "그래야 한다"가 아니라 "현재 그렇다"를 고정한다. 업무 데이터(activityRecords,
-        // beneficiaries 등)·Storage·Auth 계정까지 지우도록 범위를 넓히는 것은 별도 결정이 필요하다.
-        await run();
-
-        expect(db.ids("activityRecords")).toEqual(["rec-gone", "rec-other"]);
-        expect(db.ids("beneficiaries")).toEqual(["ben-gone"]);
-        expect(db.has("users", "legacy")).toBe(true);
-        expect(db.queryLog.map((q) => q.collection).sort()).toEqual(["organizations", "organizations", "users"]);
+        expect(log).toHaveBeenCalledWith("INFO", "autoPurgeOrgs", "기관 영구 삭제 완료",
+            expect.objectContaining({ orgId: "gone", orgName: "탈퇴기관" }));
+        expect(console.log).toHaveBeenCalledWith("Auto-purge complete: 1 organizations permanently deleted.");
     });
 });
 
 describe("autoPurgeOrgs — 실패 격리와 멱등성", () => {
-    it("한 기관의 커밋이 실패해도 다음 기관은 계속 삭제한다", async () => {
+    it("한 기관의 purge 가 실패해도 다음 기관은 계속 처리하고, 실패는 ERROR(알림)로 남긴다", async () => {
         db.seed("organizations", "bad", { status: "deleted", name: "실패기관", deletedAt: daysAgo(40) });
         db.seed("organizations", "good", { status: "withdrawn", name: "정상기관", deletedAt: daysAgo(40) });
-        db.seed("users", "bad-u", { organizationId: "bad" });
-        db.seed("users", "good-u", { organizationId: "good" });
-        db.failCommitFor.add("organizations/bad");
+        failPurgeFor.add("bad");
 
         await expect(run()).resolves.toBeUndefined();
 
-        expect(db.has("organizations", "bad")).toBe(true);
-        expect(db.has("users", "bad-u")).toBe(true);
-        expect(db.has("organizations", "good")).toBe(false);
-        expect(db.has("users", "good-u")).toBe(false);
-        expect(revokeMany).toHaveBeenCalledTimes(1);
-        expect(revokeMany).toHaveBeenCalledWith(["good-u"]);
-        expect(console.error).toHaveBeenCalledWith('Failed to purge org "실패기관" (bad):', "commit failed");
+        expect(purgedIds()).toEqual(["bad", "good"]);
+        // 실패한 기관은 기관 문서가 남아 다음 주 실행에서 다시 골라진다
+        expect(db.ids("organizations")).toEqual(["bad"]);
+        expect(log).toHaveBeenCalledWith("ERROR", "autoPurgeOrgs", expect.stringContaining("실패"),
+            expect.objectContaining({ orgId: "bad", orgName: "실패기관", error: "purge failed: bad" }));
         expect(console.log).toHaveBeenCalledWith("Auto-purge complete: 1 organizations permanently deleted.");
     });
 
-    it("소속 users 조회가 실패하면 그 기관은 건너뛰고 기관 문서도 남긴다", async () => {
+    it("기관명이 없으면 로그에 orgId 를 대신 쓴다", async () => {
         db.seed("organizations", "x", { status: "deleted", deletedAt: daysAgo(40) });
-        db.failQueryFor.add("users");
+        failPurgeFor.add("x");
 
         await run();
 
-        expect(db.has("organizations", "x")).toBe(true);
-        // 기관명이 없으면 로그에 orgId 를 대신 쓴다
-        expect(console.error).toHaveBeenCalledWith('Failed to purge org "x" (x):', "query failed: users");
-    });
-
-    it("토큰 폐기가 throw 해도 루프는 계속되고 해당 기관은 완료 건수에서 빠진다", async () => {
-        db.seed("organizations", "a", { status: "deleted", deletedAt: daysAgo(40) });
-        db.seed("organizations", "b", { status: "deleted", deletedAt: daysAgo(40) });
-        revokeMany.mockRejectedValueOnce(new Error("auth down"));
-
-        await run();
-
-        // 문서는 이미 커밋돼 사라졌다 — 폐기는 best-effort 후속 작업이다.
-        expect(db.ids("organizations")).toEqual([]);
-        expect(revokeMany).toHaveBeenCalledTimes(2);
-        expect(console.log).toHaveBeenCalledWith("Auto-purge complete: 1 organizations permanently deleted.");
+        expect(log).toHaveBeenCalledWith("ERROR", "autoPurgeOrgs", expect.any(String),
+            expect.objectContaining({ orgId: "x", orgName: "x" }));
     });
 
     it("대상 조회 자체가 실패하면 로그만 남기고 throw 하지 않는다", async () => {
@@ -345,21 +289,18 @@ describe("autoPurgeOrgs — 실패 격리와 멱등성", () => {
 
         await expect(run()).resolves.toBeUndefined();
 
-        expect(db.has("organizations", "a")).toBe(true);
+        expect(purgeOrg).not.toHaveBeenCalled();
         expect(console.error).toHaveBeenCalledWith("Auto-purge failed:", "query failed: organizations");
     });
 
-    it("두 번 실행해도 두 번째 실행은 아무것도 지우지 않는다", async () => {
+    it("두 번 실행해도 두 번째 실행은 같은 기관을 다시 purge 하지 않는다", async () => {
         db.seed("organizations", "a", { status: "deleted", deletedAt: daysAgo(40) });
         db.seed("organizations", "keep", { status: "deleted", deletedAt: daysAgo(5) });
-        db.seed("users", "a-u", { organizationId: "a" });
 
         await run();
-        const commitsAfterFirst = db.commits.length;
         await run();
 
-        expect(db.commits.length).toBe(commitsAfterFirst);
-        expect(revokeMany).toHaveBeenCalledTimes(1);
+        expect(purgedIds()).toEqual(["a"]);
         expect(db.ids("organizations")).toEqual(["keep"]);
     });
 
@@ -367,9 +308,9 @@ describe("autoPurgeOrgs — 실패 격리와 멱등성", () => {
         db.seed("organizations", "old", { status: "deleted", deletedAt: new Date(Date.now() - 31 * DAY_MS) });
         db.seed("organizations", "recent", { status: "deleted", deletedAt: new Date(Date.now() - 29 * DAY_MS) });
 
-        await runAutoPurgeOrgs({ db: db.asFirestore(), revokeMany });
+        await runAutoPurgeOrgs({ db: db.asFirestore(), purgeOrg });
 
-        expect(db.ids("organizations")).toEqual(["recent"]);
+        expect(purgedIds()).toEqual(["old"]);
     });
 });
 
