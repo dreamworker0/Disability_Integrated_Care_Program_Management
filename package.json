@@ -70,6 +70,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@capacitor/cli": "^8.4.1",
     "@chromatic-com/storybook": "^5.2.1",
     "@commitlint/cli": "^21.2.0",

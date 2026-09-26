@@ -1,3 +1,5 @@
+import { useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 
 interface EmployeePreRegisterModalProps {
     show: boolean;
@@ -14,17 +16,22 @@ export default function EmployeePreRegisterModal({
     setNewEmployee,
     onSubmit,
 }: EmployeePreRegisterModalProps) {
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+    useDialogA11y({ isOpen: show, dialogRef, closeOnEsc: false });
+
     if (!show) return null;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div className="glass-card p-6 w-full max-w-md animate-scale-in">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="glass-card p-6 w-full max-w-md animate-scale-in focus:outline-none">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">직원 사전 등록</h3>
+                    <h3 id={titleId} className="text-lg font-semibold text-surface-900 dark:text-surface-100">직원 사전 등록</h3>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:text-surface-300 dark:hover:bg-surface-700 transition-colors"
+                        className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:text-surface-300 dark:hover:bg-surface-700 transition-colors"
                         aria-label="닫기"
                     >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -37,12 +44,12 @@ export default function EmployeePreRegisterModal({
                 </p>
                 <form onSubmit={onSubmit} className="space-y-4">
                     <div>
-                        <label className="label">이름 <span className="text-red-500">*</span></label>
-                        <input type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required autoFocus />
+                        <label htmlFor={`${titleId}-name`} className="label">이름 <span className="text-red-500">*</span></label>
+                        <input id={`${titleId}-name`} type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required autoFocus />
                     </div>
                     <div>
-                        <label className="label">이메일 <span className="text-red-500">*</span></label>
-                        <input type="email" value={newEmployee.email} onChange={e => setNewEmployee({ ...newEmployee, email: e.target.value })} className="input" placeholder="example@gmail.com" required />
+                        <label htmlFor={`${titleId}-email`} className="label">이메일 <span className="text-red-500">*</span></label>
+                        <input id={`${titleId}-email`} type="email" value={newEmployee.email} onChange={e => setNewEmployee({ ...newEmployee, email: e.target.value })} className="input" placeholder="example@gmail.com" required />
                     </div>
                     <div className="flex gap-3 pt-2">
                         <button type="button" onClick={onClose} className="btn-secondary flex-1">취소</button>

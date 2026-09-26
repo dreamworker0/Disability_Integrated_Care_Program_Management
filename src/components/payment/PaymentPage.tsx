@@ -215,7 +215,7 @@ export default function PaymentPage() {
             : amount > 0 ? `${amount.toLocaleString()}원 결제하기` : '결제할 금액이 없습니다'}
         </button>
 
-        <p className="text-center text-xs text-surface-400 dark:text-surface-500">
+        <p className="text-center text-xs text-surface-500 dark:text-surface-500">
           테스트 모드에서는 실제 결제가 이루어지지 않습니다.
         </p>
       </div>

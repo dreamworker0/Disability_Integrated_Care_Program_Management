@@ -127,7 +127,7 @@ export function PendingReviewBanner({ pendingRecords, employees, onToggleConfirm
               )}
 
               {!r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime && !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
-                <p className="text-xs text-surface-400 dark:text-surface-500 italic">기록된 내용이 없습니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-500 italic">기록된 내용이 없습니다.</p>
               )}
             </div>
           ))}

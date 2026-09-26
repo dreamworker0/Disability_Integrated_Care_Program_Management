@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { Organization } from '../../../types/organization';
 import type { User, UserRole } from '../../../types/user';
@@ -40,6 +41,7 @@ export default function EmployeeDetailPanel({
     onOpenDeptModal,
     onEditClick,
 }: EmployeeDetailPanelProps) {
+    const fieldId = useId();
     if (!selectedEmployee) {
         return (
             <div className="w-full lg:w-[440px] flex-shrink-0 sticky top-24">
@@ -50,7 +52,7 @@ export default function EmployeeDetailPanel({
                         </svg>
                     </div>
                     <p className="text-surface-600 dark:text-surface-300 font-medium text-lg">직원 상세 정보</p>
-                    <p className="text-surface-400 dark:text-surface-500 text-sm mt-2">왼쪽 목록에서 직원을 선택하면<br />상세 정보가 표시됩니다</p>
+                    <p className="text-surface-500 dark:text-surface-500 text-sm mt-2">왼쪽 목록에서 직원을 선택하면<br />상세 정보가 표시됩니다</p>
                 </div>
             </div>
         );
@@ -63,13 +65,13 @@ export default function EmployeeDetailPanel({
                     <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">직원 상세 정보</h3>
                     <div className="flex items-center gap-2">
                         {selectedEmployee.memberStatus === 'active' && editingId !== selectedEmployee.id && (
-                            <button onClick={() => onEditClick(selectedEmployee.original)} className="text-surface-400 hover:text-primary-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
+                            <button onClick={() => onEditClick(selectedEmployee.original)} className="text-surface-500 dark:text-surface-400 hover:text-primary-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
                                 </svg>
                             </button>
                         )}
-                        <button onClick={onClose} className="text-surface-400 hover:text-surface-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
+                        <button onClick={onClose} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                             </svg>
@@ -88,21 +90,21 @@ export default function EmployeeDetailPanel({
                     {editingId === selectedEmployee.id ? (
                         <div className="w-full mt-2 space-y-3 text-left bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
                             <div>
-                                <label className="label text-xs">이름</label>
-                                <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="이름" />
+                                <label htmlFor={`${fieldId}-name`} className="label text-xs">이름</label>
+                                <input id={`${fieldId}-name`} type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="이름" />
                             </div>
 
                             <div>
-                                <label className="label text-xs">직급</label>
-                                <input type="text" value={editForm.position} onChange={e => setEditForm({...editForm, position: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="직급 (예: 사원, 팀장)" />
+                                <label htmlFor={`${fieldId}-position`} className="label text-xs">직급</label>
+                                <input id={`${fieldId}-position`} type="text" value={editForm.position} onChange={e => setEditForm({...editForm, position: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="직급 (예: 사원, 팀장)" />
                             </div>
                             <div>
-                                <label className="label text-xs">제공인력번호</label>
-                                <input type="text" value={editForm.providerId} onChange={e => setEditForm({...editForm, providerId: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="제공인력번호" />
+                                <label htmlFor={`${fieldId}-provider`} className="label text-xs">제공인력번호</label>
+                                <input id={`${fieldId}-provider`} type="text" value={editForm.providerId} onChange={e => setEditForm({...editForm, providerId: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="제공인력번호" />
                             </div>
                             <div>
                                 <div className="flex items-center justify-between mb-1">
-                                    <label className="label text-xs !mb-0">부서명</label>
+                                    <label htmlFor={`${fieldId}-dept`} className="label text-xs !mb-0">부서명</label>
                                     <button
                                         type="button"
                                         onClick={onOpenDeptModal}
@@ -112,6 +114,7 @@ export default function EmployeeDetailPanel({
                                     </button>
                                 </div>
                                 <select
+                                    id={`${fieldId}-dept`}
                                     value={editForm.department || ''}
                                     onChange={e => setEditForm({ ...editForm, department: e.target.value })}
                                     className="input w-full py-1.5 text-sm"
@@ -126,8 +129,9 @@ export default function EmployeeDetailPanel({
                                 </select>
                             </div>
                             <div className="pt-2 border-t border-surface-200 dark:border-surface-700">
-                                <label className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
+                                <label htmlFor={`${fieldId}-status`} className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
                                 <select
+                                    id={`${fieldId}-status`}
                                     value={editForm.status || 'active'}
                                     onChange={e => setEditForm({ ...editForm, status: e.target.value as EditFormType['status'] })}
                                     className="input w-full py-1.5 text-sm"
@@ -144,8 +148,8 @@ export default function EmployeeDetailPanel({
                             </div>
                             {editForm.status === 'on_leave' && (
                                 <div>
-                                    <label className="label text-xs mt-2">휴직 사유</label>
-                                    <input type="text" value={editForm.leaveReason || ''} onChange={e => setEditForm({...editForm, leaveReason: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="예: 육아휴직, 병가 등" />
+                                    <label htmlFor={`${fieldId}-leave`} className="label text-xs mt-2">휴직 사유</label>
+                                    <input id={`${fieldId}-leave`} type="text" value={editForm.leaveReason || ''} onChange={e => setEditForm({...editForm, leaveReason: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="예: 육아휴직, 병가 등" />
                                 </div>
                             )}
                             <div className="flex gap-2 pt-2">
@@ -181,19 +185,19 @@ export default function EmployeeDetailPanel({
                             <div>
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.position || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.position || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                             <div>
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.department || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.department || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                             <div className="col-span-2">
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.providerId || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.providerId || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                         </div>
