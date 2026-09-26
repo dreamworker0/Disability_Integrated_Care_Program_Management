@@ -11,10 +11,9 @@ import IOSInstallPrompt from '../common/IOSInstallPrompt';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
+import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
 
 const TodayDashboard = lazyWithRetry(() => import('./TodayDashboard'));
-const ActivityPlanTab = lazyWithRetry(() => import('./ActivityPlanTab'));
-const ActivityRecordTab = lazyWithRetry(() => import('./ActivityRecordTab'));
 const MyRecords = lazyWithRetry(() => import('./MyRecords'));
 const MorePage = lazyWithRetry(() => import('./MorePage'));
 
@@ -75,6 +74,7 @@ export default function EmployeeLayout() {
 
     return (
         <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center">
+            <SkipLink />
             <div className="relative w-full max-w-[480px] min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col shadow-2xl shadow-black/20 dark:shadow-black/60">
 
             {/* 상단 바 */}
@@ -128,16 +128,17 @@ export default function EmployeeLayout() {
             <IOSInstallPrompt />
 
             {/* 메인 콘텐츠 */}
-            <main className="flex-1 p-4 overflow-y-auto" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
+            <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 p-4 overflow-y-auto focus:outline-none" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
                 <ErrorBoundary>
                 <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 spinner" /></div>}>
                     <Routes>
                         <Route path="today" element={<TodayDashboard />} />
-                        <Route path="plan" element={<ActivityPlanTab />} />
-                        <Route path="record" element={<ActivityRecordTab />} />
                         <Route path="my-records" element={<MyRecords />} />
                         <Route path="more" element={<MorePage />} />
                         <Route path="" element={<Navigate to="today" replace />} />
+                        {/* 예전 plan/record 탭(2026-09 제거 — 기관 전체 이용자·기록을 노출하고 아무 이용자에게나
+                            기록할 수 있던 메뉴 밖 화면) 북마크 등 알 수 없는 경로는 하루활동으로 보낸다 */}
+                        <Route path="*" element={<Navigate to="today" replace />} />
                     </Routes>
                 </Suspense>
                 </ErrorBoundary>
@@ -164,7 +165,7 @@ export default function EmployeeLayout() {
                                 className={({ isActive }) =>
                                     `flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition-all duration-200 ${isActive
                                         ? 'text-primary-600 font-bold'
-                                        : 'text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
+                                        : 'text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
                                     }`
                                 }
                             >

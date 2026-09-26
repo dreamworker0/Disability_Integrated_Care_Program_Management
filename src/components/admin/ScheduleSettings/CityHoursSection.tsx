@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { CityHoursSetting, CityHoursSettingFormData } from '../../../types/cityHoursSetting';
 import { formatYearMonth, getCurrentYearMonth, isCurrentlyActive } from './scheduleSettingsUtils';
 
@@ -22,6 +22,7 @@ function CityHoursForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const fieldId = useId();
     const [form, setForm] = useState<CityHoursSettingFormData>(initial);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -34,20 +35,22 @@ function CityHoursForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${fieldId}-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${fieldId}-from`}
                     type="month"
                     value={form.effectiveFrom}
                     onChange={e => setForm(prev => ({ ...prev, effectiveFrom: e.target.value }))}
                     className="input"
                     required
                 />
-                <p className="text-xs text-surface-400 mt-1">선택한 달부터 이 시비 시간이 적용됩니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 시비 시간이 적용됩니다.</p>
             </div>
             <div>
-                <label className="label">시비 기본 시간</label>
+                <label htmlFor={`${fieldId}-hours`} className="label">시비 기본 시간</label>
                 <div className="flex items-center gap-2">
                     <input
+                        id={`${fieldId}-hours`}
                         type="number"
                         min={1}
                         max={999}
@@ -104,7 +107,7 @@ function CityHoursSettingRow({
                     <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
                         {formatYearMonth(setting.effectiveFrom)}
                     </span>
-                    <span className="text-xs text-surface-400">~</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">~</span>
                     <span className="text-xs text-surface-500 dark:text-surface-400">{endLabel}</span>
                     {active && (
                         <span className="text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 px-2 py-0.5 rounded-full">
@@ -120,7 +123,7 @@ function CityHoursSettingRow({
                 <button
                     type="button"
                     onClick={onEdit}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                     title="수정"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -130,7 +133,7 @@ function CityHoursSettingRow({
                 <button
                     type="button"
                     onClick={onDelete}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                     title="삭제"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -174,7 +177,7 @@ export default function CityHoursSection({ settings, saving, onAdd, onUpdate, on
                     </button>
                 )}
             </div>
-            <p className="text-xs text-surface-400 mb-3">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-3">
                 국비 배정시간 소진 후 구청에서 지급받는 월 추가 시간입니다.
                 설정하면 이용인 관리에서 시비 신청 체크박스가 표시됩니다.
             </p>
@@ -192,7 +195,7 @@ export default function CityHoursSection({ settings, saving, onAdd, onUpdate, on
             )}
 
             {settings.length === 0 ? (
-                <div className="text-center py-6 text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
+                <div className="text-center py-6 text-surface-500 dark:text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
                     <p className="font-medium text-surface-500 dark:text-surface-400">시비 설정 이력이 없습니다.</p>
                     <p className="text-xs mt-1">이력이 없으면 시비 미사용으로 간주됩니다.</p>
                 </div>

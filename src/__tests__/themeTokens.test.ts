@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync('src/index.css', 'utf8');
@@ -25,6 +26,19 @@ function contrastOnWhite(hex: string): number {
   return 1.05 / (luminance(hex) + 0.05);
 }
 
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function listSourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return name === '__tests__' ? [] : listSourceFiles(full);
+    return /\.(tsx?|css)$/.test(name) && !/\.test\./.test(name) ? [full] : [];
+  });
+}
+
 describe('integrated care theme', () => {
   it('uses the approved violet, mint, and lavender-surface anchors', () => {
     expect(readHexToken('--color-primary-600')).toBe('#5740C8');
@@ -44,5 +58,35 @@ describe('integrated care theme', () => {
     expect(publicThemeSource).toContain('bg-surface-950');
     expect(publicThemeSource).toContain('from-primary-600');
     expect(publicThemeSource).not.toMatch(/\b(?:indigo|violet|purple|pink|slate)-\d{2,3}\b/);
+  });
+
+  it('light-mode secondary text (surface-500) meets WCAG AA 4.5:1 on light surfaces', () => {
+    // 라이트 모드 전용 재정의 — 다크 모드는 @theme 의 원래 값을 쓴다
+    const light = css.match(/html:not\(\.dark\)\s*\{[^}]*--color-surface-500:\s*(#[0-9A-Fa-f]{6})/);
+    expect(light).not.toBeNull();
+    const surface500 = light![1].toUpperCase();
+    for (const bg of ['#FFFFFF', readHexToken('--color-surface-50'), readHexToken('--color-surface-100')]) {
+      expect(contrast(surface500, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+    // 다크 모드 원래 값은 그대로 유지된다
+    expect(readHexToken('--color-surface-500')).toBe('#7A718C');
+  });
+
+  it('does not use low-contrast text-surface-400 as light-mode text (dark: variants and dark backgrounds excepted)', () => {
+    // 라이트 모드에서 text-surface-400 은 흰 배경 2.55:1 로 AA 미달. 라이트 모드에서도 어두운 배경으로 그리는
+    // 랜딩 페이지(bg-surface-950 계열, surface-950 위 7.53:1)만 예외 — e2e/axe.spec.ts 가 실제 대비를 검사한다.
+    const darkThemedFiles = ['LandingPage.tsx'];
+    const offenders = listSourceFiles('src').filter((file) => !darkThemedFiles.some((d) => file.endsWith(d))).flatMap((file) =>
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .map((line, i) => ({ file, line: i + 1, text: line }))
+        .filter(({ text }) => /(?<![\w:/[-])text-surface-400(?![\w/-])/.test(text))
+        .map(({ file, line }) => `${file}:${line}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('reduces motion for users who ask for it', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*animation-duration: 1ms !important/);
   });
 });

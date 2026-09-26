@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useId, useRef } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
 import toast from 'react-hot-toast';
@@ -14,6 +15,11 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
     const [email, setEmail] = useState('');
     const [message, setMessage] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+    useDialogA11y({ isOpen, dialogRef, closeOnEsc: false });
 
     if (!isOpen) return null;
 
@@ -49,13 +55,13 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-            <div className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-slide-up">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-slide-up focus:outline-none">
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-6 border-b border-surface-200 dark:border-surface-700">
-                    <h2 className="text-xl font-bold text-surface-900 dark:text-white">문의하기 / 의견 보내기</h2>
+                    <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-white">문의하기 / 의견 보내기</h2>
                     <button
                         onClick={onClose}
-                        className="p-2 text-surface-400 hover:text-surface-600 dark:text-surface-300 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-full transition-colors"
+                        className="p-2 text-surface-500 hover:text-surface-600 dark:text-surface-300 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-full transition-colors"
                         aria-label="닫기"
                     >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -72,10 +78,11 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                     </p>
                     
                     <div className="space-y-1">
-                        <label className="block text-sm font-medium text-surface-700 dark:text-surface-300">
+                        <label htmlFor={`${titleId}-name`} className="block text-sm font-medium text-surface-700 dark:text-surface-300">
                             이름 (또는 기관명) <span className="text-red-500">*</span>
                         </label>
                         <input
+                            id={`${titleId}-name`}
                             type="text"
                             placeholder="이름이나 기관명을 입력해주세요"
                             className="w-full px-4 py-2 border border-surface-300 dark:border-surface-600 rounded-xl bg-white dark:bg-surface-700/50 text-surface-900 dark:text-white focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
@@ -87,10 +94,11 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                     </div>
                     
                     <div className="space-y-1">
-                        <label className="block text-sm font-medium text-surface-700 dark:text-surface-300">
+                        <label htmlFor={`${titleId}-email`} className="block text-sm font-medium text-surface-700 dark:text-surface-300">
                             답변 받을 이메일 주소 <span className="text-red-500">*</span>
                         </label>
                         <input
+                            id={`${titleId}-email`}
                             type="email"
                             placeholder="example@email.com"
                             className="w-full px-4 py-2 border border-surface-300 dark:border-surface-600 rounded-xl bg-white dark:bg-surface-700/50 text-surface-900 dark:text-white focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
@@ -102,10 +110,11 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                     </div>
 
                     <div className="space-y-1">
-                        <label className="block text-sm font-medium text-surface-700 dark:text-surface-300">
+                        <label htmlFor={`${titleId}-message`} className="block text-sm font-medium text-surface-700 dark:text-surface-300">
                             문의 내용 <span className="text-red-500">*</span>
                         </label>
                         <textarea
+                            id={`${titleId}-message`}
                             className="w-full px-4 py-2 border border-surface-300 dark:border-surface-600 rounded-xl bg-white dark:bg-surface-700/50 text-surface-900 dark:text-white focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all resize-none min-h-[120px]"
                             placeholder="어떤 점이 불편하신가요? 구체적으로 적어주실수록 정확한 안내가 가능합니다."
                             value={message}

@@ -37,7 +37,7 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 | 입력 | 값 |
 |---|---|
 | `confirm` | `disability-integrated-care` (그대로 타이핑해야 통과) |
-| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 |
+| `scope` | `all` · `hosting` · `functions-rules-indexes` 중 선택 (`functions-rules-indexes` 에는 Storage 규칙도 포함 — 2026-09-26 부터 별도 스텝으로 배포) |
 
 수동 실행도 **대상 커밋의 CI 성공을 확인**하므로 검증 우회 수단이 아니다.
 

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { UserCheck, X } from 'lucide-react';
 import type { User } from '../../../types/user';
 import type { ClassMatching } from '../../../types/classMatching';
@@ -53,6 +54,11 @@ export default function StaffHandoverModal({
         return init;
     });
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // 재배정 선택 폼 — Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+    useDialogA11y({ isOpen: show && !!resignedStaff, dialogRef, closeOnEsc: false });
+
     if (!show || !resignedStaff) return null;
 
     const handleChange = (group: string, ids: string[]) => {
@@ -60,10 +66,10 @@ export default function StaffHandoverModal({
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in" role="dialog" aria-modal="true" aria-label="담당 반 재배정">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-slide-up flex flex-col max-h-[85vh]">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-slide-up flex flex-col max-h-[85vh] focus:outline-none">
                 <div className="p-6 pb-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <h3 id={titleId} className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                         <UserCheck className="w-5 h-5 text-primary-500" aria-hidden="true" />
                         담당 반 재배정
                     </h3>

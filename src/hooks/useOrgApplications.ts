@@ -7,6 +7,7 @@ import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, 
 import type { OrgRejectionReason } from '../lib/constants';
 import { sendApprovalEmail } from '../lib/emailService';
 import { ocrDocumentVerify } from '../lib/ocr';
+import { certificatePathOf } from '../lib/certificate';
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import type { Organization } from '../types';
@@ -221,13 +222,14 @@ export default function useOrgApplications(onCountChange?: () => void) {
 
     // AI 재분석
     const handleAiReanalyze = async (app: Organization) => {
-        if (!app.uniqueNumberImageUrl) {
+        const certificatePath = certificatePathOf(app);
+        if (!certificatePath) {
             showToast('고유번호증 사본이 없어 AI 분석을 할 수 없습니다.', 'warning');
             return;
         }
         setActionLoading(prev => ({ ...prev, [app.id]: 'ai' }));
         try {
-            const ocrResult = await ocrDocumentVerify(app.uniqueNumberImageUrl!, app.name) as Record<string, unknown>;
+            const ocrResult = await ocrDocumentVerify(certificatePath, app.name) as Record<string, unknown>;
             await updateOrganization(app.id, {
                 aiVerified: ocrResult.aiVerified || false,
                 aiVerifyDetail: {

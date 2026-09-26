@@ -74,7 +74,7 @@ function BeneficiaryAdditionalInfo({
                     <span className="text-xs font-semibold text-orange-700 dark:text-orange-400">시비 {cityHoursDefault}h 신청</span>
                   </label>
                 ) : (
-                  <p className="text-[10px] text-surface-400">시비 기본시간 설정 필요</p>
+                  <p className="text-[10px] text-surface-500 dark:text-surface-400">시비 기본시간 설정 필요</p>
                 )}
               </div>
             </div>
@@ -139,10 +139,10 @@ function BeneficiaryAdditionalInfo({
                 <span className="text-sm font-semibold text-surface-700 dark:text-surface-300">활성 상태</span>
               </label>
               {isFormTerminated && (
-                <p className="text-xs text-surface-400">종결일자가 지나 비활성으로 저장됩니다. 다시 활성화하려면 종결일자를 지우세요.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400">종결일자가 지나 비활성으로 저장됩니다. 다시 활성화하려면 종결일자를 지우세요.</p>
               )}
               {!isFormTerminated && additionalFormData.endDate && (
-                <p className="text-xs text-surface-400">{additionalFormData.endDate} 종결 예정 — 그날까지는 활동기록·계획을 그대로 입력할 수 있습니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400">{additionalFormData.endDate} 종결 예정 — 그날까지는 활동기록·계획을 그대로 입력할 수 있습니다.</p>
               )}
             </div>
 
@@ -185,18 +185,18 @@ function BeneficiaryAdditionalInfo({
         return (
         <div className="grid grid-cols-2 gap-4 bg-surface-50/50 dark:bg-surface-900/30 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-800/50">
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">월 배정시간(국비)</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">월 배정시간(국비)</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">
-              시비 시간 <span className="font-normal text-surface-400">({currentYM} 기준)</span>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">
+              시비 시간 <span className="font-normal text-surface-500 dark:text-surface-400">({currentYM} 기준)</span>
               {hasCityHours && effectiveGroupType && (
                 <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/30 align-middle">{effectiveGroupType}</span>
               )}
             </p>
             {!hasCityHours ? (
-              <p className="text-surface-800 dark:text-surface-100 font-medium"><span className="text-surface-400">미신청</span></p>
+              <p className="text-surface-800 dark:text-surface-100 font-medium"><span className="text-surface-500">미신청</span></p>
             ) : currentMonthEnabled ? (
               <p className="text-surface-800 dark:text-surface-100 font-medium">
                 <span className="text-orange-600 dark:text-orange-400 font-semibold">{effectiveCityHours}시간/월</span>
@@ -204,13 +204,13 @@ function BeneficiaryAdditionalInfo({
               </p>
             ) : (
               <p className="text-surface-800 dark:text-surface-100 font-medium">
-                <span className="text-surface-400">이번 달 미적용</span>
-                <span className="ml-1 text-[11px] text-surface-400">(등록값 {effectiveCityHours}시간/월)</span>
+                <span className="text-surface-500 dark:text-surface-400">이번 달 미적용</span>
+                <span className="ml-1 text-[11px] text-surface-500 dark:text-surface-400">(등록값 {effectiveCityHours}시간/월)</span>
               </p>
             )}
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">상태</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">상태</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`w-2 h-2 rounded-full ${selectedB.isActive ? 'bg-green-500' : 'bg-surface-450'}`}></span>
               <p className="text-surface-800 dark:text-surface-100 font-medium">
@@ -222,13 +222,13 @@ function BeneficiaryAdditionalInfo({
             </div>
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">등록일자</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">등록일자</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.registrationDate || <span className="text-orange-500">미설정</span>}</p>
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">종결일자</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">종결일자</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">
-              {selectedB.endDate || <span className="text-surface-400">이용 중</span>}
+              {selectedB.endDate || <span className="text-surface-500 dark:text-surface-400">이용 중</span>}
             </p>
           </div>
         </div>

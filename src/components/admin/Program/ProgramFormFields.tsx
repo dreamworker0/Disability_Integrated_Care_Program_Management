@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useId, type Dispatch, type SetStateAction } from 'react';
 import { Loader2 } from 'lucide-react';
 import { PROGRAM_MAIN_CATEGORIES, type ProgramFormData } from '../../../types/program';
 
@@ -11,11 +11,13 @@ interface Props {
 
 /** 프로그램 등록/수정 폼 필드 묶음 (ProgramManager.renderFormFields 추출, 추가·수정 폼 공용) */
 export default function ProgramFormFields({ formData, setFormData, saving, onCancel }: Props) {
+  const fieldId = useId();
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">대분류 *</label>
+        <label htmlFor={`${fieldId}-main`} className="text-xs font-medium text-surface-700 dark:text-surface-300">대분류 *</label>
         <select
+          id={`${fieldId}-main`}
           className="input w-full py-1.5 text-sm"
           value={formData.mainCategory}
           onChange={e => setFormData({ ...formData, mainCategory: e.target.value })}
@@ -26,8 +28,9 @@ export default function ProgramFormFields({ formData, setFormData, saving, onCan
         </select>
       </div>
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">중분류</label>
+        <label htmlFor={`${fieldId}-mid`} className="text-xs font-medium text-surface-700 dark:text-surface-300">중분류</label>
         <input
+          id={`${fieldId}-mid`}
           type="text"
           className="input w-full py-1.5 text-sm"
           placeholder="예: 일상, 체육, 미술"
@@ -36,8 +39,9 @@ export default function ProgramFormFields({ formData, setFormData, saving, onCan
         />
       </div>
       <div className="space-y-1">
-        <label className="text-xs font-medium text-surface-700 dark:text-surface-300">소분류 (프로그램명) *</label>
+        <label htmlFor={`${fieldId}-sub`} className="text-xs font-medium text-surface-700 dark:text-surface-300">소분류 (프로그램명) *</label>
         <input
+          id={`${fieldId}-sub`}
           required
           type="text"
           className="input w-full py-1.5 text-sm"

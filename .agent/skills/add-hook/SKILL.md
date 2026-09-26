@@ -23,7 +23,7 @@ git ls-files 'src/hooks/**/use*'     # 도메인 하위 훅
 - CRUD: `useBeneficiaryManager`(이용자), `useEmployeeManager`(직원)
 - 폼: `useActivityPlanForm`, `useActivityRecordForm`, `useOrgApplication`
 - 데이터: `useTodayDashboard`, `useAnalytics`, `useMonthlyReport`
-- 유틸: `useRetry`(재시도), `useBackButton`, `useForceLightMode`, `useOrientationLock`
+- 유틸: `useRetry`(재시도), `useBackButton`, `useForceLightMode`, `useDialogA11y`(모달 포커스·Esc)
 
 유형별 분류는 아래 "훅 유형" 표 참고.
 
@@ -98,7 +98,7 @@ export default function useNewFeature() {
 | **폼 훅** | 폼 상태·유효성검사·제출 로직 | `useActivityPlanForm`, `useOrgApplication` |
 | **CRUD 훅** | 목록 조회 + 생성·수정·삭제 핸들러 | `useBeneficiaryManager`, `useEmployeeManager` |
 | **Context 훅** | 전역 상태 제공 (Provider 필요) | `useAuth`, `useToast` |
-| **유틸 훅** | 브라우저/UI 관련 기능 | `useBackButton`, `useForceLightMode`, `useOrientationLock` |
+| **유틸 훅** | 브라우저/UI 관련 기능 | `useBackButton`, `useForceLightMode`, `useDialogA11y` |
 
 ## 컴포넌트에서 사용
 

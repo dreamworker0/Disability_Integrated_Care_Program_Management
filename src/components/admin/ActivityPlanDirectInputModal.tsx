@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
@@ -58,6 +58,7 @@ export default function ActivityPlanDirectInputModal({
   // rows 상태 + Ctrl+Z 실행취소 히스토리는 공통 훅으로 위임 (당사자/프로그램 일괄입력 모달과 동일 로직)
   const { rows, setRows, pushHistory } = useBulkRows<InputRow>(isOpen, createNewRow);
   const [loading, setLoading] = useState(false);
+  const titleId = useId();
 
   const uniqueDates = useMemo(() => Array.from(new Set(rows.map(r => r.date))), [rows]);
 
@@ -278,10 +279,11 @@ export default function ActivityPlanDirectInputModal({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]">
+    // 일괄 입력 그리드 — Esc 한 번에 입력 내용을 잃지 않도록 Esc 닫기를 끈다
+    <ModalShell isOpen={isOpen} onClose={onClose} closeOnEsc={false} ariaLabelledBy={titleId} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id={titleId} className="text-lg font-bold text-white flex items-center gap-2">
             <Edit2 className="w-5 h-5" />
             활동계획 일괄 직접 입력
           </h2>
@@ -297,10 +299,11 @@ export default function ActivityPlanDirectInputModal({
           <div className="bg-surface-50 dark:bg-surface-800 p-4 rounded-xl border border-surface-200 dark:border-surface-700 shrink-0 space-y-4">
             <div className="flex flex-wrap items-end gap-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-surface-700 dark:text-surface-300">기간 설정</label>
-                <div className="flex items-center gap-2">
+                <span id={`${titleId}-period`} className="text-sm font-medium text-surface-700 dark:text-surface-300">기간 설정</span>
+                <div role="group" aria-labelledby={`${titleId}-period`} className="flex items-center gap-2">
                   <input
                     type="date"
+                    aria-label="시작일"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="input text-sm py-1.5 px-3 bg-white dark:bg-surface-900"
@@ -308,6 +311,7 @@ export default function ActivityPlanDirectInputModal({
                   <span className="text-surface-500 font-medium">~</span>
                   <input
                     type="date"
+                    aria-label="종료일"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="input text-sm py-1.5 px-3 bg-white dark:bg-surface-900"
@@ -327,7 +331,7 @@ export default function ActivityPlanDirectInputModal({
             <div className="space-y-1.5 pt-2 border-t border-surface-200 dark:border-surface-700">
               <div className="flex items-center gap-3">
                 <label className="text-sm font-medium text-surface-700 dark:text-surface-300">
-                  대상 반 선택 <span className="text-surface-400 font-normal">({selectedGroups.length}/{allGroups.length})</span>
+                  대상 반 선택 <span className="text-surface-500 dark:text-surface-400 font-normal">({selectedGroups.length}/{allGroups.length})</span>
                 </label>
                 <button
                   type="button"
@@ -372,7 +376,7 @@ export default function ActivityPlanDirectInputModal({
               {rows.length === 0 ? (
                 <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-surface-500 dark:text-surface-400 flex-col">
                   상단의 [입력 행 자동 생성] 버튼을 클릭하여 입력 칸을 만들어주세요.<br/>
-                  <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
+                  <span className="text-xs text-surface-500 dark:text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
                 </div>
               ) : (
                 <div className="absolute inset-0 overflow-y-auto overflow-x-auto">
@@ -386,7 +390,7 @@ export default function ActivityPlanDirectInputModal({
                         className={`flex items-center text-sm border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
                         style={{ minHeight: 45 }}
                       >
-                        <div className="px-4 w-12 shrink-0 text-center text-surface-400">{index + 1}</div>
+                        <div className="px-4 w-12 shrink-0 text-center text-surface-500 dark:text-surface-400">{index + 1}</div>
                         <div className="px-4 w-40 shrink-0">
                           <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
                             {row.date}
@@ -420,6 +424,7 @@ export default function ActivityPlanDirectInputModal({
                         <div className="px-4 w-16 shrink-0 text-center">
                           <button
                             onClick={() => handleRemoveRow(row.id)}
+                            aria-label={`${row.timeSlot} 행 삭제`}
                             className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />

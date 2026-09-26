@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { X, Calendar as CalendarIcon, Clock, BookOpen, AlertCircle, RefreshCw, Users, FileText, Eye } from 'lucide-react';
 import type { CommonProgramInsertPreview, CommonProgramChangeParams } from '../../../hooks/useActivityRecordManager';
 
@@ -51,6 +52,11 @@ export default function ActivityRecordCommonProgramModal({
     }
   }, [isOpen, groups]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+  useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc: false });
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,10 +72,10 @@ export default function ActivityRecordCommonProgramModal({
 
   return (
     <div className="fixed inset-0 bg-surface-900/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200 focus:outline-none">
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
               <RefreshCw className="w-5 h-5 text-primary-500" />
               공통 프로그램 변경
             </h2>
@@ -77,7 +83,8 @@ export default function ActivityRecordCommonProgramModal({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+            aria-label="닫기"
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -87,11 +94,12 @@ export default function ActivityRecordCommonProgramModal({
           <div className="p-6 space-y-5 overflow-y-auto">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                  <CalendarIcon className="w-4 h-4 mr-2 text-surface-400" />
+                <label htmlFor={`${titleId}-date`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                  <CalendarIcon className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                   적용 날짜 <span className="text-red-500 ml-1">*</span>
                 </label>
                 <input
+                  id={`${titleId}-date`}
                   type="date"
                   required
                   value={date}
@@ -102,12 +110,12 @@ export default function ActivityRecordCommonProgramModal({
                 />
               </div>
               <div>
-                <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                  <Users className="w-4 h-4 mr-2 text-surface-400" />
+                <label htmlFor={`${titleId}-group`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                  <Users className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                   반 <span className="text-red-500 ml-1">*</span>
                 </label>
                 {groups.length > 0 ? (
-                  <select required value={selectedGroup} onChange={e => setSelectedGroup(e.target.value)} className="input">
+                  <select id={`${titleId}-group`} required value={selectedGroup} onChange={e => setSelectedGroup(e.target.value)} className="input">
                     {groups.map(g => <option key={g} value={g}>{g}</option>)}
                   </select>
                 ) : (
@@ -117,13 +125,13 @@ export default function ActivityRecordCommonProgramModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Clock className="w-4 h-4 mr-2 text-surface-400" />
+              <p id={`${titleId}-window`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <Clock className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 활동 시간 <span className="text-red-500 ml-1">*</span>
-              </label>
-              <div className="flex items-center gap-2">
+              </p>
+              <div role="group" aria-labelledby={`${titleId}-window`} className="flex items-center gap-2">
                 <input type="time" value={winStart} onChange={e => setWinStart(e.target.value)} className="input" aria-label="시작 시간" />
-                <span className="text-surface-400">~</span>
+                <span className="text-surface-500 dark:text-surface-400">~</span>
                 <input type="time" value={winEnd} onChange={e => setWinEnd(e.target.value)} className="input" aria-label="종료 시간" />
               </div>
               {winStart && winEnd && windowInvalid && (
@@ -131,15 +139,16 @@ export default function ActivityRecordCommonProgramModal({
                   <AlertCircle className="w-3 h-3 shrink-0" /> 시작이 종료보다 빨라야 합니다.
                 </p>
               )}
-              <p className="text-xs text-surface-400 mt-1">이 시간에 겹치는 기존 기록은 앞/뒤로 쪼개지고, 비어 있으면 새로 추가됩니다.</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">이 시간에 겹치는 기존 기록은 앞/뒤로 쪼개지고, 비어 있으면 새로 추가됩니다.</p>
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <BookOpen className="w-4 h-4 mr-2 text-surface-400" />
+              <label htmlFor={`${titleId}-program`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <BookOpen className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 넣을 프로그램명 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
+                id={`${titleId}-program`}
                 type="text"
                 required
                 value={program}
@@ -154,15 +163,15 @@ export default function ActivityRecordCommonProgramModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Eye className="w-4 h-4 mr-2 text-surface-400" />
+              <p className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <Eye className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 미리보기
                 {windowReady && preview.length > 0 && (
                   <span className="ml-2 text-xs font-semibold text-primary-600 dark:text-primary-400">
                     {preview.length}명 (분할 {splitCount} · 신규 {createCount})
                   </span>
                 )}
-              </label>
+              </p>
               <div className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-44 overflow-y-auto">
                 {!windowReady ? (
                   <p className="text-sm text-surface-500 text-center py-2">날짜·반·활동 시간을 입력하면 대상이 표시됩니다.</p>
@@ -187,11 +196,12 @@ export default function ActivityRecordCommonProgramModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <FileText className="w-4 h-4 mr-2 text-surface-400" />
+              <label htmlFor={`${titleId}-reason`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                <FileText className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 변경 사유 <span className="text-red-500 ml-1">*</span>
               </label>
               <textarea
+                id={`${titleId}-reason`}
                 required
                 value={reason}
                 onChange={e => setReason(e.target.value)}

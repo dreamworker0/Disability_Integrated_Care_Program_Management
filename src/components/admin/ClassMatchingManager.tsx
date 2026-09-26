@@ -1,3 +1,4 @@
+import { useId, useRef } from 'react';
 import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ClipboardList, AlertTriangle } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
 import StaffMultiSelect from './ClassMatching/StaffMultiSelect';
@@ -7,6 +8,7 @@ import BeneficiaryEditModal from './ClassMatching/BeneficiaryEditModal';
 import GroupActivityPlanPanel from './ClassMatching/GroupActivityPlanPanel';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { useClassMatchingManager } from '../../hooks/useClassMatchingManager';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 function ClassMatchingManager() {
   const {
@@ -48,6 +50,11 @@ function ClassMatchingManager() {
     filteredUnassigned,
     isDirty,
   } = useClassMatchingManager();
+
+  // 반 관리 모달 — 반 이름 편집 폼이라 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+  const groupDialogRef = useRef<HTMLDivElement>(null);
+  const groupDialogTitleId = useId();
+  useDialogA11y({ isOpen: isGroupManagerOpen, dialogRef: groupDialogRef, closeOnEsc: false });
 
   return (
     <div className="space-y-5 animate-fade-in pb-64">
@@ -110,7 +117,7 @@ function ClassMatchingManager() {
               <div className="card p-12 text-center">
                 <Users className="w-12 h-12 text-surface-300 dark:text-surface-600 mx-auto mb-3" />
                 <p className="text-surface-500 dark:text-surface-400 font-medium">등록된 반이 없습니다.</p>
-                <p className="text-sm text-surface-400 dark:text-surface-500 mt-1">상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.</p>
+                <p className="text-sm text-surface-500 dark:text-surface-500 mt-1">상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.</p>
                 <button onClick={() => { setLocalGroups([]); setIsGroupManagerOpen(true); }} className="btn btn-primary mt-4 mx-auto">
                   <Plus className="w-4 h-4 mr-2" /> 반 추가하기
                 </button>
@@ -146,7 +153,7 @@ function ClassMatchingManager() {
                       {/* 이용자 칩 목록 */}
                       <div className="p-3 flex-1">
                         {groupMembers.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center py-6 text-surface-400 dark:text-surface-600">
+                          <div className="flex flex-col items-center justify-center py-6 text-surface-500 dark:text-surface-600">
                             <UserPlus className="w-6 h-6 mb-1.5 opacity-50" />
                             <p className="text-xs">아래 미배정 목록에서 추가하세요</p>
                           </div>
@@ -167,7 +174,7 @@ function ClassMatchingManager() {
                                   </button>
                                 <button
                                   onClick={() => removeFromGroup(m.beneficiaryId)}
-                                  className="w-4 h-4 rounded-full flex items-center justify-center text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                  className="w-4 h-4 rounded-full flex items-center justify-center text-surface-500 dark:text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                                   title="배정 해제"
                                 >
                                   <X className="w-3 h-3" />
@@ -215,7 +222,7 @@ function ClassMatchingManager() {
               </div>
               <div className="p-3">
                 {filteredUnassigned.length === 0 ? (
-                  <p className="text-center text-sm text-surface-400 dark:text-surface-500 py-4">
+                  <p className="text-center text-sm text-surface-500 dark:text-surface-500 py-4">
                     {unassigned.length === 0 ? '모든 이용자가 반에 배정되었습니다. 🎉' : '검색 결과가 없습니다.'}
                   </p>
                 ) : (
@@ -277,7 +284,7 @@ function ClassMatchingManager() {
                 </div>
                 <div className="p-3 space-y-2">
                   {groups.length === 0 ? (
-                    <p className="text-xs text-surface-400 dark:text-surface-500 text-center py-4">반을 먼저 추가해 주세요.</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-500 text-center py-4">반을 먼저 추가해 주세요.</p>
                   ) : (
                     groups.map(group => {
                       const groupStaffIds = getGroupStaffIds(group);
@@ -295,7 +302,7 @@ function ClassMatchingManager() {
                               {group.charAt(0)}
                             </div>
                             <span className="font-medium text-sm text-surface-800 dark:text-surface-100">{group}</span>
-                            <span className="text-xs text-surface-400 ml-auto">{memberCount}명</span>
+                            <span className="text-xs text-surface-500 dark:text-surface-400 ml-auto">{memberCount}명</span>
                           </div>
                           {needsReassign && (
                             <p className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400" role="alert">
@@ -323,7 +330,7 @@ function ClassMatchingManager() {
                   )}
                 </div>
                 <div className="px-3 pb-3">
-                  <p className="text-xs text-surface-400 dark:text-surface-500 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
+                  <p className="text-xs text-surface-500 dark:text-surface-500 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
                 </div>
               </div>
             )}
@@ -334,9 +341,9 @@ function ClassMatchingManager() {
       {/* 반 관리 모달 */}
       {isGroupManagerOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+          <div ref={groupDialogRef} role="dialog" aria-modal="true" aria-labelledby={groupDialogTitleId} tabIndex={-1} className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] focus:outline-none">
             <div className="p-6 border-b border-surface-100 dark:border-surface-800">
-              <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
+              <h2 id={groupDialogTitleId} className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
               <p className="text-sm text-surface-500 mt-1">이용자를 분류할 반 목록을 관리합니다.</p>
               <div className="mt-2 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 p-2 rounded-lg">
                 ℹ️ 여기서 저장한 반 목록은 <strong>{yearMonth.split('-')[0]}년 {Number(yearMonth.split('-')[1])}월</strong>부터 적용됩니다.
@@ -353,7 +360,7 @@ function ClassMatchingManager() {
                       className="input text-sm flex-1"
                       placeholder="반 이름 (예: 햇살반, 청소년부)"
                     />
-                    <button onClick={() => setLocalGroups(localGroups.filter((_, i) => i !== idx))} className="btn-icon btn-sm text-surface-400 hover:text-red-500">
+                    <button onClick={() => setLocalGroups(localGroups.filter((_, i) => i !== idx))} aria-label={`${group || '반'} 삭제`} className="btn-icon btn-sm text-surface-500 dark:text-surface-400 hover:text-red-500">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>

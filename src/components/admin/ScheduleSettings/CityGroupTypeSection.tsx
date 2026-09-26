@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type {
     CityGroupTypeSetting,
     CityGroupTypeSettingFormData,
@@ -26,6 +26,7 @@ function CityGroupTypeForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const fieldId = useId();
     const [effectiveFrom, setEffectiveFrom] = useState(initial.effectiveFrom);
     const [groupTypes, setGroupTypes] = useState<CityGroupType[]>(
         initial.groupTypes.length > 0 ? initial.groupTypes : [{ label: '', unitPrice: 0 }]
@@ -52,23 +53,24 @@ function CityGroupTypeForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${fieldId}-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${fieldId}-from`}
                     type="month"
                     value={effectiveFrom}
                     onChange={e => setEffectiveFrom(e.target.value)}
                     className="input"
                     required
                 />
-                <p className="text-xs text-surface-400 mt-1">선택한 달부터 이 그룹형태 단가가 적용됩니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 그룹형태 단가가 적용됩니다.</p>
             </div>
 
             <div>
-                <label className="label">그룹형태 · 시간당 단가</label>
-                <p className="text-xs text-surface-400 mb-2">
+                <p id={`${fieldId}-types`} className="label">그룹형태 · 시간당 단가</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                     그룹형태별 시간당 단가(원/시간)입니다. (예: 2인 17,270 / 3인 13,820 / 집중서비스-1인 25,910)
                 </p>
-                <div className="space-y-2">
+                <div role="group" aria-labelledby={`${fieldId}-types`} className="space-y-2">
                     {groupTypes.map((gt, idx) => (
                         <div key={idx} className="flex items-center gap-2">
                             <input
@@ -96,7 +98,7 @@ function CityGroupTypeForm({
                                 type="button"
                                 onClick={() => removeGroupType(idx)}
                                 disabled={groupTypes.length <= 1}
-                                className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="그룹형태 삭제"
                                 aria-label={`${idx + 1}번째 그룹형태 삭제`}
                             >
@@ -159,7 +161,7 @@ function CityGroupTypeSettingRow({
                     <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
                         {formatYearMonth(setting.effectiveFrom)}
                     </span>
-                    <span className="text-xs text-surface-400">~</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">~</span>
                     <span className="text-xs text-surface-500 dark:text-surface-400">{endLabel}</span>
                     {active && (
                         <span className="text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 px-2 py-0.5 rounded-full">
@@ -169,7 +171,7 @@ function CityGroupTypeSettingRow({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                     {setting.groupTypes.length === 0 ? (
-                        <span className="text-xs text-surface-400">그룹형태 없음</span>
+                        <span className="text-xs text-surface-500 dark:text-surface-400">그룹형태 없음</span>
                     ) : setting.groupTypes.map((gt, i) => (
                         <span
                             key={i}
@@ -184,7 +186,7 @@ function CityGroupTypeSettingRow({
                 <button
                     type="button"
                     onClick={onEdit}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                     title="수정"
                     aria-label="그룹형태 설정 수정"
                 >
@@ -195,7 +197,7 @@ function CityGroupTypeSettingRow({
                 <button
                     type="button"
                     onClick={onDelete}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                     title="삭제"
                     aria-label="그룹형태 설정 삭제"
                 >
@@ -240,7 +242,7 @@ export default function CityGroupTypeSection({ settings, saving, onAdd, onUpdate
                     </button>
                 )}
             </div>
-            <p className="text-xs text-surface-400 mb-3">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-3">
                 시비는 그룹형태(예: 2인/3인/집중서비스-1인)에 따라 시간당 단가가 다릅니다. 이용자 관리에서 시비 신청 시 그룹형태를 선택합니다.
                 단가가 매년 오르면 새 적용 월로 이력을 추가하세요. (그룹형태 이름은 이용자 이력과 이름으로 연결되므로 변경 시 주의)
             </p>
@@ -258,7 +260,7 @@ export default function CityGroupTypeSection({ settings, saving, onAdd, onUpdate
             )}
 
             {settings.length === 0 ? (
-                <div className="text-center py-6 text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
+                <div className="text-center py-6 text-surface-500 dark:text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
                     <p className="font-medium text-surface-500 dark:text-surface-400">시비 그룹형태 이력이 없습니다.</p>
                     <p className="text-xs mt-1">그룹형태를 등록하지 않으면 이용자 관리에서 시비 그룹형태를 선택할 수 없습니다.</p>
                 </div>
