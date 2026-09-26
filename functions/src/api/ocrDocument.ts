@@ -2,7 +2,6 @@
  * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
@@ -14,15 +13,14 @@ const geminiApiKey = defineSecret("GEMINI_API_KEY");
  * storagePath 다운로드 인가 검증.
  * Admin SDK 다운로드는 Storage 보안 규칙을 우회하므로, 함수에서 직접 재검증한다.
  * `organizations/{orgId}/**` 경로만 허용하고, storage.rules 의 read 규칙과 동일하게
- * superAdmin · 해당 기관 소속 · 그 기관 신청자 본인만 접근을 허용한다.
+ * superAdmin · 해당 기관 admin 만 접근을 허용한다.
  * (검증이 없으면 임의 인증 사용자가 타 기관 증빙서류를 OCR 로 읽어낼 수 있음 — IDOR)
  */
-async function assertStoragePathAuthorized(
+export function assertStoragePathAuthorized(
     storagePath: string,
-    uid: string,
     role: unknown,
     orgId: unknown,
-): Promise<void> {
+): void {
     // 경로 탈출/절대경로 차단
     if (storagePath.includes("..") || storagePath.startsWith("/")) {
         throw new HttpsError("permission-denied", "허용되지 않은 파일 경로입니다.");
@@ -35,11 +33,11 @@ async function assertStoragePathAuthorized(
 
     // superAdmin: 플랫폼 승인 심사용 — 모든 기관 증빙 열람 허용
     if (role === "superAdmin") return;
-    // 해당 기관 소속 멤버 (claims)
-    if (typeof orgId === "string" && orgId === pathOrgId) return;
-    // 그 기관 신청자 본인 (아직 claims 가 없는 신청 단계 — storage.rules fallback 과 동일)
-    const orgSnap = await getFirestore().collection("organizations").doc(pathOrgId).get();
-    if (orgSnap.exists && orgSnap.data()?.applicantUid === uid) return;
+    // 해당 기관 admin 만 (storage.rules 의 read 규칙과 같은 범위). 예전에는 역할을 보지 않아
+    // 직원도 자기 기관 증빙을 OCR 로 읽어낼 수 있었다.
+    // 신청자 본인 분기(applicantUid == uid)는 제거했다 — 실제 신청은 applicantUid 를 "anonymous-app" 으로
+    // 저장하므로 한 번도 참이 된 적이 없고, 신청자는 imageBase64 로 직접 OCR 한다.
+    if (role === "admin" && typeof orgId === "string" && orgId === pathOrgId) return;
 
     throw new HttpsError("permission-denied", "이 파일에 접근할 권한이 없습니다.");
 }
@@ -82,9 +80,8 @@ export const ocrDocument = onCall(
                 fileMimeType = mimeType || "image/jpeg";
             } else {
                 // Admin SDK 다운로드는 Storage 규칙을 우회하므로 경로 인가를 먼저 검증한다.
-                await assertStoragePathAuthorized(
+                assertStoragePathAuthorized(
                     storagePath,
-                    request.auth.uid,
                     request.auth.token.role,
                     request.auth.token.orgId,
                 );

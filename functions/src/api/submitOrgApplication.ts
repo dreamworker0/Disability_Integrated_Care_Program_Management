@@ -168,20 +168,17 @@ export const submitOrgApplication = onCall(
 
             log("INFO", "submitOrgApplication", "Uploading image", { email, orgId, size: fileBuffer.byteLength });
 
-            // Firebase Storage Read를 위한 임시 다운로드 토큰 생성 (Client SDK URL과 동일한 형식)
-            const token = uuidv4();
+            // 다운로드 토큰은 계속 붙인다 — superAdmin 화면이 클라이언트 getDownloadURL 로 열람 URL 을
+            // 받는데, 토큰 메타데이터가 없는 객체는 getDownloadURL 이 실패한다. 토큰 URL 자체는 저장하지
+            // 않으므로 getDownloadURL 을 호출할 수 있는 사람(Storage 규칙상 superAdmin·해당 기관 admin)만 얻는다.
             await file.save(fileBuffer, {
                 metadata: {
                     contentType: payload.imageMimeType,
                     metadata: {
-                        firebaseStorageDownloadTokens: token,
+                        firebaseStorageDownloadTokens: uuidv4(),
                     },
                 },
             });
-
-            // Firebase Storage Download URL 생성
-            const bucketName = bucket.name;
-            const uniqueNumberImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
 
             // 6. Firestore 문서 생성
             //    OCR 을 이미 돌렸으면 그 결과를 함께 저장한다 → autoApproveOrgApplication 이 재분석 없이 재사용.
@@ -196,7 +193,9 @@ export const submitOrgApplication = onCall(
                 message: payload.message ? payload.message.trim() : "",
                 status: "pending",
                 aiVerified: ocr ? ocr.aiVerified : false,
-                uniqueNumberImageUrl,
+                // 토큰 URL 이 아니라 객체 경로만 저장한다 — 기관 문서는 직원도 읽으므로 토큰 URL 을 두면
+                // Storage 규칙과 무관하게 파일이 열렸다. 열람은 getDownloadURL(규칙 적용)로 한다.
+                uniqueNumberImagePath: filePath,
                 ...(ocr
                     ? {
                         uniqueNumber: ocr.uniqueNumber || "",
@@ -226,7 +225,6 @@ export const submitOrgApplication = onCall(
             return {
                 success: true,
                 orgId,
-                uniqueNumberImageUrl,
             };
         } catch (err: unknown) {
             // 의도적으로 던진 클라이언트 에러(용량 초과·서류 부적격 등)는 사유를 잃지 않도록 그대로 전파한다.

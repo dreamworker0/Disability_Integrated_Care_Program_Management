@@ -32,6 +32,9 @@ export const organizationSchema = z.object({
     status: orgStatusSchema.catch('pending'),
     inviteCode: z.string().optional().catch(undefined),
     uniqueNumber: z.string().optional().catch(undefined),
+    // 고유번호증: 객체 경로만 저장한다. uniqueNumberImageUrl(토큰 URL)은 과거 문서 호환용 —
+    // 정리 스케줄러·마이그레이션 스크립트가 지운다(src/lib/certificate.ts 참고).
+    uniqueNumberImagePath: z.string().optional().catch(undefined),
     uniqueNumberImageUrl: z.string().optional().catch(undefined),
     aiVerified: z.boolean().optional().catch(undefined),
     aiVerifyDetail: z.object({
