@@ -37,6 +37,7 @@ export const PUBLIC_INVOKER_FUNCTIONS: readonly string[] = [
     'disableUser',
     'joinOrganization',
     'ocrDocument',
+    'purgeOrganization',
     'reactivateUser',
     'refreshDashboardStats',
     'regenerateFeedbackDraft',
