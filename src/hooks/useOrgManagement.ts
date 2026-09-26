@@ -126,7 +126,7 @@ export default function useOrgManagement() {
     };
 
     const handlePermanentDelete = async (org: Organization) => {
-        if (!await confirm({ title: '⚠️ 영구 삭제', message: `${org.name} 기관을 영구 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.\n소속된 모든 사용자 계정도 함께 삭제됩니다.`, confirmText: '영구 삭제', confirmColor: 'danger' })) return;
+        if (!await confirm({ title: '⚠️ 영구 삭제', message: `${org.name} 기관을 영구 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.\n이용자 정보·활동기록·계획·파일과 소속된 모든 사용자 계정이 함께 삭제됩니다.\n(결제 기록만 법정 보관을 위해 남습니다.)`, confirmText: '영구 삭제', confirmColor: 'danger' })) return;
         if (!await confirm({ message: '정말로 영구 삭제를 진행하시겠습니까? 마지막 확인입니다.', confirmText: '확인', confirmColor: 'danger' })) return;
         setDeletingOrgId(org.id);
         try {
