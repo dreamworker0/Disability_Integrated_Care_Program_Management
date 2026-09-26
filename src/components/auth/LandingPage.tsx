@@ -152,7 +152,7 @@ export default function LandingPage() {
                 </div>
 
                 <div className="mt-6 flex flex-col items-center gap-3 animate-fade-in">
-                    <p className="text-surface-500 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
+                    <p className="text-surface-400 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
                     <button 
                         onClick={() => setIsFeedbackModalOpen(true)}
                         className="text-primary-400/90 hover:text-primary-300 text-sm font-medium underline underline-offset-4 transition-colors"
@@ -228,7 +228,7 @@ export default function LandingPage() {
             </section>
 
             {/* ─── 푸터 ─── */}
-            <footer className="relative z-10 bg-surface-950 border-t border-surface-900 text-surface-500 text-center text-xs px-4 py-8 space-y-3" role="contentinfo">
+            <footer className="relative z-10 bg-surface-950 border-t border-surface-900 text-surface-400 text-center text-xs px-4 py-8 space-y-3" role="contentinfo">
                 <nav className="space-x-3" aria-label="법적 고지">
                     <a href="/terms" className="hover:text-surface-300 underline underline-offset-4 transition-colors">이용약관</a>
                     <span className="text-surface-800" aria-hidden="true">|</span>

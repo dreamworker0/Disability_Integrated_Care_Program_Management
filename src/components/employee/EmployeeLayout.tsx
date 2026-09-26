@@ -11,6 +11,7 @@ import IOSInstallPrompt from '../common/IOSInstallPrompt';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
+import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
 
 const TodayDashboard = lazyWithRetry(() => import('./TodayDashboard'));
 const MyRecords = lazyWithRetry(() => import('./MyRecords'));
@@ -73,6 +74,7 @@ export default function EmployeeLayout() {
 
     return (
         <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center">
+            <SkipLink />
             <div className="relative w-full max-w-[480px] min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col shadow-2xl shadow-black/20 dark:shadow-black/60">
 
             {/* 상단 바 */}
@@ -126,7 +128,7 @@ export default function EmployeeLayout() {
             <IOSInstallPrompt />
 
             {/* 메인 콘텐츠 */}
-            <main className="flex-1 p-4 overflow-y-auto" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
+            <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 p-4 overflow-y-auto focus:outline-none" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
                 <ErrorBoundary>
                 <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 spinner" /></div>}>
                     <Routes>
@@ -163,7 +165,7 @@ export default function EmployeeLayout() {
                                 className={({ isActive }) =>
                                     `flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition-all duration-200 ${isActive
                                         ? 'text-primary-600 font-bold'
-                                        : 'text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
+                                        : 'text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
                                     }`
                                 }
                             >

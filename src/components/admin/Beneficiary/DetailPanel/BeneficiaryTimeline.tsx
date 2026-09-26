@@ -38,12 +38,12 @@ function BeneficiaryTimeline({ selectedB, cityTimeline }: Props) {
                     )}
                   </span>
                 ) : (
-                  <span className="text-[11px] font-medium text-surface-400">미적용</span>
+                  <span className="text-[11px] font-medium text-surface-500 dark:text-surface-400">미적용</span>
                 )}
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-surface-400">※ 반별 매칭 화면에서 월별 활동을 저장한 달의 시비 적용/미적용 내역입니다.</p>
+          <p className="mt-2 text-[10px] text-surface-500 dark:text-surface-400">※ 반별 매칭 화면에서 월별 활동을 저장한 달의 시비 적용/미적용 내역입니다.</p>
         </div>
       )}
 
@@ -64,7 +64,7 @@ function BeneficiaryTimeline({ selectedB, cityTimeline }: Props) {
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-xs font-extrabold text-primary-600 dark:text-primary-400">{h.appliedYearMonth} 적용분부터</span>
                         {h.updatedAt && (
-                          <span className="text-[10px] text-surface-400 font-medium">
+                          <span className="text-[10px] text-surface-500 dark:text-surface-400 font-medium">
                             {new Date(h.updatedAt).toLocaleDateString('ko-KR')} 기록
                           </span>
                         )}

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Edit2, Plus, Shield, User, Clock, FileText } from 'lucide-react';
@@ -34,6 +35,7 @@ export default function ActivityPlanSingleModal({
   beneficiaries,
   handleSubmit
 }: ActivityPlanSingleModalProps) {
+  const fieldId = useId();
   if (!isOpen) return null;
 
   // 계획 날짜(폼 값 우선, 없으면 달력에서 고른 날짜) 기준으로 종결된 당사자를 제외한다.
@@ -47,7 +49,7 @@ export default function ActivityPlanSingleModal({
           {editingId ? <Edit2 className="w-5 h-5 text-primary-500" /> : <Plus className="w-5 h-5 text-primary-500" />}
           {format(selectedDate, 'M월 d일 (E)', { locale: ko })} 일정 {editingId ? '수정' : '등록'}
         </h3>
-        <button onClick={onClose} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
+        <button onClick={onClose} aria-label="닫기" className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
           </svg>
@@ -73,12 +75,13 @@ export default function ActivityPlanSingleModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+          <label htmlFor={`${fieldId}-staff`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
             <Shield className="w-4 h-4" />
             담당 직원 선택 *
           </label>
-          <select 
-            required 
+          <select
+            id={`${fieldId}-staff`}
+            required
             className="input w-full bg-white dark:bg-surface-900 border-primary-200 dark:border-primary-800 focus:ring-primary-500"
             value={formData.staffUid || ''}
             onChange={e => setFormData({...formData, staffUid: e.target.value})}
@@ -91,12 +94,13 @@ export default function ActivityPlanSingleModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+          <label htmlFor={`${fieldId}-beneficiary`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
             <User className="w-4 h-4" />
             당사자 선택 *
           </label>
-          <select 
-            required 
+          <select
+            id={`${fieldId}-beneficiary`}
+            required
             className="input w-full bg-white dark:bg-surface-900"
             value={formData.beneficiaryId || ''}
             onChange={e => setFormData({...formData, beneficiaryId: e.target.value})}
@@ -108,7 +112,7 @@ export default function ActivityPlanSingleModal({
             ))}
           </select>
           {selectableBeneficiaries.length === 0 && (
-            <p className="text-xs text-surface-400">이 날짜에 계획을 등록할 수 있는 당사자가 없습니다. (종결일자 이후)</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400">이 날짜에 계획을 등록할 수 있는 당사자가 없습니다. (종결일자 이후)</p>
           )}
         </div>
 
@@ -116,12 +120,13 @@ export default function ActivityPlanSingleModal({
           <>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                <label htmlFor={`${fieldId}-start`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                   <Clock className="w-4 h-4" />
                   시작 시간 *
                 </label>
-                <input 
-                  type="time" 
+                <input
+                  id={`${fieldId}-start`}
+                  type="time"
                   required 
                   className="input w-full"
                   value={formData.startTime || ''}
@@ -129,12 +134,13 @@ export default function ActivityPlanSingleModal({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+                <label htmlFor={`${fieldId}-end`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                   <Clock className="w-4 h-4" />
                   종료 시간 *
                 </label>
-                <input 
-                  type="time" 
+                <input
+                  id={`${fieldId}-end`}
+                  type="time"
                   required 
                   className="input w-full"
                   value={formData.endTime || ''}
@@ -144,12 +150,13 @@ export default function ActivityPlanSingleModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+              <label htmlFor={`${fieldId}-type`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                 <FileText className="w-4 h-4" />
                 활동 유형 *
               </label>
-              <select 
-                required 
+              <select
+                id={`${fieldId}-type`}
+                required
                 className="input w-full"
                 value={formData.activityType || ''}
                 onChange={e => setFormData({...formData, activityType: e.target.value})}
@@ -164,12 +171,13 @@ export default function ActivityPlanSingleModal({
         ) : (
           <>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+              <label htmlFor={`${fieldId}-slot`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                 <Clock className="w-4 h-4" />
                 시간대 *
               </label>
-              <select 
-                required 
+              <select
+                id={`${fieldId}-slot`}
+                required
                 className="input w-full bg-white dark:bg-surface-900"
                 value={formData.timeSlot || ''}
                 onChange={e => setFormData({...formData, timeSlot: e.target.value as TimeSlot})}
@@ -181,12 +189,13 @@ export default function ActivityPlanSingleModal({
             </div>
             
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+              <label htmlFor={`${fieldId}-group`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                 <User className="w-4 h-4" />
                 반 이름 *
               </label>
-              <input 
-                type="text" 
+              <input
+                id={`${fieldId}-group`}
+                type="text"
                 required 
                 placeholder="예: A, 하늘, 햇살 등"
                 className="input w-full"
@@ -196,12 +205,13 @@ export default function ActivityPlanSingleModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
+              <label htmlFor={`${fieldId}-program`} className="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-1">
                 <FileText className="w-4 h-4" />
                 프로그램명 *
               </label>
-              <input 
-                type="text" 
+              <input
+                id={`${fieldId}-program`}
+                type="text"
                 required 
                 placeholder="예: 미술교실, 딸기따기체험 등"
                 className="input w-full bg-white dark:bg-surface-900 border-surface-300"

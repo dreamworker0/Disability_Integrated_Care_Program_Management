@@ -141,7 +141,7 @@ export default function SearchableSelect({
           onKeyDown={handleKeyDown}
           placeholder={isOpen ? placeholder : emptyLabel}
           className={`w-full input py-1.5 text-sm pr-14 truncate ${
-            !isOpen && !selectedLabel ? 'text-surface-400 placeholder:text-surface-400' : ''
+            !isOpen && !selectedLabel ? 'text-surface-500 dark:text-surface-400 placeholder:text-surface-400' : ''
           }`}
           autoComplete="off"
         />
@@ -149,15 +149,25 @@ export default function SearchableSelect({
           {value && !isOpen && (
             <span
               role="button"
+              tabIndex={0}
               onMouseDown={handleClear}
-              className="p-0.5 text-surface-400 hover:text-red-500 rounded transition-colors cursor-pointer"
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onChange('');
+                  close();
+                }
+              }}
+              className="p-0.5 text-surface-500 dark:text-surface-400 hover:text-red-500 rounded transition-colors cursor-pointer"
               title="선택 해제"
+              aria-label="선택 해제"
             >
               <X className="w-3.5 h-3.5" />
             </span>
           )}
           <ChevronDown
-            className={`w-4 h-4 text-surface-400 transition-transform pointer-events-none ${isOpen ? 'rotate-180' : ''}`}
+            className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform pointer-events-none ${isOpen ? 'rotate-180' : ''}`}
           />
         </span>
       </div>
@@ -176,7 +186,7 @@ export default function SearchableSelect({
             className={`w-full px-3 py-2 text-left text-sm transition-colors ${
               highlightedIndex === 0
                 ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
-                : 'text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-700'
+                : 'text-surface-500 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-700'
             }`}
           >
             {emptyLabel}
@@ -184,7 +194,7 @@ export default function SearchableSelect({
           <div className="border-t border-surface-100 dark:border-surface-700" />
 
           {filtered.length === 0 ? (
-            <div className="px-3 py-3 text-sm text-surface-400 text-center">
+            <div className="px-3 py-3 text-sm text-surface-500 dark:text-surface-400 text-center">
               검색 결과 없음
             </div>
           ) : (

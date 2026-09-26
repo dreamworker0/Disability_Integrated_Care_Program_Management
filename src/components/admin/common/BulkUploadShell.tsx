@@ -8,6 +8,7 @@
  * 도메인 로직(엑셀 파싱, 이름 매칭, 업로드 함수)은 각 모달에 그대로 남기고,
  * 이 파일은 마크업/스타일만 담당한다. 파일 상태는 useBulkUploadFile 훅과 함께 쓴다.
  */
+import { useId } from 'react';
 import { X, FileSpreadsheet, Upload, Loader2, AlertTriangle } from 'lucide-react';
 import ModalShell from '../../common/ModalShell';
 
@@ -35,17 +36,18 @@ export default function BulkUploadShell({
   uploadErrors,
   children,
 }: BulkUploadShellProps) {
+  const titleId = useId();
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-lg">
+    <ModalShell isOpen={isOpen} onClose={onClose} closeOnEsc={!loading} ariaLabelledBy={titleId} maxWidthClass="max-w-lg">
       {/* 헤더 */}
       <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+        <h2 id={titleId} className="text-lg font-bold text-white flex items-center gap-2">
           <FileSpreadsheet className="w-5 h-5" />
           {title}
         </h2>
-        <button onClick={onClose} className="text-white/80 hover:text-white transition-colors">
+        <button type="button" aria-label="닫기" onClick={onClose} className="text-white/80 hover:text-white transition-colors">
           <X className="w-5 h-5" />
         </button>
       </div>
@@ -90,7 +92,7 @@ export function BulkUploadStep({ number, title, dimmed = false, children }: Bulk
       <div
         className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${
           dimmed
-            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 dark:text-surface-500'
+            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-500'
             : 'bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400'
         }`}
       >
@@ -173,10 +175,10 @@ export function BulkUploadDropzone({ selectedFile, fileInputRef, onFileSelect }:
           </>
         ) : (
           <>
-            <Upload className="w-8 h-8 text-surface-400" />
+            <Upload className="w-8 h-8 text-surface-500 dark:text-surface-400" />
             <div className="text-center">
               <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">파일 첨부하기</p>
-              <p className="text-xs text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
             </div>
           </>
         )}

@@ -61,7 +61,7 @@ export default function DailyPlanTemplateCard({ tmpl, users, handleLabelChange, 
                           className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold border ${
                             overridden
                               ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 border-amber-300 dark:border-amber-700'
-                              : 'bg-surface-100 dark:bg-surface-800/60 text-surface-400 dark:text-surface-600 border-surface-200 dark:border-surface-700'
+                              : 'bg-surface-100 dark:bg-surface-800/60 text-surface-500 dark:text-surface-600 border-surface-200 dark:border-surface-700'
                           }`}
                           title={overridden ? `${WEEKDAY_LABELS[w]}요일: 별도 시간표` : `${WEEKDAY_LABELS[w]}요일: 공통`}
                         >
@@ -115,9 +115,9 @@ export default function DailyPlanTemplateCard({ tmpl, users, handleLabelChange, 
                                     <span className="font-bold text-surface-800 dark:text-surface-200 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">{slot.name}</span>
                                   </div>
                                   <div className="flex items-center gap-1.5 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50 group-hover:bg-amber-50 dark:group-hover:bg-amber-900/20 group-hover:border-amber-200 dark:group-hover:border-amber-800/50 transition-colors">
-                                    <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 group-hover:text-amber-500 transition-colors" />
+                                    <Clock className="w-3.5 h-3.5 text-surface-500 dark:text-surface-500 group-hover:text-amber-500 transition-colors" />
                                     <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
-                                      {slot.startTime} <span className="text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
+                                      {slot.startTime} <span className="text-surface-500 dark:text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
                                     </span>
                                   </div>
                                 </div>
@@ -129,9 +129,9 @@ export default function DailyPlanTemplateCard({ tmpl, users, handleLabelChange, 
                       {/* 공통 시간표를 사용하는 요일이 있는 경우 간략 안내 */}
                       {tmpl.slots.length > 0 && WEEKDAY_ORDER.some(w => !tmpl.slotsByWeekday?.[w]?.length) && (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-medium text-surface-400 dark:text-surface-500 shrink-0">기타 요일</span>
+                          <span className="text-[10px] font-medium text-surface-500 dark:text-surface-500 shrink-0">기타 요일</span>
                           <div className="flex-1 h-px bg-surface-200 dark:bg-surface-700" />
-                          <span className="text-[10px] text-surface-400 dark:text-surface-500">공통 시간표 적용</span>
+                          <span className="text-[10px] text-surface-500 dark:text-surface-500">공통 시간표 적용</span>
                         </div>
                       )}
                     </div>
@@ -155,9 +155,9 @@ export default function DailyPlanTemplateCard({ tmpl, users, handleLabelChange, 
                           </div>
 
                           <div className="flex items-center gap-1.5 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50 group-hover:bg-primary-50 dark:group-hover:bg-primary-900/20 group-hover:border-primary-200 dark:group-hover:border-primary-800/50 transition-colors">
-                            <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500 group-hover:text-primary-500 transition-colors" />
+                            <Clock className="w-3.5 h-3.5 text-surface-500 dark:text-surface-500 group-hover:text-primary-500 transition-colors" />
                             <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
-                              {slot.startTime} <span className="text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
+                              {slot.startTime} <span className="text-surface-500 dark:text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
                             </span>
                           </div>
                         </div>

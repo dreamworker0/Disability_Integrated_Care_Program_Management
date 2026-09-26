@@ -67,6 +67,16 @@
   --app-brand-shadow-hover: 0 9px 24px rgba(87, 64, 200, 0.3);
 }
 
+/* 라이트 모드 보조 텍스트 대비(WCAG AA 4.5:1) — 2026-09 a11y 기본 정비.
+   보조 텍스트는 text-surface-500 을 쓴다. 원래 #7A718C 는 흰 배경 4.60:1 이지만 페이지 배경
+   surface-50 에서 4.39:1, surface-100 에서 4.08:1 로 AA 미달이라 라이트 모드에서만 한 단계
+   살짝 어둡게 쓴다(#736A84 → 흰 5.09 / surface-50 4.86 / surface-100 4.52).
+   다크 모드(html.dark)에서는 @theme 의 원래 값이 그대로 적용돼 다크 화면은 바뀌지 않는다.
+   surface-400(#A79EB8, 흰 배경 2.55:1)·300 은 라이트 모드 텍스트 색으로 쓰지 않는다. */
+html:not(.dark) {
+  --color-surface-500: #736A84;
+}
+
 html.dark {
   --app-canvas:
     radial-gradient(circle at 12% 0%, rgba(112, 84, 228, 0.18), transparent 36%),
@@ -237,7 +247,7 @@ html.dark {
 
   /* 입력 필드 */
   .input {
-    @apply w-full px-4 py-2.5 rounded-xl border border-surface-200 bg-white text-surface-900 placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all duration-200 dark:bg-surface-800 dark:border-surface-600 dark:text-surface-100 dark:placeholder:text-surface-500;
+    @apply w-full px-4 py-2.5 rounded-xl border border-surface-200 bg-white text-surface-900 placeholder:text-surface-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all duration-200 dark:bg-surface-800 dark:border-surface-600 dark:text-surface-100 dark:placeholder:text-surface-500;
   }
 
   .input-error {
@@ -417,5 +427,23 @@ html.font-large .text-sm {
   html,
   body {
     background: #fff !important;
+  }
+}
+
+/* 움직임 줄이기(WCAG 2.3.3) — OS 에서 '동작 줄이기'를 켠 사용자에게는 애니메이션·전환을
+   사실상 끄고(1ms 로 즉시 완료) 부드러운 스크롤도 끈다. 로딩 스피너(animate-spin)도 멈추지만
+   스피너 옆 문구·aria 상태로 진행 중임은 그대로 전달된다. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

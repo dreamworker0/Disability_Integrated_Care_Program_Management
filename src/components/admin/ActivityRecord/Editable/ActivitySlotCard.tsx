@@ -78,7 +78,7 @@ export function ActivitySlotCard({
             value={displayStartTime || ''}
             onChange={(e) => handleAddOrUpdate(record, plan || groupPlan, slot, 'startTime', e.target.value)}
           />
-          <span className="text-surface-400 font-medium shrink-0">~</span>
+          <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
           <input 
             type="time" 
             className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm" 
@@ -107,7 +107,7 @@ export function ActivitySlotCard({
             />
           ) : (
             <div className="flex items-center justify-between bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-lg px-3 py-2 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800">
-              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400'}`}>
+              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-500'}`}>
                 {displayProgram || '진행된 프로그램이 없습니다.'}
               </span>
               <button 
