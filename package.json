@@ -22,6 +22,7 @@
     "verify:invoker-bindings": "tsx scripts/verify-invoker-bindings.ts",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:verified": "tsx scripts/test-unit-verified.ts",
     "verify:service-identity": "vitest run src/__tests__/serviceIdentityHygiene.test.ts",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

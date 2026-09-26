@@ -86,9 +86,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      # --coverage로 vitest.config.js의 커버리지 임계치를 실제 게이트로 강제한다
+      # --coverage로 vitest.config.js의 커버리지 임계치를 실제 게이트로 강제한다.
+      # test:verified 는 워커 기동 실패로 조용히 빠진 테스트 파일이 있으면 실패시킨다.
       - name: Unit tests (+coverage gate)
-        run: npx vitest run --coverage
+        run: npm run test:verified -- --coverage
 
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
