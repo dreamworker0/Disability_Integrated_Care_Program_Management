@@ -21,9 +21,59 @@
  * (`storage-lifecycle.json` · `.agent/workflows/storage-lifecycle.md`).
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { log } from "../utils/helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreAdmin = require("@google-cloud/firestore");
+
+/** 내보내기에 필요한 FirestoreAdminClient 의 최소 모양 — 테스트에서 가짜로 대체한다. */
+export interface BackupClient {
+    databasePath(projectId: string, database: string): string;
+    exportDocuments(request: {
+        name: string;
+        outputUriPrefix: string;
+        collectionIds: string[];
+    }): Promise<[{ name?: string | null }, ...unknown[]]>;
+}
+
+type LogFn = typeof log;
+
+/**
+ * 내보내기를 시작하고 결과를 기록한다. 실패하면 ERROR 로그(→ Sentry + Discord 알림)를 남기고
+ * 다시 throw 한다.
+ *
+ * 예전에는 console.error + throw 만 해서, 실패가 Cloud Logging 에만 남고 아무에게도 알려지지
+ * 않았다(2026-08-16 PERMISSION_DENIED 도 로그를 직접 열어 보고서야 알았다). 조용히 실패하는
+ * 백업은 없는 백업보다 위험하다 — 복구가 필요한 순간에야 드러나기 때문이다.
+ *
+ * 한계: exportDocuments 는 장기 실행 작업을 **시작**만 한다. 시작 뒤 작업 자체가 실패하는
+ * 경우는 여기서 잡히지 않는다(작업 상태 확인은 OPERATIONS.md §4.2).
+ */
+export async function runFirestoreBackup(
+    client: BackupClient,
+    projectId: string,
+    outputUri: string,
+    logFn: LogFn = log,
+): Promise<void> {
+    try {
+        const [response] = await client.exportDocuments({
+            name: client.databasePath(projectId, "(default)"),
+            outputUriPrefix: outputUri,
+            collectionIds: [],
+        });
+        logFn("INFO", "backupFirestore", "Firestore 백업 시작", {
+            outputUri,
+            operation: response?.name ?? "",
+        });
+    } catch (err: unknown) {
+        // retryCount: 1 이라 일시적 오류라면 재시도가 성공할 수 있다 — 그 경우 이어서 INFO 가 남는다.
+        logFn("ERROR", "backupFirestore", "Firestore 주간 백업 실패 — 이번 주 백업이 없을 수 있음", {
+            outputUri,
+            error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+    }
+}
 
 /** 기본 스토리지 버킷 이름을 런타임 설정에서 읽는다(하드코딩 금지). */
 export function resolveBackupBucket(
@@ -60,23 +110,7 @@ export const backupFirestore = onSchedule(
         const dateStr = new Date().toISOString().split("T")[0];
         const outputUri = `gs://${bucket}/backups/firestore/${dateStr}`;
 
-        try {
-            const client = new firestoreAdmin.v1.FirestoreAdminClient();
-            const databaseName = client.databasePath(projectId, "(default)");
-
-            const [response] = await client.exportDocuments({
-                name: databaseName,
-                outputUriPrefix: outputUri,
-                collectionIds: [],
-            });
-
-            console.log(`Firestore backup started: ${outputUri}`);
-            console.log(`Operation: ${response.name}`);
-        } catch (err: unknown) {
-            // 삼키지 않는다 — 조용히 실패하는 백업은 없는 백업보다 위험하다.
-            // throw 하면 스케줄러 실행이 실패로 기록되고(retryCount: 1) 알림 대상이 된다.
-            console.error(`Firestore backup failed (${outputUri}):`, (err as Error).message);
-            throw err;
-        }
+        const client: BackupClient = new firestoreAdmin.v1.FirestoreAdminClient();
+        await runFirestoreBackup(client, projectId, outputUri);
     }
 );

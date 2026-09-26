@@ -201,12 +201,25 @@ service cloud.firestore {
       allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
 
       // 변경 이력 (서브컬렉션)
+      //
+      // 이력 문서의 orgId 만 보면 안 된다 — 그러면 다른 기관 이용자 경로 아래에 자기 기관
+      // orgId 를 단 문서를 끼워 넣을 수 있다. 부모 이용자 문서의 orgId 와 일치해야 한다.
+      // read 의 isOrgMember(resource.data.orgId) 는 list 평가를 위해 유지한다
+      // (deleteBeneficiary 가 where('orgId','==',orgId) 로 조회 — 필터가 그 값을 채운다).
+      // delete 는 부모와 같은 배치에서 지워지는데, get() 은 배치 이전 상태를 읽으므로 통과한다.
       match /hourHistories/{historyId} {
-        allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
-        allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
+        function parentOrgId() {
+          return get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId;
+        }
+        allow read: if (isOrgMember(resource.data.orgId) && resource.data.orgId == parentOrgId())
+                    || isSuperAdmin();
+        allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
+                      && request.resource.data.orgId == parentOrgId();
         allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
-                      && orgFieldUnchanged('orgId');
-        allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+                      && orgFieldUnchanged('orgId')
+                      && resource.data.orgId == parentOrgId();
+        allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                      && resource.data.orgId == parentOrgId();
       }
     }
 

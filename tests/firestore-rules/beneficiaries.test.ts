@@ -181,6 +181,45 @@ describe('beneficiaries/hourHistories — 서브컬렉션 목록 조회(list)', 
     );
   });
 
+  it('admin can create/update hourHistory under own-org beneficiary (add/updateBeneficiary path)', async () => {
+    await seedBeneficiary(ORG_A, 'ben-1');
+    const db = authed(env, ADMIN_A.uid, ADMIN_A.claims).firestore();
+    const ref = doc(db, 'beneficiaries', 'ben-1', 'hourHistories', '2026-03');
+    await assertSucceeds(setDoc(ref, { orgId: ORG_A, appliedYearMonth: '2026-03', hours: 8 }));
+    await assertSucceeds(setDoc(ref, { orgId: ORG_A, appliedYearMonth: '2026-03', hours: 9 }));
+  });
+
+  // 이력 문서의 orgId 만 검사하던 시절에는 다른 기관 이용자 경로 아래에 자기 기관 orgId 를
+  // 단 문서를 끼워 넣을 수 있었다. 부모 이용자 문서의 orgId 와 일치해야 한다.
+  it('admin CANNOT plant own-org hourHistory under a foreign-org beneficiary', async () => {
+    await seedBeneficiary(ORG_A, 'preexisting');
+    await seedBeneficiary(ORG_B, 'ben-b');
+    const db = authed(env, ADMIN_A.uid, ADMIN_A.claims).firestore();
+    await assertFails(
+      setDoc(doc(db, 'beneficiaries', 'ben-b', 'hourHistories', '2026-03'), {
+        orgId: ORG_A,
+        appliedYearMonth: '2026-03',
+        hours: 99,
+      }),
+    );
+  });
+
+  it('a mismatched hourHistory (own orgId under foreign beneficiary) is not readable or deletable', async () => {
+    await seedBeneficiary(ORG_A, 'preexisting');
+    await seedBeneficiary(ORG_B, 'ben-b');
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'beneficiaries', 'ben-b', 'hourHistories', '2026-03'), {
+        orgId: ORG_A,
+        appliedYearMonth: '2026-03',
+        hours: 99,
+      });
+    });
+    const db = authed(env, ADMIN_A.uid, ADMIN_A.claims).firestore();
+    const ref = doc(db, 'beneficiaries', 'ben-b', 'hourHistories', '2026-03');
+    await assertFails(getDoc(ref));
+    await assertFails(deleteDoc(ref));
+  });
+
   it('admin can delete hourHistories together with the parent (deleteBeneficiary path)', async () => {
     await seedHistories(ORG_A, 'ben-1');
     const db = authed(env, ADMIN_A.uid, ADMIN_A.claims).firestore();
