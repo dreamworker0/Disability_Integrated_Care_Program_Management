@@ -19,6 +19,10 @@ updates:
   # 보안은 손해보지 않는다: automated-security-fixes 가 켜져 있어 보안 PR 은 이
   # 스케줄과 무관하게 취약점 공개 즉시 올라온다. 늦어지는 것은 일반 버전 bump 뿐이다.
   # 대가는 한 PR 에 묶이는 변경이 커지는 것이고, 부담되면 weekly 로 되돌리면 된다.
+  # ignore(2026-09-26): 그룹 PR 은 메이저 하나만 막혀도 통째로 CI 가 깨진다(#50·#51 이 그랬다).
+  # 호환되는 생태계가 나올 때까지 아래 메이저만 제외한다 — ignore 는 version updates 에만
+  # 적용되므로 보안 PR 은 계속 올라온다. 조건이 풀리면 해당 항목을 지운다.
+  #   - typescript 7: typescript-eslint 8.x 가 지원하지 않는다("does not support TS 7.0" 로 lint 실패).
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -26,6 +30,9 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       all-dependencies:
         applies-to: version-updates
@@ -40,6 +47,9 @@ updates:
         patterns:
           - "*"
 
+  #   - typescript 7: 위와 같은 이유(루트 ESLint 가 functions/**/*.ts 도 typescript-eslint 로 검사한다).
+  #   - firebase-admin 14: firebase-functions-test@3.5.0 의 peer 범위가 firebase-admin ^13 까지라
+  #     `npm ci` 가 ERESOLVE 로 실패한다(firebase-functions-test 가 14 를 지원하면 해제).
   - package-ecosystem: npm
     directory: /functions
     schedule:
@@ -48,6 +58,11 @@ updates:
     labels:
       - dependencies
       - functions
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: firebase-admin
+        update-types: ["version-update:semver-major"]
     groups:
       all-dependencies:
         applies-to: version-updates
