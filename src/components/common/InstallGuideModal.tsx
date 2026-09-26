@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface InstallGuideModalProps {
     isOpen: boolean;
@@ -29,6 +30,11 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
         }
     }, [isOpen]);
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // 안내 전용 — Esc 로 닫아도 잃는 내용이 없다
+    useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc: true });
+
     if (!isOpen) return null;
 
     const handleInstallClick = async () => {
@@ -50,7 +56,8 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
         >
             <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
             <div
-                className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl relative animate-scale-in"
+                ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+                className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl relative animate-scale-in focus:outline-none"
             >
                 {/* 닫기 버튼 */}
                 <button
@@ -68,7 +75,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
                         <div className="w-12 h-12 bg-indigo-500/10 rounded-2xl flex items-center justify-center border border-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.1)] mx-auto mb-3">
                             <span className="text-2xl">📲</span>
                         </div>
-                        <h3 className="text-lg font-bold text-white">홈 화면에 앱 설치하기</h3>
+                        <h3 id={titleId} className="text-lg font-bold text-white">홈 화면에 앱 설치하기</h3>
                         <p className="text-slate-400 text-xs mt-1 leading-relaxed">
                             웹 브라우저를 켜지 않고 앱 아이콘으로 빠르게 실행하고,<br />
                             중요한 알림을 실시간 푸시로 받으실 수 있습니다.

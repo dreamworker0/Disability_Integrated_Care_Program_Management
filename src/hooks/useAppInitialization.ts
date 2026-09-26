@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { useThemeStore } from '../store/useThemeStore';
 import { useFontSizeStore } from '../store/useFontSizeStore';
 import { useAuth } from './useAuth';
-import { useOrientationLock } from './useOrientationLock';
 import { updateUser } from '../lib/firestore/users';
 import { logger } from '../lib/logger';
 import { toast } from 'react-hot-toast';
@@ -12,7 +11,6 @@ export function useAppInitialization() {
   const setTheme = useThemeStore(state => state.setTheme);
   const fontSize = useFontSizeStore(state => state.fontSize);
   const { user, userData } = useAuth();
-  useOrientationLock();
 
   // <html>에 dark 클래스 토글 + theme-color 메타 태그 동기화
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { X, Lock } from 'lucide-react';
 
 export type ModalState = {
@@ -41,6 +43,11 @@ export default function RecordModal({
   setRecordData,
   beneficiaryName,
 }: RecordModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+  useDialogA11y({ isOpen: true, dialogRef, closeOnEsc: false });
+
   // 현재 시각을 'HH:mm'으로 반환 ("지금" 버튼용)
   const nowHHmm = () => {
     const d = new Date();
@@ -48,17 +55,17 @@ export default function RecordModal({
   };
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
-      <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none focus:outline-none">
         <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30 shrink-0">
           <div>
-            <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50">
+            <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-50">
               {isReadOnly ? '활동 일지 확인' : activeModal.mode === 'edit' ? '활동 일지 수정' : '활동 일지 작성'}
             </h3>
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-0.5">
               {beneficiaryName} 당사자
             </p>
           </div>
-          <button onClick={onClose} className="p-2 text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
+          <button type="button" onClick={onClose} aria-label="닫기" className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -74,10 +81,10 @@ export default function RecordModal({
 
             {/* 출결 상태 토글 (출석 / 결석) */}
             <div>
-              <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+              <p id={`${titleId}-attendance`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                 출결 상태
-              </label>
-              <div className="grid grid-cols-2 gap-2 p-1 bg-surface-100 dark:bg-surface-800 rounded-xl">
+              </p>
+              <div role="group" aria-labelledby={`${titleId}-attendance`} className="grid grid-cols-2 gap-2 p-1 bg-surface-100 dark:bg-surface-800 rounded-xl">
                 {(['present', 'absent'] as const).map(opt => {
                   const active = recordData.attendance === opt;
                   const isAbsentOpt = opt === 'absent';
@@ -105,10 +112,11 @@ export default function RecordModal({
             {recordData.attendance === 'absent' ? (
               /* 결석 사유 (자유 서술) */
               <div className="flex flex-col flex-1 min-h-[200px]">
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <label htmlFor={`${titleId}-absent-notes`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   결석 사유
                 </label>
                 <textarea
+                  id={`${titleId}-absent-notes`}
                   readOnly={isReadOnly}
                   className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
                     isReadOnly
@@ -125,16 +133,17 @@ export default function RecordModal({
                 {/* 등원 / 하원 시간 (모두 선택 — 필요한 것만 입력) */}
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="flex-1 min-w-0">
-                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                      🚌 등원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                    <label htmlFor={`${titleId}-start`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🚌 등원 시간 <span className="text-surface-500 dark:text-surface-500 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
+                        id={`${titleId}-start`}
                         type="time"
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
                           isReadOnly
-                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
                             : ''
                         }`}
                         value={recordData.startTime}
@@ -152,16 +161,17 @@ export default function RecordModal({
                     </div>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                      🏠 하원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                    <label htmlFor={`${titleId}-end`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🏠 하원 시간 <span className="text-surface-500 dark:text-surface-500 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
+                        id={`${titleId}-end`}
                         type="time"
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
                           isReadOnly
-                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
                             : ''
                         }`}
                         value={recordData.endTime}
@@ -182,10 +192,11 @@ export default function RecordModal({
 
                 {/* 활동 내용 및 관찰 기록 */}
                 <div className="flex flex-col flex-1 min-h-[200px]">
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                    활동 내용 및 관찰 기록 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                  <label htmlFor={`${titleId}-content`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                    활동 내용 및 관찰 기록 <span className="text-surface-500 dark:text-surface-500 font-normal">(선택)</span>
                   </label>
                   <textarea
+                    id={`${titleId}-content`}
                     readOnly={isReadOnly}
                     className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
                       isReadOnly

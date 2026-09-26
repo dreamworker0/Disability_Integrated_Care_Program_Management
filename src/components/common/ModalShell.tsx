@@ -4,10 +4,16 @@
  * 프로젝트 전반의 모달이 동일한 backdrop/컨테이너 마크업을 중복 작성하던 것을
  * 한곳으로 모은다. 헤더·바디·푸터는 children 으로 자유롭게 구성한다.
  *
- * 동작(ESC/backdrop 클릭 닫기·배경 스크롤 잠금)은 모달마다 제각각이거나 없었으므로,
- * 기본값을 모두 off 로 두어 기존 동작을 그대로 보존한다. 필요한 모달만 opt-in 한다.
+ * 접근성(2026-09 a11y 기본 정비): 카드 컨테이너가 role="dialog" + aria-modal 이고,
+ * `ariaLabelledBy`(제목 요소 id) 또는 `ariaLabel` 로 이름을 갖는다. 열리면 포커스가 안으로
+ * 들어가고 Tab 이 안에서 순환하며, 닫히면 열기 직전 요소로 포커스가 돌아간다(useDialogA11y).
+ *
+ * ESC 닫기는 **기본 on** 이다(onClose 가 있을 때). 입력 중인 내용을 Esc 한 번에 잃을 수 있는
+ * 모달(일괄 입력 그리드 등)은 `closeOnEsc={false}` 로 명시적으로 끈다.
+ * backdrop 클릭 닫기는 같은 이유로 기본 off — 필요한 모달만 opt-in 한다.
  */
-import { useEffect } from 'react';
+import { useRef } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface ModalShellProps {
     /** 열림 여부. false 면 아무것도 렌더하지 않는다. */
@@ -25,8 +31,14 @@ interface ModalShellProps {
     backdropClassName?: string;
     /** backdrop(바깥 영역) 클릭 시 onClose 호출. 기본 false */
     closeOnBackdrop?: boolean;
-    /** ESC 키 입력 시 onClose 호출. 기본 false */
+    /** ESC 키 입력 시 onClose 호출. 기본 true — 입력 유실 위험이 있는 모달만 false 로 끈다 */
     closeOnEsc?: boolean;
+    /** 대화상자 제목 요소의 id (aria-labelledby). 제목이 보이면 이쪽을 쓴다 */
+    ariaLabelledBy?: string;
+    /** 보이는 제목이 없을 때의 대화상자 이름 (aria-label) */
+    ariaLabel?: string;
+    /** 설명 요소의 id (aria-describedby) */
+    ariaDescribedBy?: string;
 }
 
 export default function ModalShell({
@@ -38,16 +50,13 @@ export default function ModalShell({
     containerClassName = '',
     backdropClassName = '',
     closeOnBackdrop = false,
-    closeOnEsc = false,
+    closeOnEsc = true,
+    ariaLabelledBy,
+    ariaLabel,
+    ariaDescribedBy,
 }: ModalShellProps) {
-    useEffect(() => {
-        if (!isOpen || !closeOnEsc) return;
-        const handler = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose?.();
-        };
-        document.addEventListener('keydown', handler);
-        return () => document.removeEventListener('keydown', handler);
-    }, [isOpen, closeOnEsc, onClose]);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc });
 
     if (!isOpen) return null;
 
@@ -63,7 +72,16 @@ export default function ModalShell({
                     onClick={() => onClose?.()}
                 />
             )}
-            <div className={`relative bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden flex flex-col ${containerClassName}`}>
+            <div
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={ariaLabelledBy}
+                aria-label={ariaLabelledBy ? undefined : ariaLabel}
+                aria-describedby={ariaDescribedBy}
+                tabIndex={-1}
+                className={`relative bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden flex flex-col ${containerClassName} focus:outline-none`}
+            >
                 {children}
             </div>
         </div>

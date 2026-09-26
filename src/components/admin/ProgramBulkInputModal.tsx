@@ -235,7 +235,7 @@ function ProgramBulkInputModal({
             }`}
             onFocus={() => setActiveRowIndex(index)}
           >
-            <td className="px-3 py-2 text-center text-surface-400 font-medium">
+            <td className="px-3 py-2 text-center text-surface-500 dark:text-surface-400 font-medium">
               {index + 1}
             </td>
             <td className="px-2 py-1">
@@ -279,6 +279,7 @@ function ProgramBulkInputModal({
                   onFocus={() => setActiveColIndex(3)}
                   className="w-4 h-4 text-primary-600 rounded border-surface-300"
                 />
+                <span className="sr-only">{index + 1}행 활성</span>
               </label>
             </td>
             <td className="px-2 py-1 text-center">

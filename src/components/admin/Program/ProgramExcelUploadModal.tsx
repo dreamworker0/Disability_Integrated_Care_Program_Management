@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { FileSpreadsheet, X, Download, Upload, Loader2 } from 'lucide-react';
 
 interface Props {
@@ -28,18 +29,24 @@ function ProgramExcelUploadModal({
   uploading,
   onExcelUploadClick,
 }: Props) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // 파일 선택뿐이라 Esc 닫기 허용 — 업로드 진행 중에는 막는다
+  useDialogA11y({ isOpen: bulkModalOpen, dialogRef, onClose: closeBulkModal, closeOnEsc: !uploading });
+
   if (!bulkModalOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col focus:outline-none">
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id={titleId} className="text-lg font-bold text-white flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5" />
             프로그램 일괄 업로드
           </h2>
           <button
             onClick={closeBulkModal}
+            aria-label="닫기"
             className="text-white/80 hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />
@@ -88,7 +95,7 @@ function ProgramExcelUploadModal({
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-surface-400">대분류 가능 값: <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">내부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">외부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">협력</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">송영</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">기타</code></p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">대분류 가능 값: <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">내부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">외부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">협력</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">송영</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">기타</code></p>
             </div>
           </div>
 
@@ -116,10 +123,10 @@ function ProgramExcelUploadModal({
                   </>
                 ) : (
                   <>
-                    <Upload className="w-8 h-8 text-surface-400" />
+                    <Upload className="w-8 h-8 text-surface-500 dark:text-surface-400" />
                     <div className="text-center">
                       <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">파일 첨부하기</p>
-                      <p className="text-xs text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
+                      <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
                     </div>
                   </>
                 )}

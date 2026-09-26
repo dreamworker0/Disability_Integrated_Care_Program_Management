@@ -98,6 +98,7 @@ export default function VoucherListTable({
                             <div className="flex items-center justify-center gap-1 pt-4 border-t border-surface-100 dark:border-surface-800">
                                 <button 
                                     onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                    aria-label="이전 페이지"
                                     disabled={currentPage === 1}
                                     className="p-1.5 rounded-lg text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-30 transition-colors"
                                 >
@@ -122,6 +123,7 @@ export default function VoucherListTable({
 
                                 <button 
                                     onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                    aria-label="다음 페이지"
                                     disabled={currentPage === totalPages}
                                     className="p-1.5 rounded-lg text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-30 transition-colors"
                                 >

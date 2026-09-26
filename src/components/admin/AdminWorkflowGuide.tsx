@@ -98,14 +98,14 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
         </h2>
         <button
           onClick={() => setDismissed(true)}
-          className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+          className="text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
           aria-label="닫기"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
       <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
-        기록지를 출력하려면 아래 순서로 준비하세요. <span className="text-surface-400">(이번 달 기준)</span>
+        기록지를 출력하려면 아래 순서로 준비하세요. <span className="text-surface-500 dark:text-surface-400">(이번 달 기준)</span>
       </p>
 
       <ol className="space-y-2">
@@ -122,7 +122,7 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
             >
               {s.done
                 ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                : <Circle className={`w-5 h-5 shrink-0 ${isNext ? 'text-primary-500' : 'text-surface-300 dark:text-surface-600'}`} />}
+                : <Circle className={`w-5 h-5 shrink-0 ${isNext ? 'text-primary-500' : 'text-surface-500 dark:text-surface-600'}`} />}
               <div className="min-w-0 flex-1">
                 <p className={`text-sm font-semibold ${s.done ? 'text-surface-500 dark:text-surface-400' : 'text-surface-900 dark:text-surface-100'}`}>
                   STEP {s.n}. {s.title}
