@@ -6,7 +6,7 @@
         "build": "tsc",
         "build:watch": "tsc --watch",
         "test": "jest --verbose --testPathIgnorePatterns=emulator",
-        "test:emulator": "jest --verbose --runInBand --testPathPatterns=\"emulator\\.test\"",
+        "test:emulator": "jest --verbose --runInBand --testTimeout=30000 --testPathPatterns=\"emulator\\.test\"",
         "serve": "npm run build && firebase emulators:start --only functions",
         "shell": "npm run build && firebase functions:shell",
         "start": "npm run shell",
@@ -42,6 +42,9 @@
         "roots": [
             "<rootDir>/src"
         ],
+        "moduleNameMapper": {
+            "^uuid$": "<rootDir>/jest/uuidShim.ts"
+        },
         "transform": {
             "^.+\\.tsx?$": [
                 "ts-jest",

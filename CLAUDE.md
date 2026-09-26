@@ -29,7 +29,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run validate:deploy-env` | Pre-deploy env validation — reads `.env`/`.env.local` **and `functions/.env`** (the local split that `ENV_FILE` is the union of) and `exit 1`s on missing/malformed values, mismatch with the committed `firebase-messaging-sw.js`, or the same key differing between files. Needs filled env files, so it fails by design in cloud sessions |
 | `npm run verify:invoker-bindings` | Post-`--only functions` check that Cloud Run `allUsers`/`run.invoker` bindings match policy, both directions (needs GCP credentials — unavailable in cloud sessions) |
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
-| `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests run separately via `npm run test:emulator` |
+| `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests (`*.emulator.test.ts`) run separately via `npm run test:emulator` under auth+firestore emulators — `npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"`. CI runs them (`ci.yml` "Functions emulator tests"); pre-push does not |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
 | `firebase deploy` / `--only functions` / `--only firestore:rules,storage` | Deploy |
 
