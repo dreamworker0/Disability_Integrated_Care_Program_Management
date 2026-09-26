@@ -62,7 +62,8 @@ export default function OrgWithdrawalSection({ org }: OrgWithdrawalSectionProps)
             message:
                 `${orgName} 기관을 정말 탈퇴하시겠습니까?\n\n` +
                 '• 소속된 모든 직원의 접근이 즉시 차단됩니다.\n' +
-                '• 30일 내에는 운영자에게 요청해 복구할 수 있으나, 이후 모든 데이터가 영구 삭제됩니다.',
+                '• 30일 내에는 운영자에게 요청해 복구할 수 있으나, 이후 이용자 정보·활동기록·직원 계정 등 모든 데이터가 영구 삭제됩니다.\n' +
+                '• 결제 기록만 관련 법령에 따른 보관 의무 때문에 남습니다.',
             confirmText: '탈퇴 진행',
             confirmColor: 'danger',
         });
@@ -85,7 +86,7 @@ export default function OrgWithdrawalSection({ org }: OrgWithdrawalSectionProps)
             <h2 className="text-lg font-semibold text-red-600 dark:text-red-400 mb-2">기관 탈퇴</h2>
             <p className="text-sm text-surface-500 dark:text-surface-400 mb-4">
                 서비스 이용을 중단하고 기관을 탈퇴합니다. 탈퇴 시 소속 직원의 접근이 차단되며,
-                30일 후 모든 데이터가 영구 삭제됩니다.
+                30일 후 모든 데이터가 영구 삭제됩니다(결제 기록은 법정 보관 의무에 따라 보관).
             </p>
             <button
                 type="button"
