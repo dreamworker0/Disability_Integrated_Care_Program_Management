@@ -33,8 +33,13 @@ ls src/components/common/
 
 - **`ModalShell`** (`src/components/common/ModalShell.tsx`) — 모달의 backdrop + 중앙 정렬 + 카드
   컨테이너를 공통화한 구조 래퍼. 새 모달은 backdrop 마크업을 직접 작성하지 말고 이걸 사용한다.
-  헤더·바디·푸터는 children으로 구성하고, ESC/backdrop 닫기·스크롤 잠금은 **기본 off — opt-in**
-  (`closeOnEsc`, `closeOnBackdrop`). 중첩 모달은 `zIndexClass`로 z-index를 지정한다.
+  헤더·바디·푸터는 children으로 구성한다. 카드가 `role="dialog"` + `aria-modal` 이며 제목 요소의 id 를
+  `ariaLabelledBy` 로 넘긴다(`useId()`; 보이는 제목이 없으면 `ariaLabel`). 열리면 포커스가 안으로 들어가고
+  Tab 이 갇히며 닫히면 열기 직전 요소로 돌아간다(`useDialogA11y`). **ESC 닫기는 기본 on**(`onClose` 필요) —
+  입력 유실 위험이 있는 폼·그리드 모달은 `closeOnEsc={false}` 로 끈다. backdrop 닫기는 기본 off(`closeOnBackdrop` opt-in).
+  중첩 모달은 `zIndexClass`로 z-index를 지정한다(Esc 는 가장 위 모달만 닫는다).
+- **`useDialogA11y`** (`src/hooks/useDialogA11y.ts`) — ModalShell 을 못 쓰는 모달(풀스크린 미리보기 등)은
+  카드에 `ref` + `role="dialog"` + `aria-modal="true"` + `aria-labelledby` + `tabIndex={-1}` 를 달고 이 훅을 직접 쓴다.
 - **`ConfirmModal`** — 직접 렌더링하지 말고 `useConfirm()` 훅을 경유한다.
 - **`SearchableSelect`** — 검색 가능한 셀렉트. 긴 목록(이용자·프로그램 등) 선택 UI에 재사용.
 - **`ErrorBoundary`** — React 에러 경계. 페이지급 컴포넌트는 이것으로 감싼다.

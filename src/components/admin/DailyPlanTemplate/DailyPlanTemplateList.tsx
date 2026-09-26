@@ -26,7 +26,7 @@ export default function DailyPlanTemplateList({ templates, usageMap, selectedId,
         <h2 id="daily-plan-template-list-label" className="text-sm font-bold text-surface-800 dark:text-surface-100">
           계획틀 목록
         </h2>
-        <span className="text-xs font-medium text-surface-400 dark:text-surface-500">{templates.length}개</span>
+        <span className="text-xs font-medium text-surface-500 dark:text-surface-500">{templates.length}개</span>
       </div>
 
       <ul

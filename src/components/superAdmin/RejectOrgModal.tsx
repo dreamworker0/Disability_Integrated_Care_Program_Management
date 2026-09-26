@@ -6,7 +6,7 @@
  * 발송 문구 조립은 서버(sendRejectionAlimtalk)가 담당하고 이 미리보기는 같은 규칙의 재현이다 —
  * lib/constants 의 ORG_REJECTION_REASONS 를 고치면 서버 라벨도 함께 고쳐야 한다.
  */
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import ModalShell from '../common/ModalShell';
 import { ORG_REJECTION_REASONS, type OrgRejectionReason } from '../../lib/constants';
 
@@ -33,6 +33,7 @@ export default function RejectOrgModal({
 }: RejectOrgModalProps) {
     const [reason, setReason] = useState<OrgRejectionReason | ''>('');
     const [detail, setDetail] = useState('');
+    const titleId = useId();
 
     // '기타'는 라벨만으로는 아무 정보가 없으므로 상세 입력을 필수로 받는다.
     const detailRequired = reason === 'etc';
@@ -56,9 +57,9 @@ export default function RejectOrgModal({
         : '';
 
     return (
-        <ModalShell isOpen={isOpen} onClose={handleClose} closeOnEsc closeOnBackdrop maxWidthClass="max-w-lg" containerClassName="max-h-[90vh]">
+        <ModalShell isOpen={isOpen} onClose={handleClose} ariaLabelledBy={titleId} closeOnBackdrop maxWidthClass="max-w-lg" containerClassName="max-h-[90vh]">
             <div className="p-6 overflow-y-auto">
-                <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 신청 거절</h3>
+                <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 신청 거절</h3>
                 <p className="text-sm text-surface-500 dark:text-surface-400 mb-5">
                     <span className="font-semibold text-surface-700 dark:text-surface-300">{orgName}</span> 기관의 신청을 거절합니다.
                     선택한 사유는 신청자에게 알림톡으로 발송됩니다.
@@ -98,7 +99,7 @@ export default function RejectOrgModal({
                         className="input w-full resize-none"
                         aria-label="상세 거절 사유"
                     />
-                    <p className="mt-1 text-xs text-surface-400">{detail.length}/700자</p>
+                    <p className="mt-1 text-xs text-surface-500 dark:text-surface-400">{detail.length}/700자</p>
                 </div>
 
                 {/* 발송 문구 미리보기 */}

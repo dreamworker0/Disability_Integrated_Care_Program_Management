@@ -80,7 +80,7 @@ export default function AdminOnboardingWizard({ inviteCode, organizationId, onDi
                 </h2>
                 <button
                     onClick={handleDismiss}
-                    className="text-xs text-surface-400 hover:text-surface-600 dark:text-surface-400 transition-colors"
+                    className="text-xs text-surface-500 hover:text-surface-600 dark:text-surface-400 transition-colors"
                 >
                     건너뛰기
                 </button>

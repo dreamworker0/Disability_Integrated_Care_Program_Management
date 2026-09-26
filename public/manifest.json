@@ -7,7 +7,6 @@
     "display": "standalone",
     "background_color": "#f8fafc",
     "theme_color": "#f8fafc",
-    "orientation": "portrait",
     "categories": [
         "business",
         "productivity"

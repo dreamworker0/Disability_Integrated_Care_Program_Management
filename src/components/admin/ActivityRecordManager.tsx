@@ -131,10 +131,10 @@ function ActivityRecordManager() {
                 .filter(ben => ben.name.toLowerCase().includes(managerState.searchTerm.toLowerCase()))
                 .filter(ben => isBeneficiaryActiveOnDate(ben, managerState.popoverDate!));
               if (managerState.activeClients.length === 0) {
-                return <p className="text-xs text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>;
+                return <p className="text-xs text-surface-500 dark:text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>;
               }
               if (selectableClients.length === 0) {
-                return <p className="text-xs text-surface-400 px-1 py-2">이 날짜에 기록을 넣을 수 있는 이용자가 없습니다. (종결일자 이후이거나 검색 결과 없음)</p>;
+                return <p className="text-xs text-surface-500 dark:text-surface-400 px-1 py-2">이 날짜에 기록을 넣을 수 있는 이용자가 없습니다. (종결일자 이후이거나 검색 결과 없음)</p>;
               }
               return selectableClients
                 .map(ben => {
@@ -159,7 +159,7 @@ function ActivityRecordManager() {
           </div>
           <button
             onClick={() => managerState.setPopoverDate(null)}
-            className="mt-2 w-full text-xs text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 py-1 transition-colors"
+            className="mt-2 w-full text-xs text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 py-1 transition-colors"
           >
             닫기
           </button>

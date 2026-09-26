@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import useOrgApplication from '../../hooks/useOrgApplication';
@@ -6,6 +7,7 @@ import SEOHead from '../common/SEOHead';
 export default function OrgApplicationPage() {
     useForceLightMode();
     const navigate = useNavigate();
+    const fieldId = useId();
 
     const {
         form, imageFile, imagePreview, loading, ocrStatus,
@@ -73,24 +75,27 @@ export default function OrgApplicationPage() {
                     <div className="space-y-4">
                         <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">신청자 정보</h3>
                         <div>
-                            <label className="label">이름 <span className="text-red-500">*</span></label>
+                            <label htmlFor={`${fieldId}-name`} className="label">이름 <span className="text-red-500">*</span></label>
                             <input
+                                id={`${fieldId}-name`}
                                 type="text" name="applicantName" value={form.applicantName}
                                 onChange={handleChange} className="input" placeholder="홍길동" required
                                 autoFocus
                             />
                         </div>
                         <div>
-                            <label className="label">이메일 <span className="text-red-500">*</span></label>
+                            <label htmlFor={`${fieldId}-email`} className="label">이메일 <span className="text-red-500">*</span></label>
                             <input
+                                id={`${fieldId}-email`}
                                 type="email" name="applicantEmail" value={form.applicantEmail}
                                 onChange={handleChange} className={`input ${currentUser?.email ? 'bg-surface-50 dark:bg-surface-800' : ''}`} readOnly={!!currentUser?.email}
                                 placeholder="example@email.com" required
                             />
                         </div>
                         <div>
-                            <label className="label">전화번호</label>
+                            <label htmlFor={`${fieldId}-phone`} className="label">전화번호</label>
                             <input
+                                id={`${fieldId}-phone`}
                                 type="tel" name="applicantPhone" value={form.applicantPhone}
                                 onChange={handlePhoneChange} className="input" placeholder="010-0000-0000"
                             />
@@ -103,15 +108,16 @@ export default function OrgApplicationPage() {
                     <div className="space-y-4">
                         <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">기관 정보</h3>
                         <div>
-                            <label className="label">기관명 <span className="text-red-500">*</span></label>
+                            <label htmlFor={`${fieldId}-org`} className="label">기관명 <span className="text-red-500">*</span></label>
                             <input
+                                id={`${fieldId}-org`}
                                 type="text" name="orgName" value={form.orgName}
                                 onChange={handleChange} className="input" placeholder="○○복지관" required
                             />
                         </div>
 
                         <div>
-                            <label className="label">비영리 증빙서류 (고유번호증 또는 사업자등록증) <span className="text-red-500">*</span></label>
+                            <label htmlFor={`${fieldId}-file`} className="label">비영리 증빙서류 (고유번호증 또는 사업자등록증) <span className="text-red-500">*</span></label>
                             <div
                                 role="button"
                                 tabIndex={0}
@@ -149,26 +155,28 @@ export default function OrgApplicationPage() {
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v13.5A1.5 1.5 0 0 0 3.75 21z" />
                                         </svg>
                                         <p className="text-sm text-surface-500 dark:text-surface-400">{isDragging ? '여기에 놓으세요!' : '클릭 또는 드래그하여 업로드'}</p>
-                                        <p className="text-xs text-surface-400">JPG, PNG, PDF (5MB 이하)</p>
+                                        <p className="text-xs text-surface-500 dark:text-surface-400">JPG, PNG, PDF (5MB 이하)</p>
                                     </div>
                                 )}
                             </div>
                             <input
+                                id={`${fieldId}-file`}
                                 ref={fileInputRef}
                                 type="file"
                                 accept="image/jpeg,image/png,application/pdf"
                                 onChange={handleImageChange}
                                 className="hidden"
                             />
-                            <p className="text-xs text-surface-400 dark:text-surface-500 mt-2">
+                            <p className="text-xs text-surface-500 dark:text-surface-500 mt-2">
                                 ※ 사회복지시설신고증은 증빙서류로 인정되지 않습니다. 고유번호증 또는 사업자등록증을 업로드해주세요.
                                 <br />※ 신청 시 서류를 자동으로 확인합니다. 비영리 증빙으로 인정되지 않는 서류이거나 글자가 보이지 않으면 접수되지 않습니다.
                             </p>
                         </div>
 
                         <div>
-                            <label className="label">하고 싶은 말</label>
+                            <label htmlFor={`${fieldId}-message`} className="label">하고 싶은 말</label>
                             <textarea
+                                id={`${fieldId}-message`}
                                 name="message"
                                 value={form.message}
                                 onChange={handleChange}
@@ -177,7 +185,7 @@ export default function OrgApplicationPage() {
                                 maxLength={500}
                                 rows={3}
                             />
-                            <p className="text-xs text-surface-400 dark:text-surface-500 mt-1 text-right">
+                            <p className="text-xs text-surface-500 dark:text-surface-500 mt-1 text-right">
                                 {form.message.length}/500
                             </p>
                         </div>

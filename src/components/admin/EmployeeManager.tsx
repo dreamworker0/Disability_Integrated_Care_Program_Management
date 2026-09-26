@@ -79,7 +79,7 @@ function EmployeeManager() {
                 <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
                         <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400">직원 초대</h3>
-                        <button onClick={handleRegenerateCode} disabled={regenerating} className="btn-ghost btn-sm text-surface-400 hover:text-amber-600" title="초대 코드 재발급">
+                        <button onClick={handleRegenerateCode} disabled={regenerating} className="btn-ghost btn-sm text-surface-500 dark:text-surface-400 hover:text-amber-600" title="초대 코드 재발급">
                             <svg className={`w-4 h-4 ${regenerating ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
                             </svg>
@@ -132,7 +132,7 @@ function EmployeeManager() {
                             </div>
                         </div>
                     </div>
-                    <p className="text-xs text-surface-400 mt-1">이 링크 또는 기관 코드를 소속 직원에게 공유해 주세요. 직원 가입 시 자동으로 연결됩니다.</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">이 링크 또는 기관 코드를 소속 직원에게 공유해 주세요. 직원 가입 시 자동으로 연결됩니다.</p>
                 </div>
             </div>
 

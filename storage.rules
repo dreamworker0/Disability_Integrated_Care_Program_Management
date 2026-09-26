@@ -1,46 +1,56 @@
 rules_version = '2';
 
-// === 헬퍼 함수 (Custom Claims 기반 — Firestore get() 호출 최소화) ===
-function isSuperAdmin() {
-  return request.auth != null && request.auth.token.role == 'superAdmin';
+// === 헬퍼 함수 (Custom Claims 기반 — Firestore get() 호출 없음) ===
+function isSignedIn() {
+  return request.auth != null;
 }
 
-function isOrgMember(orgId) {
-  return request.auth != null && request.auth.token.orgId == orgId;
+function isSuperAdmin() {
+  return isSignedIn() && request.auth.token.role == 'superAdmin';
+}
+
+function isOrgAdmin(orgId) {
+  return isSignedIn()
+    && request.auth.token.orgId == orgId
+    && request.auth.token.role == 'admin';
 }
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // 기관 고유번호증 사본 업로드
-    // 신청자는 아직 Custom Claims가 없으므로 Firestore fallback 유지
+    // 기관 파일 (현재는 고유번호증 사본 uniqueNumberImage.{jpg,pdf} 뿐)
+    //
+    // 클라이언트 쓰기는 전면 금지한다. 고유번호증은 submitOrgApplication 이 올리고
+    // cleanupCertificateImages 가 지운다 — 둘 다 Admin SDK 라 이 규칙을 거치지 않는다.
+    // 직인은 Storage 가 아니라 Firestore data URI 로 저장한다(add-storage-upload 스킬 참고).
+    //
+    // 예전 규칙은 기관 멤버(직원 포함)에게 이 경로 전체 쓰기를 열어 두어, 직원이 OCR 심사
+    // 근거인 고유번호증을 덮어쓰거나 임의 파일을 올릴 수 있었다. 또 신청자 fallback
+    // (organizations.applicantUid == uid)은 실제 신청이 applicantUid 를 "anonymous-app" 으로
+    // 저장하므로 한 번도 참이 된 적이 없고, 로그인 사용자가 만든 기관 문서를 통해 파일 호스팅에
+    // 악용될 수 있었다. 둘 다 제거했다.
+    //
+    // 읽기: 화면은 Firestore 에 저장된 토큰 URL 로 열어 이 규칙을 거치지 않는다. 규칙 기반 읽기는
+    // 심사하는 superAdmin 과 해당 기관 admin 으로 한정한다.
     match /organizations/{orgId}/{allPaths=**} {
-      allow read: if isOrgMember(orgId)
-                  || isSuperAdmin()
-                  || (request.auth != null
-                      && firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid);
-      allow write: if request.auth != null
-                   && request.resource.size < 5 * 1024 * 1024
-                   && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf')
-                   && (isOrgMember(orgId)
-                       || firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid);
+      allow read: if isSuperAdmin() || isOrgAdmin(orgId);
+      allow write: if false;
     }
 
-    // OCR 인식 오류 신고 이미지 업로드 (본인 폴더만)
-    match /feedbacks/ocr-report/{userId}/{fileName} {
-      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-      allow write: if request.auth != null
-                   && request.auth.uid == userId
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
-    }
-
-    // 일반 피드백 이미지 업로드 (본인 폴더만)
+    // 의견 보내기 첨부 이미지 (FeedbackForm — 본인 폴더, `${Date.now()}_${i}.jpg`)
+    // 새로 올리기만 허용한다(덮어쓰기·삭제 불가). 파일명 형식을 고정해 임의 파일 호스팅을 막는다.
+    // contentType 은 image/* 로 둔다 — 압축에 실패하면 원본(HEIC 등)을 그대로 올리기 때문이다.
+    // Storage 에서는 기존 파일 위에 올리는 것도 create 로 평가되므로 resource == null 로 막는다.
     match /feedbacks/{userId}/{fileName} {
-      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-      allow write: if request.auth != null
-                   && request.auth.uid == userId
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow read: if (isSignedIn() && request.auth.uid == userId) || isSuperAdmin();
+      allow create: if isSignedIn()
+                    && resource == null
+                    && request.auth.uid == userId
+                    && fileName.matches('[0-9]{13}_[0-9]{1,2}[.]jpg')
+                    && request.resource.size < 5 * 1024 * 1024
+                    && request.resource.contentType.matches('image/.*');
     }
+
+    // 그 밖의 경로는 매칭 블록이 없으므로 기본 거부된다.
+    // (예전 feedbacks/ocr-report/ 블록은 사용처가 없어 제거했다 — 필요해지면 위 골격으로 다시 추가)
   }
 }
