@@ -113,7 +113,10 @@ service cloud.firestore {
                               'approvedAt', 'rejectedAt', 'deletedAt', 'createdAt',
                               'rejectionReasonCode', 'rejectionReasonDetail',
                               'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
-                              'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy'
+                              'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
+                              // 고유번호증 경로/과거 URL — 서버(submitOrgApplication·정리 스케줄러)만 쓴다.
+                              // admin 이 바꾸면 superAdmin 심사 화면이 엉뚱한 파일(또는 외부 URL)을 연다.
+                              'uniqueNumberImagePath', 'uniqueNumberImageUrl'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()
