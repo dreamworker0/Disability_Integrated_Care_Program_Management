@@ -233,9 +233,11 @@ describe('rateLimit', () => {
 
 ### Emulator 연동 테스트 (`*.emulator.test.ts`)
 
-실제 Emulator에 데이터를 넣고 검증 (`functions/src/__tests__/emulator.setup.ts` 사용). 일반 `npm test`에서는 제외되고 `npm run test:emulator`(--runInBand)로 따로 돈다.
+실제 Emulator에 데이터를 넣고 검증 (`functions/src/__tests__/emulator.setup.ts` 사용). 일반 `npm test`에서는 제외되고 `npm run test:emulator`(--runInBand)로 따로 돈다. auth(9099)·firestore(8080) 에뮬레이터와 projectId `demo-vehicle-log`가 필요하다 — 루트에서 `npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"`.
 
-> Emulator 테스트는 CI에서 실행 시간이 길므로, 핵심 비즈니스 로직에만 사용.
+> CI(`ci.yml`의 "Functions emulator tests")가 PR마다 돌린다. pre-push에는 없다(느림). Emulator 테스트는 실행 시간이 길므로, 핵심 비즈니스 로직에만 사용.
+>
+> ⚠️ Jest는 ESM 전용 `uuid@14`를 파싱하지 못해 `jest.moduleNameMapper`로 `functions/jest/uuidShim.ts`에 연결해 두었다. firebase-admin을 mock하지 않는 테스트(에뮬레이터 등)에서 `Unexpected token 'export'`가 나면 같은 종류의 ESM 전용 의존성을 의심한다.
 
 ### 실행
 

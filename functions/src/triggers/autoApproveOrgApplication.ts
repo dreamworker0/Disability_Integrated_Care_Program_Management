@@ -28,7 +28,7 @@
  *    2026-07-22 재도입한 것이다. 예전 코드처럼 nameMatch 조건을 완화하지 말 것.
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, type Firestore } from "firebase-admin/firestore";
 import { analyzeOrgDocument, downloadFileAsBase64, normalizeName, type OcrResult } from "../utils/orgDocumentOcr";
 import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
@@ -79,21 +79,52 @@ function ocrFromDetail(detail: Record<string, unknown>, orgName: string): OcrRes
     };
 }
 
-export const autoApproveOrgApplication = onDocumentCreated(
-    {
-        document: "organizations/{orgId}",
-        region: "asia-northeast3",
-        memory: "512MiB",
-        timeoutSeconds: 120,
-        // minInstances 미지정 = 0 유지 (상시 워밍 512MiB 재도입 금지 — do-not-reintroduce R4)
-        secrets: [GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
-    },
-    async (event) => {
-        const snap = event.data;
-        const orgId = event.params.orgId;
-        const after = snap?.data();
-        if (!after) return;
+/** 자동 승인 본체가 쓰는 외부 의존성 — 테스트에서 주입한다. */
+export interface AutoApproveDeps {
+    db: Firestore;
+    /** Storage 객체 경로 → base64 */
+    downloadFile: (storagePath: string) => Promise<{ base64: string; mimeType: string }>;
+    /** OCR(Gemini) 분석 */
+    analyze: (base64: string, mimeType: string, orgName: string) => Promise<OcrResult>;
+    /** 승인 확정 후 비멱등 부수효과(알림톡/이메일/관리자 상태전환) */
+    sendSideEffects: (
+        orgId: string,
+        org: Record<string, unknown>,
+        inviteCode: string,
+        source: string,
+    ) => Promise<void>;
+    reportError: (err: Error, context: Record<string, unknown>) => void;
+    generateInviteCode: () => string;
+}
 
+function defaultDeps(): AutoApproveDeps {
+    return {
+        db: getFirestore(),
+        downloadFile: downloadFileAsBase64,
+        analyze: (base64, mimeType, orgName) =>
+            analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value()),
+        sendSideEffects: sendApprovalSideEffects,
+        reportError: captureError,
+        generateInviteCode,
+    };
+}
+
+/**
+ * 자동 승인 본체 — 트리거 래퍼와 분리해 테스트에서 직접 호출한다. 동작은 분리 전 인라인 본문과 동일하다.
+ *
+ * @param orgId 신청 문서 ID
+ * @param after 생성 이벤트의 문서 데이터
+ * @param imageLocation 증빙 이미지의 Storage 객체 경로. 없으면 undefined.
+ *        트리거가 certificatePathOf(경로 필드 우선, 과거 문서는 URL 에서 추출)로 구해 넘긴다.
+ */
+export async function processOrgApplication(
+    orgId: string,
+    after: Record<string, unknown>,
+    imageLocation: string | undefined,
+    deps: AutoApproveDeps,
+): Promise<void> {
+    // (블록은 분리 전 트리거 본문의 들여쓰기를 유지해 diff 를 줄이려는 것 — 의미 없음)
+    {
         // 신규 pending 신청만 대상. 이미 결정났으면(승인/거절/탈퇴) 무시.
         // (aiVerified===true 조기 종료는 제거했다 — 접수 단계 OCR 이 이 값을 미리 채우므로,
         //  그 조건을 남겨두면 정상 검증된 신청이 오히려 자동 승인에서 빠진다.)
@@ -102,7 +133,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
         const prefilled = after.aiVerifyDetail;
         const hasPrefilled = !!prefilled && typeof prefilled === "object";
 
-        const imagePath = certificatePathOf(after);
+        const imagePath = imageLocation;
         if (!imagePath && !hasPrefilled) {
             // 증빙 없음 → 자동 판별 불가. pending 유지, superAdmin 수동 검토.
             console.log(`[AutoApprove] 증빙서류 없음 → pending 유지: ${orgId}`);
@@ -110,7 +141,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
         }
 
         const orgName = (after.name as string) || "";
-        const db = getFirestore();
+        const { db } = deps;
 
         try {
             // 값싼 라이브 사전 확인 — 재전달/수동 승인이 이미 처리한 건이면 OCR 비용 없이 조기 종료.
@@ -128,8 +159,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 ocr = ocrFromDetail(prefilled as Record<string, unknown>, orgName);
                 console.log(`[AutoApprove] 접수 단계 OCR 결과 재사용: ${orgId}`);
             } else {
-                const { base64, mimeType } = await downloadFileAsBase64(imagePath as string);
-                ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+                const { base64, mimeType } = await deps.downloadFile(imagePath as string);
+                ocr = await deps.analyze(base64, mimeType, orgName);
             }
 
             // OCR 결과는 승인 여부와 무관하게 항상 기록 → 수동 검토 보조 + 재분석 결과 제공.
@@ -186,7 +217,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
                     return { approved: false as const, duplicate: true };
                 }
 
-                const inviteCode = generateInviteCode();
+                const inviteCode = deps.generateInviteCode();
                 tx.update(ref, {
                     ...detailUpdate,
                     status: "approved",
@@ -199,7 +230,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
             if (outcome.approved) {
                 console.log(`[AutoApprove] 자동 승인 확정: ${orgName} (${orgId}), 초대코드: ${outcome.inviteCode}`);
                 // 비멱등 발송(알림톡/이메일)은 승인을 실제로 성사시킨 이 실행에서만 1회 수행.
-                await sendApprovalSideEffects(orgId, after, outcome.inviteCode, "AutoApprove");
+                await deps.sendSideEffects(orgId, after, outcome.inviteCode, "AutoApprove");
             } else {
                 console.log(
                     `[AutoApprove] 자동 승인 미충족/보류 → pending 유지: ${orgName} (${orgId}) ` +
@@ -210,8 +241,26 @@ export const autoApproveOrgApplication = onDocumentCreated(
             }
         } catch (err) {
             // OCR/발송 실패는 신청을 막지 않는다 — pending 유지, superAdmin 수동 검토로 진행.
-            captureError(err as Error, { context: "autoApproveOrgApplication", orgId });
+            deps.reportError(err as Error, { context: "autoApproveOrgApplication", orgId });
             console.error(`[AutoApprove] 처리 실패 → pending 유지: ${orgId}: ${(err as Error).message}`);
         }
+    }
+}
+
+export const autoApproveOrgApplication = onDocumentCreated(
+    {
+        document: "organizations/{orgId}",
+        region: "asia-northeast3",
+        memory: "512MiB",
+        timeoutSeconds: 120,
+        // minInstances 미지정 = 0 유지 (상시 워밍 512MiB 재도입 금지 — do-not-reintroduce R4)
+        secrets: [GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
+    },
+    async (event) => {
+        const after = event.data?.data();
+        if (!after) return;
+        // 경로 필드(uniqueNumberImagePath) 우선, 과거 문서는 토큰 URL 에서 경로를 추출한다.
+        const imageLocation = certificatePathOf(after) ?? undefined;
+        await processOrgApplication(event.params.orgId, after, imageLocation, defaultDeps());
     },
 );
