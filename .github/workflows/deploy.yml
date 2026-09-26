@@ -325,6 +325,22 @@ jobs:
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
 
+      # storage.rules 는 2026-09-26 까지 이 워크플로가 배포하지 않았다 — 파일을 고쳐도 master 머지로는
+      # 프로덕션에 나가지 않았다. 위 스텝과 분리한 이유: 배포 계정 권한(firebaserules.admin +
+      # storage.admin + firebase.viewer)으로 충분할 것으로 보지만 실제 배포로 확인되기 전이라,
+      # 권한 문제가 있어도 함수·Firestore 규칙 배포는 이미 끝난 뒤 이 스텝만 실패하게 한다.
+      - name: Deploy Storage rules
+        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'all' || inputs.scope == 'functions-rules-indexes'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx firebase-tools deploy --only storage --force --project "$FIREBASE_PROJECT_ID"
+
       # 2세대 함수는 Cloud Run 서비스이고, 브라우저에서 부르는 함수(callable·CORS HTTP)에는
       # allUsers → roles/run.invoker 바인딩이 필요하다. 없으면 Cloud Run 이 컨테이너에 닿기도
       # 전에 403 을 돌려주고 브라우저에는 **CORS 에러로 나타난다** — 증상과 원인이 어긋나
