@@ -7,6 +7,8 @@ interface Props {
   slot: string;
   onSave: (val: string) => void;
   onCancel: () => void;
+  /** 바깥 <label htmlFor> 와 연결할 입력 id */
+  id?: string;
 }
 
 export function ProgramCombobox({
@@ -14,7 +16,8 @@ export function ProgramCombobox({
   programs,
   slot,
   onSave,
-  onCancel
+  onCancel,
+  id
 }: Props) {
   const [value, setValue] = useState(initialValue || '');
 
@@ -22,6 +25,7 @@ export function ProgramCombobox({
     <div className="flex flex-col sm:flex-row sm:items-center gap-2 animate-fade-in w-full">
       <div className="relative w-full">
         <input
+          id={id}
           list={`program-list-${slot}`}
           className="input w-full text-sm py-2 px-3 pr-8 bg-white dark:bg-surface-900 border-primary-300 focus:border-primary-500 shadow-inner"
           value={value}

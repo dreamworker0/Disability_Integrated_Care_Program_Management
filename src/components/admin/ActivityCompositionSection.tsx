@@ -85,7 +85,7 @@ function RatioCard({
                 {label}
             </p>
             <p className={`text-2xl font-bold tabular-nums ${textClass}`}>{ratio}%</p>
-            <p className="text-xs text-surface-400 tabular-nums">{formatCompositionHours(hours)}시간</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 tabular-nums">{formatCompositionHours(hours)}시간</p>
         </div>
     );
 }
@@ -237,7 +237,7 @@ export default function ActivityCompositionSection({
                     <h2 className="text-sm font-bold text-surface-700 dark:text-surface-200 uppercase tracking-wide">
                         📊 활동 구성비 (내부 · 외부 · 협력기관)
                     </h2>
-                    <p className="text-xs text-surface-400">
+                    <p className="text-xs text-surface-500 dark:text-surface-400">
                         {periodLabel} · 월간 활동 기록지 요약표와 같은 기준 (분모 = 총 활동시간)
                     </p>
                 </div>
@@ -329,7 +329,7 @@ export default function ActivityCompositionSection({
                     </button>
                 </div>
             ) : hours.total <= 0 ? (
-                <p className="text-sm text-surface-400 py-12 text-center">
+                <p className="text-sm text-surface-500 dark:text-surface-400 py-12 text-center">
                     {periodLabel}에 집계된 활동시간이 없습니다.
                     <br />
                     <span className="text-xs">활동계획·활동기록이 입력되면 구성비가 자동으로 산출됩니다.</span>
@@ -344,7 +344,7 @@ export default function ActivityCompositionSection({
                                 <strong className="text-surface-700 dark:text-surface-200 tabular-nums">
                                     {formatCompositionHours(hours.total)}시간
                                 </strong>
-                                <span className="ml-1 text-surface-400">({byBeneficiary.length}명)</span>
+                                <span className="ml-1 text-surface-500 dark:text-surface-400">({byBeneficiary.length}명)</span>
                             </p>
                         </div>
                         <CompositionBar ratios={ratios} />
@@ -359,7 +359,7 @@ export default function ActivityCompositionSection({
                         <div className="pt-1 space-y-1">
                             <div className="flex items-baseline justify-between text-xs text-surface-500 dark:text-surface-400">
                                 <span>외부활동 계 (자체 외부 + 협력기관)</span>
-                                <span className="text-surface-400">점선 = 지침 기준 {OUTSIDE_ACTIVITY_TARGET_RATIO}%</span>
+                                <span className="text-surface-500 dark:text-surface-400">점선 = 지침 기준 {OUTSIDE_ACTIVITY_TARGET_RATIO}%</span>
                             </div>
                             <OutsideTargetBar ratios={ratios} />
                         </div>
@@ -413,7 +413,7 @@ export default function ActivityCompositionSection({
                                                 <td
                                                     className={`py-2 px-3 text-right tabular-nums font-semibold ${
                                                         m.hours.total <= 0
-                                                            ? 'text-surface-300 dark:text-surface-600'
+                                                            ? 'text-surface-500 dark:text-surface-600'
                                                             : met
                                                                 ? 'text-emerald-700 dark:text-emerald-300'
                                                                 : 'text-red-700 dark:text-red-300'
@@ -434,7 +434,7 @@ export default function ActivityCompositionSection({
                     <div className="overflow-x-auto">
                         <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">
                             당사자별 구성비
-                            <span className="ml-1.5 font-normal text-surface-400">
+                            <span className="ml-1.5 font-normal text-surface-500 dark:text-surface-400">
                                 외부활동 비율이 낮은 순
                                 {belowTargetCount > 0 && (
                                     <> · <strong className="text-red-600 dark:text-red-300">{belowTargetCount}명 기준 미달</strong></>
@@ -471,7 +471,7 @@ export default function ActivityCompositionSection({
                                             {CATEGORIES.map(c => (
                                                 <td key={c.key} className="py-2 px-3 text-right tabular-nums text-surface-600 dark:text-surface-300">
                                                     {b.ratios[c.key]}%
-                                                    <span className="ml-1 text-xs text-surface-400">({formatCompositionHours(b.hours[c.key])})</span>
+                                                    <span className="ml-1 text-xs text-surface-500 dark:text-surface-400">({formatCompositionHours(b.hours[c.key])})</span>
                                                 </td>
                                             ))}
                                             <td
@@ -499,7 +499,7 @@ export default function ActivityCompositionSection({
                         </table>
                     </div>
 
-                    <div className="text-xs text-surface-400 leading-relaxed space-y-1">
+                    <div className="text-xs text-surface-500 dark:text-surface-400 leading-relaxed space-y-1">
                         <p>
                             · 비율은 월간 활동 기록지 출력화면의 요약표와 <strong>같은 계산기·같은 반올림</strong>을 씁니다 —
                             분모는 총 활동시간(내부+외부+협력+송영)이고, 활동기록이 없는 날은 계획을 기록으로 보고

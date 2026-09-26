@@ -5,7 +5,8 @@
  */
 import { memo, useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
-import DocumentViewer from '../common/DocumentViewer';
+import CertificateViewer from './CertificateViewer';
+import { certificatePathOf } from '../../lib/certificate';
 import OrgCardHeader from './orgCard/OrgCardHeader';
 import OrgEditForm from './orgCard/OrgEditForm';
 import OrgMemberTable from './orgCard/OrgMemberTable';
@@ -42,6 +43,7 @@ export default memo(function OrgCard({
 }: OrgCardProps) {
     const [editing, setEditing] = useState(false);
     const [showImage, setShowImage] = useState(false);
+    const certificatePath = certificatePathOf(org);
 
     // 익명 계정 필터링 (이름이 없거나 '-'인 계정 제외)
     const visibleMembers = members.filter(m => m.name && m.name !== '-');
@@ -84,7 +86,7 @@ export default memo(function OrgCard({
                                             e.stopPropagation();
                                             setEditing(true);
                                         }}
-                                        className="p-1 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                                        className="p-1 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                                         title="기관명·주소 편집"
                                         aria-label="기관명·주소 편집"
                                     >
@@ -125,7 +127,7 @@ export default memo(function OrgCard({
                                 </div>
 
                                 {org.address && (
-                                    <p className="text-sm text-surface-400 flex items-center gap-1.5">
+                                    <p className="text-sm text-surface-500 dark:text-surface-400 flex items-center gap-1.5">
                                         {org.address}
                                         <a
                                             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(org.address)}`}
@@ -141,7 +143,7 @@ export default memo(function OrgCard({
                                 )}
 
                                 {/* 증빙서류 보기 토글 */}
-                                {org.uniqueNumberImageUrl && (
+                                {certificatePath && (
                                     <div className="mt-1">
                                         <button
                                             onClick={(e) => { e.stopPropagation(); setShowImage(v => !v); }}
@@ -150,7 +152,7 @@ export default memo(function OrgCard({
                                             {showImage ? '증빙서류 닫기 ▲' : '📋 증빙서류 보기 ▼'}
                                         </button>
                                         {showImage && (
-                                            <DocumentViewer url={org.uniqueNumberImageUrl || ''} stopPropagation />
+                                            <CertificateViewer path={certificatePath} stopPropagation />
                                         )}
                                     </div>
                                 )}

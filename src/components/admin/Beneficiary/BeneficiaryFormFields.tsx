@@ -37,7 +37,7 @@ export default function BeneficiaryFormFields({
             <button
               type="button"
               onClick={() => setFormData({ ...formData, emoji: undefined })}
-              className="text-xs text-surface-400 hover:text-primary-500 transition-colors"
+              className="text-xs text-surface-500 dark:text-surface-400 hover:text-primary-500 transition-colors"
             >
               자동 배정으로 초기화
             </button>
@@ -65,7 +65,7 @@ export default function BeneficiaryFormFields({
             </button>
           ))}
         </div>
-        <p className="text-xs text-surface-400">
+        <p className="text-xs text-surface-500 dark:text-surface-400">
           현재: {formData.emoji ?? '자동 배정 (ID 기반)'}
         </p>
       </div>
@@ -134,10 +134,10 @@ export default function BeneficiaryFormFields({
                 />
                 <span className="text-sm font-medium text-orange-700 dark:text-orange-300">시비 {cityHoursDefault}시간 신청</span>
               </label>
-              <p className="text-xs text-surface-400">국비 소진 후 구청 추가 지급</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">국비 소진 후 구청 추가 지급</p>
             </>
           ) : (
-            <p className="text-xs text-surface-400 mt-4">설정 페이지에서 시비 시간을 설정하세요</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 mt-4">설정 페이지에서 시비 시간을 설정하세요</p>
           )}
         </div>
       </div>
@@ -155,10 +155,10 @@ export default function BeneficiaryFormFields({
             <span className="text-sm font-medium text-surface-700 dark:text-surface-300">활성 상태</span>
           </label>
           {isTerminated && (
-            <p className="text-xs text-surface-400 px-1.5">종결일자가 지나 비활성으로 저장됩니다.</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 px-1.5">종결일자가 지나 비활성으로 저장됩니다.</p>
           )}
           {!isTerminated && formData.endDate && (
-            <p className="text-xs text-surface-400 px-1.5">{formData.endDate} 종결 예정 — 그날까지는 계속 이용합니다.</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 px-1.5">{formData.endDate} 종결 예정 — 그날까지는 계속 이용합니다.</p>
           )}
         </div>
       </div>
@@ -192,7 +192,7 @@ export default function BeneficiaryFormFields({
             min={formData.registrationDate || undefined}
             aria-describedby="beneficiary-end-date-help"
           />
-          <p id="beneficiary-end-date-help" className="text-xs text-surface-400">서비스 이용이 끝나는 날 (미종결이면 비워두세요)</p>
+          <p id="beneficiary-end-date-help" className="text-xs text-surface-500 dark:text-surface-400">서비스 이용이 끝나는 날 (미종결이면 비워두세요)</p>
         </div>
       </div>
 

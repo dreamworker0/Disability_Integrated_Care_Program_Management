@@ -112,10 +112,10 @@ export function ActivitySubstituteStaffSection({
             aria-haspopup="listbox"
             aria-expanded={isOpen}
           >
-            <span className={`truncate ${selectedNamesDisplay ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400 dark:text-surface-500'}`}>
+            <span className={`truncate ${selectedNamesDisplay ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-500 dark:text-surface-500'}`}>
               {selectedNamesDisplay || '대체인력을 선택하지 않음 (기존 담당자 유지)'}
             </span>
-            <ChevronDown className={`w-4 h-4 text-surface-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {/* 드롭다운 레이어 */}

@@ -6,7 +6,7 @@
  * 탈퇴 후 본인 user 문서가 삭제되므로, 기존 leaveOrganization 흐름과 동일하게
  * 인증 onSnapshot 리스너가 이를 감지해 초대 코드 화면으로 리다이렉트한다.
  */
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import ModalShell from '../../common/ModalShell';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { useToast } from '../../../hooks/useToast';
@@ -30,6 +30,7 @@ export default function OrgWithdrawalSection({ org }: OrgWithdrawalSectionProps)
     const [detail, setDetail] = useState('');
     const [nameConfirm, setNameConfirm] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const titleId = useId();
 
     const orgName = org?.name ?? '';
     // '기타' 사유는 보조 설명을 필수로 받는다.
@@ -95,9 +96,9 @@ export default function OrgWithdrawalSection({ org }: OrgWithdrawalSectionProps)
                 기관 탈퇴
             </button>
 
-            <ModalShell isOpen={open} onClose={handleClose} closeOnEsc closeOnBackdrop maxWidthClass="max-w-md">
+            <ModalShell isOpen={open} onClose={handleClose} ariaLabelledBy={titleId} closeOnBackdrop maxWidthClass="max-w-md">
                 <div className="p-6">
-                    <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 탈퇴</h3>
+                    <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 탈퇴</h3>
                     <p className="text-sm text-surface-500 dark:text-surface-400 mb-5">
                         탈퇴 사유를 선택해주세요. 입력하신 내용은 서비스 개선에 활용됩니다.
                     </p>

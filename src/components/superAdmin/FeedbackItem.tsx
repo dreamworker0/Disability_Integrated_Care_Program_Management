@@ -78,7 +78,7 @@ export default memo(function FeedbackItem({
                                     </span>
                                 )}
                                 {fb.userEmail && (
-                                    <span className="text-xs text-surface-400 dark:text-surface-500">
+                                    <span className="text-xs text-surface-500 dark:text-surface-500">
                                         {fb.userEmail}
                                     </span>
                                 )}
@@ -87,7 +87,7 @@ export default memo(function FeedbackItem({
                         <p className={`text-sm text-surface-600 dark:text-surface-400 ${isExpanded ? '' : 'line-clamp-2'}`}>
                             {fb.message}
                         </p>
-                        <div className="flex items-center gap-3 mt-2 text-xs text-surface-400">
+                        <div className="flex items-center gap-3 mt-2 text-xs text-surface-500 dark:text-surface-400">
                             <span>{formatTimestampFull(fb.createdAt) || '-'}</span>
                             {fb.imageUrls && fb.imageUrls.length > 0 && (
                                 <span className="flex items-center gap-1">
@@ -120,7 +120,7 @@ export default memo(function FeedbackItem({
                         </button>
                         <button
                             onClick={(e) => onCopyMessage(e, fb.id, fb.message || '')}
-                            className="p-1.5 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:text-primary-400 dark:hover:bg-primary-900/30 transition-all"
+                            className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:text-primary-400 dark:hover:bg-primary-900/30 transition-all"
                             title="본문 복사"
                         >
                             {copiedMessage === fb.id ? (
@@ -138,7 +138,7 @@ export default memo(function FeedbackItem({
                                 e.stopPropagation();
                                 onSetDeleteTarget(fb);
                             }}
-                            className="p-1.5 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-900/30 transition-all"
+                            className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-900/30 transition-all"
                             title="삭제"
                         >
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -146,7 +146,7 @@ export default memo(function FeedbackItem({
                             </svg>
                         </button>
                         <svg
-                            className={`w-4 h-4 text-surface-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                            className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                             fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"
                         >
                             <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
@@ -197,7 +197,7 @@ export default memo(function FeedbackItem({
                                         </span>
                                     )}
                                     {fb.repliedAt && (
-                                        <span className="text-xs text-surface-400">
+                                        <span className="text-xs text-surface-500 dark:text-surface-400">
                                             {formatTimestampFull(fb.repliedAt)}
                                         </span>
                                     )}
@@ -230,7 +230,7 @@ export default memo(function FeedbackItem({
                                                     ⚠ 실패
                                                 </span>
                                             ) : (
-                                                <span className="flex items-center gap-1 text-xs text-surface-400">
+                                                <span className="flex items-center gap-1 text-xs text-surface-500 dark:text-surface-400">
                                                     <span className="w-3 h-3 spinner" /> 생성 중...
                                                 </span>
                                             );

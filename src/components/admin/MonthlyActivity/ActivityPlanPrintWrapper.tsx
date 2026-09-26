@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useId, useRef } from 'react';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import { useMonthlyActivityReport } from '../../../hooks/useMonthlyActivityReport';
 import { useAuth } from '../../../hooks/useAuth';
 import MonthlyActivityPlanPrintView from './MonthlyActivityPlanPrintView';
@@ -39,17 +40,23 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
     setSelectedClient(selectedClientId);
   }, [selectedClientId, setSelectedClient]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // 이용자 선택 대화상자 — 입력이 없어 Esc 로 닫아도 잃는 내용이 없다
+  useDialogA11y({ isOpen: isOpen && (!selectedClientId || !client), dialogRef, onClose, closeOnEsc: true });
+
   if (!isOpen) return null;
 
   // 이용자 미선택 상태 — 선택 UI
   if (!selectedClientId || !client) {
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-900/80 backdrop-blur-sm">
-        <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4 animate-fade-in">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4 animate-fade-in focus:outline-none">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100">활동계획지 미리보기</h2>
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-100">활동계획지 미리보기</h2>
             <button
               onClick={onClose}
+              aria-label="닫기"
               className="p-2 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-full transition-colors"
             >
               <X className="w-5 h-5 text-surface-500" />
@@ -77,10 +84,10 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <ChevronDown className="w-5 h-5 text-surface-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-5 h-5 text-surface-500 dark:text-surface-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
               {activeClients.length === 0 && (
-                <p className="text-center text-surface-400 text-sm py-4">
+                <p className="text-center text-surface-500 dark:text-surface-400 text-sm py-4">
                   해당 월에 매칭된 이용자가 없습니다.
                 </p>
               )}

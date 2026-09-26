@@ -13,6 +13,7 @@ import { useTheme } from '../../hooks/useTheme';
 
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { logger } from '../../lib/logger';
+import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
 
 const OrgApplicationList = lazyWithRetry(() => import('./OrgApplicationList'));
 const OrgManagement = lazyWithRetry(() => import('./OrgManagement'));
@@ -38,7 +39,7 @@ function NavItem({ to, icon, label, badge }: NavItemProps) {
             {icon}
             <span>{label}</span>
             {badge != null && (
-                <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-400 dark:bg-surface-800 dark:text-surface-500'}`}>
+                <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-500'}`}>
                     {badge}
                 </span>
             )}
@@ -106,6 +107,7 @@ export default function SuperAdminLayout() {
 
     return (
         <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+            <SkipLink />
             {/* 모바일 오버레이 */}
             {sidebarOpen && (
                 <button
@@ -134,7 +136,7 @@ export default function SuperAdminLayout() {
                         </div>
                         <div className="min-w-0">
                             <p className="font-bold text-surface-900 dark:text-surface-100 text-sm truncate">장애인 통합돌봄</p>
-                            <p className="text-xs text-surface-400 truncate">{user?.email}</p>
+                            <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.email}</p>
                         </div>
                     </div>
                 </div>
@@ -211,7 +213,10 @@ export default function SuperAdminLayout() {
                             <span className="text-sm text-surface-600 dark:text-surface-300">{isDark ? '다크 모드' : '라이트 모드'}</span>
                         </div>
                         <button
+                            type="button"
                             onClick={toggleTheme}
+                            aria-label="다크 모드"
+                            aria-pressed={isDark}
                             className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 focus:outline-none ${isDark ? 'bg-primary-600' : 'bg-surface-200'}`}
                         >
                             <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
@@ -227,11 +232,14 @@ export default function SuperAdminLayout() {
             </aside>
 
             {/* 메인 콘텐츠 */}
-            <main className="flex-1 flex flex-col min-w-0">
+            <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 flex flex-col min-w-0 focus:outline-none">
                 {/* 상단 바 */}
                 <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top">
                     <button
+                        type="button"
                         onClick={() => setSidebarOpen(true)}
+                        aria-label="메뉴 열기"
+                        aria-expanded={sidebarOpen}
                         className="btn-icon lg:hidden"
                     >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

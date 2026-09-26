@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { httpsCallable } from 'firebase/functions';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { refreshTokenSilently } from '../../lib/tokenRefresh';
 
 export default function InviteCodePage() {
     const { user, userData, isSuperAdmin } = useAuth();
+    const codeInputId = useId();
     const [code, setCode] = useState(() => {
         // 1. URL 파라미터가 가장 우선순위 (마운트 시점에 App.tsx가 아직 URL을 비우지 않았을 경우)
         const params = new URLSearchParams(window.location.search);
@@ -149,8 +150,9 @@ export default function InviteCodePage() {
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
-                                <label className="label">초대 코드</label>
+                                <label htmlFor={codeInputId} className="label">초대 코드</label>
                                 <input
+                                    id={codeInputId}
                                     type="text"
                                     value={code}
                                     onChange={(e) => setCode(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6))}
@@ -214,7 +216,7 @@ export default function InviteCodePage() {
                                 <button
                                     type="button"
                                     onClick={logout}
-                                    className="btn-ghost w-full text-sm text-surface-400 hover:text-red-500"
+                                    className="btn-ghost w-full text-sm text-surface-500 dark:text-surface-400 hover:text-red-500"
                                 >
                                     다른 계정으로 로그인
                                 </button>

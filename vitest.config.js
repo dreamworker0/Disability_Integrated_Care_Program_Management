@@ -22,7 +22,10 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
-    exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**'],
+    // .claude/worktrees/** — Claude Code 에이전트가 격리 작업용으로 저장소 안에 만드는 git worktree.
+    // 제외하지 않으면 그 사본의 테스트(특히 에뮬레이터가 필요한 rules 테스트)까지 단위 스위트에
+    // 섞여 들어가 pre-push 가 실패한다(2026-09-26: 87 → 278 파일, 16 실패).
+    exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**', '**/.claude/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'json', 'lcov'],
