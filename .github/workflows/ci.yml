@@ -121,7 +121,9 @@ jobs:
         # 에뮬레이터는 firebase.json 의 고정 포트를 쓰고 세 리포가 같은 번호를 쓰므로,
         # 두 개가 동시에 뜨면 "port taken" 으로 반드시 깨진다. 잠금을 못 잡으면 앞
         # 잡이 끝날 때까지 기다린다 — 실패가 아니라 대기다.
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore "npm run test:rules"
+        # storage 도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가 storage.rules 를 검증한다
+        # (전에는 storage.rules 가 바뀌어도 Firestore 스위트만 돌고 통과로 표시됐다).
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
 
       # ── Functions 에뮬레이터 통합 테스트 (functions/src/__tests__/*.emulator.test.ts) ──
       # 위 "Functions unit tests" 는 firebase-admin 을 mock 하므로 실제 Firestore/Auth 경로
