@@ -19,6 +19,21 @@ export async function createTestEnv(): Promise<RulesTestEnvironment> {
   });
 }
 
+/**
+ * Storage rules 용 환경. Firestore 전용 테스트가 Storage 에뮬레이터에 묶이지 않도록 따로 둔다.
+ * test:rules:ci 가 `--only firestore,storage` 로 두 에뮬레이터를 함께 띄운다(포트는 firebase.json).
+ */
+export async function createStorageTestEnv(): Promise<RulesTestEnvironment> {
+  return await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    storage: {
+      rules: readFileSync(resolve(__dirname, '../../storage.rules'), 'utf8'),
+      host: '127.0.0.1',
+      port: 9199,
+    },
+  });
+}
+
 type Claims = {
   role?: 'superAdmin' | 'admin' | 'employee';
   orgId?: string | null;
