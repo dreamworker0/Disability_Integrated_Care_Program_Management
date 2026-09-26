@@ -3,7 +3,7 @@
  */
 import {
     doc, getDoc, updateDoc,
-    collection, query, where, getDocs, addDoc, getCountFromServer,
+    collection, query, where, getDocs, getCountFromServer,
     orderBy, limit, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -59,20 +59,8 @@ export const regenerateInviteCode = async (orgId: string) => {
 // 기관 CRUD
 // ========================
 
-// 기관 생성
-export const createOrganization = async (data: Partial<Organization>) => {
-    try {
-        const docRef = await addDoc(collection(db, 'organizations'), {
-            ...data,
-            status: 'pending',
-            createdAt: serverTimestamp(),
-        });
-        return docRef.id;
-    } catch (error) {
-        captureError(error, { context: 'createOrganization', data });
-        throw error;
-    }
-};
+// 기관 생성은 클라이언트에서 하지 않는다 — submitOrgApplication(Cloud Function)만 만든다.
+// firestore.rules 가 클라이언트 create 를 superAdmin 외에 막으므로 여기에 생성 함수를 되살리지 말 것.
 
 // 기관 조회
 export const getOrganization = async (orgId: string) => {
