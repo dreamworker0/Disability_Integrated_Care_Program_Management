@@ -2,7 +2,8 @@
  * FeedbackForm — 건의하기 모달 컴포넌트
  * 텍스트 + 이미지(최대 3장) 첨부 가능
  */
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../lib/firebase';
 import { createFeedback } from '../../lib/firestore/feedbacks';
@@ -144,12 +145,21 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
         }
     };
 
+    // 건의 입력 폼 — Esc 닫기는 끈다(포커스 이동·트랩·복귀만). 전송 완료 화면도 같은 ref 를 쓴다.
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    useDialogA11y({ isOpen: true, dialogRef, closeOnEsc: false });
+
     if (success) {
         return (
             <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-                <div 
-                    role="presentation" 
-                    className="bg-white dark:bg-surface-800 rounded-2xl p-8 max-w-sm mx-4 text-center animate-scale-in" 
+                <div
+                    ref={dialogRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby={titleId}
+                    tabIndex={-1}
+                    className="bg-white dark:bg-surface-800 rounded-2xl p-8 max-w-sm mx-4 text-center animate-scale-in focus:outline-none"
                     onClick={e => e.stopPropagation()} 
                     onKeyDown={e => e.stopPropagation()}
                 >
@@ -158,7 +168,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                             <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                         </svg>
                     </div>
-                    <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">건의가 전송되었습니다!</h3>
+                    <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">건의가 전송되었습니다!</h3>
                     <p className="text-sm text-surface-500 dark:text-surface-400">소중한 의견 감사합니다.</p>
                 </div>
             </div>
@@ -168,15 +178,19 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
     return (
         <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
             <div
-                role="presentation"
-                className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-scale-in"
+                ref={dialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                tabIndex={-1}
+                className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-scale-in focus:outline-none"
                 onClick={e => e.stopPropagation()}
                 onKeyDown={e => e.stopPropagation()}
             >
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-5 border-b border-surface-100 dark:border-surface-700">
-                    <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">개발자에게 건의하기</h2>
-                    <button onClick={onClose} className="btn-icon text-surface-400 hover:text-surface-600 dark:text-surface-400">
+                    <h2 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">개발자에게 건의하기</h2>
+                    <button type="button" onClick={onClose} aria-label="닫기" className="btn-icon text-surface-500 hover:text-surface-600 dark:text-surface-400">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -198,7 +212,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                 </div>
 
                 {/* 답변 알림 안내 */}
-                <div className="mx-5 mt-2 flex items-center gap-1.5 text-xs text-surface-400 dark:text-surface-500">
+                <div className="mx-5 mt-2 flex items-center gap-1.5 text-xs text-surface-500 dark:text-surface-500">
                     <span>💬</span>
                     <span>보내신 의견에 대한 답변은 화면 우상단 알림으로 전달됩니다.</span>
                 </div>
@@ -216,7 +230,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                             placeholder="개선 사항, 요청 기능, 오류 신고 등 자유롭게 작성해주세요."
                             maxLength={2000}
                         />
-                        <p className="text-xs text-surface-400 mt-1 text-right">{message.length}/2000</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 text-right">{message.length}/2000</p>
                     </div>
 
                     {/* 이미지 첨부 */}
@@ -229,6 +243,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                                     <button
                                         type="button"
                                         onClick={() => removeImage(idx)}
+                                        aria-label={`첨부 이미지 ${idx + 1} 삭제`}
                                         className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 dark:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                                     >
                                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -247,7 +262,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                                     <svg className="w-6 h-6 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                     </svg>
-                                    <span className="text-[10px] text-surface-400 mt-0.5">추가</span>
+                                    <span className="text-[10px] text-surface-500 dark:text-surface-400 mt-0.5">추가</span>
                                 </button>
                             )}
                         </div>

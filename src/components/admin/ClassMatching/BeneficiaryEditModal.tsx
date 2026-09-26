@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { CalendarDays, X, Loader2, AlertCircle, Edit2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -40,6 +40,7 @@ export default function BeneficiaryEditModal({
   onClose: () => void;
   onBeneficiaryUpdated?: (updated: Beneficiary) => void;
 }) {
+  const fieldId = useId();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -182,7 +183,7 @@ export default function BeneficiaryEditModal({
           </div>
           <div>
             <h2 className="text-lg font-bold text-surface-900 dark:text-surface-50">당사자 활동 정보</h2>
-            <p className="text-xs text-surface-400 mt-0.5 flex items-center gap-1">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 flex items-center gap-1">
               <CalendarDays className="w-3 h-3" />
               {beneficiary.name} · {year}년 {month}월
             </p>
@@ -192,7 +193,7 @@ export default function BeneficiaryEditModal({
           {!isEditing && (
             <button
               onClick={() => setIsEditing(true)}
-              className="text-surface-400 hover:text-primary-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
+              className="text-surface-500 dark:text-surface-400 hover:text-primary-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
               title="정보 수정"
             >
               <Edit2 className="w-4 h-4" />
@@ -200,7 +201,7 @@ export default function BeneficiaryEditModal({
           )}
           <button
             onClick={onClose}
-            className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
+            className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
             title="닫기"
           >
             <X className="w-5 h-5" />
@@ -226,10 +227,11 @@ export default function BeneficiaryEditModal({
             <form id="beneficiary-activity-form" onSubmit={handleSave} className="space-y-4 bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
               {/* 하루 계획틀 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <label htmlFor={`${fieldId}-template`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
                   하루 계획틀
                 </label>
                 <select
+                  id={`${fieldId}-template`}
                   className="input w-full py-1.5 text-sm"
                   value={formData.dailyPlanTemplateId ?? ''}
                   onChange={e =>
@@ -245,10 +247,11 @@ export default function BeneficiaryEditModal({
 
               {/* 특이사항 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
-                  특이사항 <span className="text-surface-400 font-normal">(선택)</span>
+                <label htmlFor={`${fieldId}-note`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                  특이사항 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                 </label>
                 <textarea
+                  id={`${fieldId}-note`}
                   className="input w-full min-h-[80px] resize-none py-1.5 text-sm"
                   value={formData.note ?? ''}
                   onChange={e => setFormData({ ...formData, note: e.target.value })}
@@ -258,10 +261,10 @@ export default function BeneficiaryEditModal({
 
               {/* 시비 적용 — 해당 월 시비 시간 설정이 있을 때만 표시 */}
               {cityHoursForMonth !== null && (
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <div role="group" aria-labelledby={`${fieldId}-city`} className="space-y-2">
+                  <span id={`${fieldId}-city`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
                     시비(시 추가급여) 적용
-                  </label>
+                  </span>
                   <label className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
                     <input
                       type="checkbox"
@@ -281,10 +284,11 @@ export default function BeneficiaryEditModal({
                   {formData.cityHoursEnabled && (
                     <div className="flex items-center gap-2 px-3 py-2.5 bg-blue-50/60 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-800/50">
                       <span className="text-xs text-surface-600 dark:text-surface-400 flex-1">
-                        당사자 시비 시간 <span className="text-surface-400">(개인)</span>
+                        당사자 시비 시간 <span className="text-surface-500 dark:text-surface-400">(개인)</span>
                       </span>
                       <input
                         type="number"
+                        aria-label="당사자 시비 시간(개인)"
                         min="0"
                         max="999"
                         value={cityHoursInput ?? ''}
@@ -303,10 +307,11 @@ export default function BeneficiaryEditModal({
 
               {/* 계획시간 축소 사유 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
-                  계획시간 축소 사유 <span className="text-surface-400 font-normal">(선택)</span>
+                <label htmlFor={`${fieldId}-reduced`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                  계획시간 축소 사유 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                 </label>
                 <textarea
+                  id={`${fieldId}-reduced`}
                   className="input w-full min-h-[80px] resize-none py-1.5 text-sm"
                   value={formData.reducedHoursReason ?? ''}
                   onChange={e => setFormData({ ...formData, reducedHoursReason: e.target.value })}
@@ -323,7 +328,7 @@ export default function BeneficiaryEditModal({
                   <p className="text-surface-900 dark:text-surface-100 font-medium">
                     {formData.dailyPlanTemplateId
                       ? (templates.find(t => t.id === formData.dailyPlanTemplateId)?.label ?? '알 수 없음')
-                      : <span className="text-surface-400">미지정</span>}
+                      : <span className="text-surface-500 dark:text-surface-400">미지정</span>}
                   </p>
                 </div>
                 <div>
@@ -333,7 +338,7 @@ export default function BeneficiaryEditModal({
                       {formData.note}
                     </p>
                   ) : (
-                    <p className="text-surface-400">없음</p>
+                    <p className="text-surface-500 dark:text-surface-400">없음</p>
                   )}
                 </div>
 
@@ -353,11 +358,11 @@ export default function BeneficiaryEditModal({
                           )}
                         </span>
                         {beneficiary.cityHours === null && (
-                          <span className="text-xs text-surface-400">(개인 시비시간 미설정)</span>
+                          <span className="text-xs text-surface-500 dark:text-surface-400">(개인 시비시간 미설정)</span>
                         )}
                       </div>
                     ) : (
-                      <p className="text-surface-400">미적용</p>
+                      <p className="text-surface-500 dark:text-surface-400">미적용</p>
                     )}
                   </div>
                 )}
@@ -366,14 +371,14 @@ export default function BeneficiaryEditModal({
                 {cityHoursForMonth !== null && (
                   <div>
                     <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">
-                      당사자 시비 시간 <span className="font-normal text-surface-400">(개인)</span>
+                      당사자 시비 시간 <span className="font-normal text-surface-500 dark:text-surface-400">(개인)</span>
                     </p>
                     {beneficiary.cityHours != null ? (
                       <p className="text-surface-900 dark:text-surface-100 font-medium">
                         {beneficiary.cityHours}시간 / 월
                       </p>
                     ) : (
-                      <p className="text-surface-400">미신청</p>
+                      <p className="text-surface-500 dark:text-surface-400">미신청</p>
                     )}
                   </div>
                 )}
@@ -385,7 +390,7 @@ export default function BeneficiaryEditModal({
                       {formData.reducedHoursReason}
                     </p>
                   ) : (
-                    <p className="text-surface-400">없음</p>
+                    <p className="text-surface-500 dark:text-surface-400">없음</p>
                   )}
                 </div>
               </div>

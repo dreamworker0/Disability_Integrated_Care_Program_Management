@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import useFeedbackManagement from '../../hooks/useFeedbackManagement';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
@@ -66,6 +67,14 @@ export default function FeedbackManagement() {
         );
     }
 
+    // 이미지 확대 보기 — 입력이 없어 Esc 로 닫는다
+    const imageDialogRef = useRef<HTMLDivElement>(null);
+    useDialogA11y({ isOpen: !!selectedImage, dialogRef: imageDialogRef, onClose: () => setSelectedImage(null) });
+    // 삭제 확인 — Esc 는 '취소'와 같다(삭제 진행 중에는 막는다)
+    const deleteDialogRef = useRef<HTMLDivElement>(null);
+    const deleteDialogTitleId = useId();
+    useDialogA11y({ isOpen: !!deleteTarget, dialogRef: deleteDialogRef, onClose: () => setDeleteTarget(null), closeOnEsc: !deleting });
+
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
@@ -128,7 +137,7 @@ export default function FeedbackManagement() {
                 </div>
 
                 <div className="relative flex-1">
-                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                     </svg>
                     <input
@@ -147,7 +156,7 @@ export default function FeedbackManagement() {
                     <svg className="w-16 h-16 mx-auto text-surface-200 mb-4" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 0 1 1.037-.443 48.282 48.282 0 0 0 5.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
                     </svg>
-                    <p className="text-surface-400 text-lg font-medium">
+                    <p className="text-surface-500 dark:text-surface-400 text-lg font-medium">
                         {feedbacks.length === 0 ? '받은 의견이 없습니다' : '검색 결과가 없습니다'}
                     </p>
                 </div>
@@ -184,7 +193,7 @@ export default function FeedbackManagement() {
                                                         {group.name}
                                                     </span>
                                                     {group.orgName && (
-                                                        <span className="text-xs text-surface-400 dark:text-surface-500">
+                                                        <span className="text-xs text-surface-500 dark:text-surface-500">
                                                             {group.orgName}
                                                         </span>
                                                     )}
@@ -197,12 +206,12 @@ export default function FeedbackManagement() {
                                                 </div>
                                                 {group.email && (
                                                     <span className="flex items-center gap-1 min-w-0">
-                                                        <span className="text-xs text-surface-400 truncate">
+                                                        <span className="text-xs text-surface-500 dark:text-surface-400 truncate">
                                                             {group.email}
                                                         </span>
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); handleCopyEmail(e, group.email); }}
-                                                            className="flex-shrink-0 p-0.5 rounded hover:bg-surface-200 dark:hover:bg-surface-600 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+                                                            className="flex-shrink-0 p-0.5 rounded hover:bg-surface-200 dark:hover:bg-surface-600 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
                                                             title="이메일 복사"
                                                         >
                                                             {copiedEmail === group.email ? (
@@ -222,11 +231,11 @@ export default function FeedbackManagement() {
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <span className="text-xs text-surface-400 hidden sm:inline">
+                                            <span className="text-xs text-surface-500 dark:text-surface-400 hidden sm:inline">
                                                 최근 {latestTime}
                                             </span>
                                             <svg
-                                                className={`w-4 h-4 text-surface-400 transition-transform duration-200 ${isGroupOpen ? 'rotate-180' : ''}`}
+                                                className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 ${isGroupOpen ? 'rotate-180' : ''}`}
                                                 fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"
                                             >
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
@@ -253,9 +262,10 @@ export default function FeedbackManagement() {
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
                 >
                     <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => setSelectedImage(null)} />
-                    <div className="relative max-w-3xl max-h-[90vh] mx-4 animate-scale-in">
+                    <div ref={imageDialogRef} role="dialog" aria-modal="true" aria-label="이미지 확대 보기" tabIndex={-1} className="relative max-w-3xl max-h-[90vh] mx-4 animate-scale-in focus:outline-none">
                         <button
                             onClick={() => setSelectedImage(null)}
+                            aria-label="닫기"
                             className="absolute -top-3 -right-3 w-8 h-8 bg-white dark:bg-surface-800 rounded-full shadow-lg flex items-center justify-center text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300 transition-colors z-10"
                         >
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -278,7 +288,8 @@ export default function FeedbackManagement() {
                 >
                     <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !deleting && setDeleteTarget(null)} />
                     <div
-                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 animate-scale-in"
+                        ref={deleteDialogRef} role="dialog" aria-modal="true" aria-labelledby={deleteDialogTitleId} tabIndex={-1}
+                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 animate-scale-in focus:outline-none"
                     >
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
@@ -287,13 +298,13 @@ export default function FeedbackManagement() {
                                 </svg>
                             </div>
                             <div>
-                                <h3 className="font-semibold text-surface-900 dark:text-surface-100">의견 삭제</h3>
+                                <h3 id={deleteDialogTitleId} className="font-semibold text-surface-900 dark:text-surface-100">의견 삭제</h3>
                                 <p className="text-sm text-surface-500 dark:text-surface-400">
                                     <span className="font-medium">{deleteTarget.userName || '이름 없음'}</span>님의 의견을 삭제할까요?
                                 </p>
                             </div>
                         </div>
-                        <p className="text-xs text-surface-400 mb-5">삭제된 의견은 복구할 수 없습니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mb-5">삭제된 의견은 복구할 수 없습니다.</p>
                         <div className="flex gap-2 justify-end">
                             <button
                                 onClick={() => setDeleteTarget(null)}

@@ -2,7 +2,8 @@
  * AdminNotice — 관리자 공지사항 전송 컴포넌트
  * 기관 전체 직원에게 공지 알림을 전송합니다.
  */
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useId } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
@@ -21,6 +22,11 @@ export default function AdminNotice() {
     useEffect(() => {
         if (isOpen) setTimeout(() => titleRef.current?.focus(), 100);
     }, [isOpen]);
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+    useDialogA11y({ isOpen, dialogRef, closeOnEsc: false, initialFocusRef: titleRef });
 
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -67,13 +73,14 @@ export default function AdminNotice() {
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4">
                     <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !sending && setIsOpen(false)} />
                     <div
-                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
+                        ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-scale-in focus:outline-none"
                     >
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">📢 공지사항 보내기</h3>
+                            <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">📢 공지사항 보내기</h3>
                             <button
                                 onClick={() => setIsOpen(false)}
-                                className="btn-icon text-surface-400 hover:text-surface-600 dark:hover:text-surface-300"
+                                className="btn-icon text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300"
                                 aria-label="닫기"
                                 disabled={sending}
                             >
@@ -89,8 +96,9 @@ export default function AdminNotice() {
 
                         <form onSubmit={handleSend} className="space-y-3">
                             <div>
-                                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">제목</label>
+                                <label htmlFor={`${titleId}-title`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">제목</label>
                                 <input
+                                    id={`${titleId}-title`}
                                     ref={titleRef}
                                     type="text"
                                     value={title}
@@ -102,8 +110,9 @@ export default function AdminNotice() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">내용</label>
+                                <label htmlFor={`${titleId}-message`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">내용</label>
                                 <textarea
+                                    id={`${titleId}-message`}
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                     placeholder="공지 내용을 입력하세요"
@@ -112,7 +121,7 @@ export default function AdminNotice() {
                                     maxLength={500}
                                     disabled={sending}
                                 />
-                                <p className="text-xs text-surface-400 mt-1 text-right">{message.length}/500</p>
+                                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 text-right">{message.length}/500</p>
                             </div>
                             <div className="flex gap-2 pt-2">
                                 <button

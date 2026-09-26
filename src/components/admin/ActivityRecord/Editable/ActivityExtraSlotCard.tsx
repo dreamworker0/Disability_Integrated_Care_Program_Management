@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Clock, CheckCircle2, AlertCircle, Trash2, Edit3 } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { Program } from '../../../../types/program';
@@ -21,6 +21,7 @@ export function ActivityExtraSlotCard({
   handleAddOrUpdate,
   handleSlotDelete
 }: Props) {
+  const programInputId = useId();
   const editKey = `__extra__${record.id}`;
   const isCompleted = record.status === 'completed';
   const displayProgram = record.programCategory;
@@ -61,7 +62,7 @@ export function ActivityExtraSlotCard({
             value={record.startTime || ''}
             onChange={(e) => handleAddOrUpdate(record, undefined, record.timeSlot || '', 'startTime', e.target.value)}
           />
-          <span className="text-surface-400 font-medium shrink-0">~</span>
+          <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
           <input
             type="time"
             className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
@@ -72,9 +73,10 @@ export function ActivityExtraSlotCard({
       </div>
       <div className="p-3">
         <div className="space-y-2">
-          <label className="text-xs font-bold text-surface-500 flex items-center gap-1">진행 프로그램</label>
+          <label htmlFor={programInputId} className="text-xs font-bold text-surface-500 flex items-center gap-1">진행 프로그램</label>
           {editingSlot === editKey ? (
             <ProgramCombobox
+              id={programInputId}
               initialValue={displayProgram || ''}
               programs={programs}
               slot={editKey}
@@ -83,7 +85,7 @@ export function ActivityExtraSlotCard({
             />
           ) : (
             <div className="flex items-center justify-between bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-lg px-3 py-2 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800">
-              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400'}`}>
+              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-500'}`}>
                 {displayProgram || '진행된 프로그램이 없습니다.'}
               </span>
               <button

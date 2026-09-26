@@ -12,6 +12,7 @@ import ErrorBoundary from '../common/ErrorBoundary';
 import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../../config/adminMenuRegistry';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
 
 const AdminDashboard = lazyWithRetry(() => import('./AdminDashboard'));
 const EmployeeManager = lazyWithRetry(() => import('./EmployeeManager'));
@@ -51,7 +52,7 @@ function NavItem({ to, icon, label, badge, readOnly, onClick }: NavItemProps) {
         <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400">읽기</span>
       )}
       {badge != null && (
-        <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-400 dark:bg-surface-800 dark:text-surface-500'}`}>
+        <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-500'}`}>
           {badge}
         </span>
       )}
@@ -132,6 +133,7 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+      <SkipLink />
       {sidebarOpen && (
         <button type="button" aria-label="사이드바 닫기" className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default" onClick={() => setSidebarOpen(false)} />
       )}
@@ -141,7 +143,7 @@ export default function AdminLayout() {
             <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/40 rounded-xl flex items-center justify-center text-xl">♿</div>
             <div className="min-w-0">
               <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm truncate">장애인통합돌봄</p>
-              <p className="text-xs text-surface-400 truncate">{user?.displayName || user?.email}</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.displayName || user?.email}</p>
             </div>
           </div>
         </div>
@@ -155,13 +157,13 @@ export default function AdminLayout() {
                   onClick={() => toggleGroup(group.label)}
                   aria-expanded={!isCollapsed}
                   aria-label={`${group.label} 메뉴 접기/펼치기`}
-                  className="w-full flex items-center justify-between px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-200 transition-colors"
+                  className="w-full flex items-center justify-between px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-200 transition-colors"
                 >
                   <span>{group.label}</span>
                   {isCollapsed ? (
-                    <ChevronRight className="w-3.5 h-3.5 text-surface-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-surface-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
                   )}
                 </button>
                 {!isCollapsed && group.items.map((item) => (
@@ -181,7 +183,7 @@ export default function AdminLayout() {
               )}
               <span className="text-sm text-surface-600 dark:text-surface-300">{isDark ? '다크 모드' : '라이트 모드'}</span>
             </div>
-            <button onClick={toggleTheme} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 focus:outline-none ${isDark ? 'bg-primary-600' : 'bg-surface-200'}`}>
+            <button type="button" onClick={toggleTheme} aria-label="다크 모드" aria-pressed={isDark} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 focus:outline-none ${isDark ? 'bg-primary-600' : 'bg-surface-200'}`}>
               <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
             </button>
           </div>
@@ -192,9 +194,9 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col min-w-0" role="main">
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 flex flex-col min-w-0 focus:outline-none" role="main">
         <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top print:hidden">
-          <button onClick={() => setSidebarOpen(true)} className="btn-icon lg:hidden">
+          <button type="button" onClick={() => setSidebarOpen(true)} aria-label="메뉴 열기" aria-expanded={sidebarOpen} className="btn-icon lg:hidden">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
           </button>
           <div className="flex-1" />

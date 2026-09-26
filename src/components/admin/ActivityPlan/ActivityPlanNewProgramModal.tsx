@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
 import { AlertCircle, X, Save, Loader2 } from 'lucide-react';
 import { addProgram } from '../../../lib/firestore/programs';
@@ -28,6 +28,7 @@ export default function ActivityPlanNewProgramModal({
 }: ActivityPlanNewProgramModalProps) {
   const { userData } = useAuth();
   const [loading, setLoading] = useState(false);
+  const titleId = useId();
 
   const handleSaveNewPrograms = async () => {
     if (!userData?.organizationId) return;
@@ -59,11 +60,11 @@ export default function ActivityPlanNewProgramModal({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} zIndexClass="z-[80]" maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
+    <ModalShell isOpen={isOpen} ariaLabelledBy={titleId} zIndexClass="z-[80]" maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-800">
           <div>
-            <h3 className="text-xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
+            <h3 id={titleId} className="text-xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
               <span className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 p-2 rounded-lg">
                 <AlertCircle className="w-5 h-5" />
               </span>
@@ -79,7 +80,8 @@ export default function ActivityPlanNewProgramModal({
               setPendingNewPrograms([]);
               setSubmitCallback(null);
             }}
-            className="p-2 text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
+            aria-label="닫기"
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -94,10 +96,11 @@ export default function ActivityPlanNewProgramModal({
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor={`${titleId}-main-${index}`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     대분류 *
                   </label>
                   <select
+                    id={`${titleId}-main-${index}`}
                     value={program.mainCategory || ''}
                     onChange={(e) => {
                       const newPrograms = [...pendingNewPrograms];
@@ -113,10 +116,11 @@ export default function ActivityPlanNewProgramModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor={`${titleId}-mid-${index}`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     중분류
                   </label>
                   <input
+                    id={`${titleId}-mid-${index}`}
                     type="text"
                     value={program.midCategory || ''}
                     onChange={(e) => {

@@ -29,10 +29,10 @@ export default function DailyPlanSlotList({ slots, onMoveUp, onMoveDown, onChang
         {slots.map((template, index) => (
           <div key={template.id} className="flex items-center gap-3 bg-surface-50 dark:bg-surface-800/50 p-3 rounded-xl border border-surface-200 dark:border-surface-700">
             <div className="flex flex-col gap-1 shrink-0">
-              <button type="button" onClick={() => onMoveUp(index)} disabled={index === 0} className="p-1 text-surface-400 hover:text-surface-600 disabled:opacity-30 disabled:hover:text-surface-400 transition-colors">
+              <button type="button" onClick={() => onMoveUp(index)} disabled={index === 0} aria-label={`${template.name || '항목'} 위로 이동`} className="p-1 text-surface-500 dark:text-surface-400 hover:text-surface-600 disabled:opacity-30 disabled:hover:text-surface-400 transition-colors">
                 <ArrowUp className="w-4 h-4" />
               </button>
-              <button type="button" onClick={() => onMoveDown(index)} disabled={index === slots.length - 1} className="p-1 text-surface-400 hover:text-surface-600 disabled:opacity-30 disabled:hover:text-surface-400 transition-colors">
+              <button type="button" onClick={() => onMoveDown(index)} disabled={index === slots.length - 1} aria-label={`${template.name || '항목'} 아래로 이동`} className="p-1 text-surface-500 dark:text-surface-400 hover:text-surface-600 disabled:opacity-30 disabled:hover:text-surface-400 transition-colors">
                 <ArrowDown className="w-4 h-4" />
               </button>
             </div>
@@ -70,6 +70,7 @@ export default function DailyPlanSlotList({ slots, onMoveUp, onMoveDown, onChang
             <button
               type="button"
               onClick={() => onRemove(template.id)}
+              aria-label={`${template.name || '항목'} 삭제`}
               className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors shrink-0 self-center"
             >
               <Trash2 className="w-5 h-5" />

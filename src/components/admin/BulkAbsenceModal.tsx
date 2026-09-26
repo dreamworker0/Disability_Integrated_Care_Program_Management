@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId, useRef } from 'react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { X, CalendarX2, AlertTriangle, Undo2, Check } from 'lucide-react';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
@@ -211,24 +212,30 @@ export default function BulkAbsenceModal({
   const exceedsTermination = !!selectedBeneficiary?.endDate && !!endDate && endDate > selectedBeneficiary.endDate;
   const canProceedToConfirm = selectedBeneficiaryId && startDate && endDate && startDate <= endDate && reason.trim() && !exceedsTermination;
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // 입력 폼 — Esc 로 닫으면 입력 내용을 잃으므로 Esc 닫기는 끈다(포커스 이동·트랩·복귀만)
+  useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc: false });
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in">
       <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div
-        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700"
+        ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700 focus:outline-none"
       >
         {/* 헤더 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-surface-700">
-          <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+          <h2 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
             <CalendarX2 className="w-5 h-5 text-red-500" />
             연속 결석 등록
           </h2>
           <button
             aria-label="닫기"
             onClick={onClose}
-            className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 p-1.5 rounded-lg transition-colors"
+            className="text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 p-1.5 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -266,10 +273,11 @@ export default function BulkAbsenceModal({
               <div className="space-y-5">
                 {/* 이용인 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor={`${titleId}-beneficiary`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     이용인 선택
                   </label>
                   <select
+                    id={`${titleId}-beneficiary`}
                     value={selectedBeneficiaryId}
                     onChange={e => setSelectedBeneficiaryId(e.target.value)}
                     className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -283,20 +291,22 @@ export default function BulkAbsenceModal({
 
                 {/* 기간 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <p id={`${titleId}-period`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 기간
-                  </label>
-                  <div className="flex items-center gap-2">
+                  </p>
+                  <div role="group" aria-labelledby={`${titleId}-period`} className="flex items-center gap-2">
                     <input
                       type="date"
+                      aria-label="시작일"
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
                       max={selectedBeneficiary?.endDate || undefined}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                     />
-                    <span className="text-surface-400 font-medium shrink-0">~</span>
+                    <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
                     <input
                       type="date"
+                      aria-label="종료일"
                       value={endDate}
                       onChange={e => setEndDate(e.target.value)}
                       min={startDate}
@@ -305,7 +315,7 @@ export default function BulkAbsenceModal({
                     />
                   </div>
                   {selectedBeneficiary?.endDate && (
-                    <p className={`mt-1.5 text-xs ${exceedsTermination ? 'text-red-500' : 'text-surface-400'}`}>
+                    <p className={`mt-1.5 text-xs ${exceedsTermination ? 'text-red-500' : 'text-surface-500 dark:text-surface-400'}`}>
                       종결일자({selectedBeneficiary.endDate}) 이후 날짜에는 기록을 넣을 수 없습니다.
                     </p>
                   )}
@@ -324,7 +334,7 @@ export default function BulkAbsenceModal({
 
                 {/* 결석 사유 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor={`${titleId}-reason`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 사유
                   </label>
                   <div className="flex flex-wrap gap-2 mb-2">
@@ -343,6 +353,7 @@ export default function BulkAbsenceModal({
                     ))}
                   </div>
                   <textarea
+                    id={`${titleId}-reason`}
                     value={reason}
                     onChange={e => setReason(e.target.value)}
                     placeholder="결석 사유를 입력하거나 위 버튼을 선택하세요"
@@ -455,10 +466,11 @@ export default function BulkAbsenceModal({
               </p>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <label htmlFor={`${titleId}-revert-beneficiary`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   이용인 선택
                 </label>
                 <select
+                  id={`${titleId}-revert-beneficiary`}
                   value={revertBeneficiaryId}
                   onChange={e => setRevertBeneficiaryId(e.target.value)}
                   className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -471,19 +483,21 @@ export default function BulkAbsenceModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <p id={`${titleId}-revert-period`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   되돌릴 기간
-                </label>
-                <div className="flex items-center gap-2">
+                </p>
+                <div role="group" aria-labelledby={`${titleId}-revert-period`} className="flex items-center gap-2">
                   <input
                     type="date"
+                    aria-label="시작일"
                     value={revertStartDate}
                     onChange={e => setRevertStartDate(e.target.value)}
                     className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                   />
-                  <span className="text-surface-400 font-medium shrink-0">~</span>
+                  <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
                   <input
                     type="date"
+                    aria-label="종료일"
                     value={revertEndDate}
                     onChange={e => setRevertEndDate(e.target.value)}
                     min={revertStartDate}

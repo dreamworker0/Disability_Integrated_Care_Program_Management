@@ -10,6 +10,7 @@
  *
  * 마크업/클래스는 두 모달의 기존 출력과 문자 단위로 동일하게 유지한다 (시각/동작 무변경).
  */
+import { useId } from 'react';
 import { X, Save, Plus, Loader2, Info } from 'lucide-react';
 import ModalShell from '../../common/ModalShell';
 
@@ -53,13 +54,15 @@ export default function BulkPasteGridShell({
   children,
   footerCountText,
 }: BulkPasteGridShellProps) {
+  const titleId = useId();
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass={maxWidthClass} containerClassName="h-[90vh]">
+    // 붙여넣기 그리드 — Esc 한 번에 입력 내용을 잃지 않도록 Esc 닫기를 끈다
+    <ModalShell isOpen={isOpen} onClose={onClose} closeOnEsc={false} ariaLabelledBy={titleId} maxWidthClass={maxWidthClass} containerClassName="h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id={titleId} className="text-lg font-bold text-white flex items-center gap-2">
             {title}
           </h2>
           <button aria-label="닫기" onClick={onClose} className="text-white/80 hover:text-white transition-colors">
