@@ -7,7 +7,7 @@
  *  - 시간 불일치(mismatch): 바우처 결제 시간과 활동 시간(기록 우선, 없으면 계획) 대조.
  *    바우처 미업로드 달은 검사하지 않고, 결제 0인 날은 결제누락만 잡는다.
  *  - 계획미비(missingPlan): 프로그램 없는 기록 / 자동 슬롯(송영·점심)만 있는 활동
- *  - 결제누락(missingVoucher): 날짜 매칭·취소 상쇄·이름 공백 정규화·미등록 이용자
+ *  - 결제누락(missingVoucher): 날짜 매칭·취소 제외·이름 공백 정규화·미등록 이용자
  *  - 월 경계: 전월 결제는 이번 달 일지누락으로 잡지 않음
  *  - 부동소수점 허용오차(30초) 비교 — 누적 가산 오차로 인한 거짓 불일치 방지
  */
@@ -139,10 +139,10 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
     expect(stats.b1.mismatchDates).toEqual([MON]);
   });
 
-  it('송영 결제 취소(금액 다른 취소)는 통합돌봄 정상결제 시간을 깎지 않는다', () => {
-    // 실데이터 회귀(2026-06-26 김기훈): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
-    // 30분과 같은 금액의 정상결제가 없어 취소는 무시 → 6.5h. 활동기록 6.5h(09:30~16:00)와 일치.
-    // 단순 부호 합산이면 390-30=360분(6.0h)이 되어 거짓 시간다름이 발생했다.
+  it('송영 결제 취소는 통합돌봄 정상결제 시간을 깎지 않는다', () => {
+    // 실데이터 회귀(2026-06-26): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
+    // 취소 행은 송영 원결제 행 자체라 제외만 한다 → 6.5h. 활동기록 6.5h(09:30~16:00)와 일치.
+    // 부호를 뒤집어 빼면 390-30=360분(6.0h)이 되어 거짓 시간다름이 발생했다.
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '09:30', '16:00')]]]),
       recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '09:30', endTime: '16:00' })]]]),
@@ -289,13 +289,31 @@ describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
     expect(stats.b1.missingRecord).toBe(1); // 역대조: 6/5 결제만 있는 날
   });
 
-  it('활동일 결제가 취소로 상쇄되어 0 이하면 결제누락으로 잡는다 (시간다름 검사는 제외)', () => {
+  it('활동일 결제가 취소만 남아 0 이면 결제누락으로 잡는다 (시간다름 검사는 제외)', () => {
+    // 실데이터 형태: 취소 행은 원결제 행 자체다(결제구분만 승인취소, 시간·금액 양수 그대로).
+    // 다시 결제하지 않았으면 그날 남는 행은 취소 행 하나뿐이다.
     const stats = computeDiscrepancies(makeCtx({
       ...planAndRecord,
-      vouchers: [voucher(), voucher({ paymentType: '승인취소' })],
+      vouchers: [voucher({ paymentType: '승인취소' })],
     }));
     expect(stats.b1.missingVoucher).toBe(1);
     expect(stats.b1.mismatch).toBe(0);
+  });
+
+  it('취소 후 같은 분으로 재결제한 날은 결제누락이 아니다 (실사례: 승인취소 330 + 소급결제 330)', () => {
+    // 주간활동 앱 2026-07 실사례 형태. 취소를 같은 분 정상/소급결제와 짝지어 지우던 규칙은
+    // 재결제 행까지 지워 이 날을 거짓 '결제누락'으로 만들었다(R13).
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '09:30', '15:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '09:30', endTime: '15:00' })]]]),
+      vouchers: [
+        voucher({ paymentType: '승인취소', totalMinutes: 330, approvedAt: `${MON} 15:10:00` }),
+        voucher({ paymentType: '소급결제', totalMinutes: 330, approvedAt: `${MON} 15:20:00` }),
+      ],
+    }));
+    expect(stats.b1.missingVoucher).toBe(0);
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
   });
 
   it('바우처 이용자명의 공백은 무시하고 매칭한다', () => {
@@ -406,12 +424,10 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
     expect(computeVoucherHours(v({ serviceType: '인정결제' }))).toBe(0);
   });
 
-  it('승인취소 + 인정결제는 이중 차감(-2×)된다 — 실데이터 미존재 확인됨', () => {
-    // paymentType 부호와 serviceType 차감이 독립 적용되어 -12h 가 된다.
-    // 2026-06-13 프로덕션 전수 진단(scripts/diagnose-voucher-cancel-combo.ts, 6,065건):
-    // 취소 행 0건·인정결제 8건 전부 정상결제 — 이 조합은 실데이터에 존재하지 않아
-    // 현행 동작을 유지한다. (조합이 새로 나타나면 업무 규칙 재확인 필요)
-    expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(-12);
+  it('취소된 인정결제 행도 합계에서 제외된다 (0)', () => {
+    // 2026-10-09 까지는 취소 부호(−)와 인정결제 차감(−)이 겹쳐 -12h 였다. 취소 행은 원결제 행
+    // 자체이므로, 취소된 인정결제는 그 결제가 없던 것과 같다 — 제외만 한다(ADR-0009).
+    expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(0);
   });
 
   it('음수 totalMinutes 는 절대값으로 환산한다', () => {
@@ -427,38 +443,48 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
   });
 });
 
-describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 시간)', () => {
-  const v = (paymentType: string, totalMinutes: number, serviceType = '통합돌봄') =>
+describe('computeVoucherComparisonHours — 취소 행은 제외만 (하루치 대조 시간)', () => {
+  // 실사례 형태(주간활동 앱 2026-10-09 프로덕션 취소 행 8건 전수 확인 — ADR-0009):
+  // 취소 행은 원결제 행 자체(시간·금액 양수, 결제구분만 취소)이고 재결제는 별도 정상/소급결제 행이다.
+  const v = (paymentType: string, totalMinutes: number, serviceType = '주간활동서비스') =>
     ({ paymentType, serviceType, totalMinutes }) as any;
 
-  it('금액 다른 취소(송영)는 무시 — 정상 390 + 취소 30 = 6.5h', () => {
+  it('취소 + 같은 분 재결제 — 승인취소 330 + 소급 330 = 5.5h (짝짓기는 0h 로 거짓 결제누락)', () => {
+    expect(computeVoucherComparisonHours([v('승인취소', 330), v('소급결제', 330)])).toBeCloseTo(5.5, 5);
+    expect(computeVoucherComparisonHours([v('매입취소', 330), v('소급결제', 330)])).toBeCloseTo(5.5, 5);
+  });
+
+  it('취소 + 나눠 재결제 — 매입취소 360 + 소급 30 + 소급 270 = 5h', () => {
+    expect(computeVoucherComparisonHours([v('매입취소', 360), v('소급결제', 30), v('소급결제', 270)])).toBeCloseTo(5, 5);
+  });
+
+  it('송영만 취소 — 정상 390 + 승인취소 30 = 6.5h', () => {
     expect(computeVoucherComparisonHours([v('정상결제', 390), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
   });
 
-  it('같은 금액 전액취소는 짝 상쇄 — 정상 150 + 취소 150 = 0', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 150), v('승인취소', 150)])).toBe(0);
-  });
-
-  it('취소 후 재결제(전액취소) — 정상 420 + 취소 420 + 정상 390 = 6.5h', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 420), v('승인취소', 420), v('정상결제', 390)])).toBeCloseTo(6.5, 5);
-  });
-
-  it('정상 + 송영정상 + 송영취소(같은 금액 짝) = 6.5h (3행 케이스도 동일 결과)', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 390), v('정상결제', 30), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
+  it('취소만 있으면 0 (음수로 내려가지 않음)', () => {
+    expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
   });
 
   it('인정결제 정상결제는 0 으로 상쇄(기존 부호 동작 보존)', () => {
     expect(computeVoucherComparisonHours([v('정상결제', 360, '인정결제')])).toBe(0);
   });
 
-  it('짝 없는 취소만 있으면 0 (음수로 내려가지 않음)', () => {
-    expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
+  it('하루치 대조 시간의 합은 월 합계(computeVoucherHours 의 합)와 같다 — 규칙이 하나다', () => {
+    const days = [
+      [v('승인취소', 330), v('소급결제', 330)],
+      [v('매입취소', 360), v('소급결제', 30), v('소급결제', 270)],
+      [v('정상결제', 390), v('승인취소', 30)],
+      [v('정상결제', 10), v('정상결제', 10), v('정상결제', 10)],
+    ];
+    const daily = days.reduce((sum, d) => sum + computeVoucherComparisonHours(d), 0);
+    const monthly = days.flat().reduce((sum, x) => sum + computeVoucherHours(x), 0);
+    expect(daily).toBeCloseTo(monthly, 9);
+    expect(daily).toBeCloseTo(5.5 + 5 + 6.5 + 0.5, 9);
   });
 
-  it('usedHours 부동소수점(10분=10/60h)도 정수 분 반올림으로 totalMinutes 와 짝 상쇄된다', () => {
-    // 정상 totalMinutes:10 vs 취소 usedHours:10/60(→9.999…) — 반올림 없으면 짝이 어긋나 10/60h 잔류.
-    const positive = { paymentType: '정상결제', serviceType: '통합돌봄', totalMinutes: 10 } as any;
-    const cancel = { paymentType: '승인취소', serviceType: '통합돌봄', totalMinutes: 0, usedHours: 10 / 60 } as any;
-    expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
+  it('usedHours 부동소수점(10분=10/60h)도 정수 분으로 합산된다', () => {
+    const legacy = { paymentType: '정상결제', serviceType: '통합돌봄', totalMinutes: 0, usedHours: 10 / 60 } as any;
+    expect(computeVoucherComparisonHours([legacy, v('정상결제', 20)])).toBe(0.5);
   });
 });
