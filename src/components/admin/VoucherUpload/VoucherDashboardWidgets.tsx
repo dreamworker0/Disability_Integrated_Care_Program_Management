@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { SavedVoucher } from '../../../hooks/useVoucherUpload';
-import { getVoucherHours } from '../../../lib/firestore/voucherPayments';
+import { computeVoucherAmount, computeVoucherHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 
 interface VoucherDashboardWidgetsProps {
     filteredList: SavedVoucher[];
@@ -19,9 +19,14 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
     }, [filteredList]);
 
     // 대시보드 지표
-    const totalAmount = useMemo(() => filteredList.reduce((sum, item) => sum + (item.amount || 0), 0), [filteredList]);
-    // 저장 형상이 totalMinutes(분)/usedHours(시간) 두 갈래라 getVoucherHours 로 흡수한다 (ADR-0003)
-    const totalUsedHours = useMemo(() => filteredList.reduce((sum, item) => sum + getVoucherHours(item), 0), [filteredList]);
+    // 월 합계·통계·활동기록 대조와 같은 함수를 쓴다 — 취소 행은 제외만 한다(ADR-0009).
+    // 이전에는 결제구분과 무관하게 전부 더해 취소 행(원결제 금액·시간 그대로, 양수)이 합계에 들어갔다.
+    const totalAmount = useMemo(() => filteredList.reduce((sum, item) => sum + computeVoucherAmount(item), 0), [filteredList]);
+    // 분 단위로 합한 뒤 시간으로 바꾼다 — 10분=1/6h 누적 오차로 긴 소수가 표시되지 않게 한다.
+    const totalUsedHours = useMemo(
+        () => filteredList.reduce((sum, item) => sum + Math.round(computeVoucherHours(item) * 60), 0) / 60,
+        [filteredList],
+    );
 
     // 이용자 통계
     const activeBeneficiariesCount = useMemo(() => {

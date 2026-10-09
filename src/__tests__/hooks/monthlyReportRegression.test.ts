@@ -63,9 +63,10 @@ describe('computeVoucherHours (결제구분 부호)', () => {
     expect(computeVoucherHours(v({ paymentType: '소급결제', totalMinutes: 270 }))).toBe(4.5);
   });
 
-  it('승인취소·매입취소는 -시간 (정상결제와 합산 시 상쇄)', () => {
-    expect(computeVoucherHours(v({ paymentType: '승인취소' }))).toBe(-6);
-    expect(computeVoucherHours(v({ paymentType: '매입취소' }))).toBe(-6);
+  it('승인취소·매입취소는 합계에서 제외 (0 — 빼지 않는다)', () => {
+    // 취소 행은 원결제 행 자체다(결제구분만 바뀜). 부호를 뒤집어 빼면 두 번 차감된다(ADR-0009).
+    expect(computeVoucherHours(v({ paymentType: '승인취소' }))).toBe(0);
+    expect(computeVoucherHours(v({ paymentType: '매입취소' }))).toBe(0);
   });
 
   it('인정결제(serviceType)는 차감으로 작용한다', () => {
@@ -101,12 +102,12 @@ describe('월별정산 회귀 스냅샷', () => {
     expect(stats.b1.missingVoucher).toBe(0);
   });
 
-  it('취소 결제로 상쇄된 날은 일지누락으로 잡히지 않는다', () => {
+  it('취소된 결제만 있는 날은 일지누락으로 잡히지 않는다', () => {
+    // 실데이터 형태: 취소 행은 원결제 행 자체(시간 양수, 결제구분만 승인취소)라 그날 행은 하나뿐이다.
     const ctx = {
       ...discrepancyCtx,
       vouchers: [
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '통합돌봄', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
-        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '통합돌봄', startTime: '06-02 09:30', approvedAt: '2026-06-03 09:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '통합돌봄', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
       ],
     };
     const stats = computeDiscrepancies(ctx);
