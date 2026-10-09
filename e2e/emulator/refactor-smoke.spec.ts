@@ -23,6 +23,20 @@ const SMOKE_SUPERADMIN = { email: 'superadmin@e2e.test', password: 'e2e-Super!23
 const now = new Date();
 const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
+/**
+ * 당월 `fromDay` 일부터 처음 오는 평일(yyyy-MM-dd).
+ *
+ * 활동기록 달력은 기본 설정(주말 제외)에서 주말 칸을 아예 그리지 않는다. 그래서 날짜를
+ * '당월 10일'로 고정하면 10일이 주말인 달에는 칸을 찾지 못해 실패한다
+ * (2026-10-09 master CI — 2026-10-10 은 토요일). 시드 기록(5·6일)과 겹치지 않게 10일부터 찾는다.
+ */
+function firstWeekdayFrom(fromDay: number): string {
+    for (let d = fromDay; ; d++) {
+        const dow = new Date(now.getFullYear(), now.getMonth(), d).getDay();
+        if (dow !== 0 && dow !== 6) return `${yearMonth}-${String(d).padStart(2, '0')}`;
+    }
+}
+
 interface E2EWindow {
     __E2E__?: { signIn: (email: string, password: string) => Promise<unknown> };
 }
@@ -107,8 +121,8 @@ test('활동기록 달력: 셀 클릭 → 이용자 선택 팝오버 → 기록 
     await signInAs(page, 'admin');
     await gotoWithRetry(page, '/admin/activity-records');
 
-    // 시드 기록이 없는 빈 날짜 셀(당월 10일)을 클릭해 팝오버를 연다
-    const cell = page.getByLabel(`${yearMonth}-10 활동 기록 추가`);
+    // 시드 기록이 없는 빈 날짜 셀(당월 10일 이후 첫 평일)을 클릭해 팝오버를 연다
+    const cell = page.getByLabel(`${firstWeekdayFrom(10)} 활동 기록 추가`);
     await expect(cell).toBeVisible({ timeout: 20000 });
     await cell.click();
 
