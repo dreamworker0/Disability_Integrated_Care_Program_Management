@@ -8,9 +8,11 @@
  *   - 개발 전용 의존성의 Critical·High → 경고. 빌드 체인이라 런타임 노출이 없고,
  *     여기서 차단하면 남의 도구 CVE 하나로 모든 푸시가 멈춘다.
  *   - Moderate·Low → 집계만.
- *   - ALLOWLIST 에 근거를 적어 둔 항목은 차단에서 제외한다.
+ *   - ALLOWLIST 에 근거를 적어 둔 항목은 차단에서 제외한다. 판정은 권고(via 원소) 단위다 —
+ *     한 패키지의 권고가 **전부** 예외에 걸려야 통과하므로, 예외 처리한 패키지에 새 권고가
+ *     붙으면 다시 차단된다.
  *
- * 이 프로젝트에는 CI가 없고 pre-push 훅이 유일한 자동 게이트다(.agent/rules/pre-commit.md).
+ * 이 감사는 pre-push 훅에서만 돈다 — ci.yml 에는 없다(.agent/rules/pre-commit.md).
  * 따라서 여기서 통과시킨 것은 어디서도 걸러지지 않는다 — ALLOWLIST 추가는 신중히.
  */
 import { execSync } from 'child_process';
@@ -32,7 +34,10 @@ interface AuditVuln {
 interface AllowEntry {
     /** npm audit 가 보고하는 패키지 이름 */
     package: string;
-    /** via 를 직렬화한 문자열에 이 값이 포함되면 해당 권고로 간주한다 */
+    /**
+     * via 원소 하나(권고 객체 또는 전이 의존성 이름)를 직렬화한 문자열에 이 값이 포함되면
+     * 그 원소를 이 항목이 덮는 것으로 본다. 권고는 GHSA ID 로, 전이 계상은 패키지 이름으로 적는다.
+     */
     match: string;
     /** 왜 이 프로젝트에서 악용 불가능한지 — 근거 없이 추가하지 않는다 */
     reason: string;
@@ -46,21 +51,47 @@ interface AllowEntry {
  */
 const ALLOWLIST: AllowEntry[] = [
     {
-        package: 'react-router',
-        match: 'RSC Mode CSRF Bypass',
+        package: '@grpc/grpc-js',
+        match: 'GHSA-m9gg-hp2v-232j',
         reason:
-            'RSC 모드 전용 CSRF 우회(CWE-352). 이 앱은 BrowserRouter 라이브러리 모드 SPA이고 ' +
-            'react-router/rsc·RSCHydratedRouter·createStaticHandler 등 RSC API를 전혀 쓰지 않는다. ' +
-            'createBrowserRouter·RouterProvider·useFetcher·<Form> 같은 데이터 라우터 기능도 미사용이라 ' +
-            '서버 액션 경로 자체가 없다. 권고 범위 >=7.12.0 <8.3.0 에 7.x 패치판이 없어 ' +
-            '수정하려면 8.x 메이저 이관이 필요하다 — 도달 불가능한 취약점 때문에 라우터를 메이저 업그레이드하지 않는다.',
-        reviewed: '2026-08-02',
+            'grpc 서버가 requireClientCertificate:false 로 뜰 때 getAuthContext 가 미인증 인증서를 인증된 것처럼 ' +
+            '돌려주는 문제 — 서버 측 mTLS 인증 경로 전용이다. ' +
+            '@firebase/firestore 는 ~1.9.0 으로 고정해 둔 grpc-js 를 **Node 빌드(dist/*.node.*)에서만** 쓴다. ' +
+            '이 앱은 Vite 가 browser 조건(exports.browser → dist/index.esm.js, WebChannel 전송)으로 번들링하고 ' +
+            'Capacitor 도 같은 웹 번들을 싣는다 — 빌드 산출물(dist/)에 grpc 코드가 없음을 2026-10-09 확인했다. ' +
+            '루트의 Node 측 스크립트·functions 는 firebase 클라이언트 SDK 가 아니라 firebase-admin 을 쓴다. ' +
+            '게다가 grpc-js 를 쓰더라도 Firestore SDK 는 grpc **클라이언트**일 뿐 grpc 서버를 띄우지 않는다. ' +
+            '수정판(1.13.6/1.14.5)은 firestore 의 ~1.9 범위 밖이고, 최신 @firebase/firestore 도 여전히 ~1.9.0 이라 ' +
+            'firebase 13 으로 올려도 해소되지 않는다(npm 제안은 9.14.0 다운그레이드뿐). 업스트림이 범위를 올리면 제거한다.',
+        reviewed: '2026-10-09',
     },
     {
-        package: 'react-router-dom',
-        match: 'react-router',
-        reason: '위 react-router 항목의 전이 의존성 — 같은 권고가 중복 계상된 것이다.',
-        reviewed: '2026-08-02',
+        package: '@grpc/grpc-js',
+        match: 'GHSA-f596-whhp-79r4',
+        reason:
+            'grpc 서버의 메서드 핸들러 예외 메시지가 클라이언트로 새는 문제 — grpc 서버를 운영할 때만 해당한다. ' +
+            '위 GHSA-m9gg-hp2v-232j 항목과 같은 근거로 도달 불가능하다.',
+        reviewed: '2026-10-09',
+    },
+    {
+        package: '@firebase/firestore',
+        match: '@grpc/grpc-js',
+        reason: '자체 권고가 아니라 위 @grpc/grpc-js 권고의 전이 계상이다.',
+        reviewed: '2026-10-09',
+    },
+    {
+        package: '@firebase/firestore-compat',
+        match: '@firebase/firestore',
+        reason: '@firebase/firestore → @grpc/grpc-js 권고의 전이 계상이다.',
+        reviewed: '2026-10-09',
+    },
+    {
+        package: 'firebase',
+        match: '@firebase/firestore',
+        reason:
+            '@firebase/firestore(-compat) → @grpc/grpc-js 권고의 전이 계상이다 — via 의 두 원소 ' +
+            '"@firebase/firestore"·"@firebase/firestore-compat" 를 이 항목 하나가 모두 덮는다.',
+        reviewed: '2026-10-09',
     },
 ];
 
@@ -92,14 +123,22 @@ function auditTree(dir: string, omitDev: boolean): Map<string, AuditVuln> {
     return result;
 }
 
-function findAllow(vuln: AuditVuln): AllowEntry | undefined {
-    const viaText = JSON.stringify(vuln.via);
-    return ALLOWLIST.find((a) => a.package === vuln.name && viaText.includes(a.match));
+/** via 원소가 하나라도 예외에 걸리지 않으면 undefined — 덮였다면 사용된 항목들을 돌려준다. */
+function findAllow(vuln: AuditVuln): AllowEntry[] | undefined {
+    if (vuln.via.length === 0) return undefined;
+    const used = new Set<AllowEntry>();
+    for (const via of vuln.via) {
+        const viaText = JSON.stringify(via);
+        const entry = ALLOWLIST.find((a) => a.package === vuln.name && viaText.includes(a.match));
+        if (!entry) return undefined;
+        used.add(entry);
+    }
+    return [...used];
 }
 
 interface TreeReport {
     blocking: AuditVuln[];
-    allowed: { vuln: AuditVuln; entry: AllowEntry }[];
+    allowed: { vuln: AuditVuln; entries: AllowEntry[] }[];
     devHigh: AuditVuln[];
     lesser: number;
 }
@@ -112,7 +151,7 @@ function reportTree(dir: string, label: string): TreeReport {
     const all = auditTree(dir, false);
 
     const blocking: AuditVuln[] = [];
-    const allowed: { vuln: AuditVuln; entry: AllowEntry }[] = [];
+    const allowed: { vuln: AuditVuln; entries: AllowEntry[] }[] = [];
     const devHigh: AuditVuln[] = [];
     let lesser = 0;
 
@@ -126,8 +165,8 @@ function reportTree(dir: string, label: string): TreeReport {
             devHigh.push(vuln);
             continue;
         }
-        const entry = findAllow(vuln);
-        if (entry) allowed.push({ vuln, entry });
+        const entries = findAllow(vuln);
+        if (entries) allowed.push({ vuln, entries });
         else blocking.push(vuln);
     }
 
@@ -139,8 +178,9 @@ function reportTree(dir: string, label: string): TreeReport {
     for (const v of blocking) {
         console.log(`   ${v.severity === 'critical' ? '🔴' : '🟠'} [운영] ${v.severity.toUpperCase()} ${v.name} ${v.range ?? ''}`);
     }
-    for (const { vuln, entry } of allowed) {
-        console.log(`   ⬜ [예외] ${vuln.severity.toUpperCase()} ${vuln.name} — ${entry.reviewed} 검토됨`);
+    for (const { vuln, entries } of allowed) {
+        const reviewed = entries.map((e) => e.reviewed).sort()[0];
+        console.log(`   ⬜ [예외] ${vuln.severity.toUpperCase()} ${vuln.name} — ${reviewed} 검토됨`);
     }
     for (const v of devHigh) {
         console.log(`   🟡 [개발전용] ${v.severity.toUpperCase()} ${v.name} ${v.range ?? ''}`);
@@ -163,7 +203,7 @@ const allowed = trees.flatMap((t) => t.allowed);
 const devHigh = trees.flatMap((t) => t.devHigh);
 
 // ALLOWLIST 는 썩는다 — 더 이상 걸리지 않는 항목은 제거 대상으로 알린다.
-const stale = ALLOWLIST.filter((a) => !allowed.some((x) => x.entry === a));
+const stale = ALLOWLIST.filter((a) => !allowed.some((x) => x.entries.includes(a)));
 
 console.log('\n' + '═'.repeat(50));
 
@@ -179,8 +219,8 @@ if (devHigh.length > 0) {
 
 if (allowed.length > 0) {
     console.log(`\n⬜ 근거 기록된 예외 ${allowed.length}건:`);
-    for (const { vuln, entry } of allowed) {
-        console.log(`   - ${vuln.name}: ${entry.reason}`);
+    for (const { vuln, entries } of allowed) {
+        for (const entry of entries) console.log(`   - ${vuln.name} (${entry.match}): ${entry.reason}`);
     }
 }
 
