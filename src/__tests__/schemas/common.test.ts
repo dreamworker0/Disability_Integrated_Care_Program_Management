@@ -9,6 +9,10 @@ vi.mock('../../lib/sentry', () => ({
   captureError: vi.fn(),
 }));
 
+// setup.ts 가 전역으로 막아 둔 withSentry 를 이 파일에서만 되살린다 — withCatchLog → withSentry →
+// sentryApi → @sentry/react 경로 자체가 검증 대상이다. SDK 는 바로 아래 mock 이라 무겁지 않다.
+vi.unmock('../../lib/sentryLazy');
+
 // sentryApi 가 재수출하는 심볼 전부를 제공해야 re-export 해석이 깨지지 않는다
 vi.mock('@sentry/react', () => ({
   init: vi.fn(),
