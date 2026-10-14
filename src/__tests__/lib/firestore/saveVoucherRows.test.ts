@@ -3,11 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // saveVoucherRows 가 기존 모달 저장 동작(필드 형상·행별 yearMonth·청크 배치)을 보존하는지 검증.
 const mockSet = vi.fn();
 const mockCommit = vi.fn().mockResolvedValue(undefined);
+// 저장 전 중복 확인용 기존 문서 조회 — 기본은 저장된 문서 없음
+const mockGetDocs = vi.fn();
+const noDocs = { docs: [] };
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => 'col-ref'),
   doc: vi.fn(() => ({ id: 'doc-id' })),
-  getDocs: vi.fn(),
+  getDocs: (...args: unknown[]) => mockGetDocs(...args),
   writeBatch: vi.fn(() => ({ set: mockSet, commit: mockCommit })),
   query: vi.fn(),
   where: vi.fn(),
@@ -22,16 +25,19 @@ vi.mock('../../../utils/voucherParserUtils', () => ({
 }));
 vi.mock('../../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
+import { countVoucherRowDuplicates, saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 
 describe('saveVoucherRows', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetDocs.mockResolvedValue(noDocs);
+  });
 
   // ADR-0003(2026-08-02) 이후 saveVoucherRows 는 행을 VoucherPaymentRowSchema 로 정규화한다.
   // 이전에는 원본 행을 그대로 펼쳐 저장해, 정본에 없는 키가 그대로 들어가고 필수 필드가 비어 있었다.
   it('행을 정본 형상으로 정규화해 저장한다 (정본 밖 키는 버리고 필수 필드는 기본값으로 채움)', async () => {
     const rows = [{ recipientName: '홍길동', totalMinutes: 270 } as never];
-    const count = await saveVoucherRows('org-1', rows, { uploadedBy: 'uid-admin-1', fallbackYearMonth: '2026-06' });
+    const { saved: count } = await saveVoucherRows('org-1', rows, { uploadedBy: 'uid-admin-1', fallbackYearMonth: '2026-06' });
 
     expect(count).toBe(1);
     expect(mockSet).toHaveBeenCalledTimes(1);
@@ -64,7 +70,7 @@ describe('saveVoucherRows', () => {
 
   it('250건 초과 시 청크 배치로 나눠 커밋한다', async () => {
     const rows = Array.from({ length: 300 }, (_, i) => ({ recipientName: `u${i}` } as never));
-    const count = await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    const { saved: count } = await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
 
     expect(count).toBe(300);
     expect(mockSet).toHaveBeenCalledTimes(300);
@@ -73,7 +79,7 @@ describe('saveVoucherRows', () => {
   });
 
   it('빈 배열이면 아무것도 커밋하지 않는다', async () => {
-    const count = await saveVoucherRows('org-1', [], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    const { saved: count } = await saveVoucherRows('org-1', [], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
     expect(count).toBe(0);
     expect(mockCommit).not.toHaveBeenCalled();
   });
@@ -83,5 +89,86 @@ describe('saveVoucherRows', () => {
     await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
     const saved = mockSet.mock.calls[0][1];
     expect(saved.orgId).toBe('org-1');
+  });
+});
+
+// ADR-0009(2026-10-09): 같은 엑셀(또는 기간이 겹치는 엑셀)을 다시 올리면 결제가 두 벌 저장되던 문제.
+// 주간활동 앱에서 한 기관의 한 달 전체가 두 번 들어가 합계가 정확히 두 배가 된 사례가 있었다.
+describe('saveVoucherRows — 이미 저장된 결제 건너뛰기', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    seq: 1, approvedAt: '2026-06-02 17:00:00', paymentType: '정상결제', businessType: '',
+    serviceType: '주간활동서비스', beneficiaryName: '홍길동', headcount: '1인', staffName: '김제공',
+    amount: 61500, totalMinutes: 330, startTime: '06-02 09:30', endTime: '06-02 15:00',
+    paymentMethod: '전용단말기', retroReason: '', ...over,
+  }) as never;
+  /** 저장소에 있는 문서 — 업로드 메타·순번이 달라도 같은 결제다 */
+  const stored = (over: Record<string, unknown> = {}) => ({
+    data: () => ({
+      ...(row() as object), orgId: 'org-1', yearMonth: '2026-06',
+      uploadedBy: 'uid-other', uploadedAt: { seconds: 1 }, ...over,
+    }),
+  });
+  const opts = { uploadedBy: 'uid-admin-1', fallbackYearMonth: '2026-06' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetDocs.mockResolvedValue(noDocs);
+  });
+
+  it('같은 결제가 이미 저장돼 있으면 건너뛴다 — 순번·업로드 메타가 달라도 같은 결제', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [stored({ seq: 42 })] });
+    const result = await saveVoucherRows('org-1', [row(), row({ approvedAt: '2026-06-03 17:00:00', startTime: '06-03 09:30' })], opts);
+    expect(result).toEqual({ saved: 1, skipped: 1 });
+    expect(mockSet).toHaveBeenCalledTimes(1);
+    expect(mockSet.mock.calls[0][1].approvedAt).toBe('2026-06-03 17:00:00');
+  });
+
+  it('개수 기준 — 파일 안에 같은 행 2건, 저장된 것 1건이면 1건만 저장한다', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [stored()] });
+    const result = await saveVoucherRows('org-1', [row({ seq: 1 }), row({ seq: 2 })], opts);
+    expect(result).toEqual({ saved: 1, skipped: 1 });
+  });
+
+  it('파일 안의 같은 행 2건은 저장된 것이 없으면 둘 다 저장한다', async () => {
+    const result = await saveVoucherRows('org-1', [row({ seq: 1 }), row({ seq: 2 })], opts);
+    expect(result).toEqual({ saved: 2, skipped: 0 });
+  });
+
+  it('레거시 필드명으로 저장된 문서와도 같은 기준으로 비교한다', async () => {
+    // ADR-0003 정규화 이전 형상: providerName/targetPersonnel/retroactiveReason/usedHours(시간)
+    mockGetDocs.mockResolvedValue({
+      docs: [{
+        data: () => ({
+          seq: 7, approvedAt: '2026-06-02 17:00:00', paymentType: '정상결제', businessType: '',
+          serviceType: '주간활동서비스', beneficiaryName: '홍길동', targetPersonnel: '1인', providerName: '김제공',
+          amount: 61500, usedHours: 5.5, startTime: '06-02 09:30', endTime: '06-02 15:00',
+          paymentMethod: '전용단말기', retroactiveReason: '', orgId: 'org-1', yearMonth: '2026-06',
+          uploadedBy: '관리자', createdAt: '2026-06-03',
+        }),
+      }],
+    });
+    const result = await saveVoucherRows('org-1', [row()], opts);
+    expect(result).toEqual({ saved: 0, skipped: 1 });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
+  it('결제 내용이 하나라도 다르면 다른 결제다 (예: 결제구분)', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [stored()] });
+    const result = await saveVoucherRows('org-1', [row({ paymentType: '승인취소' })], opts);
+    expect(result).toEqual({ saved: 1, skipped: 0 });
+  });
+
+  it('기존 문서 조회가 실패하면 아무것도 저장하지 않고 throw 한다', async () => {
+    mockGetDocs.mockRejectedValue(new Error('unavailable'));
+    await expect(saveVoucherRows('org-1', [row()], opts)).rejects.toThrow('unavailable');
+    expect(mockSet).not.toHaveBeenCalled();
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
+  it('countVoucherRowDuplicates 는 저장과 같은 판정으로 건수만 센다 (쓰기 없음)', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [stored()] });
+    const count = await countVoucherRowDuplicates('org-1', [row(), row({ amount: 1 })], '2026-06');
+    expect(count).toEqual({ total: 2, duplicates: 1, fresh: 1 });
+    expect(mockSet).not.toHaveBeenCalled();
   });
 });

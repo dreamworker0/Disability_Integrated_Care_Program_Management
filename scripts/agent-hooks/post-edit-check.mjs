@@ -70,9 +70,10 @@ function run(cmd, label) {
 if (isAgentDoc) {
     run('npm run check:agent-docs --silent', 'check:agent-docs');
 } else if (isCode) {
-    // lint-staged(커밋 게이트)와 **같은 플래그**를 쓴다. 이 저장소의 핵심 규칙인
-    // no-explicit-any 등이 'warn' 이라 플래그 없이는 eslint 가 0 으로 끝나 —
-    // 세션 중 게이트가 커밋 게이트보다 약해지고, 결국 커밋 시점에야 알게 된다.
+    // lint-staged(커밋 게이트)와 **같은 플래그**를 쓴다. 핵심 규칙(no-explicit-any 등)은
+    // 2026-10 error 로 올렸지만 프리셋 기본값이 warn 인 규칙(react-hooks/exhaustive-deps 등)이
+    // 남아 있어, 플래그 없이는 eslint 가 0 으로 끝나 — 세션 중 게이트가 커밋 게이트보다
+    // 약해지고, 결국 커밋 시점에야 알게 된다.
     // (레포 전체 경고 0건임을 확인하고 켰다. --no-warn-ignored 는 eslint 무시 대상
     //  파일에서 나는 "File ignored" 경고가 거짓 실패가 되는 것을 막는다.)
     run(`npx eslint --max-warnings=0 --no-warn-ignored "${rel}"`, 'eslint');

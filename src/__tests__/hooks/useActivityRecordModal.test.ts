@@ -121,6 +121,25 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
     expect(mockToastSuccess).toHaveBeenCalled(); // 완료 처리 자체는 정상적으로 끝난다
   });
 
+  // 회귀: 저장 뒤 편집 모드를 150ms 늦게 끄는 타이머가 언마운트 후에도 남아, 테스트 파일이 끝나
+  // jsdom 이 정리된 직후 실행되며 `window is not defined` unhandled error 를 냈다(부하 시 간헐 실패).
+  it('handleSaveAll: 저장 직후 언마운트되면 편집 모드 해제 타이머를 남기지 않는다', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result, unmount } = renderHook(() => useActivityRecordModal(makeProps()));
+      await act(async () => {
+        await result.current.handleSaveAll();
+      });
+      expect(vi.getTimerCount()).toBeGreaterThan(0); // 150ms 타이머가 걸려 있다
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('handleAddOrUpdate: 신규 기록을 status="completed" 로 추가한다', async () => {
     const { result } = renderHook(() => useActivityRecordModal(makeProps()));
 

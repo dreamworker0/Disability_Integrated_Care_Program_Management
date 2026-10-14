@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { SavedVoucher, formatYearMonth } from '../../../hooks/useVoucherUpload';
 import { getVoucherHours } from '../../../lib/firestore/voucherPayments';
 import { resolveVoucherServiceDate } from '../../../utils/voucherParserUtils';
+import { isCancelledPayment } from '../../../lib/voucherPaymentRules';
 
 interface VoucherListTableProps {
     loadingSaved: boolean;
@@ -77,7 +78,7 @@ export default function VoucherListTable({
                                                 </span>
                                             </div>
                                             <p className="text-xs text-surface-500">
-                                                <span className={v.paymentType === '승인취소' ? 'text-red-500 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
+                                                <span className={isCancelledPayment(v.paymentType) ? 'text-red-500 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
                                                     {v.paymentType || '결제'}
                                                 </span>
                                                 <span className="mx-1.5">·</span>{v.serviceType}<span className="mx-1.5">·</span>{getVoucherHours(v)}시간
@@ -85,7 +86,7 @@ export default function VoucherListTable({
                                         </div>
                                     </div>
                                     <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center pl-16 sm:pl-0 shrink-0">
-                                        <span className={`text-sm font-bold ${v.paymentType === '승인취소' ? 'text-red-500 line-through' : 'text-primary-600 dark:text-primary-400'}`}>
+                                        <span className={`text-sm font-bold ${isCancelledPayment(v.paymentType) ? 'text-red-500 line-through' : 'text-primary-600 dark:text-primary-400'}`}>
                                             {v.amount.toLocaleString()}원
                                         </span>
                                     </div>
