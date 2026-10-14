@@ -148,6 +148,10 @@ where('orgId', '==', orgId)
 where('organizationId', '==', orgId)
 ```
 
+쿼리 한 줄도 검사된다 — `orgIsolationQuerySites.test.ts` 가 `src`·`functions/src`·`scripts` 의 모든 `where('orgId' | 'organizationId', …)` 에서 컬렉션을 거슬러 찾아(리터럴·`COL` 상수·import·`for…of` 상수 배열·템플릿 하위 경로) 정책과 다른 필드면 실패한다. Admin SDK(Cloud Functions·scripts)에서는 잘못된 필드가 오류 없이 빈 결과가 되고 rules 도 거치지 않으므로, 이 검사가 거의 유일한 자동 방어선이다.
+- 컬렉션 이름은 **문자열 리터럴이나 `const` 상수**로 넘긴다. 매개변수로 받는 범용 헬퍼(`batchReplace`·`monthlySync` 처럼)는 해석할 수 없어 테스트가 실패하므로, 호출처를 확인한 뒤 `scripts/lib/orgIsolationQuerySites.ts` 의 `UNRESOLVED_QUERY_SITES` 에 사유와 함께 등록한다.
+- `where(...)` 는 `query(ref, where(...))` 인자로 바로 넣는다 — 배열에 모아 펼치면 컬렉션을 추적할 수 없어 같은 이유로 실패한다.
+
 ### 3.4 에러 처리
 ```jsx
 import { useToast } from '../../hooks/useToast';
