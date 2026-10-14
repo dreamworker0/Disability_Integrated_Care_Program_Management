@@ -31,28 +31,28 @@ export default defineConfig({
       reporter: ['text', 'text-summary', 'json', 'lcov'],
       // 임계값은 "실측 커버리지 바로 아래"로 유지하는 래칫(ratchet) 방식이다.
       // 테스트를 추가해 실측이 오르면 임계값도 따라 올린다. 내리는 변경은 금지.
-      // (2026-10-14 실측: 전역 L28.96/S28.69/F21.22/B23.12, hooks L35.36/S34.55/F31.03/B34.22,
-      //  firestore L47.75/S47.96/F42.76/B57.01 — 08-08 이후 테스트 추가분을 반영하지 못하고 있던 래칫을 따라잡음.
-      //  firestore branches 는 내림값 57 이 여유 0.01 이라 56 으로 둔다)
+      // (2026-10-14 실측: 전역 L33.28/S33.01/F25.12/B24.69, hooks L40.65/S40.22/F37.55/B37.88,
+      //  firestore L71.30/S70.52/F70.34/B67.61 — Firestore 모듈 5개(activityRecordsQueries·activityPlans·
+      //  users·classMatchings·organizations)와 훅 2개(useVoucherUpload·useActivityPlanData) 테스트 추가 반영)
       thresholds: {
         // 전역(Global) 임계값
-        lines: 28,
-        statements: 28,
-        functions: 21,
-        branches: 23,
+        lines: 33,
+        statements: 33,
+        functions: 25,
+        branches: 24,
         // hooks
         'src/hooks/**': {
-          lines: 35,
-          functions: 31,
-          branches: 34,
-          statements: 34
+          lines: 40,
+          functions: 37,
+          branches: 37,
+          statements: 40
         },
         // firestore
         'src/lib/firestore/**': {
-          lines: 47,
-          functions: 42,
-          branches: 56,
-          statements: 47
+          lines: 71,
+          functions: 70,
+          branches: 67,
+          statements: 70
         }
       },
       include: ['src/**/*.{ts,tsx}'],

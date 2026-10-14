@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { Beneficiary } from '../../types/beneficiary';
+import type { Organization } from '../../types/organization';
 import type { User as AppUser } from '../../types/user';
 import type { Program } from '../../types/program';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
@@ -52,8 +53,11 @@ export function useActivityPlanData() {
   const { userData } = useAuth();
 
   const [plans, setPlans] = useState<ActivityPlan[]>([]);
-  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
-  const [allGroups, setAllGroups] = useState<string[]>([]);
+  // 이용자·기관 원본은 static 으로 한 번 받고, 월별 필터(종결 월·반 이력)는 아래에서 현재 월 기준으로 파생한다.
+  // 예전에는 static 로드 시점의 월로 한 번만 걸러 상태에 넣어, 월을 옮겨도 이용자·반 목록이 첫 진입 월에
+  // 고정됐다(2026-10-14 테스트 확충 중 발견).
+  const [allBeneficiaries, setAllBeneficiaries] = useState<Beneficiary[]>([]);
+  const [organization, setOrganization] = useState<Organization | null>(null);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [allProgramObjects, setAllProgramObjects] = useState<Program[]>([]);
   // programs/programObjects 는 allProgramObjects 에서 파생 — 별도 상태 동기화 불필요 (Gemini 리뷰)
@@ -81,6 +85,20 @@ export function useActivityPlanData() {
   const {
     currentMonth, setCurrentMonth, viewType, setViewType, displayDays,
   } = useActivityCalendarView(null, resolveExcludeWeekends);
+
+  const currentYearMonth = format(currentMonth, 'yyyy-MM');
+
+  // 종결(endDate)은 월 기준 — 종결 월까지는 계획 입력 대상으로 남는다. 보고 있는 월 기준으로 거른다.
+  const beneficiaries = useMemo(
+    () => allBeneficiaries.filter(b => isBeneficiaryActiveInMonth(b, currentYearMonth)),
+    [allBeneficiaries, currentYearMonth],
+  );
+
+  // 반 목록: 그 달 반별 매칭에 나온 반이 우선이고, 매칭이 없으면 기관의 반 이력(그 달 기준)으로 폴백한다.
+  const allGroups = useMemo(() => {
+    const fromMatchings = Array.from(new Set(classMatchings.map(m => m.group).filter(Boolean))).sort();
+    return fromMatchings.length > 0 ? fromMatchings : getGroupsForYearMonth(organization, currentYearMonth);
+  }, [classMatchings, organization, currentYearMonth]);
 
   const orgSettings = useMemo(() => ({
     ...resolveExclusion(format(currentMonth, 'yyyy-MM')),
@@ -121,18 +139,20 @@ export function useActivityPlanData() {
   const fetchSeqRef = useRef(0);
   // static 데이터 최초 로드 완료 여부 — 월 데이터는 static 로드 후에만 의미가 있으므로 순서 보호용.
   const staticLoadedRef = useRef(false);
+  // static 로드 진행 중 여부 — 월 이동 시 "아직 로딩 중"(기다림)과 "실패한 뒤"(재시도)를 구분한다.
+  const staticInFlightRef = useRef(false);
 
   /** 월 무관 데이터 (beneficiaries, organization, templates, members, programs) 최초 1회 로드 */
   const fetchStaticData = async () => {
     if (!userData?.organizationId) return;
+    staticInFlightRef.current = true;
     try {
       const yearMonth = format(currentMonth, 'yyyy-MM');
       const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, STATIC_OPTIONS);
-      // 종결(endDate)은 월 기준 — 종결 월까지는 계획 입력 대상으로 남는다.
-      setBeneficiaries((data.beneficiaries ?? []).filter(b => isBeneficiaryActiveInMonth(b, yearMonth)));
-      const orgData = data.organization;
-      const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
-      setAllGroups(currentGroups);
+      // 월별 필터는 걸지 않고 원본을 둔다 — beneficiaries·allGroups 가 보고 있는 월 기준으로 파생한다.
+      setAllBeneficiaries(data.beneficiaries ?? []);
+      const orgData = data.organization ?? null;
+      setOrganization(orgData);
       setOrgLegacyExclusion({
         excludeWeekends: orgData?.excludeWeekends,
         excludeHolidays: orgData?.excludeHolidays,
@@ -145,6 +165,8 @@ export function useActivityPlanData() {
     } catch (error) {
       logger.error('Error fetching static data:', error);
       toast.error('기본 데이터를 불러오지 못했습니다.');
+    } finally {
+      staticInFlightRef.current = false;
     }
   };
 
@@ -162,10 +184,7 @@ export function useActivityPlanData() {
       setClassMatchings(data.classMatchings ?? []);
       setBeneficiaryActivities(data.monthlyActivities ?? []);
       setHolidays(data.holidays ?? {});
-      // classMatchings가 새 월에 맞게 바뀌었으므로 allGroups도 재계산
-      // organization 조회 없이 classMatchings만으로 그룹 목록 도출
-      const uniqueGroups = Array.from(new Set((data.classMatchings ?? []).map(m => m.group).filter(Boolean))).sort();
-      if (uniqueGroups.length > 0) setAllGroups(uniqueGroups);
+      // allGroups 는 classMatchings·organization·현재 월에서 파생된다 (위 useMemo)
     };
 
     // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그림.
@@ -205,20 +224,31 @@ export function useActivityPlanData() {
   /** mutation 직후 전체 월 데이터 재조회 (skipSnapshot: true) */
   const fetchData = () => fetchMonthlyData({ skipSnapshot: true });
 
+  // static 완료 뒤 이어서 부르는 monthly 는 그 시점의 최신 currentMonth 로 불러야 한다 — 마운트 시점 클로저를
+  // 쓰면 static 로딩 중에 월을 옮긴 경우 옛 달을 불러온다.
+  const fetchMonthlyLatestRef = useRef(fetchMonthlyData);
+  fetchMonthlyLatestRef.current = fetchMonthlyData;
+
   // ── 최초 마운트 시 static 데이터 로드 → 완료 후 monthly 데이터 로드 ──
   useEffect(() => {
     if (!userData?.organizationId) return;
     staticLoadedRef.current = false;
     fetchStaticData().then(() => {
-      fetchMonthlyData();
+      fetchMonthlyLatestRef.current();
     });
     // orgId 변경 시에만 재실행 (currentMonth 변경은 아래 useDebouncedMonthEffect가 담당)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userData?.organizationId]);
 
   // 월 빠른 연속 이동 시 중간 월 페칭을 막는다 — 첫 진입은 위 useEffect에서 처리, 이후 변경만 디바운스.
+  // static 로드가 실패한 채라면 월 이동 때 static 부터 다시 시도한다 — 예전에는 한 번 실패하면 이후 월 이동이
+  // 전부 무시돼, 달력은 다른 달인데 계획은 첫 달 것이 남았다(2026-10-14 테스트 확충 중 발견).
   useDebouncedMonthEffect(
-    () => { if (staticLoadedRef.current) fetchMonthlyData(); },
+    () => {
+      if (staticLoadedRef.current) fetchMonthlyData();
+      // 로딩 중이면 기다린다 — 끝나면 위 effect 가 최신 월로 monthly 를 부른다
+      else if (!staticInFlightRef.current) fetchStaticData().then(() => fetchMonthlyLatestRef.current());
+    },
     [currentMonth, userData?.organizationId],
     !!userData?.organizationId,
   );
