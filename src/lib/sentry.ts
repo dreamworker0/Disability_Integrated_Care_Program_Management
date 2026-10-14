@@ -1,8 +1,29 @@
 import { toast } from 'react-hot-toast';
 import { withSentry, type SentryApi } from './sentryLazy';
 import { isFirebaseTransportError } from './transientError';
+import type { BrowserOptions } from '@sentry/react';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
+
+/**
+ * Sentry 로 보내는 데이터 범위 — **비워 두면 안 된다.**
+ * @sentry/react 11 부터 이 옵션을 비우면 사용자 정보(IP)·쿠키·HTTP 요청/응답 본문 등을 기본으로 수집한다
+ * (v10 은 sendDefaultPii 를 비워 두면 수집하지 않았고, 이 코드는 그 기본값에 기대고 있었다). 이용자 개인정보를
+ * 다루는 앱이라 공식 마이그레이션 가이드(v10-to-v11)의 "v10 기본 유지" 설정을 명시한다(2026-10-14).
+ * 사용자 식별은 아래 setSentryUser 가 필요한 필드만 직접 넣는다. functions/src/utils/sentry.ts 와 같은 범위다.
+ */
+const PII_HEADER_DENY = ['forwarded', '-ip', 'remote-', 'via', '-user'];
+export const SENTRY_DATA_COLLECTION: NonNullable<BrowserOptions['dataCollection']> = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: { deny: PII_HEADER_DENY }, response: { deny: PII_HEADER_DENY } },
+    httpBodies: [],
+    urlQueryParams: { deny: PII_HEADER_DENY },
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+};
 
 export function initSentry() {
     if (!SENTRY_DSN) return;
@@ -11,6 +32,7 @@ export function initSentry() {
     Sentry.init({
         dsn: SENTRY_DSN,
         environment: import.meta.env.MODE,
+        dataCollection: SENTRY_DATA_COLLECTION,
         // 성능 트레이스 샘플링: 프로덕션 20%, 개발 0%. 에러 보고는 샘플링과 무관하게 전부 전송된다.
         // 100% 는 트레이스 쿼터·비용만 키우고 통계적으로 얻는 것이 없다. Web Vitals 도 트레이스에
         // 붙어 수집되므로 같은 비율로 표본이 된다(추세 파악에는 충분).
