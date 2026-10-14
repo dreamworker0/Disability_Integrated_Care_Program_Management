@@ -78,7 +78,7 @@ await createInAppNotification(
 
 문서 형태 (서버 생성 기준): `{ targetUid, type, title, message, organizationId, read: false, createdAt }`.
 
-> ⚠️ **조직 격리 필드가 `orgId`가 아니라 `organizationId`다.** 대부분의 컬렉션(`activityRecords` 등)은 `orgId`지만 `notifications`는 `organizations`/`users`처럼 `organizationId`를 쓴다 — 쿼리·rules 작성 전에 [.agent/rules/coding-conventions.md](../../rules/coding-conventions.md) §3.3 매핑을 확인할 것.
+> ⚠️ **조직 격리 필드가 `orgId`가 아니라 `organizationId`다.** 대부분의 컬렉션(`activityRecords` 등)은 `orgId`지만 `notifications`는 `users`·`classMatchings`처럼 `organizationId`를 쓴다 — 쿼리·rules 작성 전에 [.agent/rules/coding-conventions.md](../../rules/coding-conventions.md) §3.3 매핑을 확인할 것.
 
 `firestore.rules`의 `match /notifications/{notificationId}` (298행 부근, [firestore-rules](../../rules/firestore-rules.md) 참고):
 

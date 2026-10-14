@@ -123,14 +123,28 @@ export const permanentDeleteOrganization = async (orgId: string) => {
     }
 };
 
-// 삭제된 기관 복구 (deleted / withdrawn 공통)
-export const restoreOrganization = async (orgId: string) => {
+/**
+ * 삭제·탈퇴 기관을 복구할 때 되돌아갈 상태 — 삭제 전에 어디까지 진행됐는지를 타임스탬프로 판단한다.
+ * 예전에는 무조건 'approved' 로 되돌려, 반려 신청을 삭제했다가 복구하면 승인일·초대 코드 없이
+ * "승인된 기관"이 됐다(2026-10-14 테스트 확충 중 발견).
+ */
+export const restoredStatusFor = (org: Pick<Organization, 'approvedAt' | 'rejectedAt'> | null): 'approved' | 'rejected' | 'pending' => {
+    if (org?.approvedAt) return 'approved';
+    if (org?.rejectedAt) return 'rejected';
+    return 'pending';
+};
+
+// 삭제된 기관 복구 (deleted / withdrawn 공통) — 되돌아간 상태를 돌려준다
+export const restoreOrganization = async (orgId: string): Promise<'approved' | 'rejected' | 'pending'> => {
     try {
+        const snap = await getDoc(doc(db, 'organizations', orgId).withConverter(orgConverter));
+        const status = restoredStatusFor(snap.exists() ? snap.data() : null);
         await updateDoc(doc(db, 'organizations', orgId), {
-            status: 'approved',
+            status,
             deletedAt: null,
             withdrawnAt: null,
         });
+        return status;
     } catch (error) {
         captureError(error, { context: 'restoreOrganization', orgId });
         throw error;

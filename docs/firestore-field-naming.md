@@ -2,6 +2,13 @@
 
 > 멀티테넌트(기관별) 데이터 격리에 사용되는 필드명이 컬렉션마다 다릅니다.
 > 이 문서는 `firestore.rules`에 정의된 실제 격리 필드명을 컬렉션별로 정리합니다.
+>
+> **기계가 검사하는 기준은 [`scripts/lib/orgIsolationPolicy.ts`](../scripts/lib/orgIsolationPolicy.ts)** 의 `ORG_ISOLATION_FIELDS` 입니다.
+> `scripts/lib/__tests__/orgIsolationPolicy.test.ts` 가 rules 블록의 참조 필드, 기관 영구 삭제 상수,
+> 이 문서와 에이전트 규칙 문서의 대조표를 그 정책과 비교해 어긋나면 실패합니다(2026-10-14 도입 — 그 전까지
+> 대조표 사본들이 `substituteStaff`·`notifications`·`feedbacks` 를 빠뜨리고 `organizations` 를 잘못 적고 있었다).
+> 쿼리 지점은 `scripts/lib/__tests__/orgIsolationQuerySites.test.ts` 가 검사합니다 — `src`·`functions/src`·`scripts` 의
+> 모든 `where('orgId' | 'organizationId', …)` 에서 컬렉션을 추적해 정책과 다른 필드면 실패합니다.
 
 ---
 
@@ -41,7 +48,10 @@
 
 ### 2.3 서브컬렉션 (경로 기반 격리)
 
-서브컬렉션은 상위 문서의 경로(`organizations/{orgId}/...`)로 자연스럽게 격리되므로, 문서 내부에 별도 격리 필드가 없습니다.
+`organizations/{orgId}/...` 아래 서브컬렉션은 상위 문서의 경로로 자연스럽게 격리되므로, 문서 내부에 별도 격리 필드가 없습니다.
+
+**예외 — `beneficiaries/{docId}/hourHistories` 는 `orgId` 필드를 가집니다.** 경로의 `{docId}` 는 이용자 ID 라 기관을 나타내지 않으므로,
+rules 가 이력 문서의 `orgId` 를 부모 이용자 문서의 `orgId` 와 대조합니다(다른 기관 이용자 아래에 문서를 끼워 넣는 것 차단).
 
 | 서브컬렉션 경로 | 상위 컬렉션 | 비고 |
 |----------------|------------|------|

@@ -175,15 +175,19 @@ export default function useOrgApplications(onCountChange?: () => void) {
     };
 
     const handleDelete = async (app: Organization) => {
-        if (!await confirm({ message: `${app.name} 기관의 신청 기록을 완전히 삭제하시겠습니까?`, confirmColor: 'danger' })) return;
+        // soft delete 다 — 삭제 기관 목록으로 옮겨졌다가 30일 뒤 자동 영구 삭제된다(autoPurgeOrgs).
+        // 예전 문구("완전히 삭제")는 실제 동작과 달랐다.
+        if (!await confirm({ message: `${app.name} 기관의 신청 기록을 삭제하시겠습니까?\n\n삭제된 기관 목록으로 옮겨지며 30일 뒤 영구 삭제됩니다. 그 전에는 복구할 수 있습니다.`, confirmColor: 'danger' })) return;
 
         setActionLoading(prev => ({ ...prev, [app.id]: 'delete' }));
         try {
             await deleteOrganization(app.id);
 
             setRejectedApps(prev => prev.filter(a => a.id !== app.id));
+            showToast('신청 기록을 삭제했습니다.', 'success');
         } catch (err) {
             logger.error('삭제 실패:', err);
+            showToast('삭제에 실패했습니다. 잠시 후 다시 시도해주세요.', 'error');
         } finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }

@@ -41,6 +41,16 @@ export function isEmptyNewMatching(match: ClassMatching): boolean {
     && !match.reasonForReducedHours?.trim();
 }
 
+/**
+ * 값이 undefined 인 키를 뺀 저장용 객체. Firestore 는 undefined 값을 거부하는데(ignoreUndefinedProperties
+ * 미설정), ClassMatchingSchema 의 선택 필드는 `.optional().catch(undefined)` 라 저장된 값이 오염돼 있으면
+ * 키는 남고 값만 undefined 가 된다 — 그 매칭을 그대로 다시 저장하면(퇴사자 인수인계 등) 배치 전체가
+ * 실패했다(2026-10-14 테스트 확충 중 발견).
+ */
+function withoutUndefined(obj: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined));
+}
+
 export async function saveClassMatchings(organizationId: string, matchings: ClassMatching[]): Promise<void> {
   // 간단하게 일괄 처리를 위해 batch를 사용할 수 있지만, 여기서는 setDoc과 deleteDoc을 조합하거나
   // 편의상 넘어온 matchings를 각각 upsert.
@@ -55,7 +65,7 @@ export async function saveClassMatchings(organizationId: string, matchings: Clas
     }
     const docRef = doc(db, COLLECTION_NAME, match.id);
     // organizationId 는 페이로드 신뢰 대신 함수 인자(신뢰된 값)로 강제 — 교차 기관 오염 방지(rules 방어와 이중화)
-    wb.set(docRef, { ...match, organizationId });
+    wb.set(docRef, withoutUndefined({ ...match, organizationId }));
   }
 
   await wb.commit();
@@ -94,7 +104,7 @@ export async function saveClassMatchingsAndGroups(
       }
       const docRef = doc(db, COLLECTION_NAME, matchId);
       // organizationId 는 함수 인자(신뢰된 값)로 강제 — 교차 기관 오염 방지
-      const toSave = { ...match, id: matchId, organizationId };
+      const toSave = withoutUndefined({ ...match, id: matchId, organizationId });
       transaction.set(docRef, toSave);
     }
   });

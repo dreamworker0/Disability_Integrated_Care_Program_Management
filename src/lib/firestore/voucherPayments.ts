@@ -3,7 +3,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { VoucherPayment } from '../../types/voucherPayment';
-import { VoucherPaymentSchema, VoucherPaymentRowSchema } from '../../types/voucherPayment';
+import { VoucherPaymentSchema, VoucherPaymentRowSchema, type VoucherPaymentRow } from '../../types/voucherPayment';
+import { selectNewByFingerprint, voucherPaymentFingerprint } from '../voucherPaymentRules';
 import { type VoucherRow, getRowYearMonth } from '../../utils/voucherParserUtils';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
@@ -14,12 +15,96 @@ const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기(기존 �
 // 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
 const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
+type NormalizedRow = { yearMonth: string; data: VoucherPaymentRow; fingerprint: string };
+
+/**
+ * 파서 행을 저장 형상으로 정규화하고 지문을 붙인다. 검증 실패 행은 null.
+ *
+ * 지문은 **정규화된 행**에서 계산한다 — 저장되는 문서와 같은 값이어야 기존 문서와 비교된다.
+ */
+function normalizeRows(rows: VoucherRow[], fallbackYearMonth: string): Array<NormalizedRow | null> {
+  return rows.map(row => {
+    // 행별 yearMonth 는 정규화 전 원본 행에서 계산한다(approvedAt/startTime 기준).
+    const yearMonth = getRowYearMonth(row, fallbackYearMonth);
+    // 스키마로 정규화 — 실패해도 렌더/저장이 죽지 않게 catch 폴백이 걸린 스키마다.
+    const parsed = VoucherPaymentRowSchema.safeParse(row);
+    if (!parsed.success) {
+      logger.warn('[voucherPayments] 행 검증 실패로 제외됨', parsed.error.issues);
+      return null;
+    }
+    return { yearMonth, data: parsed.data, fingerprint: voucherPaymentFingerprint(parsed.data) };
+  });
+}
+
+/**
+ * 그 달들에 이미 저장된 문서의 지문(`yearMonth|지문`, 중복 포함).
+ *
+ * Zod 로 파싱하지 않고 **원본 필드**에서 지문을 만든다 — 스키마는 레거시 필드명
+ * (`providerName` 등)을 버리므로, 파싱하면 레거시 문서가 다른 결제로 보인다.
+ * 조회가 실패하면 그대로 throw 한다(중복 여부를 모른 채 저장하지 않는다).
+ */
+async function loadExistingFingerprints(orgId: string, yearMonths: Iterable<string>): Promise<string[]> {
+  const result: string[] = [];
+  for (const ym of new Set(yearMonths)) {
+    const snap = await getDocs(query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('yearMonth', '==', ym),
+    ));
+    for (const d of snap.docs) result.push(`${ym}|${voucherPaymentFingerprint(d.data())}`);
+  }
+  return result;
+}
+
+/** 이미 저장된 결제를 빼고 새로 저장할 행만 고른다 (개수 기준 — selectNewByFingerprint). */
+async function planVoucherSave(orgId: string, rows: VoucherRow[], fallbackYearMonth: string) {
+  const valid = normalizeRows(rows, fallbackYearMonth).filter((r): r is NormalizedRow => r !== null);
+  const existing = await loadExistingFingerprints(orgId, valid.map(r => r.yearMonth));
+  const { fresh, duplicates } = selectNewByFingerprint(existing, valid, r => `${r.yearMonth}|${r.fingerprint}`);
+  return { fresh, duplicates, total: valid.length };
+}
+
+export interface VoucherDuplicateCount {
+  /** 저장 대상이 되는 행 수(검증 실패 행 제외) */
+  total: number;
+  /** 이미 저장되어 있어 건너뛸 행 수 */
+  duplicates: number;
+  /** 새로 저장될 행 수 */
+  fresh: number;
+}
+
+/**
+ * 저장하기 **전에** 파일의 행 중 몇 건이 이미 저장돼 있는지 센다(업로드 확인 창용).
+ * 판정은 saveVoucherRows 와 같다. 조회 실패 시 throw.
+ */
+export async function countVoucherRowDuplicates(
+  orgId: string,
+  rows: VoucherRow[],
+  fallbackYearMonth: string,
+): Promise<VoucherDuplicateCount> {
+  const { fresh, duplicates, total } = await planVoucherSave(orgId, rows, fallbackYearMonth);
+  return { total, duplicates, fresh: fresh.length };
+}
+
+export interface VoucherSaveResult {
+  /** 새로 저장한 행 수 */
+  saved: number;
+  /** 이미 저장되어 있어 건너뛴 행 수 */
+  skipped: number;
+}
+
 /**
  * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다. **바우처 저장의 유일한 경로다.**
  *
  * ADR-0003 정규화(2026-08-02) 이후 `VoucherRow` 는 정본과 같은 필드명·단위를 쓰므로,
  * 여기가 **파서 출력 → 정본 형상의 단일 변환 지점**이다. 각 행을 `VoucherPaymentRowSchema`
  * 로 검증·정규화한 뒤 저장한다(엑셀 시리얼·문자열 숫자 보정 포함).
+ *
+ * **이미 저장된 같은 결제는 건너뛴다**(ADR-0009). 저장 직전에 그 달의 기존 문서를 다시 읽어
+ * 결제 내용 지문(업로드 메타·순번 제외)으로 개수 기준 비교한다 — 업로드 창의 확인 창과
+ * 저장 사이에 다른 업로드가 끼어들어도 두 벌 저장되지 않게 하기 위해서다. 기존 문서 조회가
+ * 실패하면 아무것도 저장하지 않고 throw 한다. (주간활동 앱에서 같은 엑셀을 다시 올려 한 달
+ * 합계가 정확히 두 배가 된 사례가 있었다.)
  *
  * 감사 필드는 정본 스키마를 따른다 — `uploadedBy`(uid) + `uploadedAt`.
  * 2026-08-02 까지는 사용자 **이름**을 `uploadedBy` 에, 시각을 스키마에 없는 `createdAt` 에
@@ -31,26 +116,19 @@ export async function saveVoucherRows(
   rows: VoucherRow[],
   /** `uploadedBy` 는 **uid** 다(표시용 이름이 아니다 — 정본 스키마 기준). */
   opts: { uploadedBy: string; fallbackYearMonth: string }
-): Promise<number> {
+): Promise<VoucherSaveResult> {
+  const { fresh, duplicates } = await planVoucherSave(orgId, rows, opts.fallbackYearMonth);
   let count = 0;
-  const totalChunks = Math.ceil(rows.length / UPLOAD_BATCH_SIZE);
-  for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {
+  const totalChunks = Math.ceil(fresh.length / UPLOAD_BATCH_SIZE);
+  for (let i = 0; i < fresh.length; i += UPLOAD_BATCH_SIZE) {
     const batch = writeBatch(db);
-    for (const row of rows.slice(i, i + UPLOAD_BATCH_SIZE)) {
-      // 행별 yearMonth 는 정규화 전 원본 행에서 계산한다(approvedAt/startTime 기준).
-      const yearMonth = getRowYearMonth(row, opts.fallbackYearMonth);
-      // 스키마로 정규화 — 실패해도 렌더/저장이 죽지 않게 catch 폴백이 걸린 스키마다.
-      const parsed = VoucherPaymentRowSchema.safeParse(row);
-      if (!parsed.success) {
-        logger.warn('[voucherPayments] saveVoucherRows: 행 검증 실패로 제외됨', parsed.error.issues);
-        continue;
-      }
+    for (const row of fresh.slice(i, i + UPLOAD_BATCH_SIZE)) {
       // 정규화된 행을 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
       // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
       batch.set(doc(collection(db, COL)), {
-        ...parsed.data,
+        ...row.data,
         orgId,
-        yearMonth,
+        yearMonth: row.yearMonth,
         uploadedBy: opts.uploadedBy,
         uploadedAt: serverTimestamp(),
       });
@@ -59,7 +137,8 @@ export async function saveVoucherRows(
     logger.info(`[voucherPayments] saveVoucherRows: 청크 ${Math.floor(i / UPLOAD_BATCH_SIZE) + 1}/${totalChunks} 커밋`);
     await batch.commit();
   }
-  return count;
+  if (duplicates > 0) logger.info(`[voucherPayments] saveVoucherRows: 이미 저장된 ${duplicates}건 건너뜀`);
+  return { saved: count, skipped: duplicates };
 }
 
 /** 월별 바우처 결제 조회 (yearMonth 필드 기준) */
@@ -143,7 +222,8 @@ export async function deleteVoucherPaymentsByIds(ids: string[]): Promise<number>
  *
  * 새로 저장되는 문서는 정본(`totalMinutes`, 분)만 쓴다. `usedHours`(시간)는 2026-08-02
  * 파서 정규화 이전에 저장된 문서만 갖는 구버전 필드이고, 그 폴백을 여기서 흡수한다(ADR-0003).
- * 결제구분 부호까지 반영한 값이 필요하면 `monthlyReportCalculations.computeVoucherHours` 를 쓴다.
+ * 합계에 쓰지 말 것 — 결제구분(취소 제외·인정결제 차감)을 반영한 값은
+ * `monthlyReportCalculations.computeVoucherHours` 다. 이 함수는 행 하나의 표시용이다.
  */
 export function getVoucherHours(v: Pick<VoucherPayment, 'totalMinutes' | 'usedHours'>): number {
   return (v.totalMinutes || (v.usedHours ?? 0) * 60) / 60;
