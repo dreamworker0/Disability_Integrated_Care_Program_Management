@@ -50,7 +50,7 @@ import {
   deleteClassMatching,
 } from '../../../lib/firestore/classMatchings';
 import { localCache } from '../../../lib/localCache';
-import type { ClassMatching } from '../../../types/classMatching';
+import { ClassMatchingSchema, type ClassMatching } from '../../../types/classMatching';
 
 const match = (overrides: Partial<ClassMatching> = {}): ClassMatching => ({
   id: 'temp-123-b1-abc',
@@ -258,6 +258,39 @@ describe('saveClassMatchings — 일괄 upsert (퇴사자 재배정 경로)', ()
 
     await getClassMatchings('org1', '2026-08');
     expect(mockGetDocs).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 회귀: 저장된 선택 필드가 오염돼 있으면 스키마의 .optional().catch(undefined) 가 키는 남기고 값만
+// undefined 로 만든다. 그 매칭을 그대로 다시 저장하면 Firestore 가 undefined 값을 거부해 배치 전체가 실패했다.
+describe('오염된 선택 필드가 있는 매칭 재저장', () => {
+  const corrupted = () => ClassMatchingSchema.parse({
+    id: 'm1', organizationId: 'org1', yearMonth: '2026-08', group: 'A반', beneficiaryId: 'b1', staffId: 's1',
+    staffNameOverride: 123, reasonForReducedHours: { bad: true }, authorName: [], createdAt: 7,
+  });
+  const undefinedKeysOf = (payload: Record<string, unknown>) =>
+    Object.entries(payload).filter(([, v]) => v === undefined).map(([k]) => k);
+
+  it('전제: 파싱 결과에 값이 undefined 인 키가 남는다', () => {
+    expect(undefinedKeysOf(corrupted())).toEqual(
+      expect.arrayContaining(['staffNameOverride', 'reasonForReducedHours', 'authorName', 'createdAt'])
+    );
+  });
+
+  it('saveClassMatchings 는 undefined 값을 빼고 저장한다', async () => {
+    await saveClassMatchings('org1', [corrupted()]);
+
+    const payload = mockBatchSet.mock.calls[0][1] as Record<string, unknown>;
+    expect(undefinedKeysOf(payload)).toEqual([]);
+    expect(payload).toMatchObject({ id: 'm1', organizationId: 'org1', group: 'A반', staffId: 's1' });
+  });
+
+  it('saveClassMatchingsAndGroups 도 undefined 값을 빼고 저장한다', async () => {
+    await saveClassMatchingsAndGroups('org1', [corrupted()], [], ['A반'], []);
+
+    const payload = mockTxSet.mock.calls[0][1] as Record<string, unknown>;
+    expect(undefinedKeysOf(payload)).toEqual([]);
+    expect(payload).toMatchObject({ id: 'm1', organizationId: 'org1', group: 'A반' });
   });
 });
 
