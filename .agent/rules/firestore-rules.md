@@ -52,10 +52,13 @@ description: Firestore & Storage 보안 규칙 수정 가이드. firestore.rules
 
 | 필드명 | 컬렉션 |
 |--------|--------|
-| `orgId` | `beneficiaries`, `beneficiaryMonthlyActivities`, `groups`, `programs`, `activityPlans`, `activityRecords`, `voucherPayments`, `substituteStaff` 등 대부분 |
-| `organizationId` | `users`, `classMatchings`, `notifications`(발신자 org 태깅) |
+| `orgId` | `beneficiaries`, `beneficiaryMonthlyActivities`, `groups`, `programs`, `activityPlans`, `activityRecords`, `voucherPayments`, `substituteStaff` |
+| `organizationId` | `users`, `classMatchings`, `notifications`, `feedbacks` |
 
+하위 컬렉션 `beneficiaries/{id}/hourHistories` 도 `orgId` 를 갖고, `organizations` 와 그 하위 설정 컬렉션은 필드 없이 문서 ID·경로로 격리된다.
 규칙·쿼리를 쓰기 전에 해당 컬렉션의 실제 필드명을 확인한다 (`coding-conventions.md` §3.3 매핑 참조).
+
+**새 컬렉션을 rules 에 추가하면 `scripts/lib/orgIsolationPolicy.ts` 의 `ORG_ISOLATION_FIELDS` 도 함께 고친다** — rules 블록이 참조하는 격리 필드를 읽어 정책과 비교하는 `orgIsolationPolicy.test.ts` 가 실패한다. 그때 기관 영구 삭제(`functions/src/utils/purgeOrganization.ts` 의 `ORG_ID_COLLECTIONS`·`ORGANIZATION_ID_COLLECTIONS`)에도 넣어야 같은 테스트가 통과한다 — 빠뜨리면 기관을 지워도 그 컬렉션 데이터가 남는다.
 
 ### 2.2 orgFieldUnchanged — 격리 필드 불변성
 
