@@ -137,7 +137,9 @@ import { getActivityRecordsByMonth, addActivityRecord } from '../../lib/firestor
 
 | 격리 필드 = `orgId` | 격리 필드 = `organizationId` |
 |---|---|
-| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities` | `organizations`, `users`, `classMatchings` |
+| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities`, `substituteStaff` | `users`, `classMatchings`, `notifications`, `feedbacks` |
+
+`organizations` 는 격리 필드가 없다(문서 ID = 기관 ID, 하위 설정 컬렉션은 경로 격리). 기준은 `scripts/lib/orgIsolationPolicy.ts` — 이 표가 rules·기관 영구 삭제 상수와 어긋나면 `orgIsolationPolicy.test.ts` 가 실패한다.
 
 ```ts
 // ✅ activityRecords — 'orgId'
