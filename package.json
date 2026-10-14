@@ -11,7 +11,7 @@
     "prebuild": "npm run generate:brand-assets && tsx scripts/generate-sw-config.ts",
     "build": "vite build && npx cap copy",
     "postbuild": "tsx scripts/check-bundle-size.ts",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "type-check": "tsc --noEmit",
     "type-check:e2e": "tsc --noEmit -p e2e/tsconfig.json",
     "type-check:scripts": "tsc --noEmit -p scripts/tsconfig.json",

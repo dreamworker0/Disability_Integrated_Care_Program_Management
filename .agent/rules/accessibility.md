@@ -160,10 +160,8 @@ useEffect(() => {
 - `jsx-a11y/label-has-associated-control` — `assert: 'either'`(htmlFor 또는 감싸기), 커스텀 컨트롤 `SearchableSelect`·`SearchableOrgSelect` 인정.
   id 는 `useId()` 로 만든다. 여러 컨트롤을 묶는 제목은 `<label>` 대신 `<p>`/`<span>` + `role="group"` 을 쓴다.
 - `jsx-a11y/interactive-supports-focus`
-
-**경고(warn)로 완화된 것** — `--max-warnings=0` 이라 실질적으로 막히지만, 규칙 자체는 warn 이다:
-- `jsx-a11y/click-events-have-key-events` — 클릭 가능한 요소의 키보드 핸들러 누락
-- `jsx-a11y/no-static-element-interactions` — `<div onClick>` 같은 비시맨틱 인터랙션
+- `jsx-a11y/click-events-have-key-events` — 클릭 가능한 요소의 키보드 핸들러 누락 (2026-10 warn → error)
+- `jsx-a11y/no-static-element-interactions` — `<div onClick>` 같은 비시맨틱 인터랙션 (2026-10 warn → error)
 
 **꺼져 있어(off) 반드시 직접 확인해야 하는 것**:
 - `jsx-a11y/aria-role`, `jsx-a11y/no-autofocus`, `jsx-a11y/no-noninteractive-element-interactions`
