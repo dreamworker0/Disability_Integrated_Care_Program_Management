@@ -7,6 +7,8 @@
 > `scripts/lib/__tests__/orgIsolationPolicy.test.ts` 가 rules 블록의 참조 필드, 기관 영구 삭제 상수,
 > 이 문서와 에이전트 규칙 문서의 대조표를 그 정책과 비교해 어긋나면 실패합니다(2026-10-14 도입 — 그 전까지
 > 대조표 사본들이 `substituteStaff`·`notifications`·`feedbacks` 를 빠뜨리고 `organizations` 를 잘못 적고 있었다).
+> 쿼리 지점은 `scripts/lib/__tests__/orgIsolationQuerySites.test.ts` 가 검사합니다 — `src`·`functions/src`·`scripts` 의
+> 모든 `where('orgId' | 'organizationId', …)` 에서 컬렉션을 추적해 정책과 다른 필드면 실패합니다.
 
 ---
 
