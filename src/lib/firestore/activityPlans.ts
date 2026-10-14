@@ -190,7 +190,18 @@ export async function upsertCommonSlotActivityPlansBatch(
 ): Promise<void> {
   if (!timeSlots || timeSlots.length === 0) return;
 
-  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: Record<string, unknown> }[] = [];
+  type Operation = { type: 'delete' | 'set'; ref: DocumentReference; id?: string; data?: Record<string, unknown> };
+  // (이용자 × 시간대) 단위로 "기존 문서 삭제 + 새 문서 생성"을 묶는다. 한 단위는 반드시 같은 배치로 커밋해,
+  // 배치가 나뉘어 중간에 실패해도 그 칸은 옛 계획이 남거나 새 계획으로 바뀔 뿐 비지 않게 한다.
+  // 예전에는 삭제를 전부 앞에 몰아 450건씩 잘라, 뒤 배치가 실패하면 삭제만 반영돼 계획이 사라졌다
+  // (2026-10-14 테스트 확충 중 발견).
+  const units = new Map<string, Operation[]>();
+  const unitKey = (beneficiaryId: string, slot: string) => `${beneficiaryId}\u0000${slot}`;
+  const unitOf = (key: string) => {
+    let unit = units.get(key);
+    if (!unit) { unit = []; units.set(key, unit); }
+    return unit;
+  };
 
   // 1. 기존의 해당 날짜 모든 일정 조회
   const q = query(
@@ -201,7 +212,6 @@ export async function upsertCommonSlotActivityPlansBatch(
   const snap = await getDocs(q);
 
   const targetBenIds = new Set(classMatchings.map(m => m.beneficiaryId));
-  const deletedIds: string[] = [];
 
   // 2. 삭제 대상 필터링 (선택된 시간대 + 대상 당사자)
   snap.docs.forEach(d => {
@@ -213,8 +223,7 @@ export async function upsertCommonSlotActivityPlansBatch(
       const isTargetBeneficiary = benId && targetBenIds.has(benId);
 
       if (isTargetBeneficiary) {
-        operations.push({ type: 'delete', ref: d.ref });
-        deletedIds.push(d.id);
+        unitOf(unitKey(benId, slot)).push({ type: 'delete', ref: d.ref, id: d.id });
       }
     }
   });
@@ -222,7 +231,7 @@ export async function upsertCommonSlotActivityPlansBatch(
   // 3. 신규 생성 대상 구성 (당사자별 x 선택한 슬롯별 — 이용자 단위 문서만 생성)
   classMatchings.forEach(m => {
     timeSlots.forEach(slot => {
-      operations.push({
+      unitOf(unitKey(m.beneficiaryId, slot)).push({
         type: 'set',
         ref: doc(collection(db, COL)),
         data: {
@@ -243,25 +252,48 @@ export async function upsertCommonSlotActivityPlansBatch(
     });
   });
 
-  // 4. Batch Commit (ChunkSize=450)
+  // 4. Batch Commit (ChunkSize=450, 단위는 쪼개지 않는다)
   const CHUNK_SIZE = 450;
-  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
-    const chunk = operations.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
+  const chunks: Operation[][] = [];
+  let current: Operation[] = [];
+  for (const unit of units.values()) {
+    if (current.length > 0 && current.length + unit.length > CHUNK_SIZE) {
+      chunks.push(current);
+      current = [];
+    }
+    current.push(...unit);
+  }
+  if (current.length > 0) chunks.push(current);
 
-    chunk.forEach(op => {
-      if (op.type === 'delete') {
-        batch.delete(op.ref);
-      } else {
-        batch.set(op.ref, op.data);
+  // 월 캐시에서 삭제분 제거 (신규분은 다음 syncMonth 델타가 자동으로 잡는다) — 커밋된 배치의 삭제분만
+  const yearMonth = date.slice(0, 7);
+  const committedDeletedIds: string[] = [];
+  try {
+    for (const chunk of chunks) {
+      const batch = writeBatch(db);
+      chunk.forEach(op => {
+        if (op.type === 'delete') {
+          batch.delete(op.ref);
+        } else {
+          batch.set(op.ref, op.data);
+        }
+      });
+      await batch.commit();
+      chunk.forEach(op => { if (op.type === 'delete' && op.id) committedDeletedIds.push(op.id); });
+    }
+  } catch (error) {
+    // 앞 배치는 이미 반영됐다 — 그 삭제분은 캐시에서도 지워 화면과 서버를 맞춘다
+    if (committedDeletedIds.length > 0) {
+      try {
+        await removeIds(COL, orgId, yearMonth, committedDeletedIds);
+      } catch {
+        // 캐시 정리 실패는 원래 오류를 가리지 않는다 — 다음 syncMonth 가 바로잡는다
       }
-    });
-
-    await batch.commit();
+    }
+    throw error;
   }
 
-  // 월 캐시에서 삭제분 제거 (신규분은 다음 syncMonth 델타가 자동으로 잡는다)
-  await removeIds(COL, orgId, date.slice(0, 7), deletedIds);
+  await removeIds(COL, orgId, yearMonth, committedDeletedIds);
 }
 
 

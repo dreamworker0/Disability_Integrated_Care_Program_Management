@@ -467,4 +467,52 @@ describe('upsertCommonSlotActivityPlansBatch', () => {
     expect(batches[1].set).toHaveBeenCalledTimes(1);
     expect(batches.every((b) => b.commit.mock.calls.length === 1)).toBe(true);
   });
+
+  // 300명 × 기존 문서 1건 → (삭제 1 + 생성 1) × 300 = 600건 → 배치 2개
+  const replaceAll = () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ group: 'A반', beneficiaryId: `ben-${i}` }));
+    mockGetDocs.mockResolvedValue(snapOf(many.map((m, i) => ({ id: `old-${i}`, data: { timeSlot: '오전', beneficiaryId: m.beneficiaryId } }))));
+    return many;
+  };
+  const deletedIdsOf = (b: FakeBatch) => b.delete.mock.calls.map((c) => (c[0] as { id: string }).id);
+  const setBensOf = (b: FakeBatch) => b.set.mock.calls.map((c) => (c[1] as { beneficiaryId: string }).beneficiaryId);
+
+  // 회귀: 삭제를 전부 앞에 몰아 450건씩 잘라, 한 이용자의 삭제와 생성이 다른 배치로 갈라졌다
+  it('배치를 나눠도 이용자 × 시간대의 삭제와 생성은 같은 배치에 들어간다', async () => {
+    const many = replaceAll();
+
+    await upsertCommonSlotActivityPlansBatch('org-1', '2026-10-05', ['오전'], '미술', 'uid-1', many);
+
+    expect(batches).toHaveLength(2);
+    for (const b of batches) {
+      const deletedBens = deletedIdsOf(b).map((id) => `ben-${id.slice('old-'.length)}`).sort();
+      expect(deletedBens).toEqual(setBensOf(b).sort());
+      expect(b.delete.mock.calls.length + b.set.mock.calls.length).toBeLessThanOrEqual(450);
+    }
+    expect(mockRemoveIds).toHaveBeenCalledWith('activityPlans', 'org-1', '2026-10', expect.arrayContaining(['old-0', 'old-299']));
+  });
+
+  // 회귀: 뒤 배치가 실패하면 삭제만 반영돼 계획이 사라졌다 — 이제는 각 칸이 옛 계획이거나 새 계획이다
+  it('뒤 배치 커밋이 실패하면 오류를 전파하고, 커밋된 앞 배치의 삭제분만 캐시에서 지운다', async () => {
+    const many = replaceAll();
+    const boom = new Error('commit failed');
+    const { writeBatch } = await import('firebase/firestore');
+    const fakeBatch = (commit: ReturnType<typeof vi.fn>) => () => {
+      const b: FakeBatch = { delete: vi.fn(), set: vi.fn(), commit };
+      batches.push(b);
+      return b as unknown as ReturnType<typeof writeBatch>;
+    };
+    vi.mocked(writeBatch)
+      .mockImplementationOnce(fakeBatch(vi.fn().mockResolvedValue(undefined)))
+      .mockImplementationOnce(fakeBatch(vi.fn().mockRejectedValue(boom)));
+
+    await expect(
+      upsertCommonSlotActivityPlansBatch('org-1', '2026-10-05', ['오전'], '미술', 'uid-1', many)
+    ).rejects.toBe(boom);
+
+    expect(mockRemoveIds).toHaveBeenCalledTimes(1);
+    expect([...mockRemoveIds.mock.calls[0][3]].sort()).toEqual(deletedIdsOf(batches[0]).sort());
+    // 앞 배치에서 지워진 이용자는 같은 배치에서 새 계획이 생겼다
+    expect(setBensOf(batches[0]).length).toBe(deletedIdsOf(batches[0]).length);
+  });
 });
