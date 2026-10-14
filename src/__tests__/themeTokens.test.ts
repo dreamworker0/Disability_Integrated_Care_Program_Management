@@ -84,7 +84,9 @@ describe('integrated care theme', () => {
         .map(({ file, line }) => `${file}:${line}`),
     );
     expect(offenders).toEqual([]);
-  });
+    // src 전체(약 400파일)를 동기로 읽는 디스크 바운드 검사다 — 부하 없이도 읽기만 ~320ms(Windows 실측)로
+    // 다른 테스트의 수십 배라, 커버리지·동시 lint 로 부하가 걸린 실행에서 기본 5초를 넘겨 간헐 실패했다(2026-10-14).
+  }, 30_000);
 
   it('reduces motion for users who ask for it', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*animation-duration: 1ms !important/);
