@@ -10,6 +10,7 @@ import type { VoucherPayment } from '../../types/voucherPayment';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 import { computeVoucherComparisonHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { isCancelledPayment } from '../../lib/voucherPaymentRules';
 
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
@@ -98,8 +99,8 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
     clientGroup,
     getSlotDefaultTime: modalState.getSlotDefaultTime,
   });
-  // 활동기록 대조용 결제 시간 — 검수(computeDiscrepancies)와 동일하게 취소를 같은 금액
-  // 정상결제와 짝지어 상쇄하고, 짝 없는 취소(예: 송영 결제 취소)는 무시한다.
+  // 활동기록 대조용 결제 시간 — 검수(computeDiscrepancies)·월 합계와 같은 함수다.
+  // 취소 행은 원결제 행 자체라 합계에서 제외만 한다(짝짓지 않는다 — ADR-0009).
   const voucherNetMins = Math.round(computeVoucherComparisonHours(dayVouchers) * 60);
   const diffMins = activityMins - voucherNetMins;
   // 검수의 30초(1/120시간 ≈ 0.5분) 허용오차와 동등 — 비십진 분수 누적 오차를 일치로 흡수.
@@ -271,7 +272,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
                   const h = Math.floor(mins / 60);
                   const rem = mins % 60;
                   const durationStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
-                  const isCancelled = v.paymentType === '승인취소' || v.paymentType === '매입취소';
+                  const isCancelled = isCancelledPayment(v.paymentType);
                   const isRetro = v.paymentType === '소급결제';
                   return (
                     <div
