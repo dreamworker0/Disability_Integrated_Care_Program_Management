@@ -31,27 +31,28 @@ export default defineConfig({
       reporter: ['text', 'text-summary', 'json', 'lcov'],
       // 임계값은 "실측 커버리지 바로 아래"로 유지하는 래칫(ratchet) 방식이다.
       // 테스트를 추가해 실측이 오르면 임계값도 따라 올린다. 내리는 변경은 금지.
-      // (2026-08-08 실측: 전역 L22.98/S22.96/F16.14/B18.21, hooks L26.45/S26.37/F24.08/B27.07,
-      //  firestore L42.36/S42.37/F35.00/B52.49 — settings 공용화 + activityPlanManager 서브훅 테스트 반영)
+      // (2026-10-14 실측: 전역 L28.96/S28.69/F21.22/B23.12, hooks L35.36/S34.55/F31.03/B34.22,
+      //  firestore L47.75/S47.96/F42.76/B57.01 — 08-08 이후 테스트 추가분을 반영하지 못하고 있던 래칫을 따라잡음.
+      //  firestore branches 는 내림값 57 이 여유 0.01 이라 56 으로 둔다)
       thresholds: {
         // 전역(Global) 임계값
-        lines: 22,
-        statements: 22,
-        functions: 16,
-        branches: 18,
+        lines: 28,
+        statements: 28,
+        functions: 21,
+        branches: 23,
         // hooks
         'src/hooks/**': {
-          lines: 26,
-          functions: 24,
-          branches: 27,
-          statements: 26
+          lines: 35,
+          functions: 31,
+          branches: 34,
+          statements: 34
         },
         // firestore
         'src/lib/firestore/**': {
-          lines: 42,
-          functions: 34,
-          branches: 52,
-          statements: 42
+          lines: 47,
+          functions: 42,
+          branches: 56,
+          statements: 47
         }
       },
       include: ['src/**/*.{ts,tsx}'],
