@@ -69,8 +69,10 @@ export default defineConfig([globalIgnores([
     },
   },
   rules: {
-    '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_', ignoreRestSiblings: true }],
-    '@typescript-eslint/no-explicit-any': 'warn',
+    // 2026-10 warn → error 승격: 레포 전체 경고 0건을 확인하고 올렸다. 로컬 게이트는 이미
+    // --max-warnings=0 이었지만 CI 의 `npm run lint` 는 경고를 통과시켰다(--no-verify·웹 편집 경로).
+    '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+    '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-empty-object-type': 'off',
     'no-unused-vars': 'off',
     'no-restricted-globals': ['error',
@@ -94,8 +96,8 @@ export default defineConfig([globalIgnores([
         },
       ],
     }],
-    'jsx-a11y/click-events-have-key-events': 'warn',
-    'jsx-a11y/no-static-element-interactions': 'warn',
+    'jsx-a11y/click-events-have-key-events': 'error',
+    'jsx-a11y/no-static-element-interactions': 'error',
     'jsx-a11y/no-noninteractive-element-interactions': 'off',
     // 2026-09 a11y 기본 정비: label 은 htmlFor(+id) 또는 컨트롤을 감싸는 방식 중 하나로 반드시 연결한다.
     // 커스텀 입력 컴포넌트(내부에서 <input>/<button> 을 렌더)는 controlComponents 로 컨트롤로 인정한다.
