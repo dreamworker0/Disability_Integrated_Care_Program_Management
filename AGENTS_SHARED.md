@@ -61,9 +61,11 @@ React 컴포넌트
 
 | 필드명 = `orgId` | 필드명 = `organizationId` |
 |---|---|
-| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities` | `organizations`, `users`, `classMatchings` |
+| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities`, `substituteStaff` | `users`, `classMatchings`, `notifications`, `feedbacks` |
 
 > 새 컬렉션은 가급적 `orgId`로 통일한다.
+> `organizations` 는 격리 필드가 없다 — 문서 ID 자체가 기관 ID 이고, 하위 설정 컬렉션은 경로(`organizations/{orgId}/…`)로 격리된다.
+> 기준은 [`scripts/lib/orgIsolationPolicy.ts`](scripts/lib/orgIsolationPolicy.ts) 이고, 이 표·rules·기관 영구 삭제 상수가 어긋나면 테스트가 실패한다 (상세: [docs/firestore-field-naming.md](docs/firestore-field-naming.md)).
 
 ---
 
