@@ -1,5 +1,5 @@
  
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
 import toast from 'react-hot-toast';
@@ -100,6 +100,14 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       setEditingSlot(null);
     }
   }, [isOpen, selectedDate, selectedClient]);
+
+  // 전체 완료 저장 뒤 편집 모드를 150ms 늦게 끄는 타이머. 언마운트 시 정리하지 않으면 사라진
+  // 컴포넌트에 setState 가 남는다 — 테스트에서는 jsdom 정리 직후 실행돼 `window is not defined`
+  // unhandled error 로 간헐 실패했다(2026-10-14, 부하 시에만).
+  const editingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (editingResetTimerRef.current) clearTimeout(editingResetTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (isOpen && organizationId) {
@@ -407,7 +415,9 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setTimeout(() => {
+      if (editingResetTimerRef.current) clearTimeout(editingResetTimerRef.current);
+      editingResetTimerRef.current = setTimeout(() => {
+        editingResetTimerRef.current = null;
         setIsRecordEditing(false);
       }, 150);
       
