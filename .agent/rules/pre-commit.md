@@ -12,7 +12,7 @@
 | `.agent/**` `CLAUDE.md` `AGENTS_SHARED.md` | `npm run check:agent-docs` (약 1.2초) |
 | 그 외(`.md` `.json` `.css` 등) | 생략 |
 
-- **플래그는 lint-staged(커밋 게이트)와 같아야 한다.** 이 저장소의 핵심 규칙인 `no-explicit-any` 등이 `'warn'` 이라, `--max-warnings=0` 이 없으면 eslint 가 0 으로 끝나 **세션 중 게이트가 커밋 게이트보다 약해진다** — 결국 커밋 시점에야 알게 된다. (배선 시 레포 전체 경고 0건을 확인하고 켰다.)
+- **플래그는 lint-staged(커밋 게이트)와 같아야 한다.** 핵심 규칙(`no-explicit-any` 등)은 2026-10 `'error'` 로 올렸지만 프리셋 기본값이 `'warn'` 인 규칙(`react-hooks/exhaustive-deps` 등)이 남아 있어, `--max-warnings=0` 이 없으면 eslint 가 0 으로 끝나 **세션 중 게이트가 커밋 게이트보다 약해진다** — 결국 커밋 시점에야 알게 된다. (배선 시 레포 전체 경고 0건을 확인하고 켰다.)
 - 실패 시에만 stderr 로 요약 + `exit 2` → Claude 에게 피드백되어 자동 수정을 유도한다. 성공하면 침묵한다.
 - 도구 오류를 검증 실패로 보고하지 않는다: 저장소 밖 경로·**존재하지 않는 경로**는 통과시킨다(없는 파일을 넘기면 eslint 가 "No files matching the pattern" 으로 죽는다).
 - **`functions/` 도 이 훅이 검사한다**(2026-08-29 배선). 그전까지는 eslint `globalIgnores` 대상이라 Cloud Functions 편집의 자동 방어선이 pre-push 의 `functions tsc + Jest` 뿐이었다. 이제 `eslint.config.js` 의 `functions/**/*.ts` 블록이 Node 전역과 브라우저 전용 규칙 해제(`no-restricted-globals` 등 — useConfirm/useToast 대안이 서버에 없다)를 적용한다. 산출물(`functions/lib`)과 prebuild 복사본(`faqData.ts`)은 계속 무시한다.
