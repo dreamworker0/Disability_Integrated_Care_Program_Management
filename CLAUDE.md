@@ -18,7 +18,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 |---|---|
 | `npm run dev` | Vite dev server at localhost:5173 |
 | `npm run build` | Production build (pre: `generate-sw-config.ts`; then `npx cap copy` for Capacitor; post: `check-bundle-size.ts`) |
-| `npm run lint` | ESLint (flat config in `eslint.config.js`); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
+| `npm run lint` | ESLint (flat config in `eslint.config.js`) with `--max-warnings=0`, so warnings fail it too (this is what CI runs); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
 | `npm run type-check` | `tsc --noEmit` (root — `src` only) |
 | `npm run type-check:tests` | `tsc --noEmit -p tsconfig.test.json` — `src/__tests__` + `tests/` (outside the root project) |
 | `npm test` | Vitest unit tests (jsdom) |
@@ -44,7 +44,7 @@ Verification runs in **three layers**: post-edit → commit → push. `ci.yml` t
 
 A `PostToolUse` hook in `.claude/settings.json` runs `scripts/agent-hooks/post-edit-check.mjs` after every Edit/Write — `npx eslint --max-warnings=0 --no-warn-ignored <file>` for JS/TS, `npm run check:agent-docs` for `.agent/**`/`CLAUDE.md`/`AGENTS_SHARED.md`, silent on success and `exit 2` with the output on failure.
 
-- The flags must match lint-staged: key rules like `no-explicit-any` are `'warn'`, so without `--max-warnings=0` the in-session gate would be weaker than the commit gate.
+- The flags must match lint-staged: the key rules (`no-explicit-any`, `no-unused-vars`, and the two `jsx-a11y` click/interaction rules) were promoted to `'error'` in 2026-10, but preset rules such as `react-hooks/exhaustive-deps` are still `'warn'`, so without `--max-warnings=0` the in-session gate would be weaker than the commit gate.
 - `functions/` is covered too (wired 2026-08-29): `eslint.config.js` has a `functions/**/*.ts` block that adds Node globals and turns off the browser-only rules (`no-restricted-globals` and friends — there is no `useConfirm`/`useToast` on the server), while still ignoring build output (`functions/lib`) and the prebuild copy of `faqData.ts`.
 
 ### Layer 2 — commit (`.husky/pre-commit`, `.husky/commit-msg`)
