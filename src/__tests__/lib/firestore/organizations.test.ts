@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
+import type { Organization } from '../../../types/organization';
 
 /**
  * 기관(organizations) 도메인 함수 계약 검증.
@@ -72,6 +73,7 @@ import {
   deleteOrganization,
   permanentDeleteOrganization,
   restoreOrganization,
+  restoredStatusFor,
   withdrawOrganization,
   getPendingOrganizationsCount,
   getApprovedOrganizationsCount,
@@ -312,16 +314,51 @@ describe('permanentDeleteOrganization', () => {
   });
 });
 
-describe('restoreOrganization', () => {
-  it('status 를 approved 로 되돌리고 deletedAt·withdrawnAt 을 null 로 비운다', async () => {
-    await restoreOrganization('org-1');
+describe('restoredStatusFor — 복구 시 되돌아갈 상태', () => {
+  const ts = {} as NonNullable<Organization['approvedAt']>;
 
+  it('승인 이력이 있으면 approved (반려 이력이 함께 있어도)', () => {
+    expect(restoredStatusFor({ approvedAt: ts })).toBe('approved');
+    expect(restoredStatusFor({ approvedAt: ts, rejectedAt: ts })).toBe('approved');
+  });
+
+  it('반려 이력만 있으면 rejected — 승인된 적 없는 신청을 승인 기관으로 만들지 않는다', () => {
+    expect(restoredStatusFor({ rejectedAt: ts })).toBe('rejected');
+  });
+
+  it('이력이 없거나 문서가 없으면 pending', () => {
+    expect(restoredStatusFor({})).toBe('pending');
+    expect(restoredStatusFor(null)).toBe('pending');
+  });
+});
+
+describe('restoreOrganization', () => {
+  const docWith = (data: Record<string, unknown> | null) =>
+    h.getDoc.mockResolvedValue({ exists: () => data !== null, data: () => data ?? undefined });
+
+  it('승인된 적 있는 기관은 approved 로 되돌리고 deletedAt·withdrawnAt 을 비운다', async () => {
+    docWith({ approvedAt: {} });
+
+    const status = await restoreOrganization('org-1');
+
+    expect(h.getDoc.mock.calls[0][0]).toMatchObject({ path: 'organizations/org-1' });
     const [ref, data] = h.updateDoc.mock.calls[0];
     expect(ref).toMatchObject({ path: 'organizations/org-1' });
     expect(data).toEqual({ status: 'approved', deletedAt: null, withdrawnAt: null });
+    expect(status).toBe('approved');
+  });
+
+  // 회귀: 반려 신청을 "삭제"(soft delete) 했다가 삭제 목록에서 복구하면 승인일·초대 코드 없이
+  // approved 가 됐다. 반려 목록으로 돌아가야 한다.
+  it('반려된 신청을 복구하면 rejected 로 되돌린다', async () => {
+    docWith({ rejectedAt: {} });
+
+    expect(await restoreOrganization('org-1')).toBe('rejected');
+    expect(h.updateDoc.mock.calls[0][1]).toMatchObject({ status: 'rejected' });
   });
 
   it('실패는 보고 후 던진다', async () => {
+    docWith({ approvedAt: {} });
     h.updateDoc.mockRejectedValue(boom);
     await expect(restoreOrganization('org-1')).rejects.toBe(boom);
     expect(h.captureError).toHaveBeenCalledWith(boom, { context: 'restoreOrganization', orgId: 'org-1' });
