@@ -18,7 +18,8 @@
  *
  * `publicInvokerPolicy` 와 같다. 소스에서 추론만 하면 "rules 에 새 컬렉션을 추가했는데 기관 삭제가
  * 그 컬렉션을 빠뜨렸다"를 막을 수 없다. 기대 대응을 여기 명시하고, rules·삭제 상수·문서가 이와
- * 어긋나면 `__tests__/orgIsolationPolicy.test.ts` 가 깨지게 한다.
+ * 어긋나면 `__tests__/orgIsolationPolicy.test.ts` 가 깨지게 한다. 개별 쿼리 지점은
+ * `orgIsolationQuerySites.ts` 가 같은 정책으로 검사한다.
  */
 
 export type OrgIsolationField = 'orgId' | 'organizationId';
