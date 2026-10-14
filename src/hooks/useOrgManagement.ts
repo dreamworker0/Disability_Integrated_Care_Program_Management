@@ -116,8 +116,14 @@ export default function useOrgManagement() {
     const handleRestore = async (org: Organization) => {
         if (!await confirm({ message: `${org.name} 기관을 복구하시겠습니까?` })) return;
         try {
-            await restoreOrganization(org.id);
-            showToast('기관이 복구되었습니다.', 'success');
+            const restoredTo = await restoreOrganization(org.id);
+            // 승인된 적 없는 신청은 승인 기관이 아니라 원래 신청 목록으로 돌아간다
+            showToast(
+                restoredTo === 'approved' ? '기관이 복구되었습니다.'
+                    : restoredTo === 'rejected' ? '반려된 신청 목록으로 복구되었습니다.'
+                        : '승인 대기 목록으로 복구되었습니다.',
+                'success',
+            );
             await fetchOrganizations();
         } catch (err) {
             logger.error('복구 실패:', err);

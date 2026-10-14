@@ -430,6 +430,65 @@ describe('useActivityPlanData', () => {
             expect(mockFetchMonthlyServer).not.toHaveBeenCalled();
         });
 
+        // 회귀: static 완료 뒤의 monthly 가 마운트 시점 클로저(옛 달)로 불렸다
+        it('static 로딩 중에 월을 옮기면, static 완료 뒤 옮긴 월로 monthly 를 조회한다', async () => {
+            const d = deferred<MonthlyOrgData>();
+            mockFetchStatic.mockReturnValue(d.promise);
+            const { result } = renderHook(() => useActivityPlanData());
+            await flush();
+
+            act(() => { result.current.setCurrentMonth(new Date(2026, 8, 1)); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+            d.resolve(staticData);
+            await flush();
+
+            expect(mockFetchStatic).toHaveBeenCalledTimes(1); // 로딩 중에는 다시 부르지 않고 기다린다
+            expect(mockFetchMonthlyServer).toHaveBeenCalledTimes(1);
+            expect(mockFetchMonthlyServer).toHaveBeenCalledWith('org1', '2026-09', expect.any(Object));
+        });
+
+        // 회귀: static 이 한 번 실패하면 staticLoadedRef 가 false 로 남아 이후 월 이동이 전부 무시됐다
+        it('static 로드가 실패한 뒤 월을 옮기면 static 부터 다시 불러오고 그 월을 조회한다', async () => {
+            mockFetchStatic.mockRejectedValueOnce(new Error('offline'));
+            const { result } = await renderData();
+            expect(mockToastError).toHaveBeenCalledTimes(1);
+            mockFetchMonthlyServer.mockClear();
+
+            act(() => { result.current.setCurrentMonth(new Date(2026, 8, 1)); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+            await flush();
+
+            expect(mockFetchStatic).toHaveBeenCalledTimes(2);
+            expect(mockFetchMonthlyServer).toHaveBeenCalledWith('org1', '2026-09', expect.any(Object));
+            expect(result.current.beneficiaries.length).toBeGreaterThan(0); // 재시도로 기본 데이터가 채워졌다
+        });
+
+        // 회귀: 이용자 목록이 처음 진입한 달 기준으로 한 번만 걸러져, 월을 옮겨도 그대로였다
+        it('이용자 목록을 보고 있는 월 기준으로 다시 거른다 (종결 월까지만 대상)', async () => {
+            const { result } = await renderData();
+            const ids = () => result.current.beneficiaries.map(b => b.id).sort();
+            expect(ids()).toEqual(['b1', 'b2']); // 8월: 8월 종결자 b2 포함, 7월 종결자 b3 제외
+
+            act(() => { result.current.setCurrentMonth(new Date(2026, 8, 1)); });
+            expect(ids()).toEqual(['b1']); // 9월: 8월 종결자도 빠진다
+
+            act(() => { result.current.setCurrentMonth(new Date(2026, 6, 1)); });
+            expect(ids()).toEqual(['b1', 'b2', 'b3']); // 7월: 7월 종결자 b3 도 대상
+        });
+
+        // 회귀: 새 달에 반별 매칭이 없으면 이전 달의 반 목록이 그대로 남았다
+        it('반별 매칭이 없는 달은 그 달 기준 기관 반 이력으로 반 목록을 만든다', async () => {
+            const { result } = await renderData();
+            expect(result.current.allGroups).toEqual(['민들레', '해바라기']); // 8월 매칭 기준
+
+            mockFetchMonthlyServer.mockResolvedValueOnce({ plans: [], classMatchings: [] });
+            act(() => { result.current.setCurrentMonth(new Date(2026, 11, 1)); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+            await flush();
+
+            expect(result.current.allGroups).toEqual(['미래반']); // 12월 반 이력
+        });
+
         it('늦게 도착한 이전 요청의 응답·오류는 최신 상태를 덮지 않는다', async () => {
             const { result } = await renderData();
 
