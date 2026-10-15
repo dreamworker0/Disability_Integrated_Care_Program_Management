@@ -6,10 +6,13 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  coverageEnabled,
+  hasTestFailures,
   missingTestFiles,
   normalizeTestPath,
   parseListedFiles,
   parseReportedFiles,
+  planRetry,
 } from '../testFileCount';
 
 describe('normalizeTestPath', () => {
@@ -63,5 +66,67 @@ describe('parseReportedFiles', () => {
   it('testResults 가 없거나 name 이 빠지면 throw 한다', () => {
     expect(() => parseReportedFiles('{}')).toThrow();
     expect(() => parseReportedFiles('{"testResults":[{"status":"passed"}]}')).toThrow();
+  });
+});
+
+describe('hasTestFailures — 재실행 여부를 가르는 "진짜 실패" 판정', () => {
+  const report = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      numFailedTests: 0,
+      numFailedTestSuites: 0,
+      success: true,
+      testResults: [{ name: '/r/a.test.ts', status: 'passed' }],
+      ...over,
+    });
+
+  it('워커 기동 실패로 파일이 빠진 실행은 실패가 아니다 (실측: success true·실패 0)', () => {
+    expect(hasTestFailures(report())).toBe(false);
+  });
+
+  it('실패한 테스트·스위트·파일 중 하나라도 있으면 실패다', () => {
+    expect(hasTestFailures(report({ numFailedTests: 1 }))).toBe(true);
+    expect(hasTestFailures(report({ numFailedTestSuites: 1 }))).toBe(true);
+    expect(hasTestFailures(report({ testResults: [{ name: '/r/a.test.ts', status: 'failed' }] }))).toBe(true);
+  });
+
+  it('형식이 다르면 "실패 없음"으로 넘기지 않고 throw 한다 — 재실행이 진짜 실패를 가리지 않도록', () => {
+    expect(() => hasTestFailures('{}')).toThrow();
+    expect(() => hasTestFailures(JSON.stringify({ numFailedTests: '0', numFailedTestSuites: 0, testResults: [] }))).toThrow();
+  });
+});
+
+describe('coverageEnabled', () => {
+  it('--coverage 계열이 켜면 true, 마지막 지정이 이긴다', () => {
+    expect(coverageEnabled([])).toBe(false);
+    expect(coverageEnabled(['--coverage'])).toBe(true);
+    expect(coverageEnabled(['--coverage', '--coverage.reporter=text-summary'])).toBe(true);
+    expect(coverageEnabled(['--coverage.enabled=true'])).toBe(true);
+    expect(coverageEnabled(['--coverage', '--no-coverage'])).toBe(false);
+  });
+
+  it('리포터·출력 경로만 지정해서는 켜지지 않는다', () => {
+    expect(coverageEnabled(['--coverage.reporter=json-summary', '--coverage.reportsDirectory=x'])).toBe(false);
+  });
+});
+
+describe('planRetry', () => {
+  const listed = ['/r/src/a.test.ts', '/r/src/b.test.ts', '/r/src/c.test.ts'];
+  const missing = ['/r/src/b.test.ts'];
+  const toFilter = (f: string) => f.replace('/r/', '');
+
+  it('커버리지 실행이면 전체를 다시 돈다 — 일부만 돌면 커버리지 임계치가 깨진다', () => {
+    expect(planRetry(['--coverage'], listed, missing, toFilter)).toEqual({
+      args: ['--coverage'],
+      expected: listed,
+      scope: 'all',
+    });
+  });
+
+  it('커버리지가 없으면 빠진 파일만 상대 경로 필터로 다시 돈다', () => {
+    expect(planRetry([], listed, missing, toFilter)).toEqual({
+      args: ['src/b.test.ts'],
+      expected: missing,
+      scope: 'missing',
+    });
   });
 });
