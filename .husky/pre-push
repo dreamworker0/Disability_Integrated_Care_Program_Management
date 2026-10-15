@@ -59,7 +59,8 @@ else
 fi
 
 # test:verified 는 수집된 테스트 파일이 전부 실행됐는지 확인한다 — 워커 기동 실패로 일부 파일이
-# 조용히 빠지면(vitest.config.js의 maxWorkers 주석 참고) 나머지가 초록이어도 여기서 실패한다.
+# 조용히 빠지면(vitest.config.js의 maxWorkers 주석 참고), 실패한 테스트가 없을 때만 빠진 파일을
+# 한 번 재실행하고, 재실행에서도 빠지면 나머지가 초록이어도 여기서 실패한다.
 #
 # tests/firestore-rules/ 만 바뀐 경우는 아래 Rules 블록이 담당하므로 단위 테스트에서 제외한다.
 # package-lock 변경도 포함한다 — 의존성 bump가 바로 테스트가 필요한 상황이다.

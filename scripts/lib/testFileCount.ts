@@ -42,3 +42,52 @@ export function missingTestFiles(listed: string[], reported: string[]): string[]
   const ran = new Set(reported.map(normalizeTestPath));
   return listed.filter((f) => !ran.has(normalizeTestPath(f))).sort();
 }
+
+/**
+ * JSON 리포트에 실제로 실패한 테스트·파일이 있는가. 형식이 다르면 throw.
+ *
+ * 워커 기동 실패로 빠진 파일은 리포트에 아예 나타나지 않고, 그 실행도 `success: true`·
+ * `numFailedTests: 0` 으로 찍힌다(2026-10-14 실측 — 92~100개만 실행된 리포트 16건 모두 그랬다).
+ * 그래서 "실패가 있다"는 이 값들로만 판정하고, 빠진 파일은 missingTestFiles 로 따로 본다.
+ */
+export function hasTestFailures(json: string): boolean {
+  const parsed = JSON.parse(json) as
+    | { numFailedTests?: unknown; numFailedTestSuites?: unknown; testResults?: unknown }
+    | null;
+  const { numFailedTests, numFailedTestSuites, testResults } = parsed ?? {};
+  if (typeof numFailedTests !== 'number' || typeof numFailedTestSuites !== 'number' || !Array.isArray(testResults)) {
+    throw new Error('vitest JSON 리포트에 numFailedTests·numFailedTestSuites·testResults 가 없다');
+  }
+  return (
+    numFailedTests > 0 ||
+    numFailedTestSuites > 0 ||
+    testResults.some((r) => (r as { status?: unknown } | null)?.status === 'failed')
+  );
+}
+
+/** vitest run 인자로 커버리지가 켜졌는가 (마지막에 나온 지정이 이긴다). vitest.config.js 는 기본으로 끈다. */
+export function coverageEnabled(args: readonly string[]): boolean {
+  let enabled = false;
+  for (const a of args) {
+    if (a === '--coverage' || a === '--coverage.enabled' || a === '--coverage.enabled=true') enabled = true;
+    else if (a === '--no-coverage' || a === '--coverage.enabled=false') enabled = false;
+  }
+  return enabled;
+}
+
+/**
+ * 워커 기동 실패로 빠진 파일을 한 번 더 돌릴 때의 인자와, 그 재실행에서 반드시 실행돼야 할 파일.
+ *
+ * 커버리지 실행이면 **전체를 다시** 돈다 — 빠진 파일만 돌리면 커버리지가 그 일부로 다시 계산돼
+ * 임계치 검사가 깨진다. 커버리지가 없으면 빠진 파일만 필터로 넘긴다(대개 몇 초).
+ * 필터는 저장소 기준 상대 경로(`/` 구분)로 넘긴다 — vitest 는 위치 인자를 파일 경로의 부분 문자열로 맞춘다.
+ */
+export function planRetry(
+  args: readonly string[],
+  listed: readonly string[],
+  missing: readonly string[],
+  toFilter: (file: string) => string,
+): { args: string[]; expected: string[]; scope: 'all' | 'missing' } {
+  if (coverageEnabled(args)) return { args: [...args], expected: [...listed], scope: 'all' };
+  return { args: [...args, ...missing.map(toFilter)], expected: [...missing], scope: 'missing' };
+}
