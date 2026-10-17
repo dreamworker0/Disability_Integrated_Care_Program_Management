@@ -99,13 +99,20 @@ export function AuthGuard({
     }
   }
 
-  // 3. 차단된 사용자 (disabled)
-  if (userData?.status === 'disabled') {
+  // 3. 차단된 사용자 (disabled · resigned)
+  //    'resigned'(퇴사)는 접근이 회수되는 상태인데 이 검사에서 빠져 있었다. 차단의 본체는
+  //    Auth 계정 잠금 + claims 회수(disableUser · setCustomClaims 트리거)지만, 이미 열린 세션이나
+  //    그 처리가 늦은 경우 여기가 유일한 가시 방어선이다. 'on_leave'(휴직)는 로그인 가능
+  //    상태이므로 포함하지 않는다.
+  if (userData?.status === 'disabled' || userData?.status === 'resigned') {
+    const resigned = userData.status === 'resigned';
     return (
       <BlockedScreen
         emoji="🔒"
-        title="계정이 비활성화되었습니다"
-        description={<>기관 관리자에 의해 계정이 비활성화되었습니다.<br />관리자가 다시 활성화하면 이용하실 수 있습니다.</>}
+        title={resigned ? '퇴사 처리된 계정입니다' : '계정이 비활성화되었습니다'}
+        description={resigned
+          ? <>퇴사 처리되어 기관 정보에 접근할 수 없습니다.<br />다른 기관의 초대 코드로 새로 가입할 수 있습니다.</>
+          : <>기관 관리자에 의해 계정이 비활성화되었습니다.<br />관리자가 다시 활성화하면 이용하실 수 있습니다.</>}
         uid={user!.uid}
       />
     );

@@ -259,3 +259,34 @@ describe('organizations — certificate fields are server-only', () => {
     await assertFails(updateDoc(ref, { uniqueNumberImageUrl: 'https://evil.example/x.jpg' }));
   });
 });
+
+// 자동승인 트리거는 같은 uniqueNumber 가 pending/approved 기관에 있으면 멈춘다 — admin 이 남의
+// 고유번호를 자기 기관에 써 넣으면 그 진짜 기관의 신청이 수동 심사에 묶인다.
+describe('organizations — uniqueNumber is server-only', () => {
+  it('admin CANNOT change uniqueNumber', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { uniqueNumber: '123-82-45678' }),
+    );
+  });
+
+  it('admin CANNOT sneak uniqueNumber in alongside an allowed field', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        name: 'renamed',
+        uniqueNumber: '123-82-45678',
+      }),
+    );
+  });
+
+  it('superAdmin CAN still set uniqueNumber (재검증 경로)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { uniqueNumber: '123-82-45678' }),
+    );
+  });
+});
