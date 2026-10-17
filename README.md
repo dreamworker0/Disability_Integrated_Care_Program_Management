@@ -220,6 +220,8 @@ Disability_Weekly_Activity_Record_Management/
 | `sendRejectionAlimtalk` | 기관 신청 반려 시 신청자에게 반려 안내 알림톡 발송 |
 | `disableUser` / `restoreUser` | 사용자 비활성화 및 복원 로직 |
 | `joinOrganization` | 초대 코드로 기관 가입 (권한 처리) |
+| `approveOrganization` | 기관 신청 수동 승인 (superAdmin) — 승인 + 초대코드 발급을 한 트랜잭션으로 |
+| `regenerateInviteCode` | 기관 초대코드 재발급 — 값은 서버가 CSPRNG로 생성 + 중복 확인 (클라이언트가 값을 정하면 남의 기관 코드를 복제할 수 있어 서버 전용) |
 | `backupFirestore` | (스케줄) 매주 일요일 03:00 KST Firestore 전체 백업 |
 | `autoPurgeOrgs` | (스케줄) 매주 일요일 04:00 KST soft delete 30일 경과 기관 영구 삭제 — 모든 데이터·로그인 계정·파일, 결제 기록만 보존 |
 | `purgeOrganization` | (onCall, superAdmin) 삭제·탈퇴 기관 즉시 영구 삭제 — `autoPurgeOrgs` 와 같은 범위 |

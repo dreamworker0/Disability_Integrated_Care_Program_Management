@@ -83,6 +83,70 @@ describe('feedbacks — create authorization', () => {
   });
 });
 
+// 생성 트리거(generateFeedbackDraft)가 message·imageUrls 를 Gemini 요청에 싣는다. 수정 전에는
+// 둘 다 상한이 없어 문서 하나로 호출당 비용을 키울 수 있었다(화면은 2000자·3장으로 막고 있었다).
+describe('feedbacks — create size limits (cost amplification)', () => {
+  const base = {
+    authorUid: EMP_A.uid,
+    userEmail: 'emp-a@example.com',
+    userName: '직원A',
+    organizationId: ORG_A,
+    status: 'unread',
+    createdAt: new Date(),
+  };
+  const url = (i: number) =>
+    `https://firebasestorage.googleapis.com/v0/b/b/o/feedbacks%2F${EMP_A.uid}%2F${i}.jpg`;
+
+  it('message of exactly 2000 chars is allowed', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs1'), { ...base, message: 'a'.repeat(2000) }),
+    );
+  });
+
+  it('message over 2000 chars is rejected', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs2'), { ...base, message: 'a'.repeat(2001) }),
+    );
+  });
+
+  it('message must be a string (and present)', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs3'), { ...base, message: ['배열'] }),
+    );
+    await assertFails(setDoc(doc(ctx.firestore(), 'feedbacks', 'fs4'), { ...base }));
+  });
+
+  it('up to 5 imageUrls are allowed', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs5'), {
+        ...base, message: '첨부', imageUrls: [0, 1, 2, 3, 4].map(url),
+      }),
+    );
+  });
+
+  it('more than 5 imageUrls are rejected', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs6'), {
+        ...base, message: '첨부', imageUrls: [0, 1, 2, 3, 4, 5].map(url),
+      }),
+    );
+  });
+
+  it('imageUrls must be a list', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fs7'), {
+        ...base, message: '첨부', imageUrls: 'http://169.254.169.254/',
+      }),
+    );
+  });
+});
+
 describe('feedbacks — read authorization', () => {
   const seedFeedback = async (id: string) => {
     await env.withSecurityRulesDisabled(async (ctx) => {

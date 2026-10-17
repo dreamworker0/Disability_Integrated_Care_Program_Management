@@ -84,6 +84,14 @@ service cloud.firestore {
                         // 기관 admin은 같은 기관 멤버만 관리 가능.
                         // superAdmin 승격(role 변경은 admin/employee로 한정) 및
                         // 타 기관으로의 organizationId 이동을 차단한다.
+                        //
+                        // 대상이 superAdmin 이면 admin 분기 전체를 닫는다 — role 화이트리스트만으로는
+                        // superAdmin → employee/admin **강등**이 통과한다(값이 'employee'/'admin' 이라서).
+                        // 강등된 문서는 setCustomClaims 트리거가 claims 로 옮겨 플랫폼 관리 권한이 회수된다.
+                        // addSuperAdmin(src/lib/firestore/superAdmin.ts)이 기존 기관 멤버를 제자리
+                        // 승격하므로 superAdmin 은 보통 organizationId 를 가지고 있어 실제 공격면이다.
+                        // superAdmin 계정 변경의 정식 경로는 superAdmin 자신 또는 서버뿐이다.
+                        && resource.data.role != 'superAdmin'
                         && (
                             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
                             || request.resource.data.role in ['admin', 'employee']
@@ -107,6 +115,18 @@ service cloud.firestore {
       // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
       // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
+      //
+      // inviteCode 도 admin 이 직접 쓰지 못한다. 이 값은 **"아는 사람은 누구나 이 기관의
+      // 멤버가 된다"는 단일 자격증명**이고(joinOrganization), 그 조회가
+      // `where inviteCode == code, status == approved, limit(1)` 이라 **같은 코드를 가진
+      // 기관이 둘이면 어느 쪽이 잡힐지 보장이 없다**. 즉 admin 이 값을 정할 수 있으면
+      // 남의 기관 코드와 똑같은 값으로 자기 기관을 덮어써(초대코드 스쿼팅) 그 기관에
+      // 가입하려는 직원을 자기 기관으로 끌어올 수 있다 — 그 직원이 이후 등록하는 이용자
+      // 민감정보가 공격자 테넌트에 쌓이고, 피해 기관에는 "직원 가입이 안 된다"로만 보인다.
+      // 정상 재발급 경로는 Cloud Function(regenerateInviteCode)이다 — 서버가 CSPRNG 로
+      // 값을 만들고 기존 코드와 겹치지 않음을 트랜잭션 안에서 확인한다.
+      // inviteCodeIssuedAt(발급 시각)도 같이 막는다 — 테넌트가 고칠 수 있으면 오래된 코드를
+      // 방금 발급한 것처럼 보이게 만들 수 있다.
       allow update: if (isOrgAdmin(orgId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                               'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail',
@@ -116,7 +136,9 @@ service cloud.firestore {
                               'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
                               // 고유번호증 경로/과거 URL — 서버(submitOrgApplication·정리 스케줄러)만 쓴다.
                               // admin 이 바꾸면 superAdmin 심사 화면이 엉뚱한 파일(또는 외부 URL)을 연다.
-                              'uniqueNumberImagePath', 'uniqueNumberImageUrl'
+                              'uniqueNumberImagePath', 'uniqueNumberImageUrl',
+                              // 초대코드 — 서버(regenerateInviteCode·approveOrganization·자동 승인)만 발급한다.
+                              'inviteCode', 'inviteCodeIssuedAt'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()
@@ -368,12 +390,31 @@ service cloud.firestore {
       allow read: if isSuperAdmin();
       // 작성자(authorUid)를 본인 uid로 고정하고 허용 필드만 받아
       // 타인 사칭/임의 필드 주입을 차단한다. (읽기는 superAdmin 전용)
+      //
+      // imageUrls: 서버(generateFeedbackDraft·regenerateFeedbackDraft)가 이 값을 읽어 첨부
+      // 이미지를 Gemini 요청에 싣는다. rules 로는 원소 패턴 검사가 제한적이라 **주 방어는
+      // 서버**(utils/feedbackImage.ts — 우리 버킷 + 작성자 본인 폴더 경로만 허용)이고,
+      // 여기서는 개수·타입만 막아 저장 단계에서 비용을 제한한다.
+      //
+      // message: 생성 트리거(generateFeedbackDraft)가 본문을 그대로 Gemini 프롬프트와 Discord
+      // 알림에 싣는다. 상한이 없으면 문서 한도(1MB) 가까운 본문으로 호출당 토큰 비용을
+      // 키울 수 있었다. 화면 입력 상한(FeedbackForm maxLength=2000)과 맞춘다. 작성 빈도는
+      // 트리거가 작성자 uid 로 센다(DEFAULT_RATE_LIMITS.feedbackDraft).
       allow create: if isSignedIn()
                     && request.resource.data.authorUid == request.auth.uid
                     && request.resource.data.keys().hasOnly([
                          'message', 'imageUrls', 'userEmail', 'userName',
                          'organizationId', 'authorUid', 'type', 'status', 'createdAt'
-                       ]);
+                       ])
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() <= 2000
+                    && (
+                        !request.resource.data.keys().hasAny(['imageUrls'])
+                        || (
+                            request.resource.data.imageUrls is list
+                            && request.resource.data.imageUrls.size() <= 5
+                           )
+                       );
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }
