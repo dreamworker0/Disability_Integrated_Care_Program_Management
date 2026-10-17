@@ -31,6 +31,7 @@
 /** 브라우저에서 직접 호출하므로 `allUsers` invoker 바인딩이 있어야 하는 함수. */
 export const PUBLIC_INVOKER_FUNCTIONS: readonly string[] = [
     // ── onCall (callable) — 인증·App Check 는 함수 안에서 검증한다 ──
+    'approveOrganization',
     'askAI',
     'confirmPayment',
     'createOrder',
@@ -41,6 +42,7 @@ export const PUBLIC_INVOKER_FUNCTIONS: readonly string[] = [
     'reactivateUser',
     'refreshDashboardStats',
     'regenerateFeedbackDraft',
+    'regenerateInviteCode',
     'restoreUser',
     'sendAdminNotice',
     'sendApprovalEmail',
