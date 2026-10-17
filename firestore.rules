@@ -308,21 +308,45 @@ service cloud.firestore {
         return canWriteMenu(orgId, 'activityRecords') || canWriteMenu(orgId, 'monthlyActivityReport');
       }
 
+      // 메뉴 쓰기 권한이 없는 직원(작성자 경로)이 만들거나 고친 결과로 허용하는 상태값.
+      // 'completed' 는 관리자 확인(confirmActivityRecord)으로만 되는 값이고, 월간 활동 기록지는
+      // completed 만 실적으로 센다 — 직원이 바로 completed 로 만들거나 올리면 검토 없이 확정
+      // 실적이 된다. 'hidden' 은 계획 슬롯을 지우는 관리자 기능이다.
+      function authorStatusAllowed(data) {
+        return data.get('status', null) in [null, 'pending_review', 'absent'];
+      }
+
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       // 작성자(createdBy)를 본인 uid로 고정 — 작성 권한·14일 자가수정 창의 위변조 방지
+      //
+      // 직원 경로는 두 가지를 더 지킨다:
+      //  - status 는 authorStatusAllowed 의 값만.
+      //  - createdAt 은 서버 시각(serverTimestamp)이어야 한다. 아래 14일 창의 기준값이라,
+      //    미래 시각을 넣거나 빼 두면 수정 창이 영구히 열린다.
+      // 관리자·위임 직원은 trustedRecordWriter 로 기존처럼 어떤 상태로든 만들 수 있다.
+      // 직원 경로의 값 검사를 beneficiaryInOrg(get) 앞에 둬 거부될 요청의 문서 조회를 아낀다.
       allow create: if (isOrgMember(request.resource.data.orgId)
                         && request.resource.data.createdBy == request.auth.uid
                         && (trustedRecordWriter(request.resource.data.orgId)
-                            || beneficiaryInOrg(request.resource.data)))
+                            || (request.resource.data.createdAt == request.time
+                                && authorStatusAllowed(request.resource.data)
+                                && beneficiaryInOrg(request.resource.data))))
                     || isSuperAdmin();
       allow update: if (
                          (
                            isOrgMember(resource.data.orgId)
                            && request.auth.uid == resource.data.createdBy
-                           && request.time < resource.data.get('createdAt', request.time) + duration.value(14, 'd')
+                           // createdAt 이 없거나 타임스탬프가 아니면 창을 닫는다(fail-closed).
+                           // 예전 get('createdAt', request.time) 폴백은 값이 없을 때 창을 항상 열었다.
+                           && resource.data.get('createdAt', null) is timestamp
+                           && request.time < resource.data.createdAt + duration.value(14, 'd')
                            // 작성자·작성시각 위변조 차단 — createdAt 을 갱신해 14일 자가수정 창을
                            // 무한 연장하는 행위 방지 (관리자 경로는 canWriteMenu 로 허용됨)
                            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt'])
+                           // 수정 결과도 create 와 같은 상태만 허용 — 직원이 스스로 completed 로
+                           // 올리거나, 관리자가 확인한 기록을 completed 그대로 고치지 못한다.
+                           // 확인된 기록을 고치면 pending_review 로 돌아가 다시 검토받는다.
+                           && authorStatusAllowed(request.resource.data)
                            // 대상 이용자를 바꾸는 경우에만 새 대상이 같은 기관인지 확인한다
                            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beneficiaryId'])
                                || beneficiaryInOrg(request.resource.data))

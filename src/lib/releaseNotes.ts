@@ -21,6 +21,14 @@ interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        date: '2026-10-18',
+        title: '✅ 활동 일지 확인 절차 강화',
+        items: [
+            { type: 'improved', text: '관리자가 이미 확인한 활동 일지를 직원이 고치면 다시 \'미확인\'으로 돌아가 관리자 확인을 받습니다. 확인 후에 바뀐 내용이 그대로 확정되지 않습니다.' },
+            { type: 'improved', text: '직원이 작성한 활동 일지는 관리자가 확인해야 확정되도록 확인 절차를 더 엄격하게 지킵니다. 직원이 본인 기록을 고칠 수 있는 기간(작성 후 14일)도 정확하게 적용합니다.' },
+        ],
+    },
+    {
         date: '2026-10-17',
         title: '🔒 직원 가입 코드·건의하기 보안 강화',
         items: [
