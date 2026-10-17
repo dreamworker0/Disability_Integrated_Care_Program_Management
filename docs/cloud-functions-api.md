@@ -81,7 +81,7 @@
 | **필수 파라미터** | `code` (string, 6자리 초대 코드) |
 | **응답 형식** | `{ success: true, orgId, orgName, role }` |
 | **권한 요구사항** | 인증된 사용자 (익명 사용자 차단, Google 계정 필수) |
-| **비고** | `enforceAppCheck: true`. Rate Limit: 사용자당 시간당 5회 (브루트포스 방지). `preRegistered` 서브컬렉션 이메일 매칭. 첫 번째 가입자는 자동으로 `admin` 역할 배정 |
+| **비고** | `enforceAppCheck: true`. Rate Limit: 사용자당 시간당 5회 (브루트포스 방지). `preRegistered` 서브컬렉션 이메일 매칭. **멤버가 0명인 기관의 첫 가입자만** 자동으로 `admin` 역할 배정 — admin 이 없어진 기관에 가입하면 `employee` 로 넣고 WARNING + Sentry 경고를 남긴다(superAdmin 이 role 지정으로 복구, [role-based-access §2.1](../.agent/rules/role-based-access.md)) |
 
 ---
 
