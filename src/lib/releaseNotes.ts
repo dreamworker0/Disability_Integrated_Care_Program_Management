@@ -21,6 +21,14 @@ interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        date: '2026-10-17',
+        title: '🔒 직원 가입 코드 보안 강화',
+        items: [
+            { type: 'improved', text: '직원 가입 코드를 더 안전한 방식으로 만들고, 다른 기관과 같은 코드가 나오지 않도록 확인합니다. 이미 받은 코드는 그대로 쓸 수 있습니다.' },
+            { type: 'improved', text: '새로 발급한 가입 코드에는 헷갈리기 쉬운 글자(영문 O·I, 숫자 0·1)가 들어가지 않습니다.' },
+        ],
+    },
+    {
         date: '2026-10-09',
         title: '🧾 바우처 결제 취소·중복 업로드 처리 개선',
         items: [

@@ -64,8 +64,8 @@ vi.mock('../../../lib/sentry', () => ({ captureError: (...args: unknown[]) => h.
 vi.mock('../../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { where } from 'firebase/firestore';
+import * as organizationsModule from '../../../lib/firestore/organizations';
 import {
-  generateInviteCode,
   findOrganizationByInviteCode,
   regenerateInviteCode,
   getOrganization,
@@ -113,14 +113,11 @@ beforeEach(() => {
   h.httpsCallable.mockReturnValue(h.callable);
 });
 
-describe('generateInviteCode', () => {
-  it('대문자 영숫자 초대 코드(최대 6자)를 만든다', () => {
-    for (let i = 0; i < 20; i++) {
-      expect(generateInviteCode()).toMatch(/^[0-9A-Z]{1,6}$/);
-    }
-    const spy = vi.spyOn(Math, 'random').mockReturnValueOnce(0.123456789);
-    expect(generateInviteCode()).toBe((0.123456789).toString(36).substring(2, 8).toUpperCase());
-    spy.mockRestore();
+describe('초대 코드는 클라이언트가 만들지 않는다', () => {
+  // 예전 generateInviteCode() 는 Math.random 으로 코드를 만들었다 — 예측 가능하고 중복 검사도
+  // 없었다. 발급은 서버(functions/src/utils/inviteCode.ts)만 한다. 되살아나지 않게 고정한다.
+  it('클라이언트 초대 코드 생성기를 내보내지 않는다', () => {
+    expect('generateInviteCode' in organizationsModule).toBe(false);
   });
 });
 
@@ -152,19 +149,20 @@ describe('findOrganizationByInviteCode', () => {
 });
 
 describe('regenerateInviteCode', () => {
-  it('organizations/{orgId} 의 inviteCode 만 새 코드로 바꾸고 그 코드를 돌려준다', async () => {
+  it('서버 콜러블(regenerateInviteCode)이 발급한 코드를 돌려주고 문서를 직접 쓰지 않는다', async () => {
+    h.callable.mockResolvedValue({ data: { inviteCode: 'K7XQ2M', inviteCodeIssuedAtMs: 1 } });
+
     const code = await regenerateInviteCode('org-1');
 
-    expect(h.updateDoc).toHaveBeenCalledTimes(1);
-    const [ref, data] = h.updateDoc.mock.calls[0];
-    expect(ref).toMatchObject({ path: 'organizations/org-1' });
-    // admin 도 쓸 수 있는 운영 필드(inviteCode)만 건드려야 rules 의 금지 키에 걸리지 않는다
-    expect(data).toEqual({ inviteCode: code });
-    expect(code).toMatch(/^[0-9A-Z]+$/);
+    expect(h.httpsCallable).toHaveBeenCalledWith('functions-instance', 'regenerateInviteCode');
+    expect(h.callable).toHaveBeenCalledWith({ orgId: 'org-1' });
+    expect(code).toBe('K7XQ2M');
+    // firestore.rules 가 admin 의 inviteCode 쓰기를 막는다 — 클라이언트 updateDoc 경로가 남아 있으면 안 된다
+    expect(h.updateDoc).not.toHaveBeenCalled();
   });
 
-  it('쓰기 실패는 orgId 와 함께 보고하고 던진다', async () => {
-    h.updateDoc.mockRejectedValue(boom);
+  it('호출 실패는 orgId 와 함께 보고하고 던진다', async () => {
+    h.callable.mockRejectedValue(boom);
     await expect(regenerateInviteCode('org-1')).rejects.toBe(boom);
     expect(h.captureError).toHaveBeenCalledWith(boom, { context: 'regenerateInviteCode', orgId: 'org-1' });
   });
@@ -450,16 +448,19 @@ describe('상태별 기관 목록', () => {
 });
 
 describe('approveOrganization', () => {
-  it('status=approved, approvedAt=serverTimestamp, 새 inviteCode 를 함께 기록한다', async () => {
-    await approveOrganization('org-1');
+  it('승인·코드 발급을 서버 콜러블(approveOrganization)에 맡기고 발급된 코드를 돌려준다', async () => {
+    h.callable.mockResolvedValue({ data: { inviteCode: 'K7XQ2M', inviteCodeIssuedAtMs: 1 } });
 
-    const [ref, data] = h.updateDoc.mock.calls[0];
-    expect(ref).toMatchObject({ path: 'organizations/org-1' });
-    expect(data).toEqual({ status: 'approved', approvedAt: 'SERVER_TS', inviteCode: expect.stringMatching(/^[0-9A-Z]+$/) });
+    const code = await approveOrganization('org-1');
+
+    expect(h.httpsCallable).toHaveBeenCalledWith('functions-instance', 'approveOrganization');
+    expect(h.callable).toHaveBeenCalledWith({ orgId: 'org-1' });
+    expect(code).toBe('K7XQ2M');
+    expect(h.updateDoc).not.toHaveBeenCalled();
   });
 
   it('실패는 보고 후 던진다', async () => {
-    h.updateDoc.mockRejectedValue(boom);
+    h.callable.mockRejectedValue(boom);
     await expect(approveOrganization('org-1')).rejects.toBe(boom);
     expect(h.captureError).toHaveBeenCalledWith(boom, { context: 'approveOrganization', orgId: 'org-1' });
   });

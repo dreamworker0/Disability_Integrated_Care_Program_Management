@@ -18,9 +18,12 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { OcrResult } from "../utils/orgDocumentOcr";
 
 const SERVER_TS = { __serverTimestamp: true };
+const ISSUED_AT = { __issuedAt: true };
 jest.mock("firebase-admin/firestore", () => ({
     getFirestore: jest.fn(),
     FieldValue: { serverTimestamp: () => ({ __serverTimestamp: true }) },
+    // utils/inviteCode.ts 의 inviteCodeFields 가 발급 시각을 Timestamp.now() 로 쓴다
+    Timestamp: { now: () => ({ __issuedAt: true }) },
 }));
 // 기본 deps 가 실제 발송 모듈을 부르지 않도록 — 테스트는 sendSideEffects 를 주입한다.
 jest.mock("../utils/sendApprovalSideEffects", () => ({ sendApprovalSideEffects: jest.fn() }));
@@ -338,8 +341,10 @@ describe("autoApproveOrgApplication — 승인 조건 (엄격)", () => {
         await createAndRun(pendingOrg());
 
         expect(org().status).toBe("approved");
-        expect(db.txQueries).toHaveLength(1);
-        expect(db.txQueries[0].filters).toEqual([
+        // 초대코드 중복 확인 쿼리(inviteCode ==)는 따로 돈다 — 여기서는 기관 중복 확인만 본다.
+        const dupQueries = db.txQueries.filter((q) => q.filters.every((f) => f.field !== "inviteCode"));
+        expect(dupQueries).toHaveLength(1);
+        expect(dupQueries[0].filters).toEqual([
             { field: "name", op: "==", value: ORG_NAME },
             { field: "status", op: "in", value: ["pending", "approved"] },
         ]);
@@ -393,6 +398,7 @@ describe("autoApproveOrgApplication — 승인 시 쓰기와 알림", () => {
             status: "approved",
             approvedAt: SERVER_TS,
             inviteCode: "ABC123",
+            inviteCodeIssuedAt: ISSUED_AT,
             aiVerified: true,
             aiVerifyDetail: {
                 documentType: "고유번호증",
@@ -407,6 +413,26 @@ describe("autoApproveOrgApplication — 승인 시 쓰기와 알림", () => {
             uniqueNumber: "123-82-12345",
             address: "서울시 어딘가 1",
         });
+    });
+
+    it("다른 기관이 이미 쓰는 초대코드는 다시 뽑는다 (중복 발급 차단)", async () => {
+        // 예전에는 Math.random 결과를 중복 확인 없이 썼다. 같은 코드가 두 기관에 있으면
+        // joinOrganization 의 limit(1) 조회가 어느 기관을 돌려줄지 보장되지 않는다.
+        db.seed("organizations", "org-other", { status: "approved", inviteCode: "ABC123" });
+        deps.generateInviteCode.mockReturnValueOnce("ABC123").mockReturnValueOnce("XYZ789");
+
+        await createAndRun(pendingOrg());
+
+        expect(org().inviteCode).toBe("XYZ789");
+        expect(db.txQueries).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    collection: "organizations",
+                    filters: [{ field: "inviteCode", op: "==", value: "ABC123" }],
+                }),
+            ]),
+        );
+        expect(deps.sendSideEffects).toHaveBeenCalledWith(ORG_ID, expect.anything(), "XYZ789", "AutoApprove");
     });
 
     it("승인을 성사시킨 뒤 부수효과(알림톡·이메일)를 정확히 1회 보낸다", async () => {
