@@ -25,13 +25,18 @@ function getWindowKey(windowSeconds: number): string {
  * @param uid 사용자 UID
  * @param maxRequests 윈도우 내 최대 요청 수
  * @param windowSeconds 시간 윈도우 (초)
+ * @param options.failClosed true 면 저장소(Firestore) 장애 시 통과시키지 않고 throw 한다.
+ *        기본(false)은 장애 시 기능 차단을 피하려 통과시킨다. 비용이 큰 경로를 클라이언트가
+ *        직접 발화시킬 수 있는 곳(예: feedbacks 생성 트리거의 Gemini 호출)에서만 켠다.
  * @throws HttpsError("resource-exhausted") 초과 시
+ * @throws HttpsError("unavailable") failClosed 이고 확인에 실패했을 때
  */
 export async function checkRateLimitByUid(
     functionName: string,
     uid: string,
     maxRequests: number,
-    windowSeconds: number
+    windowSeconds: number,
+    options: { failClosed?: boolean } = {},
 ): Promise<void> {
     const windowKey = getWindowKey(windowSeconds);
     const docId = `${functionName}:${uid}:${windowKey}`;
@@ -69,6 +74,10 @@ export async function checkRateLimitByUid(
     } catch (err) {
         // HttpsError는 그대로 재전파
         if (err instanceof HttpsError) throw err;
+        if (options.failClosed) {
+            log("WARNING", functionName, "Rate limit check failed, rejecting request (failClosed)", { uid, error: (err as Error).message });
+            throw new HttpsError("unavailable", "잠시 후 다시 시도해주세요.");
+        }
         // Firestore 접근 에러 등은 Rate Limit을 무시하고 통과 (장애 시 기능 차단 방지)
         log("WARNING", functionName, "Rate limit check failed, allowing request", { uid, error: (err as Error).message });
     }

@@ -1,4 +1,4 @@
-import { cleanupExpiredRateLimits } from '../utils/rateLimit';
+import { checkRateLimitByUid, cleanupExpiredRateLimits } from '../utils/rateLimit';
 
 // Firestore mock
 const mockGet = jest.fn();
@@ -48,6 +48,27 @@ describe('rateLimit — Rate Limiting 유틸리티', () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
+    });
+
+    describe('checkRateLimitByUid() — 저장소 장애 시 동작', () => {
+        it('기본값은 장애 시 통과시킨다 (기능 차단 방지)', async () => {
+            mockRunTransaction.mockRejectedValue(new Error('UNAVAILABLE'));
+            await expect(checkRateLimitByUid('fn', 'u1', 5, 3600)).resolves.toBeUndefined();
+        });
+
+        it('failClosed 면 장애 시 unavailable 로 거부한다 (비용 경로 보호)', async () => {
+            mockRunTransaction.mockRejectedValue(new Error('UNAVAILABLE'));
+            await expect(
+                checkRateLimitByUid('fn', 'u1', 5, 3600, { failClosed: true }),
+            ).rejects.toMatchObject({ code: 'unavailable' });
+        });
+
+        it('상한 초과는 failClosed 여부와 무관하게 resource-exhausted', async () => {
+            mockRunTransaction.mockResolvedValue({ exceeded: true, count: 5 });
+            await expect(
+                checkRateLimitByUid('fn', 'u1', 5, 3600, { failClosed: true }),
+            ).rejects.toMatchObject({ code: 'resource-exhausted' });
+        });
     });
 
     describe('cleanupExpiredRateLimits()', () => {
