@@ -84,6 +84,14 @@ service cloud.firestore {
                         // 기관 admin은 같은 기관 멤버만 관리 가능.
                         // superAdmin 승격(role 변경은 admin/employee로 한정) 및
                         // 타 기관으로의 organizationId 이동을 차단한다.
+                        //
+                        // 대상이 superAdmin 이면 admin 분기 전체를 닫는다 — role 화이트리스트만으로는
+                        // superAdmin → employee/admin **강등**이 통과한다(값이 'employee'/'admin' 이라서).
+                        // 강등된 문서는 setCustomClaims 트리거가 claims 로 옮겨 플랫폼 관리 권한이 회수된다.
+                        // addSuperAdmin(src/lib/firestore/superAdmin.ts)이 기존 기관 멤버를 제자리
+                        // 승격하므로 superAdmin 은 보통 organizationId 를 가지고 있어 실제 공격면이다.
+                        // superAdmin 계정 변경의 정식 경로는 superAdmin 자신 또는 서버뿐이다.
+                        && resource.data.role != 'superAdmin'
                         && (
                             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
                             || request.resource.data.role in ['admin', 'employee']
