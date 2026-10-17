@@ -50,6 +50,23 @@ superAdmin 은 모든 users 문서를 수정할 수 있고, `setCustomClaims` �
 
 **되돌리지 말 것** → [do-not-reintroduce R16](do-not-reintroduce.md).
 
+#### 2.2 재직 상태는 권한이다 — 기관이 정하고, 본인은 바꾸지 못한다 (2026-10-18)
+
+- **claims 가 재직 상태를 따른다**: `users.status` 가 `disabled`(비활성)·`resigned`(퇴사)면
+  `setCustomClaims` 트리거가 빈 claims 를 준다(`functions/src/utils/customClaims.ts`). 관리자 편집
+  폼의 퇴사 처리는 `disableUser` 를 부르지만 그 실패를 삼키고 상태만 기록하므로, 예전처럼 role·orgId
+  만 비교하면 '퇴사'로 보이는 직원의 claims 가 남았다. `on_leave`(휴직)는 로그인·조회가 열린
+  상태라 claims 를 유지한다(포크 원본 주간활동 앱과 같은 정책).
+- **본인은 상태 필드를 못 바꾼다**: `firestore.rules` 의 `statusFieldsUnchanged()` 가 본인 경로에서
+  `status`·`disabledAt`·`resignedAt`·`onLeaveAt`·`leaveReason` 변경을 막는다. 예외는 기관을 떠나는
+  경로(`organizationId: null` + `role: 'employee'`) 하나다 — 차단 화면의 '다른 기관으로 가입'이고,
+  소속을 끊는 대가를 치르므로 우회가 되지 않는다.
+- **화면 차단**: `AuthGuard` 가 `disabled`·`resigned` 를 `BlockedScreen` 으로 막는다.
+- **동료 정보는 관리자만**: `employee` 의 `users` 읽기를 본인으로 좁힌 것과 같은 기준으로,
+  같은 정보가 담긴 `organizations/{orgId}/employeeStatusLogs`(이메일·퇴사/휴직 사유)와
+  `preRegistered`(이름·이메일) 읽기도 admin·superAdmin 으로 한정한다. 두 컬렉션을 쓰는 화면은
+  직원 관리(`alwaysAdminOnly`)뿐이다.
+
 ### 3. 방어적 코딩 (Defensive Coding)
 - '권한이 없는 유저'가 해당 권한이 필요한 페이지 진입(직접 URL 타격 등) 시 에러 화면에서 무한 루프에 빠지거나 멈추지 않아야 합니다. 라우터 가드는 `src/components/auth/AuthGuard.tsx`가 담당합니다 — `App.tsx`에서 각 라우트를 `<AuthGuard allowedRoles={[...]}>`로 감싸며, 허용되지 않은 역할은 자신의 역할 대시보드(`/super-admin`·`/admin`·`/employee`)로 `<Navigate replace>` 처리됩니다. 비활성 계정·기관 삭제 등 차단 상태는 `BlockedScreen`으로 안내합니다.
 - **라우트 진입 가드의 리다이렉트 ≠ 에러 catch의 리다이렉트** — 두 상황을 구분해야 합니다 ([AI_RULES.md](../../AI_RULES.md) Rule 2):

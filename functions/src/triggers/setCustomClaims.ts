@@ -7,6 +7,7 @@
  */
 import { onDocumentWritten } from "firebase-functions/firestore";
 import { getAuth } from "firebase-admin/auth";
+import { desiredClaims, sameClaims } from "../utils/customClaims";
 
 export const setCustomClaims = onDocumentWritten(
     {
@@ -25,26 +26,24 @@ export const setCustomClaims = onDocumentWritten(
                 return;
             }
 
-            const newClaims = {
-                role: after.role || "employee",
-                orgId: after.organizationId || null,
-            };
+            // 재직 상태(disabled/resigned)도 반영한다 — 회수 상태면 빈 claims (utils/customClaims).
+            const newClaims = desiredClaims(after);
 
-            // 변경 전 Claims와 비교하여 불필요한 업데이트 방지
+            // 변경 전 문서에서 도출한 목표값과 비교하여 불필요한 업데이트 방지
+            // (role·orgId·회수 여부가 모두 같으면 스킵)
             const before = event.data?.before?.data();
-            if (before) {
-                const prevRole = before.role || "employee";
-                const prevOrgId = before.organizationId || null;
-                if (prevRole === newClaims.role && prevOrgId === newClaims.orgId) {
-                    // role, orgId 변경 없으면 스킵
-                    return;
-                }
+            if (before && sameClaims(desiredClaims(before), newClaims)) {
+                return;
             }
 
             await getAuth().setCustomUserClaims(uid, newClaims);
-            console.log(
-                `[CustomClaims] Claims 설정 완료: ${uid} → role=${newClaims.role}, orgId=${newClaims.orgId}`
-            );
+            if ("role" in newClaims) {
+                console.log(
+                    `[CustomClaims] Claims 설정 완료: ${uid} → role=${newClaims.role}, orgId=${newClaims.orgId}`
+                );
+            } else {
+                console.log(`[CustomClaims] 재직 상태(${String(after.status)})로 Claims 회수: ${uid}`);
+            }
         } catch (err: unknown) {
             // Auth에 존재하지 않는 UID인 경우 (문서만 있고 Auth 계정이 없는 경우)
             const authErr = err as { code?: string };

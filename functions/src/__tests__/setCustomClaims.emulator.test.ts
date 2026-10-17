@@ -10,19 +10,24 @@ import {
     clearAuthUsers,
 } from "./emulator.setup";
 import { getAuth } from "firebase-admin/auth";
+import { desiredClaims, sameClaims } from "../utils/customClaims";
 
 initializeTestApp();
 
 const auth = getAuth();
 
+type UserDocShape = { role?: string; organizationId?: string | null; status?: string };
+
 /**
  * setCustomClaims 트리거의 핵심 로직 재현
  * (onDocumentWritten 래퍼 없이 비즈니스 로직만 테스트)
+ * 목표값 도출·비교는 트리거와 같은 utils/customClaims 를 쓴다 — 실제 핸들러 단위 테스트는
+ * customClaims.test.ts.
  */
 async function executeSetCustomClaims(params: {
     uid: string;
-    before?: { role?: string; organizationId?: string | null } | null;
-    after?: { role?: string; organizationId?: string | null } | null;
+    before?: UserDocShape | null;
+    after?: UserDocShape | null;
 }) {
     const { uid, before, after } = params;
 
@@ -33,18 +38,11 @@ async function executeSetCustomClaims(params: {
             return;
         }
 
-        const newClaims = {
-            role: after.role || "employee",
-            orgId: after.organizationId || null,
-        };
+        const newClaims = desiredClaims(after);
 
-        // 변경 전 Claims와 비교
-        if (before) {
-            const prevRole = before.role || "employee";
-            const prevOrgId = before.organizationId || null;
-            if (prevRole === newClaims.role && prevOrgId === newClaims.orgId) {
-                return; // 변경 없으면 스킵
-            }
+        // 변경 전 문서의 목표값과 비교
+        if (before && sameClaims(desiredClaims(before), newClaims)) {
+            return; // 변경 없으면 스킵
         }
 
         await auth.setCustomUserClaims(uid, newClaims);
@@ -135,6 +133,20 @@ describe("setCustomClaims — 에뮬레이터 통합 테스트", () => {
         // Claims가 변경되지 않음을 확인
         const user = await auth.getUser("user-claims-004");
         expect(user.customClaims).toEqual({ role: "employee", orgId: "org-001" });
+    });
+
+    it("퇴사 처리 시 Claims 회수 (status: resigned)", async () => {
+        await auth.createUser({ uid: "user-claims-005", email: "c5@example.com" });
+        await auth.setCustomUserClaims("user-claims-005", { role: "employee", orgId: "org-001" });
+
+        await executeSetCustomClaims({
+            uid: "user-claims-005",
+            before: { role: "employee", organizationId: "org-001", status: "active" },
+            after: { role: "employee", organizationId: "org-001", status: "resigned" },
+        });
+
+        const user = await auth.getUser("user-claims-005");
+        expect(user.customClaims).toEqual({});
     });
 
     it("Auth에 존재하지 않는 UID → 에러 없이 스킵", async () => {
