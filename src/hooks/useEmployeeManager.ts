@@ -33,6 +33,20 @@ export interface UnifiedMember {
     original: User;
 }
 
+/**
+ * 계정 차단/해제 콜러블 호출.
+ * Auth 회수·복구(claims 초기화, refresh token 폐기, 계정 disable/enable)는 Admin SDK 만
+ * 할 수 있다. 클라이언트가 users 문서의 status 만 바꾸는 것은 표시를 바꾸는 것일 뿐이다.
+ */
+async function callAccountFn(name: 'disableUser' | 'reactivateUser', uid: string) {
+    const { getFunctions, httpsCallable } = await import('firebase/functions');
+    const functions = getFunctions(undefined, 'asia-northeast3');
+    await httpsCallable(functions, name)({ uid });
+}
+
+/** 로그인이 막히는(Auth 계정 disable) 재직 상태 */
+const isBlockedStatus = (s?: string) => s === 'resigned' || s === 'disabled';
+
 export default function useEmployeeManager() {
     const { userData } = useAuth();
     const { showToast } = useToast();
@@ -172,6 +186,33 @@ export default function useEmployeeManager() {
 
         const isNewlyResigned = editForm.status === 'resigned' && emp.status !== 'resigned';
 
+        // 재직 상태 전환의 본체는 Auth 회수/복구다 — 서버 호출이 성공한 뒤에만 상태를 기록한다.
+        // 실패를 삼키면 화면과 실제 접근 권한이 어긋난 채로 남는다: 차단 방향에서는 '퇴사·차단됨'
+        // 으로 보이는데 refresh token 과 Auth 계정이 살아 있고, 복구 방향에서는 '재직 중'인데
+        // Auth 계정이 잠겨 있어 로그인이 계속 막힌다.
+        if (isBlockedStatus(editForm.status) && emp.status !== editForm.status) {
+            try {
+                await callAccountFn('disableUser', empId);
+            } catch (err) {
+                logger.error("Auth 비활성화 실패:", err);
+                captureError(err, { context: 'useEmployeeManager:disableUser', empId });
+                showToast('계정 차단에 실패해 재직 상태를 변경하지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
+                return;
+            }
+        } else if (!isBlockedStatus(editForm.status) && isBlockedStatus(emp.status)) {
+            // 목록의 '재활성화' 버튼과 같은 서버 경로를 탄다. 편집 폼에서 '재직 중'·'휴직'으로
+            // 되돌리는 것만으로는 Auth 계정 disable 이 풀리지 않아 화면만 바뀐다.
+            // (reactivateUser 가 status 를 active 로 돌려놓고, 휴직이면 아래 updateUser 가 덮어쓴다.)
+            try {
+                await callAccountFn('reactivateUser', empId);
+            } catch (err) {
+                logger.error("Auth 복구 실패:", err);
+                captureError(err, { context: 'useEmployeeManager:reactivateUser', empId });
+                showToast('계정 차단 해제에 실패해 재직 상태를 변경하지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
+                return;
+            }
+        }
+
         await runWithRetry(`save-edit-${empId}`, async () => {
             const updates: Record<string, unknown> = {
                 name: editForm.name.trim(),
@@ -190,18 +231,6 @@ export default function useEmployeeManager() {
             } else if (editForm.status === 'active') {
                 updates.onLeaveAt = null;
                 updates.resignedAt = null;
-            }
-
-            // 퇴사 또는 비활성 시 Auth 차단 연동
-            if ((editForm.status === 'resigned' || editForm.status === 'disabled') && emp.status !== editForm.status) {
-                try {
-                    const { getFunctions, httpsCallable } = await import('firebase/functions');
-                    const functions = getFunctions(undefined, 'asia-northeast3');
-                    const callable = httpsCallable(functions, 'disableUser');
-                    await callable({ uid: empId });
-                } catch (err) {
-                    logger.error("Auth 비활성화 실패:", err);
-                }
             }
 
             await updateUser(empId, updates);
@@ -283,10 +312,7 @@ export default function useEmployeeManager() {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 비활성화하시겠습니까?\n\n비활성 직원은 앱 이용이 차단됩니다.`, confirmColor: 'danger' })) return;
         
         await runWithRetry(`disable-emp-${emp.id}`, async () => {
-            const { getFunctions, httpsCallable } = await import('firebase/functions');
-            const functions = getFunctions(undefined, 'asia-northeast3');
-            const callable = httpsCallable(functions, 'disableUser');
-            await callable({ uid: emp.id });
+            await callAccountFn('disableUser', emp.id);
 
             // 감사 로그 기록
             await addEmployeeStatusLog(orgId!, {
@@ -322,10 +348,7 @@ export default function useEmployeeManager() {
             // status/생명주기 필드 초기화까지 서버(reactivateUser)에서 원자적으로 처리하므로
             // 클라이언트에서 별도 updateUser 하지 않는다(불일치 방지).
             try {
-                const { getFunctions, httpsCallable } = await import('firebase/functions');
-                const functions = getFunctions(undefined, 'asia-northeast3');
-                const callable = httpsCallable(functions, 'reactivateUser');
-                await callable({ uid: emp.id });
+                await callAccountFn('reactivateUser', emp.id);
             } catch (err) {
                 logger.error("Auth 복구 실패:", err);
                 throw new Error("사용자 인증 복구에 실패했습니다.", { cause: err });
