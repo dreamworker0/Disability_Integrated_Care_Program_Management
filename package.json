@@ -34,6 +34,7 @@
     "db-count": "tsx scripts/db-count.ts",
     "diagnose:orphan-refs": "tsx scripts/diagnose-orphan-beneficiary-refs.ts",
     "diagnose:vouchers": "tsx scripts/diagnose-voucher-payments.ts",
+    "diagnose:revoked-accounts": "tsx scripts/diagnose-revoked-accounts.ts",
     "cleanup:orphan-refs": "tsx scripts/cleanup-orphan-beneficiary-refs.ts",
     "db-export": "tsx scripts/db-export.ts",
     "db-seed": "tsx scripts/seed-db.ts",
