@@ -62,7 +62,8 @@ superAdmin 은 모든 users 문서를 수정할 수 있고, `setCustomClaims` �
   만 한다. 그래서 차단 상태(`disabled`·`resigned`)로 바꿀 때는 `disableUser`, 차단 상태에서 풀 때
   (`active`·`on_leave`)는 `reactivateUser` 를 먼저 부르고, 실패하면 status 를 쓰지 않고 오류 토스트로
   멈춘다. 실패를 삼키면 화면은 '퇴사'인데 refresh token 이 살아 있거나, '재직 중'인데 Auth 계정이
-  잠겨 로그인이 막힌 채로 남는다.
+  잠겨 로그인이 막힌 채로 남는다. 예전 실패로 이미 남은 계정은 `npm run diagnose:revoked-accounts`
+  (읽기 전용)로 찾는다.
 - **본인은 상태 필드를 못 바꾼다**: `firestore.rules` 의 `statusFieldsUnchanged()` 가 본인 경로에서
   `status`·`disabledAt`·`resignedAt`·`onLeaveAt`·`leaveReason` 변경을 막는다. 예외는 기관을 떠나는
   경로(`organizationId: null` + `role: 'employee'`) 하나다 — 차단 화면의 '다른 기관으로 가입'이고,

@@ -31,10 +31,10 @@ export type ManagedClaims = {
  * users 문서에서 목표 claims 를 도출한다. 문서가 없으면 빈 claims(초기화).
  *
  * **비활성·퇴사 상태도 빈 claims 다.** 이게 없으면 재직 상태가 권한에 반영되지 않는다:
- * 관리자 편집 폼은 퇴사 처리 때 disableUser 콜러블(claims 초기화 + Auth 계정 잠금)을 부르는데,
- * 그 호출이 실패해도 오류를 삼키고 status:'resigned' 만 기록한다. 예전 트리거는 role/orgId 만
- * 비교해 이 쓰기를 건너뛰었으므로, 화면에는 '퇴사'로 보이는데 claims 는 그대로 남아 기관
- * 데이터를 계속 읽을 수 있었다. 이제 상태 쓰기 자체가 claims 회수가 된다.
+ * 예전 관리자 편집 폼은 퇴사 처리 때 disableUser 콜러블(claims 초기화 + Auth 계정 잠금)이 실패해도
+ * 오류를 삼키고 status:'resigned' 만 기록했고(2026-10-18 수정), 예전 트리거는 role/orgId 만
+ * 비교해 이 쓰기를 건너뛰었다. 그래서 화면에는 '퇴사'로 보이는데 claims 는 그대로 남아 기관
+ * 데이터를 계속 읽을 수 있었다. 이제 상태 쓰기 자체가 claims 회수가 된다(어떤 쓰기 경로든).
  */
 export function desiredClaims(
     doc: UserDocClaimsSource | null | undefined,
