@@ -53,10 +53,17 @@ superAdmin 은 모든 users 문서를 수정할 수 있고, `setCustomClaims` �
 #### 2.2 재직 상태는 권한이다 — 기관이 정하고, 본인은 바꾸지 못한다 (2026-10-18)
 
 - **claims 가 재직 상태를 따른다**: `users.status` 가 `disabled`(비활성)·`resigned`(퇴사)면
-  `setCustomClaims` 트리거가 빈 claims 를 준다(`functions/src/utils/customClaims.ts`). 관리자 편집
-  폼의 퇴사 처리는 `disableUser` 를 부르지만 그 실패를 삼키고 상태만 기록하므로, 예전처럼 role·orgId
-  만 비교하면 '퇴사'로 보이는 직원의 claims 가 남았다. `on_leave`(휴직)는 로그인·조회가 열린
-  상태라 claims 를 유지한다(포크 원본 주간활동 앱과 같은 정책).
+  `setCustomClaims` 트리거가 빈 claims 를 준다(`functions/src/utils/customClaims.ts`). 예전 관리자
+  편집 폼은 `disableUser` 실패를 삼키고 상태만 기록했기 때문에, role·orgId 만 비교하던 시절에는
+  '퇴사'로 보이는 직원의 claims 가 남았다. `on_leave`(휴직)는 로그인·조회가 열린 상태라 claims 를
+  유지한다(포크 원본 주간활동 앱과 같은 정책).
+- **편집 폼은 서버 호출이 성공한 뒤에만 상태를 기록한다** (2026-10-18, `useEmployeeManager`): claims 는
+  트리거가 맞추지만 refresh token 폐기와 Auth 계정 disable/enable 은 `disableUser`·`reactivateUser`
+  만 한다. 그래서 차단 상태(`disabled`·`resigned`)로 바꿀 때는 `disableUser`, 차단 상태에서 풀 때
+  (`active`·`on_leave`)는 `reactivateUser` 를 먼저 부르고, 실패하면 status 를 쓰지 않고 오류 토스트로
+  멈춘다. 실패를 삼키면 화면은 '퇴사'인데 refresh token 이 살아 있거나, '재직 중'인데 Auth 계정이
+  잠겨 로그인이 막힌 채로 남는다. 예전 실패로 이미 남은 계정은 `npm run diagnose:revoked-accounts`
+  (읽기 전용)로 찾는다.
 - **본인은 상태 필드를 못 바꾼다**: `firestore.rules` 의 `statusFieldsUnchanged()` 가 본인 경로에서
   `status`·`disabledAt`·`resignedAt`·`onLeaveAt`·`leaveReason` 변경을 막는다. 예외는 기관을 떠나는
   경로(`organizationId: null` + `role: 'employee'`) 하나다 — 차단 화면의 '다른 기관으로 가입'이고,
