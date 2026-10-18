@@ -32,9 +32,15 @@ jobs:
     # 이 리포는 CI_RUNNER 를 켠 뒤 master 푸시가 없어 아직 겪지 않았을 뿐, 같은 구조다.
     # (주간활동 #323 과 같은 수정)
     #
+    # ⛔ **Dependabot PR 은 항상 호스티드**(주간활동과 같다). 그 PR 의 내용은 외부 npm 패키지의 새
+    # 버전이고 `npm ci` 가 install 스크립트를 실행한다. 상주 러너에서 돌리면 악성 버전 하나가
+    # ~/.npm·npx 캐시나 러너에 남아 이후 잡(같은 PC 의 다른 리포 포함)으로 번질 수 있고, 이 PC 의
+    # 러너는 Windows 드라이브(/mnt/*)의 키 파일·인증 정보까지 읽을 수 있다(2026-10-18 부하 점검 보고).
+    # 판정은 PR **작성자**로 한다 — github.actor 는 사람이 재실행하면 바뀐다.
+    #
     # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
     # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것.
-    runs-on: ${{ (github.event_name == 'push' && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]') && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     # 25분은 호스티드 기준이었다. 로컬 러너는 actions/checkout 이 매번 git clean -ffdx 로
     # node_modules 를 지우고 캐시 업/다운로드가 가정용 회선에 묶여 훨씬 느리다. 실제로
@@ -91,8 +97,11 @@ jobs:
       # --coverage로 vitest.config.js의 커버리지 임계치를 실제 게이트로 강제한다.
       # test:verified 는 워커 기동 실패로 조용히 빠진 테스트 파일이 있으면 한 번 재실행하고(커버리지
       # 실행이라 전체를 다시 돈다 — 일부만 돌면 임계치가 깨진다), 그래도 빠지면 실패시킨다.
+      # 셀프호스티드에서만 워커를 4개로 묶는다(2026-10-18 부하 점검). 기본값은 코어 수에 맞춰 8~15개라,
+      # 이 PC 에서 잡 2~3개가 겹치면 16스레드에 30개 이상이 몰리고 WSL 메모리가 Windows 페이징으로 밀려
+      # 모든 스텝이 2~10배 느려졌다(단위 테스트 5초 제한 초과 실패까지). 호스티드는 기본값 그대로다.
       - name: Unit tests (+coverage gate)
-        run: npm run test:verified -- --coverage
+        run: npm run test:verified -- --coverage ${{ runner.environment == 'self-hosted' && '--maxWorkers=4' || '' }}
 
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
