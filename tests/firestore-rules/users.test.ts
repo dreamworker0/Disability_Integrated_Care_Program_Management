@@ -63,6 +63,86 @@ describe('users — role/orgId immutability for self-edit', () => {
     );
   });
 
+  // 차단 상태를 스스로 되돌리는 경로 차단. setCustomClaims 트리거가 status 로 claims 를 정하므로
+  // 이 값이 곧 권한이다 — 퇴사·비활성 사용자가 'active' 로 되돌리면 claims 가 다시 부여된다.
+  it.each(['disabled', 'resigned'])(
+    'user CANNOT reactivate themselves (status %s → active while in org)',
+    async (status) => {
+      await seedUser(EMP_A.uid, {
+        email: 'e@x.com', role: 'employee', organizationId: ORG_A, status,
+      });
+      const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+      await assertFails(
+        updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { status: 'active' }),
+      );
+    },
+  );
+
+  it('active user CANNOT change their own status (예: 휴직 자가 지정)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'active',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { status: 'on_leave' }),
+    );
+  });
+
+  it.each([
+    ['disabledAt', null],
+    ['resignedAt', null],
+    ['onLeaveAt', null],
+    ['leaveReason', ''],
+  ])('user CANNOT rewrite their own lifecycle field %s', async (field, value) => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'resigned',
+      disabledAt: new Date(), resignedAt: new Date(), onLeaveAt: new Date(), leaveReason: '병가',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { [field]: value }),
+    );
+  });
+
+  it('blocked user can still update non-status fields (예: 테마)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'resigned',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { theme: 'dark' }),
+    );
+  });
+
+  // 차단 화면의 '다른 기관으로 가입' — 소속을 끊으면서 상태를 초기화하는 정상 경로다.
+  it('user CAN reset status while leaving the org (BlockedScreen transfer flow)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'disabled',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), {
+        status: 'active',
+        organizationId: null,
+        role: 'employee',
+        disabledAt: null,
+      }),
+    );
+  });
+
+  it('orgAdmin CAN still change a member status (관리자 화면 경로)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'active',
+    });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), {
+        status: 'on_leave',
+        leaveReason: '육아휴직',
+      }),
+    );
+  });
+
   it('orgAdmin can update user within their org', async () => {
     await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);

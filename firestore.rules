@@ -59,6 +59,16 @@ service cloud.firestore {
 
     // === 사용자 ===
     match /users/{userId} {
+      // 재직 상태는 기관이 정한다 — 본인이 되돌릴 수 없다.
+      // 비활성·퇴사 처리된 사용자가 자기 문서의 status 를 'active' 로 되돌리면 차단 화면
+      // (AuthGuard)이 사라지고, setCustomClaims 트리거가 회수했던 claims 를 다시 부여한다.
+      // 직원 목록에도 재직 중으로 다시 잡히고, 재직상태 감사 로그(employeeStatusLogs)는
+      // 관리자 화면 경로에서만 남으므로 흔적도 남지 않는다.
+      // 상태 전환의 정식 경로는 관리자 화면과 서버(disableUser/reactivateUser)다.
+      function statusFieldsUnchanged() {
+        return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['status', 'disabledAt', 'resignedAt', 'onLeaveAt', 'leaveReason']);
+      }
       // 자기 자신 + superAdmin + 같은 기관 admin만 읽기 가능.
       // employee는 본인 문서만 — 동료 연락처(이메일·전화) 무차별 열람 차단(최소권한).
       // 직원 관리/반편성/대시보드 등 멤버 목록이 필요한 화면은 모두 admin 권한 경로다.
@@ -72,9 +82,15 @@ service cloud.firestore {
                     && !request.resource.data.keys().hasAny(['role', 'organizationId']);
       allow update: if (isOwner(userId)
                         && (
-                            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'organizationId'])
+                            (
+                              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'organizationId'])
+                              && statusFieldsUnchanged()
+                            )
                             || (
-                                // 사용자가 스스로 기관을 탈퇴/초기화하여 '다른 기관으로 가입'하는 행위 허용
+                                // 사용자가 스스로 기관을 탈퇴/초기화하여 '다른 기관으로 가입'하는 행위 허용.
+                                // 소속을 끊는 행위이므로 status 초기화를 함께 허용한다 — 차단 화면의
+                                // '다른 기관으로 가입'(AuthGuard.BlockedScreen)이 이 경로다. 기관을
+                                // 떠나는 대가를 치르므로 차단 우회가 되지 않는다.
                                 request.resource.data.organizationId == null
                                 && request.resource.data.role == 'employee'
                             )
@@ -138,7 +154,12 @@ service cloud.firestore {
                               // admin 이 바꾸면 superAdmin 심사 화면이 엉뚱한 파일(또는 외부 URL)을 연다.
                               'uniqueNumberImagePath', 'uniqueNumberImageUrl',
                               // 초대코드 — 서버(regenerateInviteCode·approveOrganization·자동 승인)만 발급한다.
-                              'inviteCode', 'inviteCodeIssuedAt'
+                              'inviteCode', 'inviteCodeIssuedAt',
+                              // 고유번호 — OCR 검증 결과다(submitOrgApplication·자동 승인·superAdmin 재검증).
+                              // autoApproveOrgApplication 은 같은 uniqueNumber 가 pending/approved 기관에
+                              // 이미 있으면 자동승인을 멈춘다 — admin 이 **남의 기관 고유번호를 자기 기관에
+                              // 써 넣으면** 그 진짜 기관의 신청이 중복으로 걸려 수동 심사에 묶인다.
+                              'uniqueNumber'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()
@@ -156,7 +177,10 @@ service cloud.firestore {
 
       // 직원 사전 등록 (서브컬렉션)
       match /preRegistered/{preRegId} {
-        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        // 읽기도 admin 만 — 사전 등록 명단은 동료의 이름·이메일이다. users 문서의 연락처를
+        // employee 에게 막은 것과 같은 기준이고, 이 명단을 쓰는 직원 관리 화면도
+        // alwaysAdminOnly 메뉴다.
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
@@ -198,7 +222,10 @@ service cloud.firestore {
 
       // 직원 재직 상태 감사 로그 (서브컬렉션)
       match /employeeStatusLogs/{logId} {
-        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        // 읽기는 admin 만 — 로그에는 대상 직원과 처리자의 이메일, 퇴사·휴직 사유가 있다.
+        // users 읽기를 employee 본인으로 좁힌 것을 이 로그로 우회해 동료 정보를 읽을 수 있었다.
+        // 쓰는 곳은 직원 관리 화면(alwaysAdminOnly)뿐이고 클라이언트에 읽는 화면은 없다.
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
