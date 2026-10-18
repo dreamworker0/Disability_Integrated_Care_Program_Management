@@ -54,7 +54,14 @@ jobs:
   # workflow_run 트리거에는 paths-ignore가 없어 워크플로/문서만 바뀐 푸시도 이벤트가
   # 오므로, 여기서 diff로 걸러 기존 paths-ignore('.github/**', '**.md') 의미를 유지한다.
   gate:
-    # 러너 전환 스위치 — ci.yml 의 CI_RUNNER 와 같은 방식이되 배포는 따로 끊는다.
+    # ⛔ 배포는 **항상 GitHub 호스티드**에서 돈다(2026-10-18, 주간활동 deploy.yml 과 같은 결정).
+    # 이 PC 의 WSL 러너는 PR CI 와 같은 상주 러너라, PR·외부 패키지 코드가 남긴 흔적이 다음 배포 잡이
+    # 쓰는 운영 서비스 계정 키에 닿을 수 있다. 그 러너는 Windows 드라이브의 키 파일·gcloud 인증 정보도
+    # 읽을 수 있다(2026-10-18 부하 점검 보고). 호스티드는 잡마다 새 VM 이라 이 경로가 없다.
+    # 비용: 월 약 270분(같은 보고). 변수로 조용히 셀프호스티드에 되돌아가는 스위치는 두지 않는다.
+    # 아래는 셀프호스티드로 운영하던 시절(2026-09-24~10-18)의 기록이다 — trap EXIT 정리는 호스티드에서도 무해해 그대로 둔다.
+    #
+    # (옛) 러너 전환 스위치 — ci.yml 의 CI_RUNNER 와 같은 방식이되 배포는 따로 끊는다.
     # 리포 변수 DEPLOY_RUNNER=self-hosted 면 WSL 러너, 지우면 즉시 ubuntu-latest 로 돌아간다.
     # 셀프호스티드로 옮기며(2026-09-24) 막았던 이유를 이렇게 풀었다:
     #  (1) 배포 스텝이 운영 서비스 계정 JSON 을 mktemp 로 러너 디스크에 쓴다. 호스티드는
@@ -63,7 +70,7 @@ jobs:
     #  (2) 아래 `gh api` 가드 — gh 는 ubuntu-latest 에만 기본 설치돼 있어 WSL 러너에
     #      apt 로 설치했다. 러너를 새로 만들면 gh 부터 깔 것.
     # 남는 대가: PC 가 꺼져 있으면 배포가 큐에 쌓여 무한정 늦어진다. 급하면 변수를 지운다.
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -153,8 +160,8 @@ jobs:
   deploy:
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
-    # gate 와 같은 스위치 — 위 gate 의 DEPLOY_RUNNER 주석 참고.
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    # 호스티드 고정 — 위 gate 주석 참고.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     # ── 수동 배포 전용 가드 ③ 환경 승인 ──
     # 자동 경로(CI 통과 후)와 수동 경로에 서로 다른 환경을 붙여, 승인 요구를 수동에만
