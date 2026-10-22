@@ -24,3 +24,4 @@
 | [0007](0007-schedule-exclusion-single-source.md) | 주말·공휴일 제외 설정 단일 출처 — scheduleSettings 이력 | Accepted (기관 문서 레거시 필드 폴백 정리만 잔여) |
 | [0008](0008-dashboard-batch-read-cost.md) | 하루 30원의 정체 — Cloud Scheduler 잡 요금 (최초 진단 철회 기록 포함) | 해결 |
 | [0009](0009-voucher-cancel-exclude-and-upload-dedup.md) | 바우처 취소 행은 제외만 · 업로드는 이미 저장된 결제를 건너뜀 | Accepted |
+| [0010](0010-npm-audit-accepted-risks.md) | 의존성 취약점 — grpc-js override · braces/OpenTelemetry/sprintf-js 수용 | 부채 |
