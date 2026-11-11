@@ -29,7 +29,7 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue, type Firestore } from "firebase-admin/firestore";
-import { analyzeOrgDocument, downloadFileAsBase64, normalizeName, type OcrResult } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, isOrgNameMatch, type OcrResult } from "../utils/orgDocumentOcr";
 import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
@@ -47,13 +47,13 @@ function ocrFromDetail(detail: Record<string, unknown>, orgName: string): OcrRes
     const uniqueNumber = str(detail.uniqueNumber);
     const extractedName = str(detail.extractedName);
 
-    // nameMatch 는 저장돼 있지만, 없으면 analyzeOrgDocument 와 같은 규칙으로 다시 계산한다.
-    let nameMatch = detail.nameMatch === true;
-    if (typeof detail.nameMatch !== "boolean" && extractedName && orgName.trim()) {
-        const applied = normalizeName(orgName);
-        const extracted = normalizeName(extractedName);
-        nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
-    }
+    // nameMatch 는 저장된 값과 무관하게 analyzeOrgDocument 와 **같은 함수**(isOrgNameMatch)로 다시 판정한다.
+    // 저장된 false 는 그대로 존중하고(접수 단계가 이미 불일치로 봤다), 저장된 true 도 현재 규칙을
+    // 통과해야 인정한다 — 규칙이 엄격해지기 전에 기록된 값이 느슨한 부분일치를 들여오지 않게 한다.
+    const nameMatch = detail.nameMatch !== false
+        && !!extractedName
+        && !!orgName.trim()
+        && isOrgNameMatch(orgName, extractedName);
 
     const category = str(detail.documentCategory);
     const entity = detail.entityType;
