@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { signInAs } from './helpers';
+import { gotoWithRetry, signInAs } from './helpers';
 
 const PROGRAM_NAME = '걷기운동(E2E)';
 const UNUSED_PROGRAM_NAME = '뜨개질(E2E미사용)';
@@ -20,10 +20,7 @@ test.beforeAll(async () => {
 test('사용 중인 외부 프로그램 삭제 시 "사용 중" 경고가 뜬다', async ({ page }) => {
   await signInAs(page, 'admin');
 
-  for (let i = 1; ; i++) {
-    try { await page.goto('/admin/programs'); break; }
-    catch (e) { if (i < 3 && String(e).includes('ERR_ABORTED')) { await page.waitForTimeout(1000); continue; } throw e; }
-  }
+  await gotoWithRetry(page, '/admin/programs');
 
   await expect(page.getByRole('button', { name: `${PROGRAM_NAME} 프로그램 선택` }))
     .toBeVisible({ timeout: 20000 });
@@ -39,10 +36,7 @@ test('사용 중인 외부 프로그램 삭제 시 "사용 중" 경고가 뜬다
 test('사용되지 않는 프로그램은 경고 없이 일반 삭제 확인이 뜬다', async ({ page }) => {
   await signInAs(page, 'admin');
 
-  for (let i = 1; ; i++) {
-    try { await page.goto('/admin/programs'); break; }
-    catch (e) { if (i < 3 && String(e).includes('ERR_ABORTED')) { await page.waitForTimeout(1000); continue; } throw e; }
-  }
+  await gotoWithRetry(page, '/admin/programs');
 
   await expect(page.getByRole('button', { name: `${UNUSED_PROGRAM_NAME} 프로그램 선택` }))
     .toBeVisible({ timeout: 20000 });

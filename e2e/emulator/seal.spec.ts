@@ -49,6 +49,8 @@ test('기관 직인: 설정 업로드 → 기록지 미리보기 푸터 렌더',
 
   // 푸터의 직인 도장 자체를 보이도록 스크롤해 추가 캡처
   await sealStamp.first().scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
+  // 고정 300ms 대기 대신, 도장이 뷰포트 안에 온전히 들어온 상태를 기다린다
+  // (html 의 scroll-behavior: smooth 로 스크롤이 애니메이션되므로 일부만 걸친 순간을 피하려 ratio 1)
+  await expect(sealStamp.first()).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'e2e/emulator/.artifacts/seal-footer.png', fullPage: false });
 });
