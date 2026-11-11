@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { doc, onSnapshot, Unsubscribe, clearIndexedDbPersistence } from 'firebase/firestore';
+import { doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { refreshTokenSilently, refreshToken } from '../../lib/tokenRefresh';
-import { logout } from '../../lib/auth';
 import { clearSessionCaches } from '../../lib/sessionCleanup';
 import { setSentryUser } from '../../lib/sentry';
 import { userSchema } from '../../schemas/user';
 import type { User as UserDoc } from '../../types/user';
 import { User as FirebaseUser } from 'firebase/auth';
 import { logger } from '../../lib/logger';
+import { useSessionRecoveryStore, type SessionRecoverySource } from '../../store/useSessionRecoveryStore';
 
 export function useUserSync(firebaseUser: FirebaseUser | null) {
     const [userData, setUserData] = useState<UserDoc | null>(null);
@@ -27,17 +27,27 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
     // 앱 시작 직후(아직 인증 확인 전)의 null 은 '해제'가 아니므로 정리하지 않는다(월 델타 캐시 보존).
     const sessionUidRef = useRef<string | null>(null);
 
+    // 세션 복구 안내의 [다시 시도] — 값이 바뀌면 감시를 처음부터 다시 연다
+    const retryNonce = useSessionRecoveryStore(state => state.retryNonce);
+    // 다시 시도로 감시를 다시 열 때는 로딩 화면으로 덮지 않는다(작성 중인 화면을 지키기 위해서다)
+    const lastNonceRef = useRef(retryNonce);
+
     useEffect(() => {
+        const isRecoveryRetry = lastNonceRef.current !== retryNonce;
+        lastNonceRef.current = retryNonce;
         prevUserUid.current = firebaseUser?.uid || null;
 
         const currentSessionUid = firebaseUser && !firebaseUser.isAnonymous ? firebaseUser.uid : null;
         if (sessionUidRef.current && sessionUidRef.current !== currentSessionUid) {
             // 다른 탭의 로그아웃·계정 비활성화 등 logout() 을 거치지 않는 해제도 여기서 덮는다
             void clearSessionCaches();
+            // 이전 사용자에게 떠 있던 복구 안내는 새 세션과 무관하다
+            useSessionRecoveryStore.getState().reset();
         }
         sessionUidRef.current = currentSessionUid;
 
         if (!firebaseUser || firebaseUser.isAnonymous) {
+            useSessionRecoveryStore.getState().reset();
              
             setUserData(null);
              
@@ -48,8 +58,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             return;
         }
 
-         
-        setLoading(true);
+        if (!isRecoveryRetry) setLoading(true);
 
         let unsubscribeUser: Unsubscribe | null = null;
         let unsubscribeOrg: Unsubscribe | null = null;
@@ -69,18 +78,13 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             retryTimers.add(timer);
         };
 
-        const handleForceRecovery = async () => {
-            try {
-                if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
-                if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
-                
-                await clearIndexedDbPersistence(db);
-                console.info('[Auth] Firestore 로컬 캐시(IndexedDB) 비우기 완료');
-            } catch (clearErr) {
-                console.warn('[Auth] Firestore 캐시 비우기 실패:', clearErr);
-            } finally {
-                logout();
-            }
+        // 재시도를 다 써도 권한 오류가 풀리지 않으면 **자동으로 로그아웃하지 않는다.** 감시만 멈추고
+        // 사용자에게 [다시 시도]·[다시 로그인]을 묻는다(SessionRecoveryDialog). 예전에는 여기서 IndexedDB 를
+        // 비우고 바로 logout() 해, 작성 중이던 내용이 예고 없이 사라졌다 — AI_RULES Rule 2 와도 어긋났다.
+        const requestRecovery = (source: SessionRecoverySource) => {
+            if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
+            if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
+            if (!cancelled) useSessionRecoveryStore.getState().request(source);
         };
 
         const startUserWatch = (retryCount = 0) => {
@@ -138,8 +142,8 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                                     .catch(() => {}) // 토큰 갱신 실패해도 재시도
                                                     .then(() => scheduleRetry(() => startOrgWatch(orgRetryCount + 1), waitMs));
                                             } else if (errCode === 'permission-denied') {
-                                                console.warn('[Auth] 기관 상태 감시 — 재시도 소진, 자동 복구(캐시 비우기) 진행');
-                                                handleForceRecovery();
+                                                console.warn('[Auth] 기관 상태 감시 — 재시도 소진, 사용자에게 복구 안내');
+                                                requestRecovery('org');
                                             } else {
                                                 logger.error('기관 상태 감시 실패:', err);
                                             }
@@ -197,11 +201,11 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                 scheduleRetry(() => startUserWatch(retryCount + 1), waitMs);
                             });
                     } else if (err?.code === 'permission-denied') {
-                        // 재시도 소진 → 자동 복구 진행
-                        console.warn('[Auth] 사용자 데이터 접근 — 재시도 소진, 자동 복구(캐시 비우기) 진행');
-                        setUserData(null);
+                        // 재시도 소진 → 사용자에게 복구 안내. 지금 화면(작성 중인 내용)을 지키려고
+                        // userData 는 비우지 않는다 — 비우면 앱이 초대코드 화면 등으로 바뀐다.
+                        console.warn('[Auth] 사용자 데이터 접근 — 재시도 소진, 사용자에게 복구 안내');
                         setLoading(false);
-                        handleForceRecovery();
+                        requestRecovery('user');
                     } else {
                         logger.error('사용자 데이터 실시간 감시 실패:', err);
                         setUserData(null);
@@ -220,7 +224,7 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             if (unsubscribeUser) unsubscribeUser();
             if (unsubscribeOrg) unsubscribeOrg();
         };
-    }, [firebaseUser]);
+    }, [firebaseUser, retryNonce]);
 
     const effectiveLoading = loading || isUserMismatched;
 

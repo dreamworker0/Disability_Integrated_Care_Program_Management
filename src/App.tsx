@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import GlobalConfirmModal from './components/common/GlobalConfirmModal';
+import SessionRecoveryDialog from './components/common/SessionRecoveryDialog';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { Routes, Route } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
@@ -107,6 +108,7 @@ export default function App() {
       <NetworkStatusManager />
       <AppContent />
       <GlobalConfirmModal />
+      <SessionRecoveryDialog />
     </ErrorBoundary>
   );
 }
