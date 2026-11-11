@@ -28,9 +28,46 @@ export const E2E_USERS = {
         name: '박지원',
         role: 'employee',
     },
+    // ↓ 아래 계정들은 **상태를 바꾸는 스펙 전용**이다. 공유 계정(admin/employee)을 바꾸면
+    //   fullyParallel 로 함께 도는 다른 스펙이 바뀐 상태를 보게 된다.
+    /** staff-handover.spec.ts 가 퇴사 처리하는 직원. 다른 스펙은 쓰지 말 것. */
+    resignee: {
+        uid: 'e2e-resignee',
+        email: 'resignee@e2e.test',
+        password: 'e2e-Resignee!234',
+        name: '최퇴사',
+        role: 'employee',
+    },
+    /** theme-toggle.spec.ts 전용 관리자 — 테마는 users/{uid}.theme 로 DB 에 동기화되어 다음 로그인에 따라온다. */
+    themeAdmin: {
+        uid: 'e2e-theme-admin',
+        email: 'theme-admin@e2e.test',
+        password: 'e2e-Theme!234',
+        name: '윤테마',
+        role: 'admin',
+    },
 } as const;
 
 export const BENEFICIARIES = [
     { id: 'e2e-ben-1', name: '홍길동', gender: '남' },
     { id: 'e2e-ben-2', name: '김이음', gender: '여' },
 ] as const;
+
+/**
+ * 공유 시드(A반·홍길동/김이음)와 분리된, 상태를 바꾸는 스펙 전용 반·이용자.
+ * 각 반은 당월 반편성에 이용자 1명이 묶여 있다(달력·결석 모달의 activeClients 는 반편성 기준).
+ */
+export const DEDICATED_GROUPS = {
+    /** staff-handover.spec.ts — resignee 가 담당. 퇴사 처리 후 재배정 대상이 된다. */
+    handover: {
+        group: 'B반',
+        staffUid: E2E_USERS.resignee.uid,
+        beneficiary: { id: 'e2e-ben-handover', name: '서인계', gender: '여' },
+    },
+    /** bulk-absence.spec.ts — 결석을 일괄 등록했다가 되돌린다. */
+    bulkAbsence: {
+        group: 'C반',
+        staffUid: E2E_USERS.admin.uid,
+        beneficiary: { id: 'e2e-ben-absence', name: '나결석', gender: '남' },
+    },
+} as const;
