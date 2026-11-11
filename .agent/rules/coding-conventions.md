@@ -253,7 +253,7 @@ if (!ok) return;
 레이어에 따라 사용법이 다르다 (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
 
 - **React 컴포넌트/훅**: `useToast()` 훅을 사용한다.
-- **`lib/` 유틸리티** (React 트리 밖, 훅 호출 불가): `react-hot-toast`를 직접 import한다.
+- **React 트리 밖** (`lib/` 유틸리티, 훅 안의 비동기 콜백 등): `src/lib/toast.ts` 의 `toast` 를 import한다. 같은 `useToastStore` 로 보내므로 화면에 똑같이 그려진다.
 
 ```tsx
 // ✅ 컴포넌트/훅에서
@@ -261,12 +261,13 @@ import { useToast } from '../../hooks/useToast';
 const { showToast } = useToast();
 showToast('저장되었습니다', 'success');   // 'info' | 'success' | 'warning' | 'error'
 
-// ✅ lib/ 유틸리티에서 (예: lib/sentry.ts)
-import { toast } from 'react-hot-toast';
+// ✅ React 트리 밖에서 (예: lib/sentry.ts)
+import { toast } from './toast';
 toast.error('저장에 실패했습니다.');
+toast.success('저장되었습니다.', { id: 'auto-save' });  // 같은 id 는 교체(누적 방지)
 ```
 
-> ⚠️ 컴포넌트에서 `react-hot-toast`를 직접 import하는 것은 **회귀**로 취급한다 (과거 리팩터 스윕에서 stray toast 수십 곳을 정리한 이력이 있음). 기존 코드에 직접 import 잔재가 남아 있어도 따라 하지 말 것.
+> ⛔ `react-hot-toast` 는 쓰지 않는다 (ESLint `no-restricted-imports`). `<Toaster />` 가 한 번도 마운트되지 않아 그 알림은 화면에 나오지 않았다 → [do-not-reintroduce R17](do-not-reintroduce.md).
 > ⛔ 브라우저 기본 `alert()` 대신 반드시 토스트를 사용한다.
 
 ---

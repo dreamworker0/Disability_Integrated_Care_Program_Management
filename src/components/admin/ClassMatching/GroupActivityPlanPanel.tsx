@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useId, lazy, Suspense } from 'react';
 import { X, Loader2, Save } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../../lib/toast';
 import { resolveNewProgramDefaults } from '../../../lib/activityPlanProgramCategory';
 
 // 활동계획·활동기록 화면과 공유하는 '새로운 프로그램 분류 지정' 모달

@@ -1,4 +1,4 @@
-import { toast } from 'react-hot-toast';
+import { toast } from './toast';
 import { withSentry, type SentryApi } from './sentryLazy';
 import { isFirebaseTransportError } from './transientError';
 import type { BrowserOptions } from '@sentry/react';

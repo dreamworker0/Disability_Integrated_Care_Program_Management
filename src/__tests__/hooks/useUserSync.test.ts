@@ -58,7 +58,7 @@ vi.mock('../../lib/sentry', () => ({
     setSentryUser: vi.fn(),
 }));
 
-vi.mock('react-hot-toast', () => ({
+vi.mock('../../lib/toast', () => ({
     toast: { error: vi.fn() },
     default: { error: vi.fn() },
 }));

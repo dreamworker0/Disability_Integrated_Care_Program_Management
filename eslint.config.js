@@ -94,6 +94,11 @@ export default defineConfig([globalIgnores([
           name: 'firebase',
           message: 'firebase 루트 import 금지 → firebase/app, firebase/firestore, firebase/auth 등 sub-path 를 사용하세요. 트리쉐이킹 손실 방지.',
         },
+        {
+          // do-not-reintroduce R17 — <Toaster /> 가 마운트된 적이 없어 이 라이브러리의 알림은 화면에 나오지 않았다.
+          name: 'react-hot-toast',
+          message: 'react-hot-toast 금지 → 컴포넌트·훅은 useToast(), React 트리 밖은 src/lib/toast.ts 의 toast 를 사용하세요.',
+        },
       ],
     }],
     'jsx-a11y/click-events-have-key-events': 'error',

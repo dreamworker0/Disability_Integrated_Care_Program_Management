@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from './useToast';
 import { captureError } from '../lib/sentry';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/toast';
 import { logger } from '../lib/logger';
 import { isNetworkError } from '../lib/transientError';
 

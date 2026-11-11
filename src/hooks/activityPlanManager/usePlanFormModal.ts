@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { useAuth } from '../useAuth';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import { addActivityPlan, updateActivityPlan, deleteActivityPlan } from '../../lib/firestore/activityPlans';

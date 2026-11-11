@@ -3,7 +3,7 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { X, CalendarX2, AlertTriangle, Undo2, Check } from 'lucide-react';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ActivityRecord } from '../../types/activityRecord';
 import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../lib/firestore/bulkAbsence';
