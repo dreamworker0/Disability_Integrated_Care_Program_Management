@@ -12,6 +12,7 @@ description: Firebase 좀비 세션 방지, 403 에러 시 강제 로그아웃 �
 1. **강제 로그아웃 금지**: `permission-denied` (403) 에러가 발생했다고 해서 클라이언트 단에서 즉시 로그아웃(`signOut()`) 시키거나 로그인 페이지로 리다이렉트하지 않습니다.
 2. **명시적 에러 표시**: 권한 오류 발생 시 Toast 등 UI로 사용자에게 상황을 알리고, 사용자가 직접 새로고침이나 재로그인 액션을 취하도록 유도합니다.
 3. **토큰 리프레시 재시도**: 에러 발생 시 강제 토큰 갱신을 먼저 수행합니다. 단, **`getIdToken(true)`를 직접 호출하지 말고** 아래 표준 유틸을 사용합니다.
+4. **재시도를 다 써도 자동 로그아웃하지 않습니다**: `useUserSync` 의 사용자·기관 감시는 토큰 갱신 후 2회 재시도하고, 그래도 `permission-denied` 면 `useSessionRecoveryStore.request()` 로 **복구 안내(`SessionRecoveryDialog`)** 를 띄웁니다. 사용자가 **[다시 시도]**(로그아웃 없이 감시 재개, 로딩 화면으로 덮지 않음) 또는 **[다시 로그인]**(`recoverSessionByRelogin` — Firestore IndexedDB 캐시 비우기 후 로그아웃)을 고릅니다. 2026-11 이전에는 이 시점에 자동으로 캐시를 비우고 로그아웃해 작성 중 내용이 예고 없이 사라졌습니다 — 되돌리지 마세요(테스트: `useUserSync.test.ts` "재시도 소진 시 자동 로그아웃 대신 복구 안내").
 
 ## 표준 진입점: `src/lib/tokenRefresh.ts`
 

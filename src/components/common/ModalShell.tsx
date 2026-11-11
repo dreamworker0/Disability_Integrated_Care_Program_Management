@@ -39,6 +39,8 @@ interface ModalShellProps {
     ariaLabel?: string;
     /** 설명 요소의 id (aria-describedby) */
     ariaDescribedBy?: string;
+    /** 'alertdialog' — 사용자 응답이 꼭 필요한 긴급 안내(스크린리더가 열리자마자 읽는다). 기본 'dialog' */
+    role?: 'dialog' | 'alertdialog';
 }
 
 export default function ModalShell({
@@ -54,6 +56,7 @@ export default function ModalShell({
     ariaLabelledBy,
     ariaLabel,
     ariaDescribedBy,
+    role = 'dialog',
 }: ModalShellProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     useDialogA11y({ isOpen, dialogRef, onClose, closeOnEsc });
@@ -74,7 +77,7 @@ export default function ModalShell({
             )}
             <div
                 ref={dialogRef}
-                role="dialog"
+                role={role}
                 aria-modal="true"
                 aria-labelledby={ariaLabelledBy}
                 aria-label={ariaLabelledBy ? undefined : ariaLabel}
