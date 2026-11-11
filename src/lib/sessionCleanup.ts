@@ -17,6 +17,7 @@
 import { localCache } from './localCache';
 import { clearAllMonths } from './monthCache';
 import { logger } from './logger';
+import { clearFullAppSession } from './themeBoot';
 
 /** 사용자 데이터가 담기는 SW 런타임 캐시 이름 — src/sw.ts 의 cacheName 과 맞춘다 */
 export const USER_DATA_SW_CACHES = ['firebase-storage'] as const;
@@ -29,6 +30,8 @@ async function clearSwCaches(): Promise<void> {
 export async function clearSessionCaches(): Promise<void> {
   // 인증이 이미 풀렸으므로 구독 화면에 refetch 를 알리지 않는다
   localCache.clear({ silent: true });
+  // 다음 방문의 첫 페인트를 비로그인(라이트) 기준으로 되돌린다 — src/lib/themeBoot.ts
+  clearFullAppSession();
 
   // 무거운 모듈은 동적 import — 로그인 화면 번들(lib/auth)에 끌려 들어가지 않게 한다.
   // 아직 로드되지 않았다면 메모리에 남은 것도 없다.

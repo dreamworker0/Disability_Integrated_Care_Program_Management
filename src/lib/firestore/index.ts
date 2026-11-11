@@ -76,7 +76,6 @@ export {
 // 슈퍼관리자 관리
 export {
     getSuperAdmins,
-    getUserByEmail,
     addSuperAdmin,
     removeSuperAdmin,
 } from './superAdmin';

@@ -182,40 +182,6 @@ export async function unconfirmActivityRecord(id: string): Promise<void> {
 }
 
 /**
- * 지정한 활동기록 ID 목록의 programCategory를 일괄 변경하는 배치 함수.
- * 변경 대상 기록은 호출 측에서 (반 구성원 + 활동 시간대 겹침)으로 미리 선별한다.
- * 기존 기록만 수정하며, 새로 생성하지 않는다.
- * @param timeOverride 지정 시 활동 시간(startTime/endTime)도 동일 값으로 일괄 변경. 'HH:mm'
- * @returns 업데이트된 기록 수
- */
-export async function batchUpdateProgramByRecordIds(
-  recordIds: string[],
-  newProgram: string,
-  timeOverride?: { startTime: string; endTime: string }
-): Promise<number> {
-  if (!recordIds || recordIds.length === 0) return 0;
-
-  // 450개씩 배치 처리
-  const CHUNK_SIZE = 450;
-  for (let i = 0; i < recordIds.length; i += CHUNK_SIZE) {
-    const chunk = recordIds.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-    chunk.forEach(id => {
-      batch.update(doc(db, COL, id), {
-        programCategory: newProgram,
-        ...(timeOverride
-          ? { startTime: timeOverride.startTime, endTime: timeOverride.endTime }
-          : {}),
-        updatedAt: serverTimestamp(),
-      });
-    });
-    await batch.commit();
-  }
-
-  return recordIds.length;
-}
-
-/**
  * 과거 실제 활동기록을 엑셀로 일괄 업로드(덮어쓰기)하는 배치 함수.
  *
  * 멱등성: 업로드에 포함된 (날짜 + 이용자) 조합의 **기존 기록을 모두 삭제한 뒤** 새로 삽입한다.
