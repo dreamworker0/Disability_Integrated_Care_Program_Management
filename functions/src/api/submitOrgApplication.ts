@@ -3,9 +3,9 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
-import { checkRateLimitByUid } from "../utils/rateLimit";
+import { checkRateLimitByIp, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { analyzeOrgDocument, type OcrResult } from "../utils/orgDocumentOcr";
-import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
+import { evaluateOrgDocument, OCR_SKIPPED_DAILY_CAP } from "../utils/orgDocumentPolicy";
 import { GEMINI_API_KEY } from "../utils/secretParams";
 
 /**
@@ -14,6 +14,15 @@ import { GEMINI_API_KEY } from "../utils/secretParams";
  * 실제 신규 신청은 하루 한 자릿수라 300 은 정상 운영에 닿지 않는 상한이다.
  */
 const OCR_DAILY_GLOBAL_MAX = 300;
+
+/**
+ * 받는 증빙 파일 형식. 신청 화면(OrgApplicationPage)은 JPEG·PNG·PDF 를 받고 이미지는 JPEG 로
+ * 압축해 보낸다. 그 밖의 MIME 은 Gemini 로 보낼 이유도, Storage 에 둘 이유도 없다.
+ */
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+
+/** 같은 IP 의 시간당 신청 상한 — 이메일을 바꿔가며 OCR 비용을 태우는 반복을 IP 단위로도 막는다. */
+const IP_HOURLY_MAX = 10;
 
 interface SubmitApplicationPayload {
     orgName: string;
@@ -112,8 +121,17 @@ export const submitOrgApplication = onCall(
         if (!payload.imageBase64 || !payload.imageMimeType) {
             throw new HttpsError("invalid-argument", "증빙서류 이미지 데이터가 누락되었습니다.");
         }
+        if (typeof payload.imageMimeType !== "string" || !ALLOWED_MIME_TYPES.has(payload.imageMimeType)) {
+            throw new HttpsError("invalid-argument", "증빙서류는 JPG·PNG·WEBP 이미지 또는 PDF 파일만 올릴 수 있습니다.");
+        }
 
         const email = payload.applicantEmail.trim().toLowerCase();
+
+        // IP 기준 상한 — 이메일 상한만으로는 이메일을 바꿔가며 반복할 수 있다. IP 를 모르면 건너뛴다(clientIpOf 주석).
+        const ip = clientIpOf(request.rawRequest);
+        if (ip && await checkRateLimitByIp("submitOrgApplication", ip, IP_HOURLY_MAX, 3600)) {
+            throw new HttpsError("resource-exhausted", "요청이 너무 많습니다. 1시간 후 다시 시도해주세요.");
+        }
 
         // 2. Rate Limit 검사: 동일 이메일 기준 시간당 6회 (무단 반복 요청 방지)
         // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한.
@@ -212,6 +230,8 @@ export const submitOrgApplication = onCall(
                         },
                     }
                     : {}),
+                // 캡 초과로 OCR 을 건너뛰었으면 트리거도 OCR 하지 않게 표시한다(OCR_SKIPPED_DAILY_CAP 주석).
+                ...(screening.reasonCode === "ocr_capped" ? { ocrSkippedReason: OCR_SKIPPED_DAILY_CAP } : {}),
                 createdAt: now,
                 updatedAt: now,
             });

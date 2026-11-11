@@ -44,14 +44,18 @@ export async function computeAllDashboardStats(): Promise<void> {
         userSnap,
         recordSnap,
         beneficiarySnap,
-        pendingAppSnap,
     ] = await Promise.all([
         db.collection("organizations").get(),
         db.collection("users").get(),
         db.collection("activityRecords").get(),
         db.collection("beneficiaries").get(),
-        db.collection("orgApplications").where("status", "==", "pending").count().get(),
     ]);
+
+    // 대기 신청 = 승인 전 organizations 문서. 예전에는 레거시 orgApplications 컬렉션을 셌는데,
+    // 기관 신청은 submitOrgApplication 이 organizations(status:'pending')로 만들고 orgApplications 에는
+    // 아무도 쓰지 않아 이 지표가 늘 0 이었다(2026-11 P1 점검). organizations 는 위에서 이미 전부
+    // 읽었으므로 추가 조회 없이 센다 — 클라이언트 getPendingOrganizationsCount 와 같은 기준이다.
+    const pendingAppsCount = orgSnap.docs.filter(d => d.data()?.status === "pending").length;
 
     // 2. 메모리 상으로 1회 파싱하여 O(N) 순회 준비 (역직렬화 비용 최소화)
     const parsedData: ParsedData = {
@@ -60,7 +64,7 @@ export async function computeAllDashboardStats(): Promise<void> {
         records: recordSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         totalRecordsCount: recordSnap.docs.length,
         beneficiaries: beneficiarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
-        pendingAppsCount: pendingAppSnap.data().count
+        pendingAppsCount,
     };
 
     // 2-1. 기관별 통계용 사전 버킷팅.

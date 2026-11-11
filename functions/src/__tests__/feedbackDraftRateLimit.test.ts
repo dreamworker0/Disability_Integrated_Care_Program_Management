@@ -88,11 +88,22 @@ describe("generateFeedbackDraft — 작성자별 상한", () => {
         expect(generateContent).not.toHaveBeenCalled();
     });
 
-    it("비로그인 문의(public-inquiry)는 콜러블이 이미 셌으므로 다시 세지 않는다", async () => {
+    it("비로그인 문의(public-inquiry)도 면제하지 않고 공용 상한(publicInquiryDraft)으로 센다", async () => {
+        // 콜러블의 이메일 상한은 이메일만 바꾸면 우회된다 — Gemini 비용의 마지막 방어선은 여기다.
         await fire("public-inquiry");
 
-        expect(checkRateLimitByUid).not.toHaveBeenCalled();
+        expect(checkRateLimitByUid).toHaveBeenCalledWith(
+            "publicInquiryDraft", "public-inquiry", 5, 3600, { failClosed: true },
+        );
         expect(generateContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("비로그인 문의 공용 상한을 넘으면 Gemini·Discord 를 건너뛴다", async () => {
+        checkRateLimitByUid.mockRejectedValue(Object.assign(new Error("요청이 너무 많습니다."), { code: "resource-exhausted" }));
+
+        await fire("public-inquiry");
+        expect(generateContent).not.toHaveBeenCalled();
+        expect(sendDiscordAlert).not.toHaveBeenCalled();
     });
 
     it("authorUid 가 없는 문서도 상한을 건너뛰지 않는다", async () => {

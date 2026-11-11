@@ -1,4 +1,5 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getFirestore } from "firebase-admin/firestore";
 import { computeAllDashboardStats } from "./computeDashboardStats";
 import { checkRateLimitByUid } from "../utils/rateLimit";
@@ -32,6 +33,7 @@ export const refreshDashboardStats = onCall(
         if (!userData || userData.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "superAdmin 권한이 필요합니다.");
         }
+        assertCallerActive(userData);
 
         await checkRateLimitByUid("refreshDashboardStats", request.auth.uid, 5, 600);
 

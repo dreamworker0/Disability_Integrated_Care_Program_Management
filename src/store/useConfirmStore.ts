@@ -31,8 +31,12 @@ export const useConfirmStore = create<ConfirmState>((set, get) => ({
     resolveCallback: null,
     
     confirm: (options) => {
+        // 확인창이 열린 채로 다시 호출되면 새 요청이 이전 resolve 를 덮어써, 이전 호출부의
+        // await 가 영영 끝나지 않았다(저장 중 상태 잠김 등). 이전 요청은 취소(false)로 먼저 끝낸다.
+        const { resolveCallback: previous } = get();
         return new Promise<boolean | string | null>((resolve) => {
             set({ open: true, options, resolveCallback: resolve });
+            if (previous) previous(false);
         });
     },
     

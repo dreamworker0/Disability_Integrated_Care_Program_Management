@@ -105,7 +105,10 @@ export function fromFirestore<T extends z.ZodTypeAny>(
         id = snapshot?.id || '';
     }
 
-    const parsed = schema.safeParse({ id, ...data });
+    // id 는 반드시 스냅샷 ID 가 이기도록 data 뒤에 둔다 — 문서 본문에 `id` 필드(빈 문자열·다른 문서 ID 등)가
+    // 들어 있으면 앞에 둔 스냅샷 ID 를 덮어써, 그 id 로 updateDoc 하는 호출부(addSuperAdmin 등)가
+    // 엉뚱한 문서를 건드릴 수 있었다(2026-11 외부 평가 P1). createDocParser·createZodConverter 와 같은 순서다.
+    const parsed = schema.safeParse({ ...data, id });
     if (!parsed.success) {
         const firstError = parsed.error.issues[0];
         const errorDetail = firstError ? `${firstError.path.join('.')}: ${firstError.message}` : 'Unknown Zod Error';
@@ -118,7 +121,7 @@ export function fromFirestore<T extends z.ZodTypeAny>(
         });
         
         // 크래시 방지를 위해 파싱되지 않은 원본에 id만 병합하여 반환
-        return { id, ...data } as z.infer<T>;
+        return { ...data, id } as z.infer<T>;
     }
     
     return parsed.data;

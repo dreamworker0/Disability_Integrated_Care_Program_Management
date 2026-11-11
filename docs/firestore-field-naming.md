@@ -70,8 +70,8 @@ rules 가 이력 문서의 `orgId` 를 부모 이용자 문서의 `orgId` 와 �
 | 컬렉션 | 접근 제어 방식 | 비고 |
 |--------|---------------|------|
 | `organizations` | 경로 파라미터 `{orgId}` | 기관 자체 문서 |
-| `favorites` | `userId == request.auth.uid` | 사용자별 개인 데이터 |
-| `orgApplications` | `applicantEmail == request.auth.token.email` | 기관 신청 |
+| `favorites` | 클라이언트 전면 차단 (`allow read, write: if false`) | 포크 잔재 — 쓰는 화면 없음. 기관 영구 삭제가 `userId` 로 정리 |
+| `orgApplications` | 읽기 `applicantEmail == request.auth.token.email`, 클라이언트 생성 차단 | 레거시 — 현재 신청은 `submitOrgApplication` 이 `organizations` 로 만든다 |
 | `orders` | `uid == request.auth.uid` | 결제 주문 (CF 전용 쓰기) |
 | `payments` | `uid == request.auth.uid` | 결제 내역 |
 | `system` | `isSuperAdmin()` / `isSignedIn()` | 시스템 전역 설정 |

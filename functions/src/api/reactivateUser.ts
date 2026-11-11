@@ -11,6 +11,7 @@
  *    (삭제된 문서 복원 전용) admin 의 직원 재활성화에는 쓸 수 없다 — 그래서 별도 함수로 분리.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
@@ -42,6 +43,7 @@ export const reactivateUser = onCall(
             if (callerRole !== "admin" && callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "관리자만 직원을 재활성화할 수 있습니다.");
             }
+            assertCallerActive(callerDoc.data());
 
             // 2. 대상 존재 확인 + 교차 기관 차단
             const targetDoc = await db.collection("users").doc(uid).get();

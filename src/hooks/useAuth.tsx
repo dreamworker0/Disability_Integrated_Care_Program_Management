@@ -27,9 +27,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 1. Firebase 인증 상태 리스너 설정
     useEffect(() => {
         let cancelled = false;
+        // then 콜백의 return 값은 effect cleanup 에 닿지 않는다 — 바깥 변수에 담아 cleanup 에서 해제한다.
+        // (예전에는 `return unsubscribeAuth` 로 끝나 구독이 해제되지 않았고, StrictMode 이중 마운트나
+        //  Provider 재마운트마다 리스너가 쌓였다.)
+        let unsubscribeAuth: (() => void) | null = null;
 
         // persistence 설정 완료 후 onAuthStateChanged 구독 시작
         authReady.then(() => {
+            // cleanup 이 authReady 보다 먼저 돌았으면 구독을 만들지 않는다(해제할 주체가 없어진다)
             if (cancelled) return;
             setAuthReadyFinished(true);
 
@@ -38,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 logger.error('Redirect 로그인 에러:', err);
             });
 
-            const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+            unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
                 // 익명 사용자는 비로그인으로 취급한다.
                 if (firebaseUser && !firebaseUser.isAnonymous) {
                     setUser(firebaseUser);
@@ -47,12 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 }
                 setAuthLoading(false);
             });
-
-            return unsubscribeAuth;
         });
 
         return () => {
             cancelled = true;
+            unsubscribeAuth?.();
+            unsubscribeAuth = null;
         };
     }, []);
 

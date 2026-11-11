@@ -99,6 +99,29 @@ describe('sendNotification', () => {
             expect(mockUpdate).toHaveBeenCalledWith({ fcmToken: null });
         });
 
+        it.each(['disabled', 'resigned'])('%s 상태 사용자에게는 FCM 토큰이 있어도 보내지 않는다', async (status) => {
+            mockDocGet.mockResolvedValue({
+                exists: true,
+                data: () => ({ fcmToken: 'valid-token', status }),
+            });
+
+            await sendPushToUser('user1', { title: '테스트', body: '알림' });
+
+            expect(mockSend).not.toHaveBeenCalled();
+        });
+
+        it('휴직(on_leave) 사용자에게는 보낸다 (접근 회수 대상이 아니다)', async () => {
+            mockDocGet.mockResolvedValue({
+                exists: true,
+                data: () => ({ fcmToken: 'valid-token', status: 'on_leave' }),
+            });
+            mockSend.mockResolvedValue('msg-id');
+
+            await sendPushToUser('user1', { title: '테스트', body: '알림' });
+
+            expect(mockSend).toHaveBeenCalledTimes(1);
+        });
+
         it('data.link가 있으면 커스텀 URL을 사용한다', async () => {
             mockDocGet.mockResolvedValue({
                 exists: true,
@@ -122,12 +145,12 @@ describe('sendNotification', () => {
     describe('sendPushToOrg()', () => {
         it('기관 멤버 전원에게 알림을 전송한다', async () => {
             const mockMembers = [
-                { id: 'user1' },
-                { id: 'user2' },
-                { id: 'user3' },
+                { id: 'user1', data: () => ({}) },
+                { id: 'user2', data: () => ({}) },
+                { id: 'user3', data: () => ({}) },
             ];
             mockQueryGet.mockResolvedValue({
-                forEach: (cb: (doc: { id: string }) => void) => mockMembers.forEach(cb),
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
             });
             mockDocGet.mockResolvedValue({
                 exists: true,
@@ -140,13 +163,34 @@ describe('sendNotification', () => {
             expect(mockSend).toHaveBeenCalledTimes(3);
         });
 
-        it('excludeUid로 지정된 사용자는 제외한다', async () => {
+        it('비활성·퇴사 구성원은 문서 재조회 없이 제외한다', async () => {
             const mockMembers = [
-                { id: 'user1' },
-                { id: 'sender' },
+                { id: 'user1', data: () => ({ status: 'active' }) },
+                { id: 'gone', data: () => ({ status: 'resigned' }) },
+                { id: 'off', data: () => ({ status: 'disabled' }) },
             ];
             mockQueryGet.mockResolvedValue({
-                forEach: (cb: (doc: { id: string }) => void) => mockMembers.forEach(cb),
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
+            });
+            mockDocGet.mockResolvedValue({
+                exists: true,
+                data: () => ({ fcmToken: 'token' }),
+            });
+            mockSend.mockResolvedValue('ok');
+
+            await sendPushToOrg('org1', { title: '공지', body: '내용' });
+
+            expect(mockDocGet).toHaveBeenCalledTimes(1);
+            expect(mockSend).toHaveBeenCalledTimes(1);
+        });
+
+        it('excludeUid로 지정된 사용자는 제외한다', async () => {
+            const mockMembers = [
+                { id: 'user1', data: () => ({}) },
+                { id: 'sender', data: () => ({}) },
+            ];
+            mockQueryGet.mockResolvedValue({
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
             });
             mockDocGet.mockResolvedValue({
                 exists: true,
@@ -189,11 +233,11 @@ describe('sendNotification', () => {
     describe('createInAppNotificationForOrg()', () => {
         it('기관 전체 멤버에게 batch로 알림을 생성한다', async () => {
             const mockMembers = [
-                { id: 'user1' },
-                { id: 'user2' },
+                { id: 'user1', data: () => ({}) },
+                { id: 'user2', data: () => ({}) },
             ];
             mockQueryGet.mockResolvedValue({
-                forEach: (cb: (doc: { id: string }) => void) => mockMembers.forEach(cb),
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
             });
 
             await createInAppNotificationForOrg('org1', 'admin_notice', '공지', '내용');
@@ -202,14 +246,30 @@ describe('sendNotification', () => {
             expect(mockBatchCommit).toHaveBeenCalledTimes(1);
         });
 
-        it('excludeUid를 제외하고 batch를 생성한다', async () => {
+        it('비활성·퇴사 구성원에게는 앱 내 알림을 만들지 않는다', async () => {
             const mockMembers = [
-                { id: 'user1' },
-                { id: 'excluded' },
-                { id: 'user3' },
+                { id: 'user1', data: () => ({ status: 'active' }) },
+                { id: 'gone', data: () => ({ status: 'resigned' }) },
+                { id: 'leave', data: () => ({ status: 'on_leave' }) },
             ];
             mockQueryGet.mockResolvedValue({
-                forEach: (cb: (doc: { id: string }) => void) => mockMembers.forEach(cb),
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
+            });
+
+            await createInAppNotificationForOrg('org1', 'info', '제목', '내용');
+
+            const targets = mockBatchSet.mock.calls.map((c) => c[1].targetUid);
+            expect(targets).toEqual(['user1', 'leave']);
+        });
+
+        it('excludeUid를 제외하고 batch를 생성한다', async () => {
+            const mockMembers = [
+                { id: 'user1', data: () => ({}) },
+                { id: 'excluded', data: () => ({}) },
+                { id: 'user3', data: () => ({}) },
+            ];
+            mockQueryGet.mockResolvedValue({
+                forEach: (cb: (doc: { id: string; data: () => Record<string, unknown> }) => void) => mockMembers.forEach(cb),
             });
 
             await createInAppNotificationForOrg('org1', 'info', '제목', '내용', 'excluded');

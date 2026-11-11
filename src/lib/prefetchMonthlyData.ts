@@ -36,7 +36,7 @@ const PLAN_EXTRA_OPTIONS: MonthlyOrgDataOptions = { customHolidays: true };
 
 const attempted = new Set<string>();
 
-/** 테스트 전용: 시도 기록 초기화 */
+/** 시도 기록 초기화 — 로그아웃 정리(sessionCleanup)와 테스트에서 쓴다 */
 export function clearPrefetchAttempts(): void {
   attempted.clear();
 }

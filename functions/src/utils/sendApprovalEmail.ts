@@ -19,7 +19,7 @@ function createTransporter() {
         service: "gmail",
         auth: {
             user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
+            pass: process.env.GMAIL_APP_PASSWORD?.trim(), // 시크릿 끝 개행 방지
         },
     });
 }
@@ -57,7 +57,7 @@ export async function sendApprovalEmailHelper(
     applicantName?: string
 ): Promise<{ success: boolean; message?: string }> {
     // Gmail 환경변수 확인
-    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD?.trim()) {
         console.error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다.");
         // 이 분기는 승인 메일이 **전건** 실패한다는 뜻이라 조용히 두면 안 된다.
         await notifyEmailFailure(orgName, recipientEmail, "GMAIL_USER/GMAIL_APP_PASSWORD 환경변수 미설정");

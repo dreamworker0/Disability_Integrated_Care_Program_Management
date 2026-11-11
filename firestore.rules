@@ -185,7 +185,9 @@ service cloud.firestore {
 
       // 커스텀 휴일 (서브컬렉션)
       match /customHolidays/{holidayId} {
-        allow read: if isOrgMember(orgId);
+        // superAdmin 은 쓰기만 열려 있고 읽기가 빠져 있었다 — 다른 설정 서브컬렉션과 맞춘다
+        // (superAdmin 와일드카드는 없으므로 각 allow 에 직접 적는다).
+        allow read: if isOrgMember(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
@@ -240,7 +242,12 @@ service cloud.firestore {
         // users 읽기를 employee 본인으로 좁힌 것을 이 로그로 우회해 동료 정보를 읽을 수 있었다.
         // 쓰는 곳은 직원 관리 화면(alwaysAdminOnly)뿐이고 클라이언트에 읽는 화면은 없다.
         allow read: if isOrgAdmin(orgId) || isSuperAdmin();
-        allow write: if isOrgAdmin(orgId) || isSuperAdmin();
+        // 감사 로그는 쓰기 후 불변이다(programChangeLogs 와 같다). 클라이언트는 addDoc 으로
+        // 추가만 한다(addEmployeeStatusLog). 수정·삭제가 열려 있으면 admin 이 퇴사·휴직 처리
+        // 흔적을 고치거나 지울 수 있다. 기관 영구 삭제의 정리는 purgeOrganization(Admin SDK
+        // recursiveDelete — 규칙 우회)이 한다.
+        allow create: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow update, delete: if false;
       }
 
       // 공통 프로그램 변경 감사 로그 (서브컬렉션, 쓰기 후 불변)
@@ -443,11 +450,12 @@ service cloud.firestore {
     }
 
     // === 즐겨찾기 ===
+    // 포크 원본에서 넘어온 컬렉션으로, 이 앱에는 읽거나 쓰는 화면이 없다.
+    // 열어 두면 로그인 사용자 누구나 임의 문서를 쌓을 수 있고, update 는 userId 를 바꾸는
+    // 것도 막지 않았다. 기관 영구 삭제의 정리(purgeOrganization)는 Admin SDK 라 영향이 없다.
+    // 기능을 되살리면 소유자 필드(userId) 불변 조건과 함께 다시 연다.
     match /favorites/{favoriteId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isSuperAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read, write: if false;
     }
 
     // === 피드백 ===
@@ -488,8 +496,11 @@ service cloud.firestore {
     match /orgApplications/{appId} {
       allow read: if isSuperAdmin()
                   || (isSignedIn() && resource.data.applicantEmail == request.auth.token.email);
-      allow create: if isSignedIn()
-                    && request.resource.data.applicantEmail == request.auth.token.email;
+      // 레거시 경로 — 지금 기관 신청은 submitOrgApplication(Admin SDK)이 organizations 문서로
+      // 만든다. 클라이언트에 이 컬렉션을 쓰는 코드는 없는데 생성이 열려 있어, 로그인 사용자 누구나
+      // status:'pending' 문서를 쌓아 superAdmin 대시보드의 대기 신청 수(computeDashboardStats 의
+      // pendingApps)를 부풀릴 수 있었다.
+      allow create: if false;
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }
