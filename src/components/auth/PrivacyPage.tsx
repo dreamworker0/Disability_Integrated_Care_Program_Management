@@ -5,7 +5,7 @@ export default function PrivacyPage() {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 dark:from-surface-950 dark:to-surface-900 py-8 px-4">
             <SEOHead
                 title="개인정보 처리방침"
                 description="장애인통합돌봄앱 서비스의 개인정보 수집·이용·보호에 관한 방침입니다."
@@ -15,7 +15,7 @@ export default function PrivacyPage() {
                 {/* 뒤로가기 */}
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300 mb-6 transition-colors"
+                    className="flex items-center gap-1.5 text-sm text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 mb-6 transition-colors"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
                             <p>서비스는 다음의 개인정보를 수집합니다.</p>
 
-                            <div className="bg-surface-50 dark:bg-surface-800 rounded-xl p-4 space-y-2">
+                            <div className="bg-surface-50 dark:bg-surface-900/50 rounded-xl p-4 space-y-2">
                                 <p className="font-medium text-surface-700 dark:text-surface-300">필수 수집 항목</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2">
                                     <li>이메일 주소 (Google 로그인을 통해 자동 수집)</li>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
                                 </ul>
                             </div>
 
-                            <div className="bg-surface-50 dark:bg-surface-800 rounded-xl p-4 space-y-2">
+                            <div className="bg-surface-50 dark:bg-surface-900/50 rounded-xl p-4 space-y-2">
                                 <p className="font-medium text-surface-700 dark:text-surface-300">선택 수집 항목</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2">
                                     <li>연락처(전화번호) (직원 등록 및 알림 발송 시)</li>
