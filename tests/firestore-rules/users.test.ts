@@ -253,3 +253,57 @@ describe('users — role/orgId immutability for self-edit', () => {
     );
   });
 });
+
+// 2026-11 감사 P0-1 — users.email 스쿼팅으로 superAdmin 승격·사전등록 매칭을 가로채는 경로 차단.
+describe('users — email 은 로그인 이메일과 같고 본인·admin 이 바꿀 수 없다', () => {
+  const withEmail = (uid: string, email: string) =>
+    env.authenticatedContext(uid, { email, role: null, orgId: null } as Record<string, unknown>);
+
+  it('본인이 자기 email 을 다른 사람 이메일로 바꿀 수 없다', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'victim@x.com' }),
+    );
+  });
+
+  it('기관 나가기 경로에 email 변경을 끼워 넣을 수 없다', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), {
+        organizationId: null, role: 'employee', email: 'victim@x.com',
+      }),
+    );
+  });
+
+  it('기관 admin 도 멤버의 email 을 바꿀 수 없다', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'victim@x.com' }),
+    );
+  });
+
+  it('superAdmin 은 email 을 고칠 수 있다(운영 정정 경로)', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'fixed@x.com' }),
+    );
+  });
+
+  it('문서 생성 시 email 이 로그인 이메일과 다르면 거부된다', async () => {
+    const ctx = withEmail('fresh-uid', 'me@x.com');
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'users', 'fresh-uid'), { email: 'victim@x.com' }),
+    );
+  });
+
+  it('문서 생성 시 email 이 로그인 이메일과 같으면 허용된다', async () => {
+    const ctx = withEmail('fresh-uid', 'me@x.com');
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'users', 'fresh-uid'), { email: 'me@x.com' }),
+    );
+  });
+});

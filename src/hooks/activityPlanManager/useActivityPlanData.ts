@@ -9,7 +9,7 @@ import { useActivityCalendarView } from '../activityRecord/useActivityCalendarVi
 import { useScheduleExclusion } from '../useScheduleExclusion';
 import { getGroupsForYearMonth } from '../../lib/groupHistory';
 import { isBeneficiaryActiveInMonth } from '../../lib/beneficiaryUtils';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { Beneficiary } from '../../types/beneficiary';

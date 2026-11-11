@@ -6,6 +6,11 @@ export interface ToastOptions {
     duration?: number;
     actionLabel?: string;
     onAction?: () => void;
+    /**
+     * 같은 key 의 토스트가 떠 있으면 그것을 지우고 새로 띄운다(중복 누적 방지).
+     * 예: 자동 저장 알림처럼 짧은 간격으로 반복되는 메시지.
+     */
+    key?: string;
 }
 
 export interface ToastItem {
@@ -14,6 +19,7 @@ export interface ToastItem {
     type: ToastType;
     actionLabel: string | null;
     onAction: (() => void) | null;
+    key: string | null;
 }
 
 interface ToastState {
@@ -30,15 +36,20 @@ export const useToastStore = create<ToastState>((set) => ({
             typeof options === 'number'
                 ? { duration: options }
                 : { duration: 5000, ...options };
+        const key = config.key ?? null;
 
         set((state) => ({
-            toasts: [...state.toasts, {
-                id,
-                message,
-                type,
-                actionLabel: config.actionLabel || null,
-                onAction: config.onAction || null,
-            }]
+            toasts: [
+                ...(key ? state.toasts.filter(t => t.key !== key) : state.toasts),
+                {
+                    id,
+                    message,
+                    type,
+                    actionLabel: config.actionLabel || null,
+                    onAction: config.onAction || null,
+                    key,
+                },
+            ]
         }));
 
         setTimeout(() => {

@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
-import toast from 'react-hot-toast';
+import toast from '../lib/toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRecord';
 import type { Beneficiary } from '../types/beneficiary';

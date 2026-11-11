@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { toast } from 'react-hot-toast';
+import { toast } from '../../lib/toast';
 
 export default function NetworkStatusManager() {
     useEffect(() => {
@@ -16,7 +16,6 @@ export default function NetworkStatusManager() {
             toast.error('오프라인 상태입니다. 변경사항은 로컬에 임시 저장됩니다.', {
                 id: 'network-status',
                 duration: 5000,
-                icon: '📶❌',
             });
         };
 

@@ -2,7 +2,7 @@ import { useState, useId, useRef } from 'react';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { logger } from '../../lib/logger';
 
 interface PublicFeedbackModalProps {

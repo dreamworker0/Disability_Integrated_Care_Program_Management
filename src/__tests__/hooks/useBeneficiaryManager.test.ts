@@ -35,7 +35,7 @@ vi.mock('../../hooks/useAuth', () => {
 
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
-vi.mock('react-hot-toast', () => ({
+vi.mock('../../lib/toast', () => ({
     default: {
         error: (...args: unknown[]) => mockToastError(...args),
         success: (...args: unknown[]) => mockToastSuccess(...args),

@@ -18,7 +18,7 @@ import { serverTimestamp } from 'firebase/firestore';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/toast';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
 import { buildInviteLink } from '../lib/serviceUrl';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useId } from 'react';
 import { CalendarDays, X, Loader2, AlertCircle, Edit2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../../lib/toast';
 import {
   getBeneficiaryMonthlyActivity,
   upsertBeneficiaryMonthlyActivity,

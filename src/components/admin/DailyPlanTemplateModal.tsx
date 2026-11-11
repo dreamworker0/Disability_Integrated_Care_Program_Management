@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useId } from 'react';
 import { X, Plus, Save, Clock, RotateCcw } from 'lucide-react';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import ModalShell from '../common/ModalShell';
