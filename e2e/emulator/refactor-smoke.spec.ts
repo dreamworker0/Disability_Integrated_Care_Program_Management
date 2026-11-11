@@ -16,7 +16,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { gotoWithRetry, signInAs } from './helpers';
+import { gotoWithRetry, signInAs, signInWithCredentials } from './helpers';
 
 const SMOKE_SUPERADMIN = { email: 'superadmin@e2e.test', password: 'e2e-Super!234' };
 
@@ -35,10 +35,6 @@ function firstWeekdayFrom(fromDay: number): string {
         const dow = new Date(now.getFullYear(), now.getMonth(), d).getDay();
         if (dow !== 0 && dow !== 6) return `${yearMonth}-${String(d).padStart(2, '0')}`;
     }
-}
-
-interface E2EWindow {
-    __E2E__?: { signIn: (email: string, password: string) => Promise<unknown> };
 }
 
 // firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,
@@ -69,31 +65,22 @@ test('superAdmin 서비스 대시보드가 재조회 루프 없이 1회 로드�
         if (msg.text().includes('캐시 문서가 없습니다')) seedAttempts++;
     });
 
-    // signInAs 는 admin/employee 전용이라 superAdmin 은 같은 __E2E__ 경로로 직접 로그인한다
-    await page.goto('/login');
-    await page.waitForFunction(() => Boolean((window as E2EWindow).__E2E__), undefined, { timeout: 15000 });
-    for (let attempt = 1; ; attempt++) {
-        try {
-            await page.evaluate(async (creds) => {
-                await (window as E2EWindow).__E2E__!.signIn(creds.email, creds.password);
-            }, SMOKE_SUPERADMIN);
-            break;
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            const transient = msg.includes('Execution context was destroyed') || msg.includes('auth/network-request-failed');
-            if (attempt < 3 && transient) { await page.waitForTimeout(1000); continue; }
-            throw err;
-        }
-    }
-    await page.waitForURL(/\/super-admin/, { timeout: 20000 });
+    // superAdmin 은 시드 상수(E2E_USERS)에 없어 signInAs 대신 자격증명으로 로그인한다.
+    // (예전에는 여기서 waitForFunction 과 evaluate 를 따로 불러, 그 사이 리로드되면 __E2E__ 없는
+    //  컨텍스트에서 터지는 helpers.ts 가 이미 고친 경합을 그대로 갖고 있었다.)
+    await signInWithCredentials(page, SMOKE_SUPERADMIN.email, SMOKE_SUPERADMIN.password, /\/super-admin/);
 
     await expect(page.getByRole('heading', { name: '서비스 운영 대시보드' })).toBeVisible({ timeout: 20000 });
 
-    // 초기 로드(+StrictMode 이중 마운트)가 끝나길 기다린 뒤 횟수를 고정하고,
-    // 6초를 더 기다려도 늘지 않아야 한다 (수정 전 루프에서는 수 초에 수십 회씩 증가).
+    // 첫 로드가 실제로 일어났는지는 상태로 기다린다(고정 대기 없이).
+    await expect.poll(() => seedAttempts, { timeout: 20000 }).toBeGreaterThanOrEqual(1);
+
+    // ⚠️ 아래 두 고정 대기는 의도된 것이다 — '재조회 루프가 **없다**'는 부재(不在)의 증명이라
+    //    기다릴 상태가 없고, 관찰 창을 두는 수밖에 없다.
+    //  - 안정화 창: StrictMode 이중 마운트 등 정상적인 초기 재조회가 끝날 시간을 준 뒤 횟수를 고정한다.
+    //  - 관찰 창: 그 뒤로도 늘지 않아야 한다 (수정 전 루프에서는 수 초에 수십 회씩 증가).
     await page.waitForTimeout(4000);
     const settled = seedAttempts;
-    expect(settled).toBeGreaterThanOrEqual(1);
     expect(settled).toBeLessThanOrEqual(4);
     await page.waitForTimeout(6000);
     expect(seedAttempts).toBe(settled);

@@ -17,7 +17,16 @@ interface E2EWindow {
  * 실제 인증 파이프라인(useUserSync, Custom Claims, AuthGuard 라우팅)을 그대로 통과한다.
  */
 export async function signInAs(page: Page, role: Role): Promise<void> {
-    const { email, password } = E2E_USERS[role];
+    const { email, password, role: userRole } = E2E_USERS[role];
+    // AuthGuard(requireGuest)가 역할별 대시보드로 보낼 때까지 대기 — 키가 아니라 계정의 실제 역할 기준
+    await signInWithCredentials(page, email, password, userRole === 'admin' ? /\/admin/ : /\/employee/);
+}
+
+/**
+ * 시드 상수(E2E_USERS)에 없는 계정(예: 스펙 전용 superAdmin)으로 로그인한다.
+ * signInAs 와 같은 재시도·원자적 브릿지 호출을 쓰고, 로그인 후 `landing` URL 도착까지 기다린다.
+ */
+export async function signInWithCredentials(page: Page, email: string, password: string, landing: RegExp): Promise<void> {
     await page.goto('/login');
 
     // 재시도하는 일시적 실패:
@@ -63,8 +72,7 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
         }
     }
 
-    // AuthGuard(requireGuest)가 역할별 대시보드로 보낼 때까지 대기
-    await page.waitForURL(role === 'admin' ? /\/admin/ : /\/employee/, { timeout: 20000 });
+    await page.waitForURL(landing, { timeout: 20000 });
 }
 
 /**

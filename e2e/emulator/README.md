@@ -42,11 +42,15 @@ npm run test:e2e:emulator
 |---|---|---|
 | admin | `admin@e2e.test` | `e2e-Admin!234` |
 | employee | `employee@e2e.test` | `e2e-Employee!234` |
+| resignee (employee, `staff-handover` 전용) | `resignee@e2e.test` | `e2e-Resignee!234` |
+| themeAdmin (admin, `theme-toggle` 전용) | `theme-admin@e2e.test` | `e2e-Theme!234` |
 
 기관 `e2e-org`(승인됨), 이용자 홍길동·김이음(A반), 반편성은 employee에게 배정.
+상태를 바꾸는 스펙 전용 반(`DEDICATED_GROUPS`): B반·서인계(resignee 담당, 퇴사·재배정용), C반·나결석(결석 일괄 등록·되돌리기용).
 
 ## 확장 가이드
 
 - 새 플로우 스펙은 이 디렉터리에 `*.spec.ts`로 추가하면 자동 포함된다.
-- **쓰기 테스트**는 시드 데이터를 변경하므로, 다른 테스트가 그 데이터에 의존하지 않게 자기 전용 문서를 만들거나 시드에 전용 데이터를 추가할 것 (워커가 병렬 실행됨).
+- **쓰기 테스트**는 시드 데이터를 변경하므로, 다른 테스트가 그 데이터에 의존하지 않게 자기 전용 문서를 만들거나 시드에 전용 데이터를 추가할 것 (워커가 병렬 실행됨). 공유 계정(admin/employee)의 상태(재직 상태·테마 등 users 문서)를 바꾸는 테스트는 `constants.ts` 에 전용 계정을 추가해 쓴다.
+- 기다릴 때는 `waitForTimeout` 대신 상태를 기다린다(`expect(locator).toBeVisible()`, `expect.poll`). 재시도 백오프는 `gotoWithRetry`·`signInAs` 처럼 helpers 안에서만 쓴다.
 - Functions까지 검증하려면 `cd functions && npm run build` 후 npm 스크립트의 `--only`에 `functions`를 추가 (현재 앱은 functions 에뮬레이터(5001)에 연결만 해두고 띄우지는 않음).
