@@ -43,8 +43,10 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
     }, [isOverlay]);
 
     return (
+        // fixed 라 body 의 safe-area 패딩을 받지 못한다 — 노치·다이나믹 아일랜드 아래로 메뉴가 깔리지 않게
+        // 직접 inset 만큼 내린다(안쪽 h-12 줄은 그대로).
         <nav
-            className={`w-full border-b transition-all duration-300 fixed top-0 z-50 ${
+            className={`w-full border-b transition-all duration-300 fixed top-0 z-50 safe-top ${
                 isOverlay
                     ? isScrolled
                         ? isHome
