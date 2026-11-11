@@ -14,6 +14,14 @@
  */
 import type { OcrResult } from "./orgDocumentOcr";
 
+/**
+ * 일일 총량 캡에 걸려 접수 단계(submitOrgApplication) OCR 을 건너뛴 신청 문서의 `ocrSkippedReason` 값.
+ * autoApproveOrgApplication 은 이 값을 보면 OCR 을 다시 시도하지 않고 수동 심사로 넘긴다 — 예전에는
+ * 캡 초과 건이 aiVerifyDetail 없이 저장되면서 트리거가 상한 없이 OCR 을 대신 돌려, 캡이 비용 방어가
+ * 되지 못했다.
+ */
+export const OCR_SKIPPED_DAILY_CAP = "daily_cap";
+
 export type OrgDocumentVerdict = "pass" | "review" | "block";
 
 export type OrgDocumentReasonCode =

@@ -59,6 +59,15 @@ describe('sendAlimtalk 재시도 금지 (중복 발송 방지)', () => {
         expect(opts.retries).toBe(0);
     });
 
+    it('ALIMTALK_PROXY_TOKEN 끝의 개행·공백은 다듬어서 헤더에 싣는다', async () => {
+        process.env.ALIMTALK_PROXY_TOKEN = '  test-token\n';
+
+        await sendApprovalAlimtalk('010-1234-5678', '홍길동', '테스트기관', 'INV123');
+
+        const opts = mockFetchWithRetry.mock.calls[0][1] as { headers: Record<string, string> };
+        expect(opts.headers['X-API-Token']).toBe('test-token');
+    });
+
     it('반려 안내는 UJ_8528 템플릿과 등록된 강조표기·본문 구조로 보낸다', async () => {
         await sendRejectionAlimtalk('010-1234-5678', '홍길동', '테스트기관', '2026년 7월 29일', '증빙서류 불일치\n상세 설명');
 
