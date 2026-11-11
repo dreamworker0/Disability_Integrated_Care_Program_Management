@@ -1,55 +1,37 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('다크 모드(Dark Mode) 테마 토글 워크플로우', () => {
-  test.beforeEach(async ({ page }) => {
-    // E2E 환경에서 접근할 수 있도록 로컬호스트나 테스트 서버로 접속
-    await page.goto('/');
-    
-    // 강제로 초기 테마를 라이트로 맞춤 (실제 LocalStorage 키인 'theme-preference' 적용)
-    await page.evaluate(() => {
-        localStorage.setItem('theme-preference', 'light');
-        document.documentElement.classList.remove('dark');
+// 공개 화면(랜딩·로그인·기관 신청)은 사용자의 다크 모드 선호와 무관하게 라이트로 그린다(useForceLightMode).
+//
+// 다크 모드 **토글** 시나리오는 로그인 후 레이아웃에만 버튼이 있어 e2e/emulator/theme-toggle.spec.ts(실인증)로
+// 옮겼다. 예전 이 파일은 공개 화면에 없는 버튼을 찾다가 못 찾으면 `if (isVisible)` 로 본문을 건너뛰어,
+// 아무것도 검증하지 않고 항상 통과했다.
+test.describe('공개 화면 — 라이트 모드 고정', () => {
+    // 다크 선호를 저장해 두고, 시스템 선호도 다크로 둔다 — 이 조건에서도 라이트여야 한다.
+    test.use({ colorScheme: 'dark' });
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() => {
+            window.localStorage.setItem('theme-preference', 'dark');
+        });
     });
-  });
 
-  test('사용자가 테마 토글 버튼을 클릭하면 html 태그에 dark 클래스가 토글된다', async ({ page }) => {
-    // html 엘리먼트 가져오기
-    const htmlElement = page.locator('html');
-    
-    // 1. 초기엔 dark 클래스가 없어야 한다.
-    await expect(htmlElement).not.toHaveClass(/dark/);
+    for (const path of ['/', '/login', '/apply']) {
+        test(`${path} 는 다크 선호가 저장돼 있어도 html.dark 없이 라이트 배경으로 렌더된다`, async ({ page }) => {
+            await page.goto(path);
+            // 경량 엔트리가 실제 화면을 그릴 때까지(로딩 스피너 이후) 기다린다
+            await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 15000 });
 
-    // 2. 테마 토글 버튼 찾기 및 클릭 (네비게이션 바 근처 등에 존재)
-    const themeToggleButton = page.locator('button[aria-label="Toggle theme"], button[title="다크 모드 토글"], .theme-toggle').first();
-    
-    // 만약 버튼이 화면에 보이면 실제 클릭 시뮬레이션 및 다크 모드 활성화 검증 수행
-    if (await themeToggleButton.isVisible()) {
-      await themeToggleButton.click();
-      await expect(htmlElement).toHaveClass(/dark/);
-      
-      // 다시 누르면 해제
-      await themeToggleButton.click();
-      await expect(htmlElement).not.toHaveClass(/dark/);
+            await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/);
+            // 배경이 라이트 계열인지 — 다크 배경(surface-950)이면 밝기가 낮다
+            const luminance = await page.locator('body').evaluate((el) => {
+                // Tailwind v4 는 oklch() 를 내보내고 computed style 도 oklch 로 남는다 — 캔버스에 칠해 sRGB 로 읽는다
+                const ctx = document.createElement('canvas').getContext('2d');
+                if (!ctx) throw new Error('canvas 2d 컨텍스트 없음');
+                ctx.fillStyle = window.getComputedStyle(el).backgroundColor;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+                return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            });
+            expect(luminance).toBeGreaterThan(0.8);
+        });
     }
-  });
-
-  test('다크 모드가 적용되면 메인 UI 컴포넌트들의 배경색이 다크 계열로 렌더링되어야 한다', async ({ page }) => {
-    const htmlElement = page.locator('html');
-    const themeToggleButton = page.locator('button[aria-label="Toggle theme"], button[title="다크 모드 토글"], .theme-toggle').first();
-    
-    // 테마 토글 버튼이 보일 때만 다크 테마 적용 시의 스타일 변화 검사
-    if (await themeToggleButton.isVisible()) {
-      await themeToggleButton.click();
-      await expect(htmlElement).toHaveClass(/dark/);
-      
-      // body 또는 main container의 배경색이 변경되는지 computed style로 검사
-      const body = page.locator('body');
-      const backgroundColor = await body.evaluate((el) => {
-          return window.getComputedStyle(el).backgroundColor;
-      });
-
-      // color 값 자체는 시스템/테마에 따라 다르나 빈 값이 아니어야 함을 체크 (보통 rgb 톤 검사)
-      expect(backgroundColor).not.toBeNull();
-    }
-  });
 });

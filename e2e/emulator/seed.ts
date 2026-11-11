@@ -10,6 +10,7 @@ import {
     GROUP_NAME,
     E2E_USERS,
     BENEFICIARIES,
+    DEDICATED_GROUPS,
 } from './constants';
 
 async function clearEmulatorData() {
@@ -51,6 +52,8 @@ export async function seedEmulators(): Promise<void> {
     const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     // useUserSync는 createdAt이 5초 이내면 신규가입으로 보고 기관 감시를 지연하므로 과거 시각 사용
     const createdAt = Timestamp.fromDate(new Date('2026-01-01T00:00:00+09:00'));
+    const dedicated = Object.values(DEDICATED_GROUPS);
+    const allGroups = [GROUP_NAME, ...dedicated.map((d) => d.group)];
 
     // 1. Auth 사용자 + Custom Claims (firestore.rules의 request.auth.token.role/orgId)
     for (const user of Object.values(E2E_USERS)) {
@@ -83,8 +86,8 @@ export async function seedEmulators(): Promise<void> {
         applicantUid: E2E_USERS.admin.uid,
         applicantEmail: E2E_USERS.admin.email,
         inviteCode: 'E2E001',
-        beneficiaryGroups: [GROUP_NAME],
-        groupHistory: [{ yearMonth, groups: [GROUP_NAME] }],
+        beneficiaryGroups: allGroups,
+        groupHistory: [{ yearMonth, groups: allGroups }],
         employeeMenuPermissions: {},
         createdAt,
     });
@@ -122,7 +125,36 @@ export async function seedEmulators(): Promise<void> {
         });
     }
 
+    // 6. 상태를 바꾸는 스펙 전용 반 — 이용자 1명 + 당월 반편성 (공유 A반과 분리)
+    for (const { group, staffUid, beneficiary: ben } of dedicated) {
+        await db.doc(`beneficiaries/${ben.id}`).set({
+            orgId: ORG_ID,
+            name: ben.name,
+            birthDate: '1995-03-01',
+            gender: ben.gender,
+            allottedHours: 132,
+            disabilityType: '지적장애',
+            group,
+            isActive: true,
+            assignedStaffUids: [staffUid],
+            history: [],
+            createdAt,
+            updatedAt: createdAt,
+        });
+        const matchId = `e2e-match-${ben.id}`;
+        await db.doc(`classMatchings/${matchId}`).set({
+            id: matchId,
+            organizationId: ORG_ID,
+            yearMonth,
+            group,
+            beneficiaryId: ben.id,
+            staffId: staffUid,
+            staffIds: [staffUid],
+            createdAt: now.toISOString(),
+        });
+    }
+
     console.info(
-        `[seed] 완료 — org=${ORG_ID}, users=${Object.keys(E2E_USERS).length}, beneficiaries=${BENEFICIARIES.length}, yearMonth=${yearMonth}`
+        `[seed] 완료 — org=${ORG_ID}, users=${Object.keys(E2E_USERS).length}, beneficiaries=${BENEFICIARIES.length + dedicated.length}, yearMonth=${yearMonth}`
     );
 }
