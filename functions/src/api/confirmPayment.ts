@@ -17,6 +17,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
+import { flushSentry } from "../utils/sentry";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS } from "../utils/constants";
 import type { OrderDoc } from "../utils/payment";
@@ -40,6 +41,10 @@ interface TossPaymentResponse {
     approvedAt: string;
     [key: string]: unknown;
 }
+
+/** 토스 승인 뒤 결제 내역 저장 시도 횟수와 재시도 간격(ms, 시도마다 배수로 늘어난다). */
+const PAYMENT_SAVE_ATTEMPTS = 3;
+const PAYMENT_SAVE_BACKOFF_MS = 400;
 
 /** 토스 승인 API 대기 상한 — 함수 timeoutSeconds(30)보다 짧아야 PENDING 복구가 실행된다. */
 const TOSS_TIMEOUT_MS = 20_000;
@@ -233,7 +238,13 @@ export const confirmPayment = onCall(
         }
 
         // 6. 결제 내역 저장 + 주문 PAID 확정 (배치로 함께 커밋)
-        try {
+        //
+        // 여기까지 왔으면 토스에서는 **이미 결제가 승인됐다**(돈이 나갔다). 저장이 실패하면 결제 기록이 없고
+        // 주문이 PROCESSING 에 남아 같은 주문으로 다시 결제할 수도 없다. 예전에는 한 번 실패하면 로그만 남겼다.
+        // 일시적 오류(DEADLINE_EXCEEDED 등)는 짧게 다시 시도하고, 그래도 실패하면 운영자가 토스 내역과 대조해
+        // 바로잡을 수 있게 결제 키·금액·사용자를 남기고, 알림(Discord)이 실제로 나간 뒤에 응답한다
+        // (onCall 은 응답 뒤 CPU 가 묶여 기다리지 않은 알림이 사라질 수 있다).
+        const writePaymentRecord = async () => {
             const batch = db.batch();
             batch.set(db.collection("payments").doc(orderId), {
                 paymentKey: responseData.paymentKey,
@@ -248,12 +259,28 @@ export const confirmPayment = onCall(
             });
             batch.update(orderRef, { status: "PAID", paidAt: FieldValue.serverTimestamp() });
             await batch.commit();
-        } catch (dbErr) {
-            // 결제는 이미 승인됐으므로 DB 저장 실패는 로그만 남김
-            log("ERROR", "confirmPayment", "결제 내역 Firestore 저장 실패", {
-                error: (dbErr as Error).message,
+        };
+        let saved = false;
+        let lastDbErr: unknown;
+        for (let attempt = 0; attempt < PAYMENT_SAVE_ATTEMPTS && !saved; attempt++) {
+            if (attempt > 0) await new Promise((r) => setTimeout(r, PAYMENT_SAVE_BACKOFF_MS * attempt));
+            try {
+                await writePaymentRecord();
+                saved = true;
+            } catch (dbErr) {
+                lastDbErr = dbErr;
+            }
+        }
+        if (!saved) {
+            log("ERROR", "confirmPayment", "결제 승인 후 결제 내역 Firestore 저장 실패 — 수동 대조 필요", {
+                error: (lastDbErr as Error)?.message,
                 orderId,
+                paymentKey: responseData.paymentKey,
+                totalAmount: responseData.totalAmount,
+                uid,
+                attempts: PAYMENT_SAVE_ATTEMPTS,
             });
+            await flushSentry();
         }
 
         log("INFO", "confirmPayment", `결제 승인 완료: ${orderId} (${responseData.totalAmount}원)`);
