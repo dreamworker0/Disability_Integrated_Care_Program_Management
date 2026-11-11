@@ -43,6 +43,20 @@ const mockUnconfirm = vi.fn();
 const mockAddRecord = vi.fn();
 const mockUpdateRecord = vi.fn();
 const mockDeleteRecord = vi.fn();
+// 일정 삽입은 applyActivityRecordChangesBatch 한 번으로 원자 커밋한다. 테스트에서는 묶음을 위 개별 목으로
+// 풀어 기존 단언(어떤 기록을 어떻게 쓰는지)을 그대로 쓰고, 하나라도 실패하면 전체가 실패한 것으로 돌려준다.
+type ChangeUnit = { deletes: string[]; updates: { id: string; data: unknown }[]; creates: unknown[] };
+const mockApplyBatch = vi.fn(async (orgId: string, uid: string, units: ChangeUnit[]) => {
+  const ids: string[][] = [];
+  for (const u of units) {
+    for (const id of u.deletes) await mockDeleteRecord(id);
+    for (const { id, data } of u.updates) await mockUpdateRecord(id, data);
+    const created: string[] = [];
+    for (const data of u.creates) created.push(await mockAddRecord(orgId, uid, data));
+    ids.push(created);
+  }
+  return ids;
+});
 vi.mock('../../lib/firestore/activityRecords', () => ({
   subscribeActivityRecordsByMonth: (_orgId: string, _ym: string, cb: (r: ActivityRecord[]) => void) => {
     cb(subscribedRecords);
@@ -53,6 +67,7 @@ vi.mock('../../lib/firestore/activityRecords', () => ({
   addActivityRecord: (...args: unknown[]) => mockAddRecord(...args),
   updateActivityRecord: (...args: unknown[]) => mockUpdateRecord(...args),
   deleteActivityRecord: (...args: unknown[]) => mockDeleteRecord(...args),
+  applyActivityRecordChangesBatch: (...args: Parameters<typeof mockApplyBatch>) => mockApplyBatch(...args),
 }));
 
 // ── 이용자 목록 (참조 고정) ──
@@ -413,6 +428,19 @@ describe('공통 프로그램(일정 삽입)', () => {
     }));
     expect(mockToastSuccess).toHaveBeenCalledWith('2명에게 10:00~11:00 미술 일정을 적용했습니다.');
     expect(result.current.isCommonProgramModalOpen).toBe(false);
+  });
+
+  it('모든 구성원의 삭제·수정·생성을 한 번의 원자 배치로 보낸다(일부만 반영되지 않게)', async () => {
+    const { result } = await renderReady();
+
+    await act(async () => { await result.current.handleCommonProgramSubmit(params); });
+
+    expect(mockApplyBatch).toHaveBeenCalledTimes(1);
+    const [orgId, uid, units] = mockApplyBatch.mock.calls[0];
+    expect([orgId, uid]).toEqual(['org1', 'admin-1']);
+    // 구성원(b1·b2)마다 한 묶음
+    expect(units).toHaveLength(2);
+    expect(units.flatMap(u => u.creates)).toHaveLength(3);
   });
 
   it('창에 완전히 포함된 기록은 지우고 삽입 블록이 대체한다', async () => {
