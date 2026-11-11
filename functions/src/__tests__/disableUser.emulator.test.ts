@@ -1,5 +1,6 @@
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
 import fft from "firebase-functions-test";
+import { callableRequest } from "../../jest/callableRequest";
 import { getAuth } from "firebase-admin/auth";
 import { disableUser } from "../api/disableUser";
 
@@ -43,10 +44,7 @@ describe("Integration Test: disableUser API", () => {
         });
 
         // 2. 래핑된 disableUser 호출 (v2 onCall: 단일 CallableRequest 객체로 data/auth 주입)
-        const result = await wrappedDisableUser({
-            data: { uid: targetUid },
-            auth: { uid: adminUid, token: {} as any },
-        });
+        const result = await wrappedDisableUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }));
 
         // 3. 실행 결과 검증
         expect(result.success).toBe(true);
@@ -71,10 +69,7 @@ describe("Integration Test: disableUser API", () => {
         await db.collection("users").doc(adminUid).set({ role: "admin", organizationId: orgId, status: "active" });
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: orgId, status: "active" });
 
-        await wrappedDisableUser({
-            data: { uid: targetUid },
-            auth: { uid: adminUid, token: {} as any },
-        });
+        await wrappedDisableUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }));
 
         // 핵심 회귀 방지: status 플래그가 아니라 실제 접근 통제(claims/Auth)가 회수돼야 한다.
         const targetAuth = await auth.getUser(targetUid);
@@ -100,10 +95,7 @@ describe("Integration Test: disableUser API", () => {
 
         // 에러를 내뱉어야(reject) 통과
         await expect(
-            wrappedDisableUser({
-                data: { uid: targetUid },
-                auth: { uid: employeeUid, token: {} as any },
-            })
+            wrappedDisableUser(callableRequest({ uid: targetUid }, { uid: employeeUid, token: {} }))
         ).rejects.toThrow("관리자만 직원을 비활성화할 수 있습니다.");
     });
     
@@ -122,10 +114,7 @@ describe("Integration Test: disableUser API", () => {
         });
 
         await expect(
-            wrappedDisableUser({
-                data: { uid: targetUid },
-                auth: { uid: adminUid, token: {} as any },
-            })
+            wrappedDisableUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }))
         ).rejects.toThrow("다른 기관의 직원을 비활성화할 수 없습니다.");
     });
 });

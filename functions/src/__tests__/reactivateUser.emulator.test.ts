@@ -1,5 +1,6 @@
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
 import fft from "firebase-functions-test";
+import { callableRequest } from "../../jest/callableRequest";
 import { getAuth } from "firebase-admin/auth";
 import { disableUser } from "../api/disableUser";
 import { reactivateUser } from "../api/reactivateUser";
@@ -38,14 +39,14 @@ describe("Integration Test: disableUser → reactivateUser round-trip", () => {
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: orgId, status: "active" });
 
         // 1) 비활성화 → 접근 회수 + 문서 status:disabled
-        await wrappedDisableUser({ data: { uid: targetUid }, auth: { uid: adminUid, token: {} as any } });
+        await wrappedDisableUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }));
         let target = await auth.getUser(targetUid);
         expect(target.disabled).toBe(true);
         expect(target.customClaims ?? {}).toEqual({});
         expect((await db.collection("users").doc(targetUid).get()).data()?.status).toBe("disabled");
 
         // 2) 재활성화 → 접근 복원(claims) + 문서 status:active 원자적 복구
-        await wrappedReactivateUser({ data: { uid: targetUid }, auth: { uid: adminUid, token: {} as any } });
+        await wrappedReactivateUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }));
         target = await auth.getUser(targetUid);
         expect(target.disabled).toBe(false);
         expect(target.customClaims).toEqual({ role: "employee", orgId });
@@ -62,7 +63,7 @@ describe("Integration Test: disableUser → reactivateUser round-trip", () => {
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: "org-2", status: "disabled" });
 
         await expect(
-            wrappedReactivateUser({ data: { uid: targetUid }, auth: { uid: adminUid, token: {} as any } })
+            wrappedReactivateUser(callableRequest({ uid: targetUid }, { uid: adminUid, token: {} }))
         ).rejects.toThrow("다른 기관의 직원을 재활성화할 수 없습니다.");
     });
 });
