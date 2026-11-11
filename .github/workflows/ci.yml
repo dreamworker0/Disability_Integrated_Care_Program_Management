@@ -107,8 +107,10 @@ jobs:
 
       # ts-jest가 diagnostics:false라 단위테스트가 타입에러를 못 잡으므로 CI에서 별도 검증.
       # prebuild가 ../src/lib/faqData.ts를 functions/src로 복사한다(임포트 해소에 필요).
+      # functions/tsconfig.json 은 __tests__ 를 빼므로 테스트 코드는 tsconfig.test.json 으로 따로 본다
+      # (ts-jest 가 diagnostics:false 라 Jest 도 테스트 코드 타입 오류를 못 잡는다 — 2026-11 P2).
       - name: Type check (functions)
-        run: cd functions && npm run prebuild && npx tsc --noEmit
+        run: cd functions && npm run prebuild && npx tsc --noEmit && npm run type-check:tests
 
       - name: Check agent docs sync
         run: npm run check:agent-docs
