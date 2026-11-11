@@ -4,9 +4,7 @@
  * 상태를 직접 소유하지 않고 부모의 organization/setOrganization·fetchData 를 받아 조작한다.
  */
 import { useCallback } from 'react';
-import { doc, writeBatch } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
-import { updateOrganization } from '../../lib/firestore';
+import { updateOrganization, updateUsersDepartment } from '../../lib/firestore';
 import type { User } from '../../types/user';
 import type { Organization } from '../../types/organization';
 import type { useToast } from '../useToast';
@@ -93,17 +91,13 @@ export function useDepartmentManager({
         const nextDepartments = (organization.departments || []).map(d => d === trimmedOld ? trimmedNew : d);
         await runWithRetry('edit-dept', async () => {
             // 1. 소속된 직원들의 부서명도 함께 업데이트.
-            //    빈 배치를 commit 하면 Firestore 가 invalid-argument 로 던지므로(소속 직원이 없는
-            //    부서명 수정 시), 갱신할 직원이 있을 때만 배치를 만들어 커밋한다.
-            const usersToUpdate = [...employees, ...disabledEmployees].filter(emp => emp.department === trimmedOld);
-            if (usersToUpdate.length > 0) {
-                const batch = writeBatch(db);
-                usersToUpdate.forEach(user => {
-                    const userRef = doc(db, 'users', user.id);
-                    batch.update(userRef, { department: trimmedNew });
-                });
-                await batch.commit();
-            }
+            //    users.ts 경유라 직원 목록 캐시(organizationMembers_)도 함께 무효화된다 — 직접
+            //    writeBatch 하던 때는 아래 fetchData 가 60초 TTL 캐시의 옛 부서명을 다시 그렸다.
+            //    소속 직원이 없으면(빈 배치 invalid-argument) updateUsersDepartment 가 아무것도 하지 않는다.
+            const uidsToUpdate = [...employees, ...disabledEmployees]
+                .filter(emp => emp.department === trimmedOld)
+                .map(emp => emp.id);
+            await updateUsersDepartment(uidsToUpdate, trimmedNew);
 
             // 2. 기관 정보 업데이트
             await updateOrganization(orgId, { departments: nextDepartments });

@@ -10,6 +10,7 @@ import useRetry from './useRetry';
 import {
     getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser,
     getPreRegistered, addPreRegistered, deletePreRegistered, addEmployeeStatusLog,
+    invalidateOrganizationMembersCache,
 } from '../lib/firestore';
 import type { PreRegistered } from '../lib/firestore/preRegistered';
 import { getClassMatchings, saveClassMatchings } from '../lib/firestore/classMatchings';
@@ -41,7 +42,14 @@ export interface UnifiedMember {
 async function callAccountFn(name: 'disableUser' | 'reactivateUser', uid: string) {
     const { getFunctions, httpsCallable } = await import('firebase/functions');
     const functions = getFunctions(undefined, 'asia-northeast3');
-    await httpsCallable(functions, name)({ uid });
+    try {
+        await httpsCallable(functions, name)({ uid });
+    } finally {
+        // 콜러블이 서버에서 users 문서(status 등)를 바꾸므로 직원 목록 캐시를 비운다. 안 하면 직후의
+        // fetchData 가 60초 TTL 캐시를 받아 비활성화·재활성화가 반영되지 않은 목록을 그린다.
+        // 실패 응답이어도 서버 쪽 일부 반영 가능성이 있어 항상 비운다(다음 조회 1회 비용뿐).
+        invalidateOrganizationMembersCache();
+    }
 }
 
 /** 로그인이 막히는(Auth 계정 disable) 재직 상태 */
