@@ -143,7 +143,8 @@ ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
 | 명령어 | 설명 |
 |--------|------|
 | `npm run dev` | 개발 서버 실행 (Vite, localhost:5173) |
-| `npm run build` | 프로덕션 빌드 |
+| `npm run build` | 프로덕션 웹 빌드 (PWA, `dist/`) |
+| `npm run cap:sync` | 웹 빌드 후 `android/`·`ios/` 네이티브 프로젝트로 동기화 — 앱스토어 출시 계획이 없어 평소엔 쓰지 않는다 (웹 PWA만 운영) |
 | `npm run preview` | 프로덕션 빌드 로컬 프리뷰 (Vite preview) |
 
 ### 코드 품질 및 테스트
