@@ -14,6 +14,8 @@ export {
     getOrganizationMembers,
     getOrgMemberCounts,
     getOrganizationMembersByRole,
+    invalidateOrganizationMembersCache,
+    updateUsersDepartment,
 } from './users';
 
 

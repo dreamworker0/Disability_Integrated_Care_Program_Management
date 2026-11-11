@@ -2,8 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import ErrorBoundary from './components/common/ErrorBoundary';
-import ConfirmModal from './components/common/ConfirmModal';
-import { useConfirmStore } from './store/useConfirmStore';
+import GlobalConfirmModal from './components/common/GlobalConfirmModal';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { Routes, Route } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
@@ -103,25 +102,11 @@ export default function App() {
     syncStatusBar();
   }, []);
 
-  const open = useConfirmStore(state => state.open);
-  const options = useConfirmStore(state => state.options);
-  const handleConfirm = useConfirmStore(state => state.handleConfirm);
-  const handleCancel = useConfirmStore(state => state.handleCancel);
-
   return (
     <ErrorBoundary>
       <NetworkStatusManager />
       <AppContent />
-      <ConfirmModal
-        open={open}
-        title={options.title}
-        message={options.message}
-        confirmText={options.confirmText || '확인'}
-        cancelText={options.cancelText || '취소'}
-        confirmColor={options.confirmColor || 'primary'}
-        onConfirm={handleConfirm}
-        onCancel={handleCancel}
-      />
+      <GlobalConfirmModal />
     </ErrorBoundary>
   );
 }

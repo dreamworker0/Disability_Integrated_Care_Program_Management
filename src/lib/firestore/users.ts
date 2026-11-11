@@ -7,6 +7,7 @@ import {
     serverTimestamp,
     type DocumentData,
     getCountFromServer,
+    writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { User } from '../../types/user';
@@ -61,6 +62,40 @@ export const updateUser = async (uid: string, data: Partial<User>) => {
     } catch (error) {
         captureError(error, { context: 'updateUser', uid, data });
         throw error;
+    }
+};
+
+/**
+ * 기관 직원 목록 캐시(getOrganizationMembers) 무효화.
+ * users 문서를 이 모듈 밖에서 바꾸는 경로(disableUser·reactivateUser 콜러블 등)가 쓴 직후 호출한다 —
+ * 안 하면 60초 TTL 동안 바뀌기 전 목록이 그대로 보인다.
+ */
+export const invalidateOrganizationMembersCache = () => {
+    localCache.invalidatePrefix('organizationMembers_');
+};
+
+const DEPARTMENT_BATCH_SIZE = 450; // writeBatch 한도(500) 아래로
+
+/**
+ * 여러 직원의 부서명을 한 번에 바꾼다 (부서명 수정 시 소속 직원 동기화).
+ * 빈 배치를 commit 하면 Firestore 가 invalid-argument 로 던지므로 대상이 없으면 아무것도 하지 않는다.
+ */
+export const updateUsersDepartment = async (uids: string[], department: string) => {
+    if (uids.length === 0) return;
+    try {
+        for (let i = 0; i < uids.length; i += DEPARTMENT_BATCH_SIZE) {
+            const batch = writeBatch(db);
+            for (const uid of uids.slice(i, i + DEPARTMENT_BATCH_SIZE)) {
+                batch.update(doc(db, 'users', uid), { department });
+            }
+            await batch.commit();
+        }
+    } catch (error) {
+        captureError(error, { context: 'updateUsersDepartment', count: uids.length });
+        throw error;
+    } finally {
+        // 일부 청크만 커밋된 실패에서도 캐시가 옛 부서명을 들고 있지 않게 항상 무효화한다
+        invalidateOrganizationMembersCache();
     }
 };
 

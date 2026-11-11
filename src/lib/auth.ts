@@ -64,7 +64,16 @@ export const logout = async () => {
         }
     } catch (error) {
         logger.error('로그아웃 실패:', error);
-        
+
         throw error;
+    }
+    // 로그아웃이 성공한 뒤에만 비운다(실패하면 아직 로그인 상태다). 동적 import 로 로그인 화면 번들을
+    // 키우지 않는다. 세션 해제 감지(useUserSync)에서도 같은 정리를 한다 — 여러 번 불려도 안전하다.
+    try {
+        const { clearSessionCaches } = await import('./sessionCleanup');
+        await clearSessionCaches();
+    } catch (error) {
+        // 청크 로드 실패 등 — 로그아웃 자체는 끝났으므로 호출부에 실패로 알리지 않는다
+        logger.warn('로그아웃 후 캐시 정리 실패:', error);
     }
 };

@@ -19,7 +19,9 @@ vi.mock('firebase/functions', () => ({
 const mockGetMembers = vi.fn();
 const mockUpdateUser = vi.fn();
 const mockAddStatusLog = vi.fn();
+const mockInvalidateMembers = vi.fn();
 vi.mock('../../lib/firestore', () => ({
+    invalidateOrganizationMembersCache: () => mockInvalidateMembers(),
     getOrganizationMembers: (...args: unknown[]) => mockGetMembers(...args),
     getOrganization: vi.fn(async () => null),
     getPreRegistered: vi.fn(async () => []),
@@ -178,5 +180,48 @@ describe('useEmployeeManager — 편집 폼 재직 상태 전환', () => {
 
         expect(mockCall).not.toHaveBeenCalled();
         expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('useEmployeeManager — 계정 콜러블 뒤 직원 목록 캐시 무효화', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockCall.mockResolvedValue({ data: { success: true } });
+        mockAddStatusLog.mockResolvedValue(undefined);
+    });
+
+    async function renderWith(status: MemberStatus) {
+        mockGetMembers.mockResolvedValue([member(status)]);
+        const { result } = renderHook(() => useEmployeeManager());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        mockGetMembers.mockClear();
+        return result;
+    }
+
+    it('비활성화(disableUser) 뒤 캐시를 비운 다음 목록을 다시 읽는다', async () => {
+        const result = await renderWith('active');
+        await act(async () => { await result.current.handleDeleteEmployee(member('active')); });
+
+        expect(callsTo('disableUser')).toHaveLength(1);
+        expect(mockInvalidateMembers).toHaveBeenCalledTimes(1);
+        expect(mockGetMembers).toHaveBeenCalled();
+        expect(mockInvalidateMembers.mock.invocationCallOrder[0]).toBeLessThan(mockGetMembers.mock.invocationCallOrder[0]);
+    });
+
+    it('재활성화(reactivateUser) 뒤에도 캐시를 비운 다음 목록을 다시 읽는다', async () => {
+        const result = await renderWith('disabled');
+        await act(async () => { await result.current.handleRestoreEmployee(member('disabled')); });
+
+        expect(callsTo('reactivateUser')).toHaveLength(1);
+        expect(mockInvalidateMembers).toHaveBeenCalledTimes(1);
+        expect(mockInvalidateMembers.mock.invocationCallOrder[0]).toBeLessThan(mockGetMembers.mock.invocationCallOrder[0]);
+    });
+
+    it('콜러블이 실패해도 캐시는 비운다(서버 쪽 일부 반영 대비)', async () => {
+        mockCall.mockRejectedValue(new Error('internal'));
+        const result = await renderWith('active');
+        await act(async () => { await result.current.handleDeleteEmployee(member('active')); });
+
+        expect(mockInvalidateMembers).toHaveBeenCalledTimes(1);
     });
 });
