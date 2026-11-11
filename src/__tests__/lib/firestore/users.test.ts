@@ -38,8 +38,11 @@ const mockSetDoc = vi.fn();
 const mockUpdateDoc = vi.fn();
 const mockDeleteDoc = vi.fn();
 const mockGetCountFromServer = vi.fn();
+const mockBatchUpdate = vi.fn();
+const mockBatchCommit = vi.fn();
 
 vi.mock('firebase/firestore', () => ({
+  writeBatch: vi.fn(() => ({ update: mockBatchUpdate, commit: mockBatchCommit })),
   doc: vi.fn((_db: unknown, col: string, id: string) => makeRef('doc', `${col}/${id}`)),
   collection: vi.fn((_db: unknown, col: string) => makeRef('collection', col)),
   getDoc: (...args: unknown[]) => mockGetDoc(...args),
@@ -66,6 +69,8 @@ import {
   getOrganizationMembers,
   getOrgMemberCounts,
   getOrganizationMembersByRole,
+  updateUsersDepartment,
+  invalidateOrganizationMembersCache,
 } from '../../../lib/firestore/users';
 import { captureError } from '../../../lib/sentry';
 import { localCache } from '../../../lib/localCache';
@@ -265,6 +270,59 @@ describe('updateUser', () => {
     expect(invalidate).not.toHaveBeenCalled();
     expect(mockCaptureError).toHaveBeenCalledWith(err, { context: 'updateUser', uid: 'u1', data });
     invalidate.mockRestore();
+  });
+});
+
+describe('updateUsersDepartment', () => {
+  it('대상 직원의 department 를 배치로 바꾸고 직원 목록 캐시를 무효화한다', async () => {
+    mockBatchCommit.mockResolvedValue(undefined);
+    const invalidate = vi.spyOn(localCache, 'invalidatePrefix');
+
+    await updateUsersDepartment(['u1', 'u2'], '새부서');
+
+    expect(mockBatchUpdate.mock.calls.map(([ref, data]) => [(ref as RefStub).path, data])).toEqual([
+      ['users/u1', { department: '새부서' }],
+      ['users/u2', { department: '새부서' }],
+    ]);
+    expect(mockBatchCommit).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith('organizationMembers_');
+    invalidate.mockRestore();
+  });
+
+  it('대상이 없으면 빈 배치를 커밋하지 않는다(invalid-argument 방지)', async () => {
+    await updateUsersDepartment([], '새부서');
+    expect(mockBatchCommit).not.toHaveBeenCalled();
+  });
+
+  it('450명 단위로 나눠 커밋한다', async () => {
+    mockBatchCommit.mockResolvedValue(undefined);
+    const uids = Array.from({ length: 451 }, (_, i) => `u${i}`);
+    await updateUsersDepartment(uids, 'A');
+    expect(mockBatchCommit).toHaveBeenCalledTimes(2);
+    expect(mockBatchUpdate).toHaveBeenCalledTimes(451);
+  });
+
+  it('커밋이 실패해도 캐시는 무효화하고, 보고 후 다시 던진다', async () => {
+    const err = new Error('denied');
+    mockBatchCommit.mockRejectedValue(err);
+    const invalidate = vi.spyOn(localCache, 'invalidatePrefix');
+
+    await expect(updateUsersDepartment(['u1'], 'A')).rejects.toBe(err);
+    expect(invalidate).toHaveBeenCalledWith('organizationMembers_');
+    expect(mockCaptureError).toHaveBeenCalledWith(err, { context: 'updateUsersDepartment', count: 1 });
+    invalidate.mockRestore();
+  });
+});
+
+describe('invalidateOrganizationMembersCache', () => {
+  it('캐시된 직원 목록을 버려 다음 조회가 서버를 다시 읽는다', async () => {
+    mockGetDocs.mockImplementation(async (q: unknown) =>
+      queryResult(q, [{ id: 'u1', data: { name: 'A', organizationId: 'org-1' } }])
+    );
+    await getOrganizationMembers('org-1');
+    invalidateOrganizationMembersCache();
+    await getOrganizationMembers('org-1');
+    expect(mockGetDocs).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   removeIds,
   removeIdEverywhere,
   dropMonths,
+  clearAllMonths,
   SCHEMA_VERSION,
   __setMonthCacheBackendForTests,
   type MonthCacheBackend,
@@ -50,6 +51,16 @@ afterEach(() => {
 });
 
 describe('monthCache', () => {
+  it('clearAllMonths 는 모든 컬렉션·기관·월 엔트리를 지운다', async () => {
+    await setMonth(COL, ORG, YM, entry([{ id: 'p1' }]));
+    await setMonth('activityRecords', 'org-2', '2026-07', entry([{ id: 'r1' }]));
+
+    await clearAllMonths();
+
+    expect(backend.store.size).toBe(0);
+    expect(await getMonth(COL, ORG, YM)).toBeNull();
+  });
+
   it('setMonth 후 getMonth 로 같은 엔트리를 돌려받는다', async () => {
     const e = entry([{ id: 'p1', date: '2026-06-01' }]);
     await setMonth(COL, ORG, YM, e);

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
-import { withCatchLog, createZodConverter } from '../../schemas/common';
+import { withCatchLog, createZodConverter, fromFirestore } from '../../schemas/common';
 import * as sentryLib from '../../lib/sentry';
 import * as Sentry from '@sentry/react';
 
@@ -86,6 +86,31 @@ describe('schemas/common', () => {
       // Fallback: returns the raw data but merged with id
       expect(result).toEqual({ id: 'doc-2', name: 'Bob', age: 'twenty' });
       expect(sentryLib.captureError).toHaveBeenCalled();
+    });
+  });
+
+  describe('fromFirestore', () => {
+    const schema = z.object({ id: z.string().catch(''), name: z.string().catch('') });
+
+    const snap = (id: string, data: Record<string, unknown>) => ({
+      id,
+      data: () => data,
+    }) as unknown as import('firebase/firestore').QueryDocumentSnapshot;
+
+    it('문서 본문의 id 필드가 스냅샷 ID 를 덮어쓰지 않는다', () => {
+      expect(fromFirestore(snap('real-id', { id: '', name: 'A' }), schema)).toEqual({ id: 'real-id', name: 'A' });
+      expect(fromFirestore(snap('real-id', { id: 'other-doc', name: 'A' }), schema)).toEqual({ id: 'real-id', name: 'A' });
+    });
+
+    it('파싱 실패 폴백(원본 반환)에서도 스냅샷 ID 가 이긴다', () => {
+      const strict = z.object({ id: z.string(), age: z.number() });
+      const result = fromFirestore(snap('real-id', { id: 'other-doc', age: 'x' }), strict);
+      expect(result).toEqual({ id: 'real-id', age: 'x' });
+      expect(sentryLib.captureError).toHaveBeenCalled();
+    });
+
+    it('스냅샷이 아닌 일반 객체는 자신의 id 를 그대로 쓴다', () => {
+      expect(fromFirestore({ id: 'plain', name: 'B' }, schema)).toEqual({ id: 'plain', name: 'B' });
     });
   });
 });

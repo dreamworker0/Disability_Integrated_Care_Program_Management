@@ -3,6 +3,7 @@ import { doc, onSnapshot, Unsubscribe, clearIndexedDbPersistence } from 'firebas
 import { db } from '../../lib/firebase';
 import { refreshTokenSilently, refreshToken } from '../../lib/tokenRefresh';
 import { logout } from '../../lib/auth';
+import { clearSessionCaches } from '../../lib/sessionCleanup';
 import { setSentryUser } from '../../lib/sentry';
 import { userSchema } from '../../schemas/user';
 import type { User as UserDoc } from '../../types/user';
@@ -22,9 +23,20 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
     // 현재 렌더링 중인 사용자 UID와 useEffect가 마지막으로 처리한 UID가 다르면 일시적 로딩 중으로 간주
     const isUserMismatched = prevUserUid.current !== (firebaseUser?.uid || null);
 
+    // 마지막으로 로그인돼 있던 사용자 — 세션이 풀리거나 다른 사용자로 바뀌는 순간을 잡아 캐시를 비운다.
+    // 앱 시작 직후(아직 인증 확인 전)의 null 은 '해제'가 아니므로 정리하지 않는다(월 델타 캐시 보존).
+    const sessionUidRef = useRef<string | null>(null);
+
     useEffect(() => {
         prevUserUid.current = firebaseUser?.uid || null;
-        
+
+        const currentSessionUid = firebaseUser && !firebaseUser.isAnonymous ? firebaseUser.uid : null;
+        if (sessionUidRef.current && sessionUidRef.current !== currentSessionUid) {
+            // 다른 탭의 로그아웃·계정 비활성화 등 logout() 을 거치지 않는 해제도 여기서 덮는다
+            void clearSessionCaches();
+        }
+        sessionUidRef.current = currentSessionUid;
+
         if (!firebaseUser || firebaseUser.isAnonymous) {
              
             setUserData(null);
