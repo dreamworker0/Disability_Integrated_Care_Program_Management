@@ -5,6 +5,7 @@
         "prebuild": "node -e \"require('fs').copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts')\"",
         "build": "tsc",
         "build:watch": "tsc --watch",
+        "type-check:tests": "tsc -p tsconfig.test.json",
         "test": "jest --verbose --testPathIgnorePatterns=emulator",
         "test:emulator": "jest --verbose --runInBand --testTimeout=30000 --testPathPatterns=\"emulator\\.test\"",
         "serve": "npm run build && firebase emulators:start --only functions",
