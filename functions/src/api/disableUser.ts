@@ -7,6 +7,7 @@
  * 비활성화된 사용자가 기존 토큰으로 계속 접근할 수 있다(무기한). restoreUser 가 대칭 복구한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeUserAccess } from "../utils/authRevocation";
 
@@ -39,6 +40,7 @@ export const disableUser = onCall(
             if (callerRole !== "admin" && callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "관리자만 직원을 비활성화할 수 있습니다.");
             }
+            assertCallerActive(callerDoc.data());
 
             // 2. 대상 사용자 존재 확인 + 교차 기관 검증 (reactivateUser 와 같은 가드를 쓴다)
             const targetDoc = await db.collection("users").doc(uid).get();
