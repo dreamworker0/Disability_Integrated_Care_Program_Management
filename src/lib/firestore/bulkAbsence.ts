@@ -9,6 +9,9 @@ import {
   query, where, orderBy, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { localCache } from '../localCache';
+import { dropMonths } from '../monthCache';
+import { chunkUnits, type BatchOp } from './batchReplace';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 
@@ -87,12 +90,12 @@ export async function bulkCreateAbsenceRecords(
     return { createdDates: [], skippedDates };
   }
 
-  // 3) Firestore writeBatch로 일괄 생성 (최대 500 ops per batch)
-  const MAX_OPS = 450; // 안전 마진
-  let opCount = 0;
-  let batch = writeBatch(db);
-
-  for (const dateStr of targetDates) {
+  // 3) 날짜 단위로 "hidden 슬롯들 + '기타' absent" 를 한 묶음(unit)으로 만들어, 한 날짜는 반드시
+  //    같은 배치로 커밋한다. 예전에는 450건마다 배치를 끊어 한 날짜가 두 배치에 걸칠 수 있었고,
+  //    뒤 배치가 실패하면 hidden 만 남고 absent 가 빠졌다. 그 날짜는 위 2) 의 "이미 기록 있음"에
+  //    걸리지 않아 재시도 때 hidden 이 중복으로 쌓였다(2026-11 감사 P0-3).
+  const units: BatchOp[][] = targetDates.map(dateStr => {
+    const unit: BatchOp[] = [];
     // 각 템플릿 슬롯에 hidden 레코드 생성
     for (const slot of templateSlots) {
       const hiddenData: ActivityRecordFormData = {
@@ -108,22 +111,17 @@ export async function bulkCreateAbsenceRecords(
         paymentApproved: false,
         paymentModified: false,
       };
-
-      const ref = doc(collection(db, COL));
-      batch.set(ref, {
-        ...hiddenData,
-        orgId,
-        createdBy: userId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      unit.push({
+        type: 'set',
+        ref: doc(collection(db, COL)),
+        data: {
+          ...hiddenData,
+          orgId,
+          createdBy: userId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
       });
-      opCount++;
-
-      if (opCount >= MAX_OPS) {
-        await batch.commit();
-        batch = writeBatch(db);
-        opCount = 0;
-      }
     }
 
     // '기타' 슬롯에 absent 레코드 생성
@@ -141,28 +139,30 @@ export async function bulkCreateAbsenceRecords(
       paymentApproved: false,
       paymentModified: false,
     };
-
-    const absentRef = doc(collection(db, COL));
-    batch.set(absentRef, {
-      ...absentData,
-      specialNote: reason,
-      orgId,
-      createdBy: userId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    unit.push({
+      type: 'set',
+      ref: doc(collection(db, COL)),
+      data: {
+        ...absentData,
+        specialNote: reason,
+        orgId,
+        createdBy: userId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
     });
-    opCount++;
+    return unit;
+  });
 
-    if (opCount >= MAX_OPS) {
+  try {
+    for (const chunk of chunkUnits(units)) {
+      const batch = writeBatch(db);
+      chunk.forEach(op => batch.set(op.ref, op.data!));
       await batch.commit();
-      batch = writeBatch(db);
-      opCount = 0;
     }
-  }
-
-  // 남은 배치 커밋
-  if (opCount > 0) {
-    await batch.commit();
+  } finally {
+    // 성공이든 중간 실패든 이미 쓴 배치가 있을 수 있다 — 화면 캐시를 서버 상태로 다시 맞춘다
+    await invalidateAbsenceCaches(orgId, targetDates);
   }
 
   return { createdDates: targetDates, skippedDates };
@@ -208,12 +208,25 @@ export async function bulkDeleteAbsenceRecords(
 
   // writeBatch로 일괄 삭제
   const MAX_OPS = 450;
-  for (let i = 0; i < idsToDelete.length; i += MAX_OPS) {
-    const chunk = idsToDelete.slice(i, i + MAX_OPS);
-    const batch = writeBatch(db);
-    chunk.forEach(id => batch.delete(doc(db, COL, id)));
-    await batch.commit();
+  try {
+    for (let i = 0; i < idsToDelete.length; i += MAX_OPS) {
+      const chunk = idsToDelete.slice(i, i + MAX_OPS);
+      const batch = writeBatch(db);
+      chunk.forEach(id => batch.delete(doc(db, COL, id)));
+      await batch.commit();
+    }
+  } finally {
+    // 삭제는 월 델타 동기화(updatedAt 워터마크)로 잡히지 않아, 캐시를 버리지 않으면
+    // 지운 결석 기록이 화면에 남는다
+    await invalidateAbsenceCaches(orgId, dates);
   }
 
   return idsToDelete.length;
+}
+
+/** 영향받은 월의 델타 캐시와 메모리 캐시를 버린다. 캐시 정리 실패는 원래 결과·오류를 가리지 않는다. */
+async function invalidateAbsenceCaches(orgId: string, dates: string[]): Promise<void> {
+  const months = [...new Set(dates.map(d => d.slice(0, 7)).filter(m => m.length === 7))];
+  try { await dropMonths(COL, orgId, months); } catch { /* 다음 syncMonth 가 바로잡는다 */ }
+  localCache.invalidatePrefix('activityRecords_');
 }

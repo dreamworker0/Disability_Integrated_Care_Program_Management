@@ -147,30 +147,38 @@ export async function uploadExcelActivityPlansBatch(
   uid: string,
   plans: ActivityPlanFormData[]
 ): Promise<void> {
-  // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
-  await replaceByKeyPairsBatch(COL, orgId, plans, {
-    keyFields: ['date', 'group'],
-    keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
-    buildDoc: p => {
-      if (!p.beneficiaryId) {
-        logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
-        return null;
-      }
-      const parsedData = ActivityPlanFormDataSchema.parse(p);
-      // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
-      delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
-      return {
-        ...parsedData,
-        orgId,
-        createdBy: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-    },
-  });
-
   // 대량 교체이므로 영향받은 월의 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
   const affectedMonths = [...new Set(plans.map(p => (p.date || '').slice(0, 7)).filter(m => m.length === 7))];
+
+  // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
+  try {
+    await replaceByKeyPairsBatch(COL, orgId, plans, {
+      keyFields: ['date', 'group'],
+      keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
+      buildDoc: p => {
+        if (!p.beneficiaryId) {
+          logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
+          return null;
+        }
+        const parsedData = ActivityPlanFormDataSchema.parse(p);
+        // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
+        delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
+        return {
+          ...parsedData,
+          orgId,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+      },
+    });
+  } catch (error) {
+    // 앞 배치는 이미 반영됐을 수 있다 — 캐시를 버려 화면이 서버 상태로 다시 맞춰지게 한다.
+    // 캐시 정리 실패가 원래 오류를 가리지 않게 삼킨다(다음 syncMonth 가 바로잡는다).
+    try { await dropMonths(COL, orgId, affectedMonths); } catch { /* 다음 syncMonth 가 바로잡는다 */ }
+    throw error;
+  }
+
   await dropMonths(COL, orgId, affectedMonths);
 }
 

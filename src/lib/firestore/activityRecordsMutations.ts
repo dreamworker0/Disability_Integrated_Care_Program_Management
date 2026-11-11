@@ -164,27 +164,36 @@ export async function uploadActivityRecordsBatch(
   uid: string,
   records: ActivityRecordFormData[]
 ): Promise<number> {
+  const affectedMonths = [...new Set(records.map(r => (r.date || '').slice(0, 7)).filter(m => m.length === 7))];
+
   // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
-  await replaceByKeyPairsBatch(COL, orgId, records, {
-    keyFields: ['date', 'beneficiaryId'],
-    keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
-    buildDoc: r => {
-      const parsedData = ActivityRecordFormDataSchema.parse(r);
-      return {
-        ...parsedData,
-        orgId,
-        // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
-        yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
-        createdBy: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-    },
-  });
+  try {
+    await replaceByKeyPairsBatch(COL, orgId, records, {
+      keyFields: ['date', 'beneficiaryId'],
+      keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
+      buildDoc: r => {
+        const parsedData = ActivityRecordFormDataSchema.parse(r);
+        return {
+          ...parsedData,
+          orgId,
+          // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
+          yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+      },
+    });
+  } catch (error) {
+    // 앞 배치는 이미 반영됐을 수 있다 — 캐시를 버려 화면이 서버 상태로 다시 맞춰지게 한다.
+    // 캐시 정리 실패가 원래 오류를 가리지 않게 삼킨다(다음 syncMonth 가 바로잡는다).
+    try { await dropMonths(COL, orgId, affectedMonths); } catch { /* 다음 syncMonth 가 바로잡는다 */ }
+    localCache.invalidatePrefix('activityRecords_');
+    throw error;
+  }
 
   // 대량 교체이므로 영향받은 월의 델타 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
   // — uploadExcelActivityPlansBatch(activityPlans.ts)와 동일 패턴
-  const affectedMonths = [...new Set(records.map(r => (r.date || '').slice(0, 7)).filter(m => m.length === 7))];
   await dropMonths(COL, orgId, affectedMonths);
   // 메모리 TTL 캐시도 함께 무효화 — 60초 stale 방지 + 하이브리드 리스너의 재동기화 트리거
   // (이 호출이 없으면 교체-삭제된 옛 기록이 주기 재대조까지 화면에 남는다). dropMonths 이후에

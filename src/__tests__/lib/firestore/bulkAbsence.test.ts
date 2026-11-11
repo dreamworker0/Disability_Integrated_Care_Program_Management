@@ -27,9 +27,17 @@ vi.mock('../../../lib/firebase', () => ({
   db: {},
 }));
 
+const mockDropMonths = vi.fn().mockResolvedValue(undefined);
+vi.mock('../../../lib/monthCache', () => ({
+  dropMonths: (...args: unknown[]) => mockDropMonths(...args),
+}));
+
 describe('bulkAbsence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // 일부 테스트가 구현을 바꾸므로 기본 동작으로 되돌린다(clearAllMocks 는 구현을 유지한다)
+    mockSet.mockReset();
+    mockCommit.mockReset().mockResolvedValue(undefined);
   });
 
   describe('bulkCreateAbsenceRecords', () => {
@@ -109,13 +117,40 @@ describe('bulkAbsence', () => {
         holidays: {},
       };
 
-      // 총 레코드: 5일 * 151 = 755개
-      // MAX_OPS가 450이므로 450개에서 1번 커밋, 나머지 305개에서 1번 커밋 -> 총 2번 커밋
+      // 총 레코드: 5일 * 151 = 755개.
+      // 한 날짜(151건)는 쪼개지 않으므로 450 이하로 2일씩 묶인다: 302 / 302 / 151 -> 총 3번 커밋
+      const setsPerCommit: number[] = [];
+      let sinceLast = 0;
+      mockSet.mockImplementation(() => { sinceLast++; });
+      mockCommit.mockImplementation(async () => { setsPerCommit.push(sinceLast); sinceLast = 0; });
+
       const result = await bulkCreateAbsenceRecords('org-1', 'admin-1', params);
-      
+
       expect(result.createdDates).toHaveLength(5);
       expect(mockSet).toHaveBeenCalledTimes(755);
-      expect(mockCommit).toHaveBeenCalledTimes(2);
+      expect(setsPerCommit).toEqual([302, 302, 151]);
+    });
+
+    it('중간 배치가 실패해도 한 날짜가 hidden 만 남는 반쪽 상태로 커밋되지 않는다', async () => {
+      (getDocs as ReturnType<typeof vi.fn>).mockResolvedValue({ docs: [] });
+      const manySlots = Array.from({ length: 150 }, (_, i) => `Slot${i}`);
+      const committed: number[] = [];
+      let sinceLast = 0;
+      mockSet.mockImplementation(() => { sinceLast++; });
+      mockCommit
+        .mockImplementationOnce(async () => { committed.push(sinceLast); sinceLast = 0; })
+        .mockRejectedValueOnce(new Error('network'));
+
+      await expect(bulkCreateAbsenceRecords('org-1', 'admin-1', {
+        beneficiaryId: 'user-1', beneficiaryName: '테스트 유저',
+        startDate: '2024-01-01', endDate: '2024-01-05',
+        reason: '사유', templateSlots: manySlots, holidays: {},
+      })).rejects.toThrow('network');
+
+      // 커밋된 쓰기는 날짜(151건) 단위로 딱 떨어진다
+      expect(committed).toEqual([302]);
+      // 앞 배치는 반영됐으므로 실패해도 해당 월 캐시를 버린다
+      expect(mockDropMonths).toHaveBeenCalledWith('activityRecords', 'org-1', ['2024-01']);
     });
 
     it('Firestore 오류 발생 시 예외를 던진다', async () => {
