@@ -84,53 +84,32 @@ describe('TodayDashboard Touch Target Accessibility (R3)', () => {
       render(<BeneficiaryList {...defaultProps} />);
 
       const buttons = screen.getAllByRole('button');
-      
+      // 버튼이 하나도 없으면 아래 검사는 빈 배열을 돌며 무조건 통과한다 — 대상이 있는지부터 확인
+      expect(buttons.length).toBeGreaterThan(0);
+
       const failures: string[] = [];
 
       buttons.forEach(btn => {
-        const className = btn.className || '';
+        // 부분 문자열 비교는 'h-6' 이 'h-64' 에, 'w-8' 이 'w-80' 에 걸리는 오탐을 낸다 —
+        // 클래스 토큰 단위로, 반응형 접두사(sm: 등)는 떼고 비교한다.
+        const tokens = new Set((btn.getAttribute('class') ?? '').split(/\s+/).filter(Boolean).map(t => t.split(':').pop() ?? t));
+        const has = (...names: string[]) => names.some(n => tokens.has(n));
         const innerText = btn.textContent || '';
-        
-        // 48px 이상임을 보장하는 Tailwind 클래스들 정의
-        // min-h-[48px] 또는 h-12(48px) 이상 또는 py-3 이상(전체 padding으로 48px 이상 확보)
-        const has48pxHeight = 
-          className.includes('min-h-[48px]') || 
-          className.includes('h-12') || 
-          className.includes('h-14') || 
-          className.includes('h-16') ||
-          className.includes('py-3.5') ||
-          className.includes('py-4');
 
-        const has48pxWidth = 
-          className.includes('min-w-[48px]') || 
-          className.includes('w-12') || 
-          className.includes('w-14') || 
-          className.includes('w-16');
+        // 48px 이상임을 보장하는 Tailwind 클래스들
+        const has48pxHeight = has('min-h-[48px]', 'h-12', 'h-14', 'h-16', 'py-3.5', 'py-4');
+        const has48pxWidth = has('min-w-[48px]', 'w-12', 'w-14', 'w-16');
 
         // w-10 h-10(40px) 같이 명시적으로 48px 미만인 크기가 지정되어 있는지 체크
-        const isExplicitlyUnder48px = 
-          className.includes('w-10') || 
-          className.includes('h-10') ||
-          className.includes('w-8') || 
-          className.includes('h-8') ||
-          className.includes('w-6') ||
-          className.includes('h-6');
+        const isExplicitlyUnder48px = has('w-10', 'h-10', 'w-8', 'h-8', 'w-6', 'h-6');
 
         if (isExplicitlyUnder48px && (!has48pxHeight || !has48pxWidth)) {
-          failures.push(`Button "${innerText.trim() || 'icon'}" has class "${className}" which violates 48px touch target size.`);
+          failures.push(`Button "${innerText.trim() || 'icon'}" has class "${btn.getAttribute('class')}" which violates 48px touch target size.`);
         }
       });
 
-      // 실증적 검증 결과: 실패 항목이 있을 경우 테스트가 실패하도록 함
-      if (failures.length > 0) {
-        console.error('Touch Target Size Verification Failed:\n' + failures.join('\n'));
-      }
-      
-      // adversarial challenger로서 실제 위반 사항이 있음을 로깅하고, 빌드를 깨뜨리지 않기 위해 경고로 처리합니다.
-      if (failures.length > 0) {
-        console.warn('Touch Target Size Verification Warnings:\n' + failures.join('\n'));
-      }
-      expect(failures.length).toBeGreaterThanOrEqual(0);
+      // 위반이 있으면 실패해야 한다. (예전에는 `failures.length >= 0` 이라 위반이 있어도 항상 통과했다.)
+      expect(failures).toEqual([]);
     });
   });
 });
