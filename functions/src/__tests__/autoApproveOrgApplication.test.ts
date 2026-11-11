@@ -264,6 +264,15 @@ describe("autoApproveOrgApplication — OCR 결과 재사용 vs 재분석", () =
         expect(org().status).toBe("approved");
     });
 
+    it("접수 단계가 일일 OCR 캡으로 건너뛴 건은 트리거도 OCR 하지 않고 pending 으로 둔다", async () => {
+        await createAndRun(pendingOrg({ ocrSkippedReason: "daily_cap" }));
+
+        expect(deps.downloadFile).not.toHaveBeenCalled();
+        expect(deps.analyze).not.toHaveBeenCalled();
+        expect(org().status).toBe("pending");
+        expect(db.updates).toHaveLength(0);
+    });
+
     it("저장된 nameMatch 가 없으면 추출 기관명과 공백·대소문자 무시로 다시 대조한다", async () => {
         const detail = passingDetail({ extractedName: "행복 사회복지관" });
         delete detail.nameMatch;
