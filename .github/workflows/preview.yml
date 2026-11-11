@@ -7,10 +7,11 @@ on:
       - '**.md'
       - 'docs/**'
 
+# GITHUB_TOKEN 최소 권한. 아래 배포 스텝은 repoToken 을 넘기지 않아 체크런·PR 코멘트를 만들지
+# 않으므로 checks/pull-requests 쓰기가 필요 없다(2026-11 감사 P2 에서 뺐다).
+# repoToken 을 다시 넘기려면 그때 checks: write · pull-requests: write 를 함께 연다.
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
 
 concurrency:
   group: preview-${{ github.ref }}
@@ -49,8 +50,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # 시크릿은 env 로 넘겨 글자 그대로 쓴다 — ci.yml 의 같은 스텝 주석 참고.
       - name: Create .env file
-        run: echo "${{ secrets.ENV_FILE }}" > .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: printf '%s\n' "$ENV_FILE" > .env
 
       - name: Build
         run: npm run build
