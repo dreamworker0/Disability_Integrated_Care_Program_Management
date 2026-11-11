@@ -81,7 +81,7 @@ vi.mock('../../lib/logger', () => ({
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('react-hot-toast', () => ({
+vi.mock('../../lib/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 

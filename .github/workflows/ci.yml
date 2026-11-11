@@ -80,6 +80,19 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      # 루트 tsconfig 는 src 만 본다(include: ["src"], src/__tests__ 제외). 테스트·스크립트·E2E 코드는
+      # 각자 tsconfig 가 있고, Vitest·tsx·Playwright 는 타입을 지우고 돌기 때문에 여기서 따로 검사한다.
+      # pre-push 에는 있었지만 CI 에는 빠져 있어, --no-verify·웹 편집 경로로 타입 오류가 master 에 들어올 수 있었다
+      # (2026-11 감사 P0-5).
+      - name: Type check (tests, scripts, e2e)
+        run: npm run type-check:tests && npm run type-check:scripts && npm run type-check:e2e
+
+      # 운영 의존성 Critical·High 취약점이면 실패한다(scripts/security-audit.ts — 근거 있는 ALLOWLIST 만 예외).
+      # master 머지가 곧 배포라 pre-push 만으로는 막을 수 없다. 레지스트리 장애로 npm audit 이 결과를 못
+      # 내면 스크립트가 실패로 처리한다.
+      - name: Dependency audit (production)
+        run: npm run audit
+
       # ts-jest가 diagnostics:false라 단위테스트가 타입에러를 못 잡으므로 CI에서 별도 검증.
       # prebuild가 ../src/lib/faqData.ts를 functions/src로 복사한다(임포트 해소에 필요).
       - name: Type check (functions)

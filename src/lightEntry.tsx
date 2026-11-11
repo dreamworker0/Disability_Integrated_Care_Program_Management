@@ -23,6 +23,7 @@ import ReleaseNotesPage from './components/auth/ReleaseNotesPage';
 import FAQPage from './components/auth/FAQPage';
 import InstallPrompt from './components/common/InstallPrompt';
 import IOSInstallPrompt from './components/common/IOSInstallPrompt';
+import { ToastProviderWrapper } from './hooks/ToastProvider';
 
 export function renderLightApp() {
     const rootEl = document.getElementById('root')!;
@@ -44,6 +45,7 @@ export function renderLightApp() {
 
     lightRoot.render(
         <StrictMode>
+            <ToastProviderWrapper>
             <BrowserRouter>
                 <Routes>
                     <Route path="/" element={<LandingPage />} />
@@ -58,6 +60,7 @@ export function renderLightApp() {
                 <InstallPrompt />
                 <IOSInstallPrompt />
             </BrowserRouter>
+            </ToastProviderWrapper>
         </StrictMode>,
     );
 }

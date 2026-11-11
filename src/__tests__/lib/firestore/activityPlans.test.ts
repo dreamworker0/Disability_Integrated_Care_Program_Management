@@ -382,11 +382,18 @@ describe('uploadExcelActivityPlansBatch', () => {
     expect(mockReplaceByKeyPairsBatch.mock.invocationCallOrder[0]).toBeLessThan(mockDropMonths.mock.invocationCallOrder[0]);
   });
 
-  it('교체 배치가 실패하면 캐시를 폐기하지 않고 에러를 전파한다', async () => {
+  it('교체 배치가 실패해도 캐시를 폐기하고(앞 배치는 이미 반영됐을 수 있다) 에러를 전파한다', async () => {
     mockReplaceByKeyPairsBatch.mockRejectedValueOnce(new Error('commit failed'));
 
     await expect(uploadExcelActivityPlansBatch('org-1', 'uid-1', [form()])).rejects.toThrow('commit failed');
-    expect(mockDropMonths).not.toHaveBeenCalled();
+    expect(mockDropMonths).toHaveBeenCalledTimes(1);
+  });
+
+  it('실패 후 캐시 폐기마저 실패해도 원래 오류를 전파한다', async () => {
+    mockReplaceByKeyPairsBatch.mockRejectedValueOnce(new Error('commit failed'));
+    mockDropMonths.mockRejectedValueOnce(new Error('idb failed'));
+
+    await expect(uploadExcelActivityPlansBatch('org-1', 'uid-1', [form()])).rejects.toThrow('commit failed');
   });
 });
 

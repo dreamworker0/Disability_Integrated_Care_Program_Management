@@ -3,7 +3,7 @@ import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { useScheduleExclusion } from '../../hooks/useScheduleExclusion';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend } from 'date-fns';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import type { ClassMatching } from '../../types/classMatching';
 import type { ActivityRecord } from '../../types/activityRecord';
 import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../../lib/firestore/activityRecords';

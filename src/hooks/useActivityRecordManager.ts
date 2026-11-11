@@ -18,7 +18,7 @@ import { isBeneficiaryActiveInMonth } from '../lib/beneficiaryUtils';
 import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 import type { ActivityRecordFormData } from '../types/activityRecord';
 import type { Program } from '../types/program';
-import toast from 'react-hot-toast';
+import toast from '../lib/toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ClassMatching } from '../types/classMatching';
 import type { User as AppUser } from '../types/user';

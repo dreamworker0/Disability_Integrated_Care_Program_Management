@@ -4,7 +4,7 @@ import { useFontSizeStore } from '../store/useFontSizeStore';
 import { useAuth } from './useAuth';
 import { updateUser } from '../lib/firestore/users';
 import { logger } from '../lib/logger';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/toast';
 
 export function useAppInitialization() {
   const theme = useThemeStore(state => state.theme);
