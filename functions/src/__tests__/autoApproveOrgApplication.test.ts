@@ -283,6 +283,28 @@ describe("autoApproveOrgApplication — OCR 결과 재사용 vs 재분석", () =
         expect(org().status).toBe("pending");
     });
 
+    it("저장된 nameMatch=true 라도 짧은 신청명의 느슨한 부분일치면 승인하지 않는다", async () => {
+        // 예전 규칙(포함이면 일치)으로 기록된 true 가 들어와도 현재 규칙으로 다시 판정한다.
+        const data = pendingOrg({
+            name: "복지",
+            aiVerifyDetail: passingDetail({ extractedName: "사단법인 한국장애인복지협회", nameMatch: true }),
+        });
+        db.seed("organizations", ORG_ID, data);
+        await processOrgApplication(ORG_ID, data, IMAGE, deps);
+
+        expect(org().status).toBe("pending");
+        expect((org().aiVerifyDetail as DocData).nameMatch).toBe(false);
+    });
+
+    it("법인격 표기만 다른 이름은 같은 기관으로 보고 승인한다", async () => {
+        const detail = passingDetail({ extractedName: "사회복지법인 행복사회복지관" });
+        delete detail.nameMatch;
+
+        await createAndRun(pendingOrg({ aiVerifyDetail: detail }));
+
+        expect(org().status).toBe("approved");
+    });
+
     it("저장된 nameMatch=false 는 추출 기관명이 같아 보여도 그대로 존중한다", async () => {
         await createAndRun(pendingOrg({ aiVerifyDetail: passingDetail({ nameMatch: false }) }));
 
