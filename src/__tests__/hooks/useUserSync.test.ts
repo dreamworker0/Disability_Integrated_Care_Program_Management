@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 // ─────────────────────────────────────────────
@@ -12,6 +12,7 @@ type ErrCallback = (err: object) => void;
 let captureUserCallback: SnapCallback = () => {};
 let captureUserErrCallback: ErrCallback = () => {};
 let captureOrgCallback: SnapCallback = () => {};
+let captureOrgErrCallback: ErrCallback = () => {};
 let onSnapshotCallCount = 0;
 
 const mockUnsubscribeUser = vi.fn();
@@ -32,6 +33,7 @@ vi.mock('firebase/firestore', () => ({
         }
         // organizations 감시
         captureOrgCallback = callback as SnapCallback;
+        captureOrgErrCallback = (errCallback as ErrCallback) ?? (() => {});
         return mockUnsubscribeOrg;
     }),
 }));
@@ -73,6 +75,7 @@ vi.mock('../../lib/toast', () => ({
 // 테스트 대상 import (mock 선언 이후)
 // ─────────────────────────────────────────────
 import { useUserSync } from '../../hooks/auth/useUserSync';
+import { clearIndexedDbPersistence } from 'firebase/firestore';
 
 // ─────────────────────────────────────────────
 // 헬퍼: 가짜 Firebase 유저 생성
@@ -106,6 +109,7 @@ describe('useUserSync', () => {
         captureUserCallback = () => {};
         captureUserErrCallback = () => {};
         captureOrgCallback = () => {};
+        captureOrgErrCallback = () => {};
     });
 
     // ─────────────────────────────────
@@ -443,6 +447,85 @@ describe('useUserSync', () => {
 
             expect(result.current.userData).toBeNull();
             expect(mockRefreshToken).not.toHaveBeenCalled();
+        });
+
+        // AI_RULES Rule 2 — 권한 거부를 받자마자 로그아웃·캐시 삭제로 가지 않고, 토큰 갱신 후 재구독한다.
+        describe('재시도 단계에서는 세션을 건드리지 않는다 (AI_RULES Rule 2)', () => {
+            beforeEach(() => {
+                vi.useFakeTimers();
+                vi.spyOn(console, 'debug').mockImplementation(() => {});
+            });
+
+            afterEach(() => {
+                vi.useRealTimers();
+                vi.restoreAllMocks();
+            });
+
+            it('첫 권한 거부에서는 로그아웃·캐시 삭제 없이 토큰을 갱신하고 1초 뒤 재구독한다', async () => {
+                const user = makeFirebaseUser('uid-rule2');
+                renderHook(() => useUserSync(user as never));
+                expect(onSnapshotCallCount).toBe(1);
+
+                await act(async () => {
+                    captureUserErrCallback({ code: 'permission-denied' });
+                    await Promise.resolve();
+                });
+
+                expect(mockRefreshToken).toHaveBeenCalledWith(user);
+                expect(mockUnsubscribeUser).toHaveBeenCalledTimes(1);
+                expect(mockLogout).not.toHaveBeenCalled();
+                expect(clearIndexedDbPersistence).not.toHaveBeenCalled();
+
+                await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+                expect(onSnapshotCallCount).toBe(1);
+                await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+                expect(onSnapshotCallCount).toBe(2);
+                expect(mockLogout).not.toHaveBeenCalled();
+            });
+
+            it('토큰 갱신이 실패해도 로그아웃하지 않고 재구독을 시도한다', async () => {
+                mockRefreshToken.mockRejectedValueOnce(Object.assign(new Error('net'), { code: 'auth/network-request-failed' }));
+                const user = makeFirebaseUser('uid-rule2-fail');
+                renderHook(() => useUserSync(user as never));
+
+                await act(async () => {
+                    captureUserErrCallback({ code: 'permission-denied' });
+                    await vi.advanceTimersByTimeAsync(1000);
+                });
+
+                expect(onSnapshotCallCount).toBe(2);
+                expect(mockLogout).not.toHaveBeenCalled();
+                expect(clearIndexedDbPersistence).not.toHaveBeenCalled();
+            });
+
+            it('기관 상태 감시의 첫 권한 거부도 로그아웃 없이 토큰 갱신 후 기관 감시만 재구독한다', async () => {
+                const user = makeFirebaseUser('uid-org-rule2');
+                const { result } = renderHook(() => useUserSync(user as never));
+
+                await act(async () => {
+                    captureUserCallback(
+                        makeSnap(true, { name: '김관리', role: 'admin', organizationId: 'org-1' }, 'uid-org-rule2')
+                    );
+                    await mockRefreshTokenSilently.mock.results[0]?.value;
+                });
+                expect(onSnapshotCallCount).toBe(2);
+
+                await act(async () => {
+                    captureOrgErrCallback({ code: 'permission-denied' });
+                    await Promise.resolve();
+                });
+
+                expect(mockRefreshToken).toHaveBeenCalledWith(user);
+                expect(mockUnsubscribeOrg).toHaveBeenCalledTimes(1);
+                expect(mockUnsubscribeUser).not.toHaveBeenCalled();
+                expect(mockLogout).not.toHaveBeenCalled();
+                // 사용자 정보는 그대로 유지된다 — 화면이 로그인 상태를 잃지 않는다
+                expect(result.current.userData?.name).toBe('김관리');
+
+                await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+                expect(onSnapshotCallCount).toBe(3);
+                expect(mockLogout).not.toHaveBeenCalled();
+            });
         });
     });
 });
