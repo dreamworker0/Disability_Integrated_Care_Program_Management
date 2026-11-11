@@ -88,6 +88,23 @@ describe('integrated care theme', () => {
     // 다른 테스트의 수십 배라, 커버리지·동시 lint 로 부하가 걸린 실행에서 기본 5초를 넘겨 간헐 실패했다(2026-10-14).
   }, 30_000);
 
+  it('full-screen pages that follow dark mode give their light page background a dark: pairing', () => {
+    // 약관·개인정보·승인 대기 화면은 다크 모드에서 카드·글자만 다크로 바뀌고 페이지 배경은 라이트로 남아,
+    // 밝은 배경 위 밝은 글자가 됐다(승인 대기 제목 surface-100 on surface-50 1.07:1, 약관 '돌아가기' 2.44:1).
+    // 라이트 고정(useForceLightMode) 화면만 예외다.
+    const offenders = listSourceFiles('src/components').flatMap((file) => {
+      const source = readFileSync(file, 'utf8');
+      if (/\buseForceLightMode\(\)/.test(source)) return [];
+      return source
+        .split('\n')
+        .map((text, i) => ({ text, line: i + 1 }))
+        .filter(({ text }) => /\bmin-h-screen\b/.test(text) && /\b(?:bg|from)-(?:white|surface-(?:50|100)|primary-50)\b/.test(text))
+        .filter(({ text }) => !/\bdark:(?:bg|from)-/.test(text))
+        .map(({ line }) => `${file}:${line}`);
+    });
+    expect(offenders).toEqual([]);
+  }, 30_000);
+
   it('reduces motion for users who ask for it', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*animation-duration: 1ms !important/);
   });
