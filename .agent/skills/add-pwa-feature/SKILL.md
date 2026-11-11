@@ -22,8 +22,8 @@ description: "서비스워커/프리캐시/오프라인 UX/설치·업데이트 
 
 - **FCM SW를 고칠 때는 템플릿을 수정한다.** `public/firebase-messaging-sw.js`는 빌드 산출물이라 직접 고쳐도 다음 빌드에서 덮어써진다.
 - 앱 SW 설정(`vite.config.js`의 `VitePWA` 블록): `registerType: 'autoUpdate'`, `manifest: false`(→ `public/manifest.json`을 직접 사용), `strategies: 'injectManifest'`.
-- 프리캐시 대상은 `injectManifest.globPatterns`(js/css/html/svg/png/woff2/webp). 특정 화면에서만 쓰는 무거운 청크(`excel-*`, `recharts-*`, `xlsx-*`, `image-*`)는 `globIgnores`로 프리캐시에서 빼고 `src/sw.ts`의 런타임 캐싱에 맡긴다 (초기 SW 설치 용량 최적화).
-- `src/sw.ts`가 담당하는 것: 프리캐시(`precacheAndRoute`) + SPA 네비게이션 폴백(`/__/auth/` denylist) + 런타임 캐싱(Google Fonts `CacheFirst`, Firebase Storage `StaleWhileRevalidate`) + navigation preload 비활성화.
+- 프리캐시 대상은 `injectManifest.globPatterns`(js/css/html/svg/png/woff2/webp). 특정 화면에서만 쓰는 무거운 청크(`excel-*`, `recharts-*`, `xlsx-*`, `image-*`, 바우처 파서 워커 `voucherParser.worker-*`)는 `globIgnores`로 프리캐시에서 빼고 `src/sw.ts`의 런타임 캐싱(`heavy-chunks`, 해시 파일명이라 `CacheFirst`)에 맡긴다 (초기 SW 설치 용량 최적화). 접두사 목록은 `src/lib/swHeavyChunks.ts` 한 곳이고, 테스트가 `globIgnores`와 대조한다 — 새 청크는 두 곳을 같이 고친다.
+- `src/sw.ts`가 담당하는 것: 프리캐시(`precacheAndRoute`) + SPA 네비게이션 폴백(`/__/auth/` denylist) + 런타임 캐싱(Google Fonts `CacheFirst`, Firebase Storage `StaleWhileRevalidate`, 무거운 해시 청크 `CacheFirst`) + navigation preload 비활성화.
 
 ## 2. ⛔ R2 지뢰 — 프리캐시 중복 리비전 (2026-06-12 장애)
 
