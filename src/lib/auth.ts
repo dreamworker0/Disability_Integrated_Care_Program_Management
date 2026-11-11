@@ -76,4 +76,15 @@ export const logout = async () => {
         // 청크 로드 실패 등 — 로그아웃 자체는 끝났으므로 호출부에 실패로 알리지 않는다
         logger.warn('로그아웃 후 캐시 정리 실패:', error);
     }
+    // 마지막으로 Firestore 자체의 오프라인 캐시(IndexedDB — 이용자 기록이 가장 많이 남는 곳)를 지우고
+    // 로그인 화면으로 새로 연다. Firestore 를 종료해야만 지울 수 있어 이 페이지는 다시 쓸 수 없다(→ firestorePurge).
+    // 공용 PC 에서 다음 사용자에게 이전 사용자의 이용자 정보가 남지 않게 하기 위함이다.
+    try {
+        const { purgeFirestoreAndReload } = await import('./firestorePurge');
+        await purgeFirestoreAndReload();
+    } catch (error) {
+        // 청크 로드 실패 등 — 그래도 새로 열어 종료됐을 수 있는 Firestore 를 쓰지 않게 한다
+        logger.warn('로그아웃 후 Firestore 캐시 정리 실패:', error);
+        window.location.replace('/login');
+    }
 };
