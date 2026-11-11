@@ -59,5 +59,19 @@ describe('localCache', () => {
       expect(cb1).toHaveBeenCalledTimes(1);
       expect(cb2).toHaveBeenCalledTimes(1);
     });
+
+    it('clear({ silent: true })는 비우기만 하고 통지하지 않는다', async () => {
+      const cb = vi.fn();
+      const unsub = localCache.subscribe('silent_', cb);
+      const fetcher = vi.fn().mockResolvedValue(['x']);
+      await localCache.getOrFetch('silent_k', fetcher);
+
+      localCache.clear({ silent: true });
+
+      expect(cb).not.toHaveBeenCalled();
+      await localCache.getOrFetch('silent_k', fetcher);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      unsub();
+    });
   });
 });

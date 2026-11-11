@@ -58,6 +58,12 @@ vi.mock('../../lib/sentry', () => ({
     setSentryUser: vi.fn(),
 }));
 
+const mockClearSessionCaches = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('../../lib/sessionCleanup', () => ({
+    clearSessionCaches: () => mockClearSessionCaches(),
+}));
+
 vi.mock('../../lib/toast', () => ({
     toast: { error: vi.fn() },
     default: { error: vi.fn() },
@@ -305,6 +311,48 @@ describe('useUserSync', () => {
             // B 유저로 교체 → isUserMismatched = true → effectiveLoading = true
             rerender({ user: userB });
             expect(result.current.loading).toBe(true);
+        });
+    });
+
+    // ─────────────────────────────────
+    // 5-1) 세션 해제 시 캐시 정리
+    // ─────────────────────────────────
+    describe('세션 해제 시 캐시 정리', () => {
+        it('앱 시작 직후의 null(인증 확인 전)에서는 캐시를 비우지 않는다', () => {
+            const { rerender } = renderHook(
+                ({ user }) => useUserSync(user as never),
+                { initialProps: { user: null as ReturnType<typeof makeFirebaseUser> | null } }
+            );
+            rerender({ user: makeFirebaseUser('uid-A') });
+            expect(mockClearSessionCaches).not.toHaveBeenCalled();
+        });
+
+        it('로그인 → 로그아웃(null) 전환에서 캐시를 비운다', () => {
+            const { rerender } = renderHook(
+                ({ user }) => useUserSync(user as never),
+                { initialProps: { user: makeFirebaseUser('uid-A') as ReturnType<typeof makeFirebaseUser> | null } }
+            );
+            expect(mockClearSessionCaches).not.toHaveBeenCalled();
+            rerender({ user: null });
+            expect(mockClearSessionCaches).toHaveBeenCalledTimes(1);
+        });
+
+        it('다른 사용자로 바로 바뀌어도 캐시를 비운다', () => {
+            const { rerender } = renderHook(
+                ({ user }) => useUserSync(user as never),
+                { initialProps: { user: makeFirebaseUser('uid-A') } }
+            );
+            rerender({ user: makeFirebaseUser('uid-B') });
+            expect(mockClearSessionCaches).toHaveBeenCalledTimes(1);
+        });
+
+        it('같은 사용자의 재렌더(새 User 객체)에서는 비우지 않는다', () => {
+            const { rerender } = renderHook(
+                ({ user }) => useUserSync(user as never),
+                { initialProps: { user: makeFirebaseUser('uid-A') } }
+            );
+            rerender({ user: makeFirebaseUser('uid-A') });
+            expect(mockClearSessionCaches).not.toHaveBeenCalled();
         });
     });
 
