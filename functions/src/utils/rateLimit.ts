@@ -138,6 +138,21 @@ export async function checkRateLimitByIp(
 }
 
 /**
+ * onCall 요청의 클라이언트 IP. 알 수 없으면 null.
+ *
+ * 비로그인 공개 콜러블(submitOrgApplication·submitPublicFeedback)은 이메일 같은 자기신고 값으로만
+ * 세면 값을 바꿔가며 무제한 호출할 수 있어서 IP 로도 센다. IP 를 모를 때 "unknown" 한 버킷으로
+ * 세면 모든 요청이 한 카운터를 공유해 정상 사용자까지 막히므로, 호출부는 null 이면 IP 상한을 건너뛴다.
+ */
+export function clientIpOf(rawRequest: { ip?: string; headers?: Record<string, unknown> } | undefined): string | null {
+    if (!rawRequest) return null;
+    if (typeof rawRequest.ip === "string" && rawRequest.ip) return rawRequest.ip;
+    const forwarded = rawRequest.headers?.["x-forwarded-for"];
+    const first = typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : "";
+    return first || null;
+}
+
+/**
  * 만료된 Rate Limit 문서 정리
  * (주의: 현재 시스템 스케줄러에서 해제되었습니다. 비용 최적화를 위해
  * GCP Firestore 콘솔에서 `expiresAt` 필드에 TTL 정책을 설정하여 수명주기를 자동 관리해야 합니다.)

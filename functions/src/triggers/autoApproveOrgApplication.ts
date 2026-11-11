@@ -16,6 +16,8 @@
  * ⚠️ OCR 은 2026-08-13 부터 submitOrgApplication 이 접수 전에 이미 수행하고 결과를 문서의
  *    aiVerifyDetail 에 남긴다. 그 값이 있으면 여기서 **다시 OCR 하지 않는다**(같은 이미지에 Gemini 두 번 = 비용 2배).
  *    aiVerifyDetail 이 없는 문서(OCR 장애로 접수된 건, 과거 문서, 다른 경로로 생성된 문서)만 직접 분석한다.
+ *    단, 접수 단계가 **일일 OCR 총량 캡**에 걸려 건너뛴 건(ocrSkippedReason: "daily_cap")은 분석하지 않고
+ *    수동 심사로 넘긴다 — 여기서 대신 돌리면 캡이 비용 방어가 되지 못한다(2026-11 외부 평가 P1).
  *
  * ⚠️ 멱등성·경합: onDocumentCreated 는 at-least-once 이므로 같은 생성 이벤트가 두 번 전달될 수 있고,
  *    OCR 중 superAdmin 이 수동 승인할 수도 있다. 이벤트 스냅샷만 믿고 승인하면 초대코드가 덮어써지고
@@ -30,7 +32,7 @@
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue, type Firestore } from "firebase-admin/firestore";
 import { analyzeOrgDocument, downloadFileAsBase64, isOrgNameMatch, type OcrResult } from "../utils/orgDocumentOcr";
-import { evaluateOrgDocument } from "../utils/orgDocumentPolicy";
+import { evaluateOrgDocument, OCR_SKIPPED_DAILY_CAP } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
@@ -129,6 +131,13 @@ export async function processOrgApplication(
 
         const prefilled = after.aiVerifyDetail;
         const hasPrefilled = !!prefilled && typeof prefilled === "object";
+
+        // 접수 단계가 일일 OCR 총량 캡에 걸려 분석을 건너뛴 건 — 여기서 OCR 을 대신 돌리면 캡이 무의미해진다.
+        // pending 유지, superAdmin 수동 검토(필요하면 신청 관리 화면의 'AI 재분석').
+        if (!hasPrefilled && after.ocrSkippedReason === OCR_SKIPPED_DAILY_CAP) {
+            console.log(`[AutoApprove] 접수 단계 OCR 일일 캡 초과 건 → OCR 생략, pending 유지: ${orgId}`);
+            return;
+        }
 
         const imagePath = imageLocation;
         if (!imagePath && !hasPrefilled) {

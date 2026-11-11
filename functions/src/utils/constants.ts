@@ -10,7 +10,7 @@ import { log } from "./helpers";
 /**
  * 비로그인 문의(submitPublicFeedback)가 feedbacks 문서에 넣는 authorUid.
  * 클라이언트는 rules 상 authorUid 를 자기 uid 로만 쓸 수 있으므로 이 값을 흉내 낼 수 없다.
- * generateFeedbackDraft 는 이 값이면 콜러블이 이미 센 것으로 보고 다시 세지 않는다.
+ * generateFeedbackDraft 는 이 값이면 로그인 사용자 상한 대신 비로그인 문의 공용 상한(publicInquiryDraft)으로 센다.
  */
 export const PUBLIC_INQUIRY_AUTHOR_UID = "public-inquiry";
 
@@ -34,6 +34,10 @@ export const DEFAULT_RATE_LIMITS = {
     // 로그인만 하면 addDoc 반복으로 Gemini(이미지 최대 5장) + Discord 를 무제한 발화시킬 수
     // 있었다. 트리거 안에서 작성자 uid 로 센다. 정상 건의는 하루 몇 건 수준이다.
     feedbackDraft: { max: 5, windowSec: 3600 },         // 작성자 uid당 시간당 5회
+    // 비로그인 문의(submitPublicFeedback → feedbacks 생성)의 AI 초안·Discord. 작성자가 모두
+    // PUBLIC_INQUIRY_AUTHOR_UID 라 **전체 공용** 상한이다. 콜러블의 이메일·IP 상한은 값을 바꾸면
+    // 우회되므로 Gemini 비용의 마지막 방어선이 여기다. 실제 비로그인 문의는 하루 몇 건 수준.
+    publicInquiryDraft: { max: 30, windowSec: 3600 },   // 전체 시간당 30회
 
     // 결제 — App Check를 끈 함수(SDK 제약)라 레이트리밋이 인증계정 남용·비용 증폭의 유일한 방어선.
     // 정상 결제는 버튼 클릭 단발성이라 분당 10회면 재시도 여유는 충분하고 무한 반복은 막는다.
