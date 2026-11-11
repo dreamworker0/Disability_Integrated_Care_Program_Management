@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { subscribeNotifications, markNotificationRead, getNotifications, deleteNotification } from '../../lib/firestore';
+import { subscribeNotifications, markNotificationsRead, getNotifications, deleteNotification } from '../../lib/firestore';
 import type { Notification } from '../../types/notification';
 import { logger } from '../../lib/logger';
 
@@ -74,10 +74,11 @@ export default function NotificationBell() {
     const handleOpen = async () => {
         setIsOpen(!isOpen);
         if (!isOpen && user) {
-            // 읽지 않은 알림 모두 읽음 처리 → 뱃지 숫자 즉시 제거
-            for (const n of notifications) {
-                markNotificationRead(n.id).catch(() => { });
-            }
+            // 읽지 않은 알림 모두 읽음 처리 → 뱃지 숫자 즉시 제거.
+            // 건마다 updateDoc 을 보내지 않고 한 번의 배치 쓰기로 묶는다.
+            markNotificationsRead(notifications.map(n => n.id)).catch(() => {
+                // 실패는 markNotificationsRead 의 captureError 가 이미 보고한다 — 다음 열 때 다시 시도된다
+            });
             const all = await getNotifications(user.uid, 20);
             setAllNotifications((all as Notification[]).map(n => ({ ...n, read: true })));
         }

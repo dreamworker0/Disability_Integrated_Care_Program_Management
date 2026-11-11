@@ -10,7 +10,7 @@ import { useBeneficiaries } from './firestore/useBeneficiaries';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
 import { useActivityRecordPopovers } from './activityRecord/useActivityRecordPopovers';
 import { useScheduleExclusion } from './useScheduleExclusion';
-import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../lib/firestore/activityRecords';
+import { confirmActivityRecord, unconfirmActivityRecord, applyActivityRecordChangesBatch, type ActivityRecordChangeUnit } from '../lib/firestore/activityRecords';
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
 import { getPrograms } from '../lib/firestore/programs';
 import { planCommonProgramInsert } from '../lib/commonProgramInsert';
@@ -284,16 +284,18 @@ export function useActivityRecordManager() {
       const createdRecords: ActivityRecord[] = [];
       const nowIso = new Date().toISOString();
 
-      // 각 구성원의 deletes/updates/creates 는 서로 다른 문서를 대상으로 하므로(디스조인트)
-      // 순차 await 대신 동시에 실행해 라운드트립 지연을 줄인다. CRUD 함수의 검증·스탬핑·
-      // 캐시 무효화 의미는 그대로 유지된다. 낙관적 병합용 누적 맵은 await 전에 동기로 채운다.
-      const writeOps: Promise<unknown>[] = [];
+      // 구성원별 "겹친 기록 삭제·분할 수정·새 블록 생성"을 한 묶음으로 모아 한 번에 원자적으로 커밋한다.
+      // 예전에는 각 쓰기를 따로 보내(Promise.all) 하나만 실패해도 나머지가 이미 반영돼, 실패 안내와
+      // 실제 데이터가 어긋나고 재제출 시 삽입 블록이 중복됐다. 낙관적 병합용 누적 맵은 커밋 전에 채운다.
+      const units: ActivityRecordChangeUnit[] = [];
+      const createdData: ActivityRecordFormData[][] = [];
       for (const m of members) {
         const name = beneficiaries.find(b => b.id === m.beneficiaryId)?.name ?? '';
         const plan = planMemberInsert(m.beneficiaryId, group, date, startTime, endTime, prog);
+        const unit: ActivityRecordChangeUnit = { deletes: [], updates: [], creates: [] };
         for (const id of plan.deletes) {
           deletedIds.push(id);
-          writeOps.push(deleteActivityRecord(id));
+          unit.deletes.push(id);
         }
         for (const u of plan.updates) {
           const fields = {
@@ -304,10 +306,10 @@ export function useActivityRecordManager() {
             status: 'completed' as const,
           };
           updatedMap.set(u.id, fields);
-          writeOps.push(updateActivityRecord(u.id, fields));
+          unit.updates.push({ id: u.id, data: fields });
         }
         for (const c of plan.creates) {
-          const data: ActivityRecordFormData = {
+          unit.creates.push({
             date,
             beneficiaryId: m.beneficiaryId,
             beneficiaryName: name,
@@ -319,15 +321,15 @@ export function useActivityRecordManager() {
             supportContent: '',
             paymentApproved: false,
             paymentModified: false,
-          };
-          writeOps.push(
-            addActivityRecord(orgId, uid, data).then(docId => {
-              createdRecords.push({ id: docId, orgId, createdBy: uid, createdAt: nowIso, updatedAt: nowIso, ...data } as ActivityRecord);
-            })
-          );
+          });
         }
+        units.push(unit);
+        createdData.push(unit.creates);
       }
-      await Promise.all(writeOps);
+      const createdIds = await applyActivityRecordChangesBatch(orgId, uid, units);
+      createdIds.forEach((ids, i) => ids.forEach((docId, j) => {
+        createdRecords.push({ id: docId, orgId, createdBy: uid, createdAt: nowIso, updatedAt: nowIso, ...createdData[i][j] } as ActivityRecord);
+      }));
 
       // 로컬 records 즉시 갱신 (실시간 스냅샷 지연 대비, id 기준 병합으로 중복 방지)
       const deletedSet = new Set(deletedIds);

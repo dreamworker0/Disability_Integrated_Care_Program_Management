@@ -119,12 +119,22 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 ### 3.1 Cloud Functions 에러 발생 시
 
 ```bash
-# 최근 에러 로그 조회
+# 최근 로그의 에러·경고를 함수별로 집계 (기본: 최근 200줄)
 npm run health
+npm run health -- --lines 1000            # 더 넓게 (최대 1000)
+npm run health -- --dry-run               # 조회 없이 대상 함수·실행 명령만 확인
 
 # 또는 Firebase CLI로 직접 확인 (예: OCR 함수만)
-firebase functions:log --only ocrDocument
+# .firebaserc 의 projects 가 일부러 비어 있으므로 --project 를 반드시 붙인다
+npx firebase-tools functions:log --only ocrDocument -n 50 --project disability-integrated-care
 ```
+
+`npm run health` 는 `functions/src/index.ts` 의 export 에서 대상 함수를 유도하고, 로그를
+`--json` 으로 받아 Cloud Logging **severity**(ERROR 이상 = 에러, WARNING = 경고)로 센다.
+로그를 읽지 못하면(미로그인·권한·네트워크) `exit 1` 이다. index.ts 에 없는 출처의 로그가
+보이면 삭제했는데 배포에 남은 함수일 수 있으니 `firebase functions:list` 로 확인한다.
+인증은 `firebase login` 계정 또는 `GOOGLE_APPLICATION_CREDENTIALS`(서비스 계정 JSON)이고,
+계정에 `logging.logEntries.list` 권한이 있어야 한다.
 
 **자주 발생하는 에러:**
 
@@ -321,8 +331,8 @@ firebase deploy --only functions
 # 보안 규칙만 배포
 firebase deploy --only firestore:rules,storage
 
-# Functions 로그 확인
-firebase functions:log -n 50
+# Functions 로그 확인 (.firebaserc 가 비어 있어 --project 필수)
+npx firebase-tools functions:log -n 50 --project disability-integrated-care
 
 # 보안 감사
 npm run audit

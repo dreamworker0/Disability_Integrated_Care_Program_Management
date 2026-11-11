@@ -1,5 +1,6 @@
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData } from "./emulator.setup";
 import fft from "firebase-functions-test";
+import { callableRequest } from "../../jest/callableRequest";
 import { createOrder } from "../api/createOrder";
 import { UNIT_PRICE_PER_BENEFICIARY } from "../utils/payment";
 
@@ -40,10 +41,7 @@ describe("Integration Test: createOrder API", () => {
     it("admin can create an order with server-computed amount", async () => {
         await seedBeneficiaries(ORG, 3);
 
-        const result = await wrappedCreateOrder({
-            data: {},
-            auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
-        });
+        const result = await wrappedCreateOrder(callableRequest({}, { uid: "admin-1", token: { role: "admin", orgId: ORG } }));
 
         expect(result.beneficiaryCount).toBe(3);
         expect(result.amount).toBe(3 * UNIT_PRICE_PER_BENEFICIARY);
@@ -60,28 +58,19 @@ describe("Integration Test: createOrder API", () => {
         await seedBeneficiaries(ORG, 2);
 
         await expect(
-            wrappedCreateOrder({
-                data: {},
-                auth: { uid: "emp-1", token: { role: "employee", orgId: ORG } as any },
-            })
+            wrappedCreateOrder(callableRequest({}, { uid: "emp-1", token: { role: "employee", orgId: ORG } }))
         ).rejects.toThrow("결제는 기관 관리자만 진행할 수 있습니다.");
     });
 
     it("rejects caller without orgId claim", async () => {
         await expect(
-            wrappedCreateOrder({
-                data: {},
-                auth: { uid: "no-org", token: { role: "admin" } as any },
-            })
+            wrappedCreateOrder(callableRequest({}, { uid: "no-org", token: { role: "admin" } }))
         ).rejects.toThrow("소속 기관 정보가 없습니다.");
     });
 
     it("rejects when the org has no beneficiaries to bill", async () => {
         await expect(
-            wrappedCreateOrder({
-                data: {},
-                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
-            })
+            wrappedCreateOrder(callableRequest({}, { uid: "admin-1", token: { role: "admin", orgId: ORG } }))
         ).rejects.toThrow("결제할 이용자가 없습니다. 이용자를 먼저 등록해 주세요.");
     });
 });

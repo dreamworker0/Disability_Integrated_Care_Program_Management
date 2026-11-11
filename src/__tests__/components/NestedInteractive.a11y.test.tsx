@@ -17,12 +17,13 @@ vi.mock('../../hooks/useAuth', () => ({
 }));
 
 const deleteNotification = vi.fn((_id: string) => Promise.resolve());
+const markNotificationsRead = vi.fn((_ids: string[]) => Promise.resolve());
 vi.mock('../../lib/firestore', () => ({
     subscribeNotifications: vi.fn((_uid: string, cb: (n: unknown[]) => void) => {
         cb([{ id: 'n1', title: '승인 완료', message: 'x', read: false }]);
         return () => {};
     }),
-    markNotificationRead: vi.fn(() => Promise.resolve()),
+    markNotificationsRead: (ids: string[]) => markNotificationsRead(ids),
     getNotifications: vi.fn(() =>
         Promise.resolve([
             { id: 'n1', title: '승인 완료', message: '자세히 https://example.com/a 참고', type: 'approval', read: false },
@@ -39,6 +40,9 @@ describe('NotificationBell', () => {
         expect(bell).toHaveAttribute('aria-expanded', 'false');
         fireEvent.click(bell);
         expect(bell).toHaveAttribute('aria-expanded', 'true');
+        // 열 때 읽지 않은 알림을 건별 쓰기가 아니라 한 번의 일괄 읽음 처리로 넘긴다
+        expect(markNotificationsRead).toHaveBeenCalledTimes(1);
+        expect(markNotificationsRead).toHaveBeenCalledWith(['n1']);
 
         const items = await screen.findAllByRole('listitem');
         expect(items).toHaveLength(2);
