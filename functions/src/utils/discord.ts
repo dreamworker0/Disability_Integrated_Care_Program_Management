@@ -41,6 +41,8 @@ export async function sendDiscordAlert({
             headers: {
                 "Content-Type": "application/json",
             },
+            // 발송은 핸들러 종료 전에 기다려지므로(sentry.flushSentry) 웹훅이 멈춰도 함수가 묶이지 않게 끊는다.
+            signal: AbortSignal.timeout(5000),
             body: JSON.stringify({
                 username: DISCORD_USERNAME,
                 embeds: [

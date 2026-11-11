@@ -2,6 +2,7 @@
  * sendAdminNotice — 기관 소속 사용자가 전체에게 공지사항 전송
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "./callerGuard";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendPushToOrg, createInAppNotificationForOrg } from "./sendNotification";
 import { checkRateLimitByUid } from "./rateLimit";
@@ -35,6 +36,7 @@ export const sendAdminNotice = onCall(
         if (!["superAdmin", "admin", "employee"].includes(userData.role as string)) {
             throw new HttpsError("permission-denied", "기관 소속 사용자만 공지를 보낼 수 있습니다.");
         }
+        assertCallerActive(userData);
 
         if (userData.organizationId !== orgId) {
             throw new HttpsError("permission-denied", "자기 기관에만 공지를 보낼 수 있습니다.");

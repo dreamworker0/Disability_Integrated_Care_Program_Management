@@ -94,6 +94,9 @@ export const updateOrganization = async (orgId: string, data: Partial<Organizati
 
 // 기관 Soft delete (30일 내 복구 가능)
 // 소속 직원 문서도 함께 삭제 → 재로그인 시 초대 코드 화면으로 이동
+// 단, superAdmin 은 지우지 않고 기관 연결(organizationId)만 끊는다 — addSuperAdmin 이 기관 멤버를
+// 제자리 승격하므로 superAdmin 도 보통 organizationId 를 갖고 있고, 문서를 지우면 setCustomClaims
+// 트리거가 claims 를 비워 플랫폼 관리 권한까지 사라진다(서버 purgeOrganization·withdrawOrganization 과 같은 원칙).
 export const deleteOrganization = async (orgId: string) => {
     try {
         const usersQuery = query(
@@ -103,7 +106,11 @@ export const deleteOrganization = async (orgId: string) => {
         const usersSnap = await getDocs(usersQuery);
         const batch = writeBatch(db);
         usersSnap.docs.forEach(userDoc => {
-            batch.delete(userDoc.ref);
+            if (userDoc.data()?.role === 'superAdmin') {
+                batch.update(userDoc.ref, { organizationId: null });
+            } else {
+                batch.delete(userDoc.ref);
+            }
         });
         batch.update(doc(db, 'organizations', orgId), {
             status: 'deleted',

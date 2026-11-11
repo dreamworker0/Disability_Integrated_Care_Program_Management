@@ -6,7 +6,6 @@ import type { Request, Response } from "express";
 import { getAuth } from "firebase-admin/auth";
 import { HttpsError } from "firebase-functions/v2/https";
 import { captureError, flushSentry } from "./sentry";
-import { sendDiscordAlert } from "./discord";
 
 type Severity = "DEBUG" | "INFO" | "WARNING" | "ERROR";
 
@@ -41,19 +40,9 @@ export function log(severity: Severity, functionName: string, message: string, e
 
     if (severity === "ERROR") {
         console.error(JSON.stringify(entry));
+        // Sentry + Discord 는 captureError 한 곳에서 보낸다(에러당 Discord 1회 — sentry.ts 머리 주석).
+        // 발송은 추적되며 wrapHttps/wrapHandler 가 종료 전에 flushSentry() 로 기다린다.
         captureError(new Error(message), { function: functionName, ...extra });
-        
-        // Discord Webhook으로 심각한 에러 즉시 알림
-        sendDiscordAlert({
-            title: `🚨 Cloud Function Error: ${functionName}`,
-            description: message,
-            fields: Object.entries(extra)
-                .map(([name, value]) => ({
-                    name,
-                    value: String(value).substring(0, 1024),
-                }))
-                .slice(0, 25), // Discord Embed 길이/필드 제한 방어
-        }).catch((e) => console.error("[Discord] 발송 실패", e));
     } else if (severity === "WARNING") {
         console.warn(JSON.stringify(entry));
     } else if (severity === "DEBUG") {
@@ -71,6 +60,8 @@ export function wrapHttps(functionName: string, handler: (req: Request, res: Res
     return async (req: Request, res: Response) => {
         try {
             await handler(req, res);
+            // 핸들러가 log("ERROR") 후 정상 종료한 경우에도 발송을 기다린다(보낼 게 없으면 즉시 끝).
+            await flushSentry();
         } catch (err: unknown) {
             const error = err as Error;
             log("ERROR", functionName, error.message, {
@@ -78,7 +69,7 @@ export function wrapHttps(functionName: string, handler: (req: Request, res: Res
                 method: req.method,
                 path: req.path,
             });
-            await flushSentry();
+            await flushSentry(); // Sentry 이벤트 + Discord 발송 완료 대기
             if (!res.headersSent) {
                 res.status(500).json({ error: `${functionName} 처리 중 오류가 발생했습니다.` });
             }
@@ -106,9 +97,11 @@ export function wrapHandler<T extends unknown[], R>(functionName: string, handle
             } else {
                 // 예상치 못한 시스템 오류 — ERROR + Discord 알림
                 log("ERROR", functionName, error.message, { stack: error.stack });
-                await flushSentry();
             }
             throw err; // 호출자에게 에러 전파
+        } finally {
+            // 성공·실패 모두 — 핸들러 안의 log("ERROR") 발송까지 끝난 뒤 반환한다(보낼 게 없으면 즉시 끝).
+            await flushSentry();
         }
     };
 }

@@ -76,6 +76,73 @@ export function normalizeName(name: string): string {
     return name.replace(/\s+/g, "").toLowerCase();
 }
 
+/**
+ * 법인격 표기 — 기관의 "이름"이 아니라 법적 형태라서 대조 전에 뗀다.
+ * 긴 표기를 먼저 둬야 "사회복지법인"이 "법인" 같은 짧은 표기에 먼저 잘리지 않는다.
+ * (normalizeName 뒤에 적용하므로 공백 없는 소문자 기준)
+ */
+const LEGAL_ENTITY_MARKERS = [
+    "사회복지법인",
+    "사단법인",
+    "재단법인",
+    "(사회복지법인)",
+    "(사단법인)",
+    "(재단법인)",
+    "(사복)",
+    "(사단)",
+    "(재단)",
+    "(사)",
+    "(재)",
+    "(복)",
+    "㈔",
+    "㈕",
+];
+
+/** 부분일치를 인정할 최소 핵심명 길이(글자 수). "복지" 같은 일반명사 수준의 짧은 이름을 막는다. */
+export const ORG_NAME_MIN_PARTIAL_LENGTH = 4;
+/** 부분일치를 인정할 최소 길이 비율(짧은 쪽 / 긴 쪽). */
+export const ORG_NAME_MIN_PARTIAL_RATIO = 0.7;
+
+/**
+ * 기관명의 핵심명 — 공백·대소문자를 정리하고 법인격 표기와 구두점을 뗀다.
+ * "사회복지법인 행복복지관" 과 "(복)행복복지관" 이 모두 "행복복지관" 이 된다.
+ */
+export function coreOrgName(name: string): string {
+    let core = normalizeName(name);
+    for (const marker of LEGAL_ENTITY_MARKERS) {
+        core = core.split(marker).join("");
+    }
+    // 법인격을 뗀 뒤 남는 빈 괄호·구두점 정리 (예: "행복복지관()" , "행복·복지관")
+    return core.replace(/[()[\]{}「」『』<>·.,\-_'"]/g, "");
+}
+
+/**
+ * 신청 기관명과 서류상 기관명이 같은 기관인가 — 자동 승인(nameMatch)의 근거.
+ *
+ * 예전 규칙은 "한쪽이 다른 쪽을 포함하면 일치"였다. 그러면 "복지" 처럼 짧게 신청한 사람이
+ * 남의 "사단법인 한국장애인복지협회" 서류를 올려도 일치로 판정돼, 고유번호를 선점하거나
+ * 기관을 사칭해 자동 승인을 받을 수 있었다(2026-11 외부 평가 P1).
+ *
+ * 이제 법인격 표기를 뗀 핵심명끼리 비교하고, 부분일치는 짧은 쪽이
+ * ORG_NAME_MIN_PARTIAL_LENGTH 자 이상이면서 길이 비율이 ORG_NAME_MIN_PARTIAL_RATIO 이상일 때만
+ * 인정한다. 애매하면 false — 자동 승인만 빠지고 superAdmin 수동 검토로 간다(자동 거절 없음).
+ * analyzeOrgDocument 와 autoApproveOrgApplication 이 반드시 이 함수 하나를 쓴다.
+ */
+export function isOrgNameMatch(appliedName: string, extractedName: string): boolean {
+    const applied = coreOrgName(appliedName);
+    const extracted = coreOrgName(extractedName);
+    // 법인격 표기만 있는 이름(예: "사단법인")은 비교할 핵심이 없다.
+    if (!applied || !extracted) return false;
+    if (applied === extracted) return true;
+
+    const [shorter, longer] = applied.length <= extracted.length ? [applied, extracted] : [extracted, applied];
+    const shortLen = [...shorter].length;
+    const longLen = [...longer].length;
+    if (shortLen < ORG_NAME_MIN_PARTIAL_LENGTH) return false;
+    if (shortLen / longLen < ORG_NAME_MIN_PARTIAL_RATIO) return false;
+    return longer.includes(shorter);
+}
+
 /** 모델 응답의 documentCategory 를 폐쇄 목록으로 정규화. 목록 밖이면 null(=판정 보류). */
 function normalizeCategory(value: unknown): OrgDocumentCategory | null {
     if (typeof value !== "string") return null;
@@ -103,7 +170,8 @@ export async function analyzeOrgDocument(
     orgName: unknown,
     apiKey: string,
 ): Promise<OcrResult> {
-    const ai = new GoogleGenAI({ apiKey });
+    // 시크릿 값 끝의 개행·공백(Secret Manager 등록 시 흔함)이 인증 실패로 이어지지 않게 다듬는다.
+    const ai = new GoogleGenAI({ apiKey: apiKey.trim() });
 
     const prompt = `이 이미지는 비영리 기관이 제출한 증빙 서류로 추정되는 문서입니다.
 실제로는 전혀 다른 서류(신분증, 통장사본, 영수증, 안내문 등)이거나 알아볼 수 없는 사진일 수도 있습니다.
@@ -188,12 +256,9 @@ export async function analyzeOrgDocument(
         console.error("OCR JSON 파싱 실패:", parseErr);
     }
 
-    // 기관명 대조 — 신청 기관명(orgName)과 서류상 기관명(extractedName)을 정규화 후 비교.
-    // 표기 차이를 흡수하기 위해 완전일치 또는 한쪽이 다른 쪽을 포함하면 일치로 본다.
+    // 기관명 대조 — 법인격 표기를 뗀 핵심명 기준, 부분일치는 길이·비율 조건이 있을 때만 (isOrgNameMatch).
     if (typeof orgName === "string" && orgName.trim() && result.extractedName) {
-        const applied = normalizeName(orgName);
-        const extracted = normalizeName(result.extractedName);
-        result.nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
+        result.nameMatch = isOrgNameMatch(orgName, result.extractedName);
     }
     // aiVerified: 기관명이 일치하고 고유번호까지 추출된 경우 자동 검증 통과로 표시.
     // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
