@@ -11,7 +11,10 @@ export const VoucherPaymentSchema = z.object({
   // (monthlyReportCalculations.computeVoucherHours). 사업유형은 아래 businessType 이 별개 열이다 —
   // 2026-08-02 까지 이 주석이 '사업유형'으로 잘못 적혀 있었다(ADR-0003).
   serviceType: z.string().catch(''),
-  businessType: z.string().nullish(),     // 사업유형 (엑셀 '사업유형' 열, 서비스유형과 별개)
+  // 아래 세 선택 필드도 다른 필드처럼 필드 단위 폴백을 둔다. 폴백이 없으면 비문자열 값(숫자 셀 등) 하나가
+  // 스키마 전체를 실패시켜, 읽기(createDocParser)에서는 금액·시간까지 0 인 기본값 문서로, 업로드
+  // (normalizeRows)에서는 행 제외로 이어졌다(2026-11 외부 평가 P1).
+  businessType: z.string().nullish().catch(null),     // 사업유형 (엑셀 '사업유형' 열, 서비스유형과 별개)
   beneficiaryName: z.string().catch(''),  // 대상자명
   headcount: z.string().catch(''),        // 대상자 인원 (예: '2인')
   staffName: z.string().catch(''),        // 제공인력명
@@ -23,8 +26,8 @@ export const VoucherPaymentSchema = z.object({
   startTime: z.union([z.string(), z.number()]).transform(v => String(v)).catch(''),  // 시작시간 (엑셀 시리얼 숫자 또는 문자열)
   endTime: z.union([z.string(), z.number()]).transform(v => String(v)).catch(''),    // 종료시간
   paymentMethod: z.string().catch(''),    // 결제방식 (예: '전용단말기')
-  retroReason: z.string().nullish(), // 소급사유
-  remarks: z.string().nullish(),     // (정상결제+소급결제)-승인취소-매입취소-인정결제 비고
+  retroReason: z.string().nullish().catch(null), // 소급사유
+  remarks: z.string().nullish().catch(null),     // (정상결제+소급결제)-승인취소-매입취소-인정결제 비고
   uploadedBy: z.string().catch(''),       // uid
   uploadedAt: dateStringOrTimestamp.catch(''),       // 업로드일시 (Timestamp/문자열 모두 허용)
   yearMonth: z.string().optional().catch(undefined), // 'YYYY-MM' (업로드 시 행별로 계산되어 저장됨)

@@ -242,7 +242,7 @@ describe('updateOrganization', () => {
 describe('deleteOrganization (soft delete)', () => {
   it('users 를 organizationId 로 찾아 모두 delete 하고, 기관 문서는 status=deleted + deletedAt 으로 같은 배치에서 커밋한다', async () => {
     const userRefs = [{ path: 'users/u1' }, { path: 'users/u2' }];
-    h.getDocs.mockResolvedValue({ docs: userRefs.map((ref) => ({ ref })) });
+    h.getDocs.mockResolvedValue({ docs: userRefs.map((ref) => ({ ref, data: () => ({ role: 'employee' }) })) });
 
     await deleteOrganization('org-1');
 
@@ -265,6 +265,25 @@ describe('deleteOrganization (soft delete)', () => {
     expect(h.batchCommit).toHaveBeenCalledTimes(1);
   });
 
+  it('소속으로 잡힌 superAdmin 은 지우지 않고 organizationId 만 끊는다 (플랫폼 권한 보존)', async () => {
+    const adminRef = { path: 'users/admin-1' };
+    const superRef = { path: 'users/super-1' };
+    h.getDocs.mockResolvedValue({
+      docs: [
+        { ref: adminRef, data: () => ({ role: 'admin' }) },
+        { ref: superRef, data: () => ({ role: 'superAdmin' }) },
+      ],
+    });
+
+    await deleteOrganization('org-1');
+
+    expect(h.batchDelete).toHaveBeenCalledTimes(1);
+    expect(h.batchDelete).toHaveBeenCalledWith(adminRef);
+    expect(h.batchDelete).not.toHaveBeenCalledWith(superRef);
+    expect(h.batchUpdate).toHaveBeenCalledWith(superRef, { organizationId: null });
+    expect(h.batchCommit).toHaveBeenCalledTimes(1);
+  });
+
   it('소속 직원이 없어도 기관 문서 soft delete 는 커밋한다', async () => {
     h.getDocs.mockResolvedValue({ docs: [] });
 
@@ -276,7 +295,7 @@ describe('deleteOrganization (soft delete)', () => {
   });
 
   it('커밋 실패는 보고 후 던진다 (부분 삭제 없음 — 배치 단위)', async () => {
-    h.getDocs.mockResolvedValue({ docs: [{ ref: { path: 'users/u1' } }] });
+    h.getDocs.mockResolvedValue({ docs: [{ ref: { path: 'users/u1' }, data: () => ({ role: 'employee' }) }] });
     h.batchCommit.mockRejectedValue(boom);
 
     await expect(deleteOrganization('org-1')).rejects.toBe(boom);

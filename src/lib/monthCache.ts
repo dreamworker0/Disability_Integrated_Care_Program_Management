@@ -205,6 +205,23 @@ export async function removeIdEverywhere(col: string, id: string): Promise<void>
   }
 }
 
+/**
+ * 모든 월 엔트리 폐기 — 로그아웃 시 호출한다(sessionCleanup).
+ * 이 캐시는 IndexedDB 라 새로고침·재로그인 뒤에도 남는다. 공용 기기에서 다음 사용자에게
+ * 이전 사용자가 받은 이용자·기록 문서가 남지 않게 한다.
+ */
+export async function clearAllMonths(): Promise<void> {
+  const b = getBackend();
+  if (!b) return;
+  try {
+    for (const key of await b.keys()) {
+      await b.delete(key);
+    }
+  } catch {
+    // no-op
+  }
+}
+
 /** 여러 월 엔트리 통째로 폐기 (대량 업로드 등 광범위 변경 후) */
 export async function dropMonths(col: string, orgId: string, yearMonths: string[]): Promise<void> {
   const b = getBackend();

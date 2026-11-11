@@ -11,6 +11,7 @@
  * deletedAt 을 함께 설정하므로 기존 autoPurgeOrgs(30일 후 영구삭제) 흐름을 그대로 재사용한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 
@@ -49,6 +50,7 @@ export const withdrawOrganization = onCall(
                     "기관 관리자만 기관을 탈퇴할 수 있습니다."
                 );
             }
+            assertCallerActive(callerData);
 
             // 4. 기관 존재/상태 확인
             const orgRef = db.collection("organizations").doc(orgId);
@@ -65,16 +67,27 @@ export const withdrawOrganization = onCall(
 
             // 5. 소속 직원 문서 일괄 삭제 + 기관 상태 전환 (deleteOrganization 패턴 재사용)
             //    직원 문서 삭제 → 재로그인 시 초대 코드 화면으로 이동 (기존 동작과 동일)
+            //
+            //    superAdmin 은 예외 — 문서를 지우거나 접근을 회수하지 않고 기관 연결만 끊는다.
+            //    addSuperAdmin 이 기관 멤버를 제자리 승격하므로 superAdmin 도 보통 organizationId 를
+            //    갖고 있다. 예전에는 역할과 무관하게 지워서, **기관 admin 한 명의 탈퇴가 플랫폼 운영자의
+            //    users 문서 삭제 + claims·토큰 회수**로 이어졌다(2026-11 외부 평가 P1). 영구 삭제
+            //    (utils/purgeOrganization)와 같은 원칙이다.
             const usersSnap = await db
                 .collection("users")
                 .where("organizationId", "==", orgId)
                 .get();
 
-            const memberUids = usersSnap.docs.map((userDoc) => userDoc.id);
+            const superAdminDocs = usersSnap.docs.filter((d) => d.data()?.role === "superAdmin");
+            const memberDocs = usersSnap.docs.filter((d) => d.data()?.role !== "superAdmin");
+            const memberUids = memberDocs.map((userDoc) => userDoc.id);
 
             const batch = db.batch();
-            usersSnap.docs.forEach((userDoc) => {
+            memberDocs.forEach((userDoc) => {
                 batch.delete(userDoc.ref);
+            });
+            superAdminDocs.forEach((userDoc) => {
+                batch.update(userDoc.ref, { organizationId: null });
             });
             batch.update(orgRef, {
                 status: "withdrawn",
@@ -92,7 +105,8 @@ export const withdrawOrganization = onCall(
             await revokeManyUserAccess(memberUids);
 
             console.log(
-                `[withdrawOrganization] 탈퇴 완료: orgId=${orgId}, by=${uid}, reason=${reason}, users=${usersSnap.size}`
+                `[withdrawOrganization] 탈퇴 완료: orgId=${orgId}, by=${uid}, reason=${reason}, ` +
+                `users=${memberDocs.length}, keptSuperAdmins=${superAdminDocs.length}`
             );
 
             return { success: true, orgId };

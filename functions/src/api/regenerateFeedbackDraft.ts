@@ -136,7 +136,7 @@ ${pastExamples}
             }
             const parts: GeminiPart[] = [{ text: prompt }, ...imageParts];
 
-            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value() });
+            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value().trim() });
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts }],

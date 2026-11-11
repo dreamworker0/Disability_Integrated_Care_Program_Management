@@ -165,7 +165,7 @@ export function peekMonthlyOrgData(
   return result;
 }
 
-/** 테스트 전용: 스냅샷 저장소 초기화 */
+/** 스냅샷 저장소 초기화 — 로그아웃 정리(sessionCleanup)와 테스트에서 쓴다 */
 export function clearMonthlyOrgDataSnapshots(): void {
   snapshots.clear();
 }

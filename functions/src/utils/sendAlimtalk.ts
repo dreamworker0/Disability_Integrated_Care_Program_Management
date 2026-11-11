@@ -32,7 +32,7 @@ export async function sendApprovalAlimtalk(
     inviteCode: string
 ): Promise<AlimtalkResult> {
     const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN;
+    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN?.trim(); // 시크릿 등록 시 섞인 개행·공백이 헤더를 깨지 않게
 
     if (!proxyUrl || !proxyToken) {
         console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
@@ -127,7 +127,7 @@ export async function sendRejectionAlimtalk(
     reason: string
 ): Promise<AlimtalkResult> {
     const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN;
+    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN?.trim(); // 시크릿 등록 시 섞인 개행·공백이 헤더를 깨지 않게
 
     if (!proxyUrl || !proxyToken) {
         console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
@@ -211,7 +211,7 @@ export async function sendReminderAlimtalk(
     inviteCode: string
 ): Promise<AlimtalkResult> {
     const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN;
+    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN?.trim(); // 시크릿 등록 시 섞인 개행·공백이 헤더를 깨지 않게
 
     if (!proxyUrl || !proxyToken) {
         console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
