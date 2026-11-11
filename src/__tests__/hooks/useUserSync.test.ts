@@ -76,6 +76,7 @@ vi.mock('../../lib/toast', () => ({
 // ─────────────────────────────────────────────
 import { useUserSync } from '../../hooks/auth/useUserSync';
 import { clearIndexedDbPersistence } from 'firebase/firestore';
+import { useSessionRecoveryStore } from '../../store/useSessionRecoveryStore';
 
 // ─────────────────────────────────────────────
 // 헬퍼: 가짜 Firebase 유저 생성
@@ -525,6 +526,74 @@ describe('useUserSync', () => {
                 await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
                 expect(onSnapshotCallCount).toBe(3);
                 expect(mockLogout).not.toHaveBeenCalled();
+            });
+
+            // 재시도를 다 써도 자동 로그아웃하지 않는다 — 복구 안내(SessionRecoveryDialog)를 띄우고 사용자가 고른다.
+            describe('재시도 소진 시 자동 로그아웃 대신 복구 안내', () => {
+                beforeEach(() => {
+                    useSessionRecoveryStore.setState({ needed: false, source: null, retryNonce: 0 });
+                    vi.spyOn(console, 'warn').mockImplementation(() => {});
+                });
+
+                /** 사용자 감시를 권한 거부로 3번 실패시킨다(재시도 2회 + 소진). */
+                const exhaustUserWatch = async () => {
+                    for (let i = 0; i < 3; i++) {
+                        await act(async () => {
+                            captureUserErrCallback({ code: 'permission-denied' });
+                            await vi.advanceTimersByTimeAsync(1000 * 2 ** i);
+                        });
+                    }
+                };
+
+                it('사용자 감시가 소진되면 로그아웃·캐시 삭제 없이 복구 안내를 요청하고 로딩을 끝낸다', async () => {
+                    const user = makeFirebaseUser('uid-exhaust');
+                    const { result } = renderHook(() => useUserSync(user as never));
+
+                    await exhaustUserWatch();
+
+                    expect(onSnapshotCallCount).toBe(3);
+                    expect(mockLogout).not.toHaveBeenCalled();
+                    expect(clearIndexedDbPersistence).not.toHaveBeenCalled();
+                    expect(useSessionRecoveryStore.getState()).toMatchObject({ needed: true, source: 'user' });
+                    expect(result.current.loading).toBe(false);
+                });
+
+                it('[다시 시도]는 로그아웃 없이 감시를 처음부터 다시 열고, 로딩 화면으로 덮지 않는다', async () => {
+                    const user = makeFirebaseUser('uid-retry');
+                    const { result } = renderHook(() => useUserSync(user as never));
+                    await exhaustUserWatch();
+                    expect(onSnapshotCallCount).toBe(3);
+
+                    act(() => useSessionRecoveryStore.getState().retry());
+
+                    expect(onSnapshotCallCount).toBe(4);
+                    expect(result.current.loading).toBe(false);
+                    expect(useSessionRecoveryStore.getState().needed).toBe(false);
+                    expect(mockLogout).not.toHaveBeenCalled();
+                });
+
+                it('기관 감시가 소진돼도 사용자 정보는 그대로 두고 복구 안내만 요청한다', async () => {
+                    const user = makeFirebaseUser('uid-org-exhaust');
+                    const { result } = renderHook(() => useUserSync(user as never));
+                    await act(async () => {
+                        captureUserCallback(
+                            makeSnap(true, { name: '김관리', role: 'admin', organizationId: 'org-1' }, 'uid-org-exhaust')
+                        );
+                        await mockRefreshTokenSilently.mock.results[0]?.value;
+                    });
+
+                    for (let i = 0; i < 3; i++) {
+                        await act(async () => {
+                            captureOrgErrCallback({ code: 'permission-denied' });
+                            await vi.advanceTimersByTimeAsync(1000 * 2 ** i);
+                        });
+                    }
+
+                    expect(useSessionRecoveryStore.getState()).toMatchObject({ needed: true, source: 'org' });
+                    expect(result.current.userData?.name).toBe('김관리');
+                    expect(mockLogout).not.toHaveBeenCalled();
+                    expect(clearIndexedDbPersistence).not.toHaveBeenCalled();
+                });
             });
         });
     });
