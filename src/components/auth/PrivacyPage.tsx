@@ -23,7 +23,7 @@ export default function PrivacyPage() {
                     돌아가기
                 </button>
 
-                <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
+                <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-glass p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
                         <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 2월 1일</p>

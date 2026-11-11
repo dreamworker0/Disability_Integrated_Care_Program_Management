@@ -85,7 +85,7 @@ export default function ActivityPlanCommonInputModal({
 
   return (
     <div className="fixed inset-0 bg-surface-900/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200 focus:outline-none">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-scale-in focus:outline-none">
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50">
           <div>
             <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-50">공통 일정 입력</h2>

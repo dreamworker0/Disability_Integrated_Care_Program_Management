@@ -139,7 +139,7 @@ export default function MonthlyActivityReportHeader({
               setSelectedGroup(e.target.value);
               setSelectedClient('');
             }}
-            className="input-field flex-1 sm:flex-none min-w-0 px-3 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+            className="flex-1 sm:flex-none min-w-0 px-3 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="all" className="bg-white dark:bg-surface-800">모든 반</option>
             {groups.map(g => (
@@ -153,7 +153,7 @@ export default function MonthlyActivityReportHeader({
               setSelectedTemplate(e.target.value);
               setSelectedClient('');
             }}
-            className="input-field flex-1 sm:flex-none min-w-0 px-3 py-2 sm:max-w-[200px] truncate bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+            className="flex-1 sm:flex-none min-w-0 px-3 py-2 sm:max-w-[200px] truncate bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="all" className="bg-white dark:bg-surface-800">모든 하루계획틀</option>
             {templates.map(t => (
@@ -173,7 +173,7 @@ export default function MonthlyActivityReportHeader({
               }}
               onFocus={() => setShowDropdown(true)}
               onKeyDown={handleKeyDown}
-              className="input-field w-full px-4 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-4 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             />
             {showDropdown && filteredClients.length > 0 && (
               <div className="absolute z-50 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">

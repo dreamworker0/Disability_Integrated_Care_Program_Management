@@ -299,7 +299,7 @@ export default function BeneficiaryEditModal({
                         className="input w-20 py-1 text-sm text-center"
                         placeholder={String(cityHoursForMonth)}
                       />
-                      <span className="text-xs text-surface-500 shrink-0">시간 / 월</span>
+                      <span className="text-xs text-surface-500 dark:text-surface-400 shrink-0">시간 / 월</span>
                     </div>
                   )}
                 </div>
