@@ -1,12 +1,13 @@
 import {
   collection, doc, getDoc, addDoc, updateDoc, deleteDoc,
   serverTimestamp, writeBatch, runTransaction,
+  type DocumentReference, type DocumentData,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
 import { localCache } from '../localCache';
-import { replaceByKeyPairsBatch } from './batchReplace';
+import { replaceByKeyPairsBatch, chunkUnits } from './batchReplace';
 import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
 
@@ -95,6 +96,71 @@ export async function deleteActivityRecord(id: string): Promise<void> {
   // 재동기화 트리거)보다 먼저 수행해야 재동기화가 갱신된 캐시를 읽는다.
   await removeIdEverywhere(COL, id);
   localCache.invalidatePrefix('activityRecords_');
+}
+
+/** {@link applyActivityRecordChangesBatch} 의 한 묶음 — 같은 배치로 커밋된다(보통 이용자 한 명의 그날 일정). */
+export interface ActivityRecordChangeUnit {
+  deletes: string[];
+  updates: { id: string; data: Partial<ActivityRecordFormData> }[];
+  creates: ActivityRecordFormData[];
+}
+
+/**
+ * 여러 활동기록의 삭제·수정·생성을 **묶음 단위로 원자적으로** 커밋한다. 생성된 문서 ID 를 묶음 순서대로 돌려준다.
+ *
+ * 일정 삽입(useActivityRecordManager.handleCommonProgramSubmit)이 예전에는 delete/update/add 를 각각
+ * 따로 보내(Promise.all) 하나만 실패해도 나머지는 이미 반영됐다 — 화면에는 "실패"만 뜨고, 다시 제출하면
+ * 삽입 블록이 중복으로 생겼다(2026-11 P2 테스트 보강에서 발견). 이제 한 묶음은 한 배치로 커밋되고,
+ * 묶음 합계가 배치 한도 안이면(반 하나의 하루 일정은 보통 그렇다) 전체가 한 번에 반영되거나 하나도
+ * 반영되지 않는다. 한도를 넘으면 묶음 경계에서만 나뉜다(chunkUnits).
+ *
+ * 정규화(Zod parse — 필드별 .catch 폴백)는 쓰기 전에 전부 끝낸다.
+ * 수정은 낙관적 동시성 검사를 하지 않는다(updateActivityRecord 의 expectedUpdatedAt 없는 경로와 같다).
+ */
+export async function applyActivityRecordChangesBatch(
+  orgId: string, uid: string, units: ActivityRecordChangeUnit[],
+): Promise<string[][]> {
+  type Op = { type: 'delete' | 'update' | 'set'; ref: DocumentReference; data?: DocumentData };
+  const updateSchema = ActivityRecordFormDataSchema.partial();
+  const createdIds: string[][] = [];
+  const opUnits: Op[][] = units.map(u => {
+    const ops: Op[] = [];
+    for (const id of u.deletes) ops.push({ type: 'delete', ref: doc(db, COL, id) });
+    for (const { id, data } of u.updates) {
+      ops.push({ type: 'update', ref: doc(db, COL, id), data: { ...updateSchema.parse(data), updatedAt: serverTimestamp() } });
+    }
+    const ids: string[] = [];
+    for (const data of u.creates) {
+      const ref = doc(collection(db, COL));
+      ids.push(ref.id);
+      ops.push({
+        type: 'set', ref,
+        data: { ...ActivityRecordFormDataSchema.parse(data), orgId, createdBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+      });
+    }
+    createdIds.push(ids);
+    return ops;
+  });
+
+  const committedDeleteIds: string[] = [];
+  try {
+    for (const chunk of chunkUnits(opUnits)) {
+      const batch = writeBatch(db);
+      for (const op of chunk) {
+        if (op.type === 'delete') batch.delete(op.ref);
+        else if (op.type === 'update') batch.update(op.ref, op.data as DocumentData);
+        else batch.set(op.ref, op.data as DocumentData);
+      }
+      await batch.commit();
+      for (const op of chunk) if (op.type === 'delete') committedDeleteIds.push(op.ref.id);
+    }
+  } finally {
+    // 커밋된 삭제분은 월 델타 캐시에서도 지운다(deleteActivityRecord 와 같은 이유 — 개수 대조 어긋남 방지).
+    // 실패해도 앞 배치는 반영됐을 수 있으므로 finally 에서. 캐시 정리 실패는 원래 결과·오류를 가리지 않는다.
+    await Promise.all(committedDeleteIds.map(id => removeIdEverywhere(COL, id).catch(() => undefined)));
+    localCache.invalidatePrefix('activityRecords_');
+  }
+  return createdIds;
 }
 
 /** 관리자가 직원 등록 기록을 확인 완료 처리 (pending_review → completed) */
