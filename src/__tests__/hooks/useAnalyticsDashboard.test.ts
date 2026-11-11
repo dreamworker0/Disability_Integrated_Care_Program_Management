@@ -213,3 +213,63 @@ describe('useAnalyticsDashboard — 기록지 기준 활동시간 집계', () =>
         });
     });
 });
+
+/**
+ * 응답 순서 경합 — 달을 빠르게 바꾸면 이전 달 요청이 나중에 끝나 새 달 화면을 덮어썼다.
+ */
+describe('useAnalyticsDashboard — 늦게 온 이전 응답 무시', () => {
+    const beneficiary = { id: 'b1', name: '홍길동', allottedHours: 132, isActive: true };
+    const planOn = (date: string, endTime: string) => ({
+        id: `p-${date}-${endTime}`, clientId: 'b1', date, timeSlot: '자유활동',
+        startTime: '10:00', endTime, program: '미술',
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockGetVoucherPaymentsByYearMonth.mockResolvedValue([]);
+        mockGetPaymentThresholdSettings.mockResolvedValue([]);
+        mockGetCityGroupTypeSettings.mockResolvedValue([]);
+    });
+
+    it('이전 달 요청이 새 달 요청보다 늦게 끝나도 새 달 값이 남는다', async () => {
+        let resolveOld!: (v: unknown) => void;
+        mockFetchMonthlyOrgData.mockImplementation((_org: string, ym: string) => {
+            if (ym === '2026-06') return new Promise(r => { resolveOld = r; });
+            // 7월: 2시간
+            return Promise.resolve(orgData({ beneficiaries: [beneficiary], plans: [planOn('2026-07-01', '12:00')] }));
+        });
+
+        const { result, rerender } = renderHook(({ ym }) => useAnalyticsDashboard('org1', ym), {
+            initialProps: { ym: '2026-06' },
+        });
+        rerender({ ym: '2026-07' });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.monthStats.activityHours).toBe(2);
+
+        // 뒤늦게 6월(5시간) 응답 도착 — 화면을 덮어쓰면 안 된다
+        await act(async () => {
+            resolveOld(orgData({ beneficiaries: [beneficiary], plans: [planOn('2026-06-01', '15:00')] }));
+        });
+        expect(result.current.monthStats.activityHours).toBe(2);
+        expect(result.current.loading).toBe(false);
+        expect(result.current.error).toBeNull();
+    });
+
+    it('뒤처진 요청의 실패는 최신 화면에 오류를 띄우지 않는다', async () => {
+        let rejectOld!: (e: unknown) => void;
+        mockFetchMonthlyOrgData.mockImplementation((_org: string, ym: string) => {
+            if (ym === '2026-06') return new Promise((_, rej) => { rejectOld = rej; });
+            return Promise.resolve(orgData({ beneficiaries: [beneficiary], plans: [planOn('2026-07-01', '12:00')] }));
+        });
+
+        const { result, rerender } = renderHook(({ ym }) => useAnalyticsDashboard('org1', ym), {
+            initialProps: { ym: '2026-06' },
+        });
+        rerender({ ym: '2026-07' });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        await act(async () => { rejectOld(new Error('unavailable')); });
+        expect(result.current.error).toBeNull();
+        expect(result.current.monthStats.activityHours).toBe(2);
+    });
+});
