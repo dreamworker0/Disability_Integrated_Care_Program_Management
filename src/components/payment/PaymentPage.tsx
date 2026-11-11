@@ -5,6 +5,7 @@
  * 결제위젯(widgets)이 아닌 payment() 메서드로 직접 결제를 요청한다.
  * - 결제 성공 시 /payment/success 로 리다이렉트
  * - 결제 실패 시 /payment/fail 로 리다이렉트
+ * - SDK 는 이 화면에 들어올 때만 동적으로 붙인다(lib/tossPaymentsSdk — 예전엔 index.html 전역 로드)
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
@@ -14,29 +15,8 @@ import { useNavigate } from 'react-router-dom';
 import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
 import { useToast } from '../../hooks/useToast';
-
-// ─── 타입 선언 ────────────────────────────────────────────────
-declare global {
-  interface Window {
-    TossPayments?: (clientKey: string) => {
-      payment: (params: { customerKey: string }) => TossPaymentInstance;
-    };
-  }
-}
-
-interface TossPaymentInstance {
-  requestPayment: (params: {
-    method: string;
-    amount: { value: number; currency: string };
-    orderId: string;
-    orderName: string;
-    successUrl: string;
-    failUrl: string;
-    customerEmail?: string;
-    customerName?: string;
-    customerMobilePhone?: string;
-  }) => Promise<void>;
-}
+import { loadTossPaymentsSdk, type TossPaymentInstance } from '../../lib/tossPaymentsSdk';
+import { logger } from '../../lib/logger';
 
 // ─── 결제 수단 목록 ───────────────────────────────────────────
 const PAYMENT_METHODS = [
@@ -66,6 +46,8 @@ export default function PaymentPage() {
   const paymentRef = useRef<TossPaymentInstance | null>(null);
 
   const [sdkReady, setSdkReady] = useState(false);
+  const [sdkError, setSdkError] = useState(false);
+  const [sdkAttempt, setSdkAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('CARD');
 
@@ -73,33 +55,37 @@ export default function PaymentPage() {
   const beneficiaryCount = beneficiaries.length;
   const amount = beneficiaryCount * 5000;
 
-  // SDK 초기화
+  // SDK 로드·초기화 — 실패하면 안내와 다시 시도 버튼을 보여준다.
+  // sdkAttempt 를 올리면 effect 가 다시 돌아 로더가 새로 시도한다(실패한 로드는 로더가 캐시하지 않는다).
   useEffect(() => {
     if (!user || !CLIENT_KEY) return;
+    let cancelled = false;
 
-    const init = () => {
-      if (!window.TossPayments) return;
-      try {
-        const tossPayments = window.TossPayments(CLIENT_KEY);
-        paymentRef.current = tossPayments.payment({ customerKey: user.uid });
-        setSdkReady(true);
-      } catch (err) {
-        console.error('[PaymentPage] SDK 초기화 실패:', err);
-      }
-    };
-
-    if (window.TossPayments) {
-      init();
-    } else {
-      const timer = setInterval(() => {
-        if (window.TossPayments) {
-          clearInterval(timer);
-          init();
+    loadTossPaymentsSdk()
+      .then((TossPayments) => {
+        if (cancelled) return;
+        try {
+          const tossPayments = TossPayments(CLIENT_KEY);
+          paymentRef.current = tossPayments.payment({ customerKey: user.uid });
+          setSdkReady(true);
+        } catch (err) {
+          logger.error('[PaymentPage] SDK 초기화 실패:', err);
+          setSdkError(true);
         }
-      }, 200);
-      return () => clearInterval(timer);
-    }
-  }, [user]);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        logger.error('[PaymentPage] SDK 로드 실패:', err);
+        setSdkError(true);
+      });
+
+    return () => { cancelled = true; };
+  }, [user, sdkAttempt]);
+
+  const retrySdkLoad = () => {
+    setSdkError(false);
+    setSdkAttempt((n) => n + 1);
+  };
 
   // 결제 요청
   const handlePayment = async () => {
@@ -199,6 +185,23 @@ export default function PaymentPage() {
           </div>
         </div>
 
+        {/* SDK 로드 실패 안내 */}
+        {sdkError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-700 dark:text-red-300 space-y-3"
+          >
+            <p>결제 모듈을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요. 계속 실패하면 광고 차단 확장 프로그램을 끄거나 다른 브라우저를 이용해 주세요.</p>
+            <button
+              type="button"
+              onClick={retrySdkLoad}
+              className="min-h-[48px] w-full rounded-xl border border-red-300 dark:border-red-700 bg-white dark:bg-surface-800 font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+            >
+              결제 모듈 다시 불러오기
+            </button>
+          </div>
+        )}
+
         {/* 결제 버튼 */}
         <button
           onClick={handlePayment}
@@ -210,6 +213,8 @@ export default function PaymentPage() {
         >
           {loading
             ? '결제 처리 중...'
+            : sdkError
+            ? '결제 모듈을 불러오지 못했습니다'
             : !sdkReady || benLoading
             ? '준비 중...'
             : amount > 0 ? `${amount.toLocaleString()}원 결제하기` : '결제할 금액이 없습니다'}
