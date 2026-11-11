@@ -25,6 +25,7 @@
  *   통과시킬 수 있고, 그건 위 스쿼팅과 같은 결과(오배정)를 공격자 없이 만든다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
@@ -54,6 +55,7 @@ export const regenerateInviteCode = onCall(
             if (!callerDoc.exists || !caller) {
                 throw new HttpsError("permission-denied", "사용자 정보를 찾을 수 없습니다.");
             }
+            assertCallerActive(caller);
 
             const callerRole = caller.role;
             if (callerRole !== "admin" && callerRole !== "superAdmin") {

@@ -10,6 +10,7 @@
  * deleted 또는 withdrawn 이어야 한다(화면도 그 두 목록에서만 버튼을 보여 준다).
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getFirestore } from "firebase-admin/firestore";
 import { defaultPurgeDeps, purgeOrganizationData } from "../utils/purgeOrganization";
 import { log } from "../utils/helpers";
@@ -38,6 +39,7 @@ export const purgeOrganization = onCall(
         if (caller.data()?.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "플랫폼 관리자만 기관을 영구 삭제할 수 있습니다.");
         }
+        assertCallerActive(caller.data());
 
         const orgSnap = await db.collection("organizations").doc(orgId).get();
         if (!orgSnap.exists) {

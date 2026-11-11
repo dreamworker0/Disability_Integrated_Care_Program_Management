@@ -3,6 +3,7 @@
  * onCall 함수: 슈퍼관리자가 기관 관리에서 호출
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { assertCallerActive } from "../utils/callerGuard";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
@@ -39,6 +40,7 @@ export const restoreUser = onCall(
             if (callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "슈퍼관리자만 계정을 복원할 수 있습니다.");
             }
+            assertCallerActive(callerDoc.data());
 
             // 2. 대상 기관 존재 및 승인 상태 검증
             const orgDoc = await db.collection("organizations").doc(organizationId).get();
