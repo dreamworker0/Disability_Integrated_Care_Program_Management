@@ -8,13 +8,23 @@ import { resolve } from 'path';
 
 export const PROJECT_ID = 'rules-test-' + Math.random().toString(36).slice(2, 8);
 
+/**
+ * emulators:exec 가 넣어 주는 `*_EMULATOR_HOST` 의 포트를 따른다(없으면 firebase.json 기본값).
+ * 기본 포트가 다른 프로세스(같은 PC 의 셀프호스티드 러너 등)에 잡혀 있을 때
+ * `firebase --config <포트만 바꾼 설정> emulators:exec ...` 로 돌릴 수 있게 하려는 것이다.
+ */
+function emulatorPort(envVar: string, fallback: number): number {
+  const port = Number(process.env[envVar]?.split(':').pop());
+  return Number.isInteger(port) && port > 0 ? port : fallback;
+}
+
 export async function createTestEnv(): Promise<RulesTestEnvironment> {
   return await initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: {
       rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8'),
       host: '127.0.0.1',
-      port: 8080,
+      port: emulatorPort('FIRESTORE_EMULATOR_HOST', 8080),
     },
   });
 }
@@ -29,7 +39,7 @@ export async function createStorageTestEnv(): Promise<RulesTestEnvironment> {
     storage: {
       rules: readFileSync(resolve(__dirname, '../../storage.rules'), 'utf8'),
       host: '127.0.0.1',
-      port: 9199,
+      port: emulatorPort('FIREBASE_STORAGE_EMULATOR_HOST', 9199),
     },
   });
 }
