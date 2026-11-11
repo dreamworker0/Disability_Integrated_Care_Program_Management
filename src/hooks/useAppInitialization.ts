@@ -5,6 +5,7 @@ import { useAuth } from './useAuth';
 import { updateUser } from '../lib/firestore/users';
 import { logger } from '../lib/logger';
 import { toast } from '../lib/toast';
+import { THEME_STORAGE_KEY } from '../lib/themeBoot';
 
 export function useAppInitialization() {
   const theme = useThemeStore(state => state.theme);
@@ -33,7 +34,7 @@ export function useAppInitialization() {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => {
-      const stored = localStorage.getItem('theme-preference');
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
       if (!stored) {
         setTheme(e.matches ? 'dark' : 'light');
       }
