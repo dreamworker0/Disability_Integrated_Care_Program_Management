@@ -1,6 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getServiceUrl } from "./serviceUrls";
+import { isRevokedStatus } from "./customClaims";
 
 const db = getFirestore();
 
@@ -16,13 +17,17 @@ interface PushData {
 
 /**
  * 특정 사용자에게 FCM 푸시 알림 전송
+ *
+ * 비활성·퇴사 사용자(isRevokedStatus)에게는 보내지 않는다 — 접근이 회수된 사람의 기기에 남은 FCM
+ * 토큰으로 기관 공지·업무 알림 본문이 계속 전달되고 있었다. 기준은 claims 회수와 같다('on_leave' 는 보낸다).
  */
 export async function sendPushToUser(uid: string, notification: Notification, data: PushData = {}): Promise<void> {
     try {
         const userDoc = await db.collection("users").doc(uid).get();
         if (!userDoc.exists) return;
 
-        const { fcmToken } = userDoc.data() as { fcmToken?: string };
+        const { fcmToken, status } = userDoc.data() as { fcmToken?: string; status?: unknown };
+        if (isRevokedStatus(status)) return;
         if (!fcmToken) return;
 
         // data.link가 있으면 커스텀 URL 사용, 없으면 기본 URL
@@ -77,7 +82,8 @@ export async function sendPushToOrg(orgId: string, notification: Notification, e
 
     const promises: Promise<void>[] = [];
     membersSnap.forEach((doc) => {
-        if (doc.id !== excludeUid) {
+        // 비활성·퇴사 구성원 제외 (sendPushToUser 도 다시 확인하지만, 여기서 걸러 문서 재조회를 아낀다)
+        if (doc.id !== excludeUid && !isRevokedStatus(doc.data()?.status)) {
             promises.push(sendPushToUser(doc.id, notification));
         }
     });
@@ -101,7 +107,7 @@ export async function createInAppNotification(targetUid: string, type: string, t
 }
 
 /**
- * 기관 전체 사용자에게 앱 내 알림 생성
+ * 기관 전체 사용자에게 앱 내 알림 생성 — 비활성·퇴사 구성원은 제외한다(sendPushToUser 주석).
  */
 export async function createInAppNotificationForOrg(orgId: string, type: string, title: string, message: string, excludeUid: string | null = null): Promise<void> {
     const membersSnap = await db
@@ -111,7 +117,7 @@ export async function createInAppNotificationForOrg(orgId: string, type: string,
 
     const batch = db.batch();
     membersSnap.forEach((userDoc) => {
-        if (userDoc.id !== excludeUid) {
+        if (userDoc.id !== excludeUid && !isRevokedStatus(userDoc.data()?.status)) {
             const ref = db.collection("notifications").doc();
             batch.set(ref, {
                 targetUid: userDoc.id,
