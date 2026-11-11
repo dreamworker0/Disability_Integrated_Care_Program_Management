@@ -414,4 +414,68 @@ describe("confirmPayment — 토스 실패 시 롤백", () => {
 
         expect((await errorOf(call(validRequest()))).code).toBe("unavailable");
     });
+
+    it("토스가 JSON 이 아닌 본문(게이트웨이 502 HTML)을 줘도 aborted 로 끝내고 주문을 PENDING 으로 되돌린다", async () => {
+        seedOrder();
+        mockFetch.mockResolvedValueOnce(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
+
+        const err = await errorOf(call(validRequest()));
+
+        expect(err.code).toBe("aborted");
+        expect(orderStatus()).toBe("PENDING");
+        // 묶이지 않았으므로 같은 주문으로 다시 승인할 수 있다
+        await expect(call(validRequest())).resolves.toMatchObject({ success: true });
+        expect(orderStatus()).toBe("PAID");
+    });
+
+    it("토스 승인 호출에 함수 제한 시간보다 짧은 타임아웃 신호를 건다", async () => {
+        seedOrder();
+
+        await call(validRequest());
+
+        const init = mockFetch.mock.calls[0][1] as RequestInit;
+        expect(init.signal).toBeInstanceOf(AbortSignal);
+    });
+});
+
+describe("confirmPayment — 이미 승인된 결제 복구(ALREADY_PROCESSED_PAYMENT)", () => {
+    const alreadyProcessed = () =>
+        jsonResponse({ code: "ALREADY_PROCESSED_PAYMENT", message: "이미 처리된 결제 입니다." }, 400);
+
+    it("앞선 시도가 끊긴 사이 토스에서 승인됐으면 결제를 조회해 같은 주문·금액이면 PAID 로 확정한다", async () => {
+        seedOrder();
+        mockFetch
+            .mockResolvedValueOnce(alreadyProcessed())
+            .mockResolvedValueOnce(jsonResponse(tossOk));
+
+        await expect(call(validRequest())).resolves.toMatchObject({ success: true, payment: { status: "DONE" } });
+
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(String(mockFetch.mock.calls[1][0])).toBe("https://api.tosspayments.com/v1/payments/pk_1");
+        expect(orderStatus()).toBe("PAID");
+        expect(mockStore.get(`payments/${ORDER_ID}`)).toMatchObject({ paymentKey: "pk_1", totalAmount: AMOUNT });
+    });
+
+    it("조회한 결제의 주문·금액이 다르면 확정하지 않고 aborted + PENDING", async () => {
+        seedOrder();
+        mockFetch
+            .mockResolvedValueOnce(alreadyProcessed())
+            .mockResolvedValueOnce(jsonResponse({ ...tossOk, totalAmount: AMOUNT + 1 }));
+
+        const err = await errorOf(call(validRequest()));
+
+        expect(err.code).toBe("aborted");
+        expect(orderStatus()).toBe("PENDING");
+        expect(mockStore.has(`payments/${ORDER_ID}`)).toBe(false);
+    });
+
+    it("조회 자체가 실패해도 aborted + PENDING 으로 끝난다", async () => {
+        seedOrder();
+        mockFetch
+            .mockResolvedValueOnce(alreadyProcessed())
+            .mockRejectedValueOnce(new TypeError("fetch failed"));
+
+        expect((await errorOf(call(validRequest()))).code).toBe("aborted");
+        expect(orderStatus()).toBe("PENDING");
+    });
 });
