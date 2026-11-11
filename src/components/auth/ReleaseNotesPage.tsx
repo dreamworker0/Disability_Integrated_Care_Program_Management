@@ -22,7 +22,7 @@ export default function ReleaseNotesPage() {
             <PublicNav />
             <div className="flex-1 py-8 px-4">
             <div className="w-full max-w-2xl mx-auto animate-fade-in">
-                <div className="bg-white rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
+                <div className="bg-white rounded-2xl shadow-glass p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 mb-1">📋 업데이트 소식</h1>
                         <p className="text-sm text-surface-500 dark:text-surface-400">

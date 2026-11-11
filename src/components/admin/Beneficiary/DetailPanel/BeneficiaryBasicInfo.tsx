@@ -51,7 +51,7 @@ function BeneficiaryBasicInfo({
           {/* 이모티콘 선택 */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span id="emoji-group-label-basic" className="text-xs font-medium text-surface-750 dark:text-surface-300">이모티콘</span>
+              <span id="emoji-group-label-basic" className="text-xs font-medium text-surface-700 dark:text-surface-300">이모티콘</span>
               {basicFormData.emoji && (
                 <button
                   type="button"
@@ -89,25 +89,25 @@ function BeneficiaryBasicInfo({
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="basic-name" className="text-xs font-medium text-surface-750 dark:text-surface-300">이름 *</label>
+                <label htmlFor="basic-name" className="text-xs font-medium text-surface-700 dark:text-surface-300">이름 *</label>
                 <input id="basic-name" required type="text" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={basicFormData.name} onChange={e => setBasicFormData({...basicFormData, name: e.target.value})} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="basic-birthdate" className="text-xs font-medium text-surface-750 dark:text-surface-300">생년월일 *</label>
+                <label htmlFor="basic-birthdate" className="text-xs font-medium text-surface-700 dark:text-surface-300">생년월일 *</label>
                 <input id="basic-birthdate" required type="date" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={basicFormData.birthDate} onChange={e => setBasicFormData({...basicFormData, birthDate: e.target.value})} min="1900-01-01" max={new Date().toISOString().split('T')[0]} />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="basic-gender" className="text-xs font-medium text-surface-750 dark:text-surface-300">성별 *</label>
+                <label htmlFor="basic-gender" className="text-xs font-medium text-surface-700 dark:text-surface-300">성별 *</label>
                 <select id="basic-gender" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={basicFormData.gender} onChange={e => setBasicFormData({...basicFormData, gender: e.target.value as '남'|'여'})}>
                   <option value="남">남성</option>
                   <option value="여">여성</option>
                 </select>
               </div>
               <div className="space-y-1">
-                <label htmlFor="basic-disability" className="text-xs font-medium text-surface-750 dark:text-surface-300">장애유형 *</label>
+                <label htmlFor="basic-disability" className="text-xs font-medium text-surface-700 dark:text-surface-300">장애유형 *</label>
                 <select id="basic-disability" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={basicFormData.disabilityType} onChange={e => setBasicFormData({...basicFormData, disabilityType: e.target.value})}>
                   <option value="지적">지적장애</option>
                   <option value="자폐성">자폐성장애</option>
@@ -119,7 +119,7 @@ function BeneficiaryBasicInfo({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="basic-note" className="text-xs font-medium text-surface-750 dark:text-surface-300">특이사항</label>
+              <label htmlFor="basic-note" className="text-xs font-medium text-surface-700 dark:text-surface-300">특이사항</label>
               <textarea id="basic-note" className="input w-full min-h-[60px] resize-none py-1.5 text-sm bg-white dark:bg-surface-900" value={basicFormData.note} onChange={e => setBasicFormData({...basicFormData, note: e.target.value})} placeholder="복용 약물, 주의사항 등" />
             </div>
           </div>

@@ -60,7 +60,7 @@ function BeneficiaryTimeline({ selectedB, cityTimeline }: Props) {
                 return (
                   <div key={i} className="relative pl-6 group">
                     <span className="absolute -left-[7px] top-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-primary-500 ring-4 ring-white dark:ring-surface-900 group-hover:scale-110 transition-transform"></span>
-                    <div className="flex flex-col gap-1.5 p-3.5 bg-surface-50 dark:bg-surface-800/30 rounded-xl border border-surface-200 dark:border-surface-750 hover:border-primary-400/50 dark:hover:border-primary-500/30 transition-all shadow-sm">
+                    <div className="flex flex-col gap-1.5 p-3.5 bg-surface-50 dark:bg-surface-800/30 rounded-xl border border-surface-200 dark:border-surface-700 hover:border-primary-400/50 dark:hover:border-primary-500/30 transition-all shadow-sm">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-xs font-extrabold text-primary-600 dark:text-primary-400">{h.appliedYearMonth} 적용분부터</span>
                         {h.updatedAt && (
@@ -84,14 +84,14 @@ function BeneficiaryTimeline({ selectedB, cityTimeline }: Props) {
                         )}
                         <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                           isCurrentActive 
-                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200/50 dark:bg-emerald-900/20 dark:text-emerald-450 dark:border-emerald-800/30' 
+                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200/50 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/30' 
                             : 'bg-rose-50 text-rose-600 border-rose-200/50 dark:bg-rose-900/20 dark:text-rose-450 dark:border-rose-800/30'
                         }`}>
                           {isCurrentActive ? '활성' : '비활성'}
                         </span>
                       </div>
                       {h.reason && (
-                        <div className="mt-2 text-[11px] text-surface-500 dark:text-surface-400 bg-white dark:bg-surface-800/40 p-2 rounded-lg border border-surface-150 dark:border-surface-700/50 italic">
+                        <div className="mt-2 text-[11px] text-surface-500 dark:text-surface-400 bg-white dark:bg-surface-800/40 p-2 rounded-lg border border-surface-200 dark:border-surface-700/50 italic">
                           사유: {h.reason}
                         </div>
                       )}

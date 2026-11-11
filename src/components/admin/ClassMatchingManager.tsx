@@ -117,7 +117,7 @@ function ClassMatchingManager() {
               <div className="card p-12 text-center">
                 <Users className="w-12 h-12 text-surface-300 dark:text-surface-600 mx-auto mb-3" />
                 <p className="text-surface-500 dark:text-surface-400 font-medium">등록된 반이 없습니다.</p>
-                <p className="text-sm text-surface-500 dark:text-surface-500 mt-1">상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.</p>
+                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.</p>
                 <button onClick={() => { setLocalGroups([]); setIsGroupManagerOpen(true); }} className="btn btn-primary mt-4 mx-auto">
                   <Plus className="w-4 h-4 mr-2" /> 반 추가하기
                 </button>
@@ -222,7 +222,7 @@ function ClassMatchingManager() {
               </div>
               <div className="p-3">
                 {filteredUnassigned.length === 0 ? (
-                  <p className="text-center text-sm text-surface-500 dark:text-surface-500 py-4">
+                  <p className="text-center text-sm text-surface-500 dark:text-surface-400 py-4">
                     {unassigned.length === 0 ? '모든 이용자가 반에 배정되었습니다. 🎉' : '검색 결과가 없습니다.'}
                   </p>
                 ) : (
@@ -284,7 +284,7 @@ function ClassMatchingManager() {
                 </div>
                 <div className="p-3 space-y-2">
                   {groups.length === 0 ? (
-                    <p className="text-xs text-surface-500 dark:text-surface-500 text-center py-4">반을 먼저 추가해 주세요.</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-400 text-center py-4">반을 먼저 추가해 주세요.</p>
                   ) : (
                     groups.map(group => {
                       const groupStaffIds = getGroupStaffIds(group);
@@ -330,7 +330,7 @@ function ClassMatchingManager() {
                   )}
                 </div>
                 <div className="px-3 pb-3">
-                  <p className="text-xs text-surface-500 dark:text-surface-500 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
+                  <p className="text-xs text-surface-500 dark:text-surface-400 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
                 </div>
               </div>
             )}
