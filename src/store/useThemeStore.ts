@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { THEME_STORAGE_KEY } from '../lib/themeBoot';
 
 export type Theme = 'light' | 'dark';
 
@@ -8,7 +9,7 @@ interface ThemeState {
     toggleTheme: () => void;
 }
 
-const STORAGE_KEY = 'theme-preference';
+const STORAGE_KEY = THEME_STORAGE_KEY;
 
 const getInitialTheme = (): Theme => {
     if (typeof window === 'undefined') return 'light';

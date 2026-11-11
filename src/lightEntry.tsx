@@ -24,8 +24,14 @@ import FAQPage from './components/auth/FAQPage';
 import InstallPrompt from './components/common/InstallPrompt';
 import IOSInstallPrompt from './components/common/IOSInstallPrompt';
 import { ToastProviderWrapper } from './hooks/ToastProvider';
+import { clearFullAppSession } from './lib/themeBoot';
 
 export function renderLightApp() {
+    // 경량 앱은 테마를 적용하지 않는다(모든 화면 라이트). 로그아웃 직후처럼 표식이 남아 인라인 스크립트가
+    // 다크를 걸었다면 여기서 되돌리고, 다음 방문부터는 걸지 않게 표식을 지운다.
+    clearFullAppSession();
+    document.documentElement.classList.remove('dark');
+
     const rootEl = document.getElementById('root')!;
 
     const lightRoot = createRoot(rootEl);

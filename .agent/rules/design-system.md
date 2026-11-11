@@ -79,7 +79,9 @@ description: 장애인 통합돌봄 프로그램 관리 앱 디자인 시스템 
 glass-card     — 기본 카드: 흰 배경 + 블러 + 그림자 + rounded-2xl
 glass-card p-5 — 일반 콘텐츠 카드 (padding 5)
 glass-card p-4 — 콤팩트 카드 (기록 입력 폼 등)
+card           — glass-card 와 같은 배경·테두리·그림자, 블러 없음 (드롭다운·팝오버를 품는 패널)
 ```
+- **정의되지 않은 클래스 금지**: Tailwind 는 모르는 클래스를 경고 없이 버린다. `src/__tests__/undefinedClasses.test.ts` 가 className 의 모든 클래스가 유틸리티이거나 CSS 에 정의돼 있는지 검사한다 (예전 `shadow-soft`·`input-field`·`text-surface-750` 등이 조용히 무시됐다).
 - **빈 상태 (Empty State)**: `glass-card p-8 text-center` + 아이콘(text-3xl~4xl) + 설명 텍스트
 - **리스트 아이템**: `glass-card p-4 hover:shadow-glass-lg transition-all`
 
