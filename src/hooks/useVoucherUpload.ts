@@ -7,7 +7,7 @@ import {
     deleteVoucherPaymentsByIds,
 } from '../lib/firestore/voucherPayments';
 import type { VoucherPayment } from '../types/voucherPayment';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/toast';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';

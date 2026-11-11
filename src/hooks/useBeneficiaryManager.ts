@@ -12,7 +12,7 @@ import { isPermissionDenied } from '../lib/permissionError';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
-import toast from 'react-hot-toast';
+import toast from '../lib/toast';
 import { logger } from '../lib/logger';
 
 /** 신규 등록/편집 폼 상태 — 이력 기록 필드(appliedYearMonth, changeReason)를 포함한다. */

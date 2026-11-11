@@ -4,7 +4,7 @@ import type { Program, ProgramFormData } from '../../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { addProgram, updateProgram } from '../../lib/firestore/programs';
 import { useBulkRows } from '../../hooks/useBulkRows';
-import toast from 'react-hot-toast';
+import toast from '../../lib/toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import BulkPasteGridShell from './common/BulkPasteGridShell';

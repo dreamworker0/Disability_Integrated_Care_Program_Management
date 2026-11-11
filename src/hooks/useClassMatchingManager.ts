@@ -14,7 +14,7 @@ import type { User } from '../types/user';
 import type { Organization } from '../types/organization';
 import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
-import toast from 'react-hot-toast';
+import toast from '../lib/toast';
 import { logger } from '../lib/logger';
 
 export function useClassMatchingManager() {

@@ -33,7 +33,7 @@ vi.mock('../../lib/firestore/programs', () => ({
 
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
-vi.mock('react-hot-toast', () => ({
+vi.mock('../../lib/toast', () => ({
   default: {
     success: (...args: any[]) => mockToastSuccess(...args),
     error: (...args: any[]) => mockToastError(...args),
