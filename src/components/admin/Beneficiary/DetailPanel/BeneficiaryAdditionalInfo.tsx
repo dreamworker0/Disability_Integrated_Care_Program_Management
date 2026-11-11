@@ -53,7 +53,7 @@ function BeneficiaryAdditionalInfo({
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="additional-hours" className="text-xs font-medium text-surface-750 dark:text-surface-300">월 배정시간(국비) *</label>
+                <label htmlFor="additional-hours" className="text-xs font-medium text-surface-700 dark:text-surface-300">월 배정시간(국비) *</label>
                 <select id="additional-hours" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={additionalFormData.allottedHours} onChange={e => setAdditionalFormData({...additionalFormData, allottedHours: Number(e.target.value) as 132|176})}>
                   <option value={132}>132시간</option>
                   <option value={176}>176시간</option>
@@ -106,11 +106,11 @@ function BeneficiaryAdditionalInfo({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="additional-regdate" className="text-xs font-medium text-surface-750 dark:text-surface-300">등록일자 *</label>
+                <label htmlFor="additional-regdate" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
                 <input id="additional-regdate" required type="date" className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900" value={additionalFormData.registrationDate} onChange={e => setAdditionalFormData({...additionalFormData, registrationDate: e.target.value})} max={new Date().toISOString().split('T')[0]} />
               </div>
               <div className="space-y-1">
-                <label htmlFor="additional-enddate" className="text-xs font-medium text-surface-750 dark:text-surface-300">종결일자 (선택)</label>
+                <label htmlFor="additional-enddate" className="text-xs font-medium text-surface-700 dark:text-surface-300">종결일자 (선택)</label>
                 <input
                   id="additional-enddate"
                   type="date"
@@ -200,7 +200,7 @@ function BeneficiaryAdditionalInfo({
             ) : currentMonthEnabled ? (
               <p className="text-surface-800 dark:text-surface-100 font-medium">
                 <span className="text-orange-600 dark:text-orange-400 font-semibold">{effectiveCityHours}시간/월</span>
-                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-450 border border-emerald-200/50 dark:border-emerald-800/30 align-middle">이번 달 적용</span>
+                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30 align-middle">이번 달 적용</span>
               </p>
             ) : (
               <p className="text-surface-800 dark:text-surface-100 font-medium">

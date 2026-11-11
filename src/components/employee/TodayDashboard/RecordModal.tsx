@@ -218,7 +218,7 @@ export default function RecordModal({
             )}
           </div>
 
-          <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 safe-area-pb shrink-0 bg-white dark:bg-surface-900 mt-auto">
+          <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shrink-0 bg-white dark:bg-surface-900 mt-auto">
             <button type="button" onClick={onClose} className="btn btn-outline flex-1 sm:flex-none">
               {isReadOnly ? '닫기' : '취소'}
             </button>
