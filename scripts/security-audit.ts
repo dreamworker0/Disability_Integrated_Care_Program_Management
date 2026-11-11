@@ -50,49 +50,8 @@ interface AllowEntry {
  * 각 항목은 "왜 이 코드베이스에서 도달 불가능한가"를 근거로 적는다.
  */
 const ALLOWLIST: AllowEntry[] = [
-    {
-        package: '@grpc/grpc-js',
-        match: 'GHSA-m9gg-hp2v-232j',
-        reason:
-            'grpc 서버가 requireClientCertificate:false 로 뜰 때 getAuthContext 가 미인증 인증서를 인증된 것처럼 ' +
-            '돌려주는 문제 — 서버 측 mTLS 인증 경로 전용이다. ' +
-            '@firebase/firestore 는 ~1.9.0 으로 고정해 둔 grpc-js 를 **Node 빌드(dist/*.node.*)에서만** 쓴다. ' +
-            '이 앱은 Vite 가 browser 조건(exports.browser → dist/index.esm.js, WebChannel 전송)으로 번들링하고 ' +
-            'Capacitor 도 같은 웹 번들을 싣는다 — 빌드 산출물(dist/)에 grpc 코드가 없음을 2026-10-09 확인했다. ' +
-            '루트의 Node 측 스크립트·functions 는 firebase 클라이언트 SDK 가 아니라 firebase-admin 을 쓴다. ' +
-            '게다가 grpc-js 를 쓰더라도 Firestore SDK 는 grpc **클라이언트**일 뿐 grpc 서버를 띄우지 않는다. ' +
-            '수정판(1.13.6/1.14.5)은 firestore 의 ~1.9 범위 밖이고, 최신 @firebase/firestore 도 여전히 ~1.9.0 이라 ' +
-            'firebase 13 으로 올려도 해소되지 않는다(npm 제안은 9.14.0 다운그레이드뿐). 업스트림이 범위를 올리면 제거한다.',
-        reviewed: '2026-10-09',
-    },
-    {
-        package: '@grpc/grpc-js',
-        match: 'GHSA-f596-whhp-79r4',
-        reason:
-            'grpc 서버의 메서드 핸들러 예외 메시지가 클라이언트로 새는 문제 — grpc 서버를 운영할 때만 해당한다. ' +
-            '위 GHSA-m9gg-hp2v-232j 항목과 같은 근거로 도달 불가능하다.',
-        reviewed: '2026-10-09',
-    },
-    {
-        package: '@firebase/firestore',
-        match: '@grpc/grpc-js',
-        reason: '자체 권고가 아니라 위 @grpc/grpc-js 권고의 전이 계상이다.',
-        reviewed: '2026-10-09',
-    },
-    {
-        package: '@firebase/firestore-compat',
-        match: '@firebase/firestore',
-        reason: '@firebase/firestore → @grpc/grpc-js 권고의 전이 계상이다.',
-        reviewed: '2026-10-09',
-    },
-    {
-        package: 'firebase',
-        match: '@firebase/firestore',
-        reason:
-            '@firebase/firestore(-compat) → @grpc/grpc-js 권고의 전이 계상이다 — via 의 두 원소 ' +
-            '"@firebase/firestore"·"@firebase/firestore-compat" 를 이 항목 하나가 모두 덮는다.',
-        reviewed: '2026-10-09',
-    },
+    // 2026-11-11: @grpc/grpc-js 5건(GHSA-m9gg-hp2v-232j·GHSA-f596-whhp-79r4 와 그 전이 계상)은
+    // package.json overrides 로 grpc-js 를 ^1.14.5 에 고정해(c9ce3d3) 더 이상 해당되지 않아 제거했다.
 ];
 
 function auditTree(dir: string, omitDev: boolean): Map<string, AuditVuln> {
@@ -106,14 +65,20 @@ function auditTree(dir: string, omitDev: boolean): Map<string, AuditVuln> {
     }
 
     const result = new Map<string, AuditVuln>();
-    if (!output.trim()) return result;
 
-    let parsed: { vulnerabilities?: Record<string, { severity?: string; via?: unknown[]; range?: string }> };
+    // 결과를 못 받으면 "취약점 없음"이 아니라 **실패**다 — CI 게이트(ci.yml)가 레지스트리 장애나
+    // 네트워크 오류 때 초록으로 통과하면(false-green) 취약점이 그대로 배포된다.
+    let parsed: {
+        vulnerabilities?: Record<string, { severity?: string; via?: unknown[]; range?: string }>;
+        error?: { summary?: string; code?: string };
+    };
     try {
         parsed = JSON.parse(output);
     } catch {
-        console.log(`   ⚠️  audit 결과를 해석할 수 없다 (${dir})`);
-        return result;
+        throw new Error(`npm audit 결과를 해석할 수 없다 (${dir}) — 네트워크·레지스트리 상태를 확인하고 다시 실행한다`);
+    }
+    if (parsed.error) {
+        throw new Error(`npm audit 실패 (${dir}): ${parsed.error.code ?? ''} ${parsed.error.summary ?? ''}`.trim());
     }
 
     for (const [name, info] of Object.entries(parsed.vulnerabilities ?? {})) {
