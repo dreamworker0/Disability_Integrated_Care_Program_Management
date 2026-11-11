@@ -28,12 +28,16 @@ concurrency:
 jobs:
   review:
     # 봇/dependabot 제외. PR 이벤트는 드래프트 제외. 코멘트 이벤트는 PR의 `/` 명령일 때만.
+    # 코멘트 명령은 리포 소유자·멤버·협력자만 — issue_comment 는 기본 브랜치 맥락에서 시크릿을 받은
+    # 채 돌므로, 아무나 `/review` 를 달아 리뷰 키 쿼터를 쓰고 쓰기 토큰으로 코멘트를 남기게 할 수 있었다
+    # (2026-11 감사 P2).
     if: >-
       github.event.sender.type != 'Bot' &&
       github.actor != 'dependabot[bot]' &&
       (
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false) ||
-        (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && startsWith(github.event.comment.body, '/'))
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && startsWith(github.event.comment.body, '/') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
       )
     # 여기만 호스티드로 남긴다. 아래 리뷰 스텝이 docker:// 컨테이너 액션이라
     # Docker 가 없는 로컬 WSL 러너에서는 돌지 않는다(ci.yml 의 CI_RUNNER 주석 참고).

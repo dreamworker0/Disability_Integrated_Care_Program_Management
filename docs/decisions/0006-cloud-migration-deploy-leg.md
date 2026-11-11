@@ -243,8 +243,10 @@ CLAUDE.md 와 `.agent/rules/deploy-guard.md` 의 "배포는 로컬 전용" 서�
    나머지 Firebase 웹 설정 3개(`AUTH_DOMAIN`·`STORAGE_BUCKET`·`MESSAGING_SENDER_ID`)도 함께 넣는다.
    `HOLIDAY_API_KEY` 는 워크플로가 별도 시크릿에서 `.env` 와 `functions/.env` 양쪽에 덧붙이므로,
    `ENV_FILE` 자체에는 없어도 된다(검증은 두 파일의 합집합을 본다).
+   (2026-11 갱신: 읽는 곳이 functions 뿐이라 이제 `functions/.env` 에만 덧붙인다.)
 3. 리포 변수 `FIREBASE_PROJECT_ID = disability-integrated-care` 등록.
 4. 시크릿 등록: `ENV_FILE`, `FIREBASE_SERVICE_ACCOUNT`, `EMAILJS_PRIVATE_KEY`, `HOLIDAY_API_KEY`.
+   (2026-11 갱신: `EMAILJS_PRIVATE_KEY` 는 폐기 — EmailJS 미사용, `deploy.yml` 이 더는 주입하지 않는다.)
    `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다**(위 (6)).
 5. Settings → Environments 에서 환경 2개를 만든다:
    - **`production-manual`** — Required reviewers 를 **반드시 등록**한다. 등록하지 않으면

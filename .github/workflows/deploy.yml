@@ -43,11 +43,13 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+# GITHUB_TOKEN 최소 권한. 이 워크플로가 토큰으로 하는 일은 체크아웃과 아래 `gh api` 조회뿐이다.
+# 배포 자체는 FIREBASE_SERVICE_ACCOUNT 로 하므로 GITHUB_TOKEN 권한과 무관하다.
+# checks: write · pull-requests: write 는 쓰는 스텝이 없어 2026-11 감사 P2 에서 뺐다
+# (체크런·PR 코멘트를 만드는 스텝을 추가하면 그때 다시 연다).
 permissions:
   actions: read # 수동 배포 시 대상 커밋의 CI 성공 여부를 조회한다
-  checks: write
   contents: read
-  pull-requests: write
 
 jobs:
   # CI 성공 판정 + 배포할 변경이 있는지 검사.
@@ -127,8 +129,9 @@ jobs:
 
       - name: Check deployable changes
         id: guard
+        # 이벤트 이름은 러너 기본 환경변수(GITHUB_EVENT_NAME)로 읽는다 — run 에 `${{ }}` 를 넣지 않는 규칙.
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             # 수동 실행은 변경 판정을 하지 않는다(의도적) — 위 두 가드가 이미 통과한 상태다.
             echo "::notice::수동 실행 — 변경 판정 없이 배포합니다."
             echo "deploy=true" >> "$GITHUB_OUTPUT"
@@ -200,19 +203,29 @@ jobs:
       - name: Install functions dependencies
         run: cd functions && npm ci
 
+      # 시크릿은 env 로 넘겨 printf '%s' 로 글자 그대로 쓴다. 예전처럼 `echo "${{ secrets.X }}"` 로
+      # run 에 직접 넣으면 치환이 셸 파싱 전에 일어나 값 안의 `$`·백틱·`"`·`\` 가 셸 문법으로
+      # 해석된다(값이 조용히 바뀌거나 명령으로 실행된다). 2026-11 감사 P2.
+      #
+      # 2026-11 감사 P2 에서 뺀 것:
+      #  - EMAILJS_PRIVATE_KEY — EmailJS 는 폐기됐다. src·functions·scripts 어디에서도 읽지 않는다
+      #    (메일은 functions 의 Gmail SMTP — GMAIL_USER/GMAIL_APP_PASSWORD). 리포 시크릿 삭제는 사람 몫.
+      #  - 루트 .env 의 HOLIDAY_API_KEY — 읽는 곳은 functions(holidayProxy·syncHolidays 의
+      #    defineString)뿐이다. 프런트 빌드는 VITE_ 접두사만 읽으므로(vite.config loadEnv) 쓸모가 없었다.
+      #    validate:deploy-env 는 두 파일의 합집합을 보므로 functions/.env 쪽만으로 필수 키 검사를 통과한다.
       - name: Create .env files
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          HOLIDAY_API_KEY: ${{ secrets.HOLIDAY_API_KEY }}
         run: |
           # 프론트엔드 빌드용 .env 생성 (전체 포함)
-          echo "${{ secrets.ENV_FILE }}" > .env
-          echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> .env
-          echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> .env
-          
+          printf '%s\n' "$ENV_FILE" > .env
+
           # 백엔드(functions)용 .env 생성 (Secret Manager를 사용하는 키 제외)
           # Secret Manager 키가 .env에 함께 있으면 바인딩 충돌로 함수 배포가 400으로 실패한다
           # (2026-06-10 TOSS/GEMINI 전환 때 확인). ENV_FILE 내용과 무관하게 항상 걸러낸다.
-          echo "${{ secrets.ENV_FILE }}" | grep -vE '^(TOSS_SECRET_KEY|GEMINI_API_KEY|GMAIL_APP_PASSWORD|ALIMTALK_PROXY_TOKEN)=' > functions/.env
-          echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> functions/.env
-          echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> functions/.env
+          printf '%s\n' "$ENV_FILE" | grep -vE '^(TOSS_SECRET_KEY|GEMINI_API_KEY|GMAIL_APP_PASSWORD|ALIMTALK_PROXY_TOKEN)=' > functions/.env
+          printf 'HOLIDAY_API_KEY=%s\n' "$HOLIDAY_API_KEY" >> functions/.env
 
       - name: Validate .env
         # ENV_FILE 시크릿이 비거나 훼손된 채 배포되면 auth/invalid-api-key 번들이
@@ -267,9 +280,11 @@ jobs:
       # 배포 범위 안내 — 로그만 봐도 이번 실행이 무엇을 배포했는지 알 수 있게 한다.
       # (부분 배포를 나중에 되짚을 때 이 줄이 기준점이 된다)
       - name: Announce deploy scope
+        env:
+          SCOPE: ${{ inputs.scope }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "::notice::수동 배포 범위: ${{ inputs.scope }}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::notice::수동 배포 범위: $SCOPE"
           else
             echo "::notice::자동 배포 — 전체(hosting + functions + rules + indexes)"
           fi
