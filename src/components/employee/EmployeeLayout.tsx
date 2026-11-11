@@ -73,54 +73,58 @@ export default function EmployeeLayout() {
     }, [userData?.organizationId]);
 
     return (
-        <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center">
+        // data-safe-area-top/bottom: 위는 sticky 헤더, 아래는 하단 탭 바가 safe-area 를 직접 처리하므로 body 기본 패딩을 끈다 (index.css)
+        <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center" data-safe-area-top="" data-safe-area-bottom="">
             <SkipLink />
             <div className="relative w-full max-w-[480px] min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col shadow-2xl shadow-black/20 dark:shadow-black/60">
 
             {/* 상단 바 */}
-            <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 px-4 h-14 flex items-center justify-between safe-top">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/40 rounded-lg flex items-center justify-center">
-                        {/* 장애인 활동 아이콘 (♿ wheelchair 기반 SVG) */}
-                        <svg className="w-5 h-5 text-primary-600" fill="currentColor" viewBox="0 0 24 24">
-                            <circle cx="12" cy="4" r="2" />
-                            <path d="M10 8.5C10 7.67 10.67 7 11.5 7h1C13.33 7 14 7.67 14 8.5V13h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5H13v3.5c0 .83-.67 1.5-1.5 1.5S10 20.33 10 19.5V14H8.5C7.67 14 7 13.33 7 12.5S7.67 11 8.5 11H10V8.5Z" />
-                        </svg>
-                    </div>
-                    <span className="font-semibold text-surface-900 dark:text-surface-100 text-sm">{orgName || '통합돌봄'}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    {isSuperAdmin && (
-                        <button
-                            onClick={() => { localStorage.removeItem(SA_TEST_ROLE_KEY); window.location.href = '/super-admin'; }}
-                            className="flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1 rounded-lg transition-colors font-medium"
-                            title="슈퍼관리자 화면으로 복귀"
-                        >
-                            ⚡ 슈퍼관리자
-                        </button>
-                    )}
-                    {canSwitchToAdmin && (
-                        <button
-                            onClick={() => {
-                                if (isSuperAdmin) {
-                                    localStorage.setItem(SA_TEST_ROLE_KEY, 'admin');
-                                    window.location.href = '/admin';
-                                } else {
-                                    startTransition(() => {
-                                        navigate(adminLandingPath);
-                                    });
-                                }
-                            }}
-                            className="btn-icon text-surface-500 dark:text-surface-400 hover:text-primary-600"
-                            title="관리자 화면으로 전환"
-                        >
-                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+            {/* safe-top 은 바깥 header 에, 고정 높이(h-14)는 안쪽 줄에 — 한 상자에 같이 두면 노치 기기에서 inset 이 h-14 를 잠식한다 */}
+            <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 safe-top">
+                <div className="px-4 h-14 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-primary-100 dark:bg-primary-900/40 rounded-lg flex items-center justify-center">
+                            {/* 장애인 활동 아이콘 (♿ wheelchair 기반 SVG) */}
+                            <svg className="w-5 h-5 text-primary-600" fill="currentColor" viewBox="0 0 24 24">
+                                <circle cx="12" cy="4" r="2" />
+                                <path d="M10 8.5C10 7.67 10.67 7 11.5 7h1C13.33 7 14 7.67 14 8.5V13h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5H13v3.5c0 .83-.67 1.5-1.5 1.5S10 20.33 10 19.5V14H8.5C7.67 14 7 13.33 7 12.5S7.67 11 8.5 11H10V8.5Z" />
                             </svg>
-                        </button>
-                    )}
-                    <AdminNotice />
-                    <NotificationBell />
+                        </div>
+                        <span className="font-semibold text-surface-900 dark:text-surface-100 text-sm">{orgName || '통합돌봄'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {isSuperAdmin && (
+                            <button
+                                onClick={() => { localStorage.removeItem(SA_TEST_ROLE_KEY); window.location.href = '/super-admin'; }}
+                                className="flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2.5 py-1 rounded-lg transition-colors font-medium"
+                                title="슈퍼관리자 화면으로 복귀"
+                            >
+                                ⚡ 슈퍼관리자
+                            </button>
+                        )}
+                        {canSwitchToAdmin && (
+                            <button
+                                onClick={() => {
+                                    if (isSuperAdmin) {
+                                        localStorage.setItem(SA_TEST_ROLE_KEY, 'admin');
+                                        window.location.href = '/admin';
+                                    } else {
+                                        startTransition(() => {
+                                            navigate(adminLandingPath);
+                                        });
+                                    }
+                                }}
+                                className="btn-icon text-surface-500 dark:text-surface-400 hover:text-primary-600"
+                                title="관리자 화면으로 전환"
+                            >
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                                </svg>
+                            </button>
+                        )}
+                        <AdminNotice />
+                        <NotificationBell />
+                    </div>
                 </div>
             </header>
 

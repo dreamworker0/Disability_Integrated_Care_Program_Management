@@ -18,7 +18,6 @@ function renderMessageWithLinks(text: string) {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300 underline break-all"
-                    onClick={(e) => e.stopPropagation()}
                 >
                     {part}
                 </a>
@@ -84,15 +83,7 @@ export default function NotificationBell() {
         }
     };
 
-    const handleMarkRead = async (id: string) => {
-        await markNotificationRead(id);
-        setAllNotifications(prev =>
-            prev.map(n => n.id === id ? { ...n, read: true } : n)
-        );
-    };
-
-    const handleDelete = async (e: React.MouseEvent, id: string) => {
-        e.stopPropagation();
+    const handleDelete = async (id: string) => {
         try {
             await deleteNotification(id);
             setAllNotifications(prev => prev.filter(n => n.id !== id));
@@ -108,6 +99,7 @@ export default function NotificationBell() {
         <div className="relative" ref={containerRef}>
             <button
                 onClick={handleOpen}
+                aria-expanded={isOpen}
                 className="relative btn-icon text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300"
                 aria-label={`알림${unreadCount > 0 ? ` (${unreadCount}건 읽지 않음)` : ''}`}
             >
@@ -131,31 +123,30 @@ export default function NotificationBell() {
                             알림이 없습니다
                         </div>
                     ) : (
-                        <div className="divide-y divide-surface-50 dark:divide-surface-700">
+                        // 알림 한 건은 읽기 전용 목록 항목이다. 예전에는 항목 전체가 <div role="button"> 이라
+                        // aria-label('읽은 알림')이 제목·본문을 덮어 스크린리더가 내용을 못 읽었고, 그 안에 삭제 버튼과
+                        // 본문 링크가 중첩돼 있었다(열 때 모두 읽음 처리하므로 항목 클릭 동작도 실제로는 없었다).
+                        <ul className="divide-y divide-surface-50 dark:divide-surface-700">
                             {allNotifications.map(n => {
                                 const icon = getNotificationIcon(n.type);
                                 return (
-                                    <div
+                                    <li
                                         key={n.id}
-                                        role="button"
-                                        tabIndex={0}
-                                        aria-label={n.read ? '읽은 알림' : '알림 읽음 처리'}
-                                        onClick={() => !n.read && handleMarkRead(n.id)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
-                                        className={`p-4 cursor-pointer transition-colors ${n.read ? 'bg-white dark:bg-surface-800' : 'bg-primary-50/50 dark:bg-primary-900/20'
+                                        className={`p-4 transition-colors ${n.read ? 'bg-white dark:bg-surface-800' : 'bg-primary-50/50 dark:bg-primary-900/20'
                                             } hover:bg-surface-50 dark:hover:bg-surface-700`}
                                     >
                                         <div className="flex items-start gap-2">
-                                            <span className="text-base mt-0.5 flex-shrink-0">{icon}</span>
+                                            <span className="text-base mt-0.5 flex-shrink-0" aria-hidden="true">{icon}</span>
                                             <div className="min-w-0 flex-1 pr-4">
                                                 <div className="flex justify-between items-start gap-2">
                                                     <p className="text-sm font-medium text-surface-800 dark:text-surface-200">{n.title}</p>
                                                     <button
-                                                        onClick={(e) => handleDelete(e, n.id)}
+                                                        type="button"
+                                                        onClick={() => handleDelete(n.id)}
                                                         className="text-surface-500 dark:text-surface-400 hover:text-red-500 transition-colors p-1 -mr-2"
-                                                        aria-label="알림 삭제"
+                                                        aria-label={n.title ? `알림 삭제: ${n.title}` : '알림 삭제'}
                                                     >
-                                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                                                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                                                         </svg>
                                                     </button>
@@ -165,10 +156,10 @@ export default function NotificationBell() {
                                                 </p>
                                             </div>
                                         </div>
-                                    </div>
+                                    </li>
                                 );
                             })}
-                        </div>
+                        </ul>
                     )}
                 </div>
             )}
