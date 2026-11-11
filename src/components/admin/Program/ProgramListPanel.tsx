@@ -62,7 +62,7 @@ function ProgramListPanel({
           <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
         </div>
       ) : filteredPrograms.length === 0 ? (
-        <div className="card p-12 text-center text-surface-500">
+        <div className="card p-12 text-center text-surface-500 dark:text-surface-400">
           {!searchTerm && statusFilter === 'active'
             ? '활성 프로그램이 없습니다.'
             : !searchTerm && statusFilter === 'inactive'

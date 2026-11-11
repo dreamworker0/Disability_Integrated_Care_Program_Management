@@ -4,7 +4,7 @@
 import {
     doc, updateDoc,
     collection, query, where, getDocs,
-    limit, serverTimestamp, getCountFromServer,
+    serverTimestamp, getCountFromServer,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
@@ -37,22 +37,6 @@ export const getSuperAdminsCount = async () => {
         return snap.data().count;
     } catch (error) {
         captureError(error, { context: 'getSuperAdminsCount' });
-        throw error;
-    }
-};
-
-/** 이메일로 사용자 찾기 */
-export const getUserByEmail = async (email: string) => {
-    try {
-        const q = query(
-            collection(db, 'users'),
-            where('email', '==', email),
-            limit(1)
-        );
-        const snap = await getDocs(q);
-        return snap.empty ? null : fromFirestore(snap.docs[0], userSchema);
-    } catch (error) {
-        captureError(error, { context: 'getUserByEmail', email });
         throw error;
     }
 };

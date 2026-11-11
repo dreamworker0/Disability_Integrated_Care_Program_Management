@@ -113,7 +113,7 @@ function BeneficiaryManager() {
               <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
             </div>
           ) : filtered.length === 0 ? (
-            <div className="card p-12 text-center text-surface-500">
+            <div className="card p-12 text-center text-surface-500 dark:text-surface-400">
               검색 결과가 없습니다.
             </div>
           ) : (

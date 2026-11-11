@@ -17,7 +17,8 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Vite dev server at localhost:5173 |
-| `npm run build` | Production build (pre: `generate-sw-config.ts`; then `npx cap copy` for Capacitor; post: `check-bundle-size.ts`) |
+| `npm run build` | Production web build (pre: `generate-sw-config.ts`; post: `check-bundle-size.ts`). Web PWA only — Capacitor is no longer copied here |
+| `npm run cap:sync` | Build, then `cap sync` into `android/`·`ios/` — only when reviving the native wrappers (no app-store release is planned; the web PWA is the product) |
 | `npm run lint` | ESLint (flat config in `eslint.config.js`) with `--max-warnings=0`, so warnings fail it too (this is what CI runs); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
 | `npm run type-check` | `tsc --noEmit` (root — `src` only) |
 | `npm run type-check:tests` | `tsc --noEmit -p tsconfig.test.json` — `src/__tests__` + `tests/` (outside the root project) |

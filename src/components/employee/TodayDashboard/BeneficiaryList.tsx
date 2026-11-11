@@ -66,7 +66,7 @@ export default memo(function BeneficiaryList({
           <Users className="w-5 h-5 text-primary-500" />
           이용자 목록
         </h2>
-        <div className="card p-6 text-center text-surface-500 text-sm">
+        <div className="card p-6 text-center text-surface-500 dark:text-surface-400 text-sm">
           <p>담당으로 배정된 반이 없습니다.</p>
         </div>
       </section>

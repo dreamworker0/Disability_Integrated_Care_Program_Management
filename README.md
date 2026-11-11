@@ -29,7 +29,7 @@
 ## 기술 스택
 
 ### 프론트엔드
-* **Core**: Vite 8 + React 19 + TypeScript 5.9
+* **Core**: Vite 8 + React 19 + TypeScript 6
 * **상태 관리**: Zustand (글로벌 UI 상태)
 * **스타일링**: TailwindCSS v4 (반응형, 다크 모드)
 * **품질 관리**: Vitest (단위 테스트), Playwright (E2E 테스트)
@@ -60,7 +60,7 @@
 ### 사전 요구사항
 
 - **Node.js 22 LTS** (필수)
-- Firebase CLI (`npm i -g firebase-tools`)
+- Firebase CLI — 루트 devDependency로 고정돼 있으니 전역 설치 없이 `npx firebase-tools …`로 쓴다
 - `fnm use 22`로 Node 버전 전환 권장
 
 ### 설치 및 환경 설정
@@ -143,7 +143,8 @@ ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
 | 명령어 | 설명 |
 |--------|------|
 | `npm run dev` | 개발 서버 실행 (Vite, localhost:5173) |
-| `npm run build` | 프로덕션 빌드 |
+| `npm run build` | 프로덕션 웹 빌드 (PWA, `dist/`) |
+| `npm run cap:sync` | 웹 빌드 후 `android/`·`ios/` 네이티브 프로젝트로 동기화 — 앱스토어 출시 계획이 없어 평소엔 쓰지 않는다 (웹 PWA만 운영) |
 | `npm run preview` | 프로덕션 빌드 로컬 프리뷰 (Vite preview) |
 
 ### 코드 품질 및 테스트
@@ -166,17 +167,26 @@ ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
 
 ## 배포
 
+> ⚠️ **`master`에 머지하면 GitHub Actions가 프로덕션에 자동 배포한다**
+> ([ADR-0006](docs/decisions/0006-cloud-migration-deploy-leg.md)). 머지가 곧 릴리스다.
+
+```
+PR 머지 → ci.yml (린트·타입·테스트·커버리지·Rules·E2E·번들)
+        → 성공 시 deploy.yml 자동 실행
+        → Hosting + Functions + Firestore Rules/Indexes + Storage Rules 배포
+        → Cloud Run invoker 바인딩 자동 검증
+```
+
+- 배포 상태 확인·좁은 수동 배포(`workflow_dispatch`)는 [OPERATIONS.md §0](OPERATIONS.md), 롤백은 [ROLLBACK.md](ROLLBACK.md)를 따른다.
+- 로컬 CLI 배포는 **긴급 폴백**으로만 남아 있다. 다음 `master` 배포가 덮어쓰므로 같은 내용을 반드시 `master`에도 반영한다.
+
 ```bash
-# 전체 배포 (프론트 + Functions + Rules)
-fnm use 22
+# 긴급 폴백 — Node 22, 채워진 .env / functions/.env 필요
+npm run validate:deploy-env
 npm run build
-firebase deploy
-
-# Cloud Functions만 배포
-firebase deploy --only functions
-
-# 보안 규칙 및 스토리지 룰 배포
-firebase deploy --only firestore:rules,storage
+npx firebase-tools deploy --only hosting,firestore:indexes --project disability-integrated-care
+npx firebase-tools deploy --only functions --project disability-integrated-care
+npm run verify:invoker-bindings   # functions 배포 뒤 Cloud Run invoker 바인딩 재확인
 ```
 
 ---
@@ -184,7 +194,7 @@ firebase deploy --only firestore:rules,storage
 ## 프로젝트 구조
 
 ```
-Disability_Weekly_Activity_Record_Management/
+Disability_Integrated_Care_Program_Management/
 ├── public/
 │   ├── firebase-messaging-sw.js      FCM Service Worker
 │   └── manifest.json                 PWA 매니페스트
