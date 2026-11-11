@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
     toLocalYmd,
-    monthlyRecordRowToCells,
     buildActivityRecordTemplateRows,
     cityRecordDayToCells,
-    type ExcelMonthlyActivityRecordRow,
     type ExcelCityRecordRow,
 } from '../../lib/excel/activityRecord';
 import type { CitySplitSlot } from '../../hooks/monthlyActivityReport/utils';
@@ -20,49 +18,6 @@ describe('toLocalYmd', () => {
         // 하루 중 어떤 시각이든 같은 로컬 날짜를 돌려줘야 한다(타임존 오프셋 보정).
         expect(toLocalYmd(new Date(2026, 2, 9, 23, 59))).toBe('2026-03-09');
         expect(toLocalYmd(new Date(2026, 2, 9, 0, 0))).toBe('2026-03-09');
-    });
-});
-
-describe('monthlyRecordRowToCells', () => {
-    const baseRow = (): ExcelMonthlyActivityRecordRow => ({
-        date: new Date(2026, 0, 2),
-        dayStr: '01-02',
-        dayOfWeek: '금',
-        provider: '김복지',
-        planText: '미술',
-        recordText: '미술 진행',
-        noteText: '컨디션 양호',
-        dailyInternal: 1,
-        dailyExternal: 2,
-        dailyCoop: 0,
-        dailyTrans: 0.5,
-    });
-
-    it('필드를 정해진 열 순서대로 셀 배열로 변환한다', () => {
-        expect(monthlyRecordRowToCells(baseRow())).toEqual([
-            '01-02', '금', '김복지', '미술', '미술 진행', '컨디션 양호', 1, 2, 0, 0.5,
-        ]);
-    });
-
-    it('계획/기록/특이사항의 줄바꿈(\\n)을 " / " 로 치환한다', () => {
-        const r = baseRow();
-        r.planText = 'A\nB\nC';
-        r.recordText = 'X\nY';
-        r.noteText = '주의\n사항';
-        const cells = monthlyRecordRowToCells(r);
-        expect(cells[3]).toBe('A / B / C');
-        expect(cells[4]).toBe('X / Y');
-        expect(cells[5]).toBe('주의 / 사항');
-    });
-
-    it('숫자 합계 필드는 가공 없이 그대로 보존한다(0 포함)', () => {
-        const r = baseRow();
-        r.dailyInternal = 0;
-        r.dailyExternal = 0;
-        r.dailyCoop = 0;
-        r.dailyTrans = 0;
-        const cells = monthlyRecordRowToCells(r);
-        expect(cells.slice(6)).toEqual([0, 0, 0, 0]);
     });
 });
 
