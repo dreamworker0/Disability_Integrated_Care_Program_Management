@@ -170,7 +170,8 @@ export async function analyzeOrgDocument(
     orgName: unknown,
     apiKey: string,
 ): Promise<OcrResult> {
-    const ai = new GoogleGenAI({ apiKey });
+    // 시크릿 값 끝의 개행·공백(Secret Manager 등록 시 흔함)이 인증 실패로 이어지지 않게 다듬는다.
+    const ai = new GoogleGenAI({ apiKey: apiKey.trim() });
 
     const prompt = `이 이미지는 비영리 기관이 제출한 증빙 서류로 추정되는 문서입니다.
 실제로는 전혀 다른 서류(신분증, 통장사본, 영수증, 안내문 등)이거나 알아볼 수 없는 사진일 수도 있습니다.

@@ -12,7 +12,7 @@ function createTransporter() {
         service: "gmail",
         auth: {
             user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
+            pass: process.env.GMAIL_APP_PASSWORD?.trim(), // 시크릿 끝 개행 방지
         },
     });
 }
@@ -59,7 +59,7 @@ export const notifyNewApplication = onDocumentWritten(
             }).catch(e => console.error("Discord alert error:", e));
 
             // 기존 이메일 알림 로직
-            if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+            if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD?.trim()) {
                 console.error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다.");
                 return;
             }

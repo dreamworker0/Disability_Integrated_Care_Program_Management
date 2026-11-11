@@ -192,7 +192,7 @@ ${pastExamples}
             );
             const parts: Array<{ text: string } | FeedbackImagePart> = [{ text: prompt }, ...imageParts];
 
-            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value() });
+            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value().trim() });
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts }],
