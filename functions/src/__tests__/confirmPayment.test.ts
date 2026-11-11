@@ -18,7 +18,8 @@ type DocData = Record<string, unknown>;
 
 // ── 가짜 Firestore ──────────────────────────────────────────────────────
 const mockStore = new Map<string, DocData>(); // key: "collection/id"
-const mockBatchFail = { value: false };
+/** value 가 true 면 batch.commit 이 times 번 실패한다(기본 무한). */
+const mockBatchFail = { value: false, times: Infinity };
 
 function mockRef(collection: string, id: string) {
     const path = `${collection}/${id}`;
@@ -68,7 +69,7 @@ jest.mock("firebase-admin/firestore", () => ({
                     }),
                 update: (ref: MockRef, patch: DocData) => ops.push(() => ref.update(patch)),
                 commit: async () => {
-                    if (mockBatchFail.value) throw new Error("DEADLINE_EXCEEDED");
+                    if (mockBatchFail.value && mockBatchFail.times-- > 0) throw new Error("DEADLINE_EXCEEDED");
                     for (const op of ops) await op();
                 },
             };
@@ -89,6 +90,8 @@ jest.mock("../utils/rateLimit", () => ({
 
 const mockLog = jest.fn();
 jest.mock("../utils/helpers", () => ({ log: (...a: unknown[]) => mockLog(...a) }));
+const mockFlushSentry = jest.fn(async () => undefined);
+jest.mock("../utils/sentry", () => ({ flushSentry: () => mockFlushSentry() }));
 
 import { confirmPayment } from "../api/confirmPayment";
 
@@ -156,6 +159,7 @@ let mockFetch: jest.Mock;
 beforeEach(() => {
     mockStore.clear();
     mockBatchFail.value = false;
+    mockBatchFail.times = Infinity;
     mockTxQueue = Promise.resolve();
     jest.clearAllMocks();
     mockCheckRateLimitByUid.mockResolvedValue(undefined);
@@ -339,7 +343,19 @@ describe("confirmPayment — 승인 성공", () => {
         expect(mockStore.get(`orders/${ORDER_ID}`)).toMatchObject({ status: "PAID", paidAt: "SERVER_TS" });
     });
 
-    it("승인 후 DB 저장이 실패해도 결제는 이미 승인됐으므로 성공 응답하고 ERROR 로그를 남긴다", async () => {
+    it("승인 후 저장이 일시적으로 실패하면 다시 시도해 PAID 로 확정한다", async () => {
+        seedOrder();
+        mockBatchFail.value = true;
+        mockBatchFail.times = 2; // 두 번 실패, 세 번째 성공
+
+        await expect(call(validRequest())).resolves.toMatchObject({ success: true });
+
+        expect(orderStatus()).toBe("PAID");
+        expect(mockStore.get(`payments/${ORDER_ID}`)).toMatchObject({ paymentKey: "pk_1" });
+        expect(mockLog).not.toHaveBeenCalledWith("ERROR", "confirmPayment", expect.anything(), expect.anything());
+    });
+
+    it("저장이 끝내 실패해도 결제는 이미 승인됐으므로 성공 응답하고, 대조용 정보를 ERROR 로 남긴 뒤 알림 전송을 기다린다", async () => {
         seedOrder();
         mockBatchFail.value = true;
 
@@ -348,8 +364,9 @@ describe("confirmPayment — 승인 성공", () => {
             "ERROR",
             "confirmPayment",
             expect.stringContaining("저장 실패"),
-            expect.objectContaining({ orderId: ORDER_ID }),
+            expect.objectContaining({ orderId: ORDER_ID, paymentKey: "pk_1", totalAmount: AMOUNT, uid: "admin-1", attempts: 3 }),
         );
+        expect(mockFlushSentry).toHaveBeenCalled();
         expect(mockStore.has(`payments/${ORDER_ID}`)).toBe(false);
     });
 });
