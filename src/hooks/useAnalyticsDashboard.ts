@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { startOfMonth, endOfMonth, eachDayOfInterval, parse } from 'date-fns';
 import { fetchMonthlyOrgData, type MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import type { ActivityPlan } from '../types/activityPlan';
@@ -150,7 +150,13 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const [paymentTiers, setPaymentTiers] = useState<PaymentThresholdTier[]>([]);
   const [paymentTiersDefaulted, setPaymentTiersDefaulted] = useState(false);
 
+  // 요청 시퀀스 가드 — 달·기관을 빠르게 바꾸면 이전 요청이 나중에 끝나 새 달의 화면을 덮어썼다.
+  // 호출마다 번호를 올리고, await 뒤에는 자기 번호가 최신일 때만 상태를 쓴다.
+  const fetchSeqRef = useRef(0);
+
   const fetchAll = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    const isStale = () => seq !== fetchSeqRef.current;
     if (!orgId) return;
     setLoading(true);
     setError(null);
@@ -165,6 +171,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
       let monthBeneficiaries: Beneficiary[] = [];
       try {
         const { hoursById, breakdownById, beneficiaries, totalHours } = await fetchMonthActivityHours(orgId, yearMonth);
+        if (isStale()) return;
         activityHoursById = hoursById;
         monthBeneficiaries = beneficiaries;
         setMonthStats({ activityHours: Math.round(totalHours * 10) / 10 });
@@ -177,6 +184,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
           })),
         ));
       } catch (e) {
+        if (isStale()) return;
         logger.error('[useAnalyticsDashboard] 월 통계 로드 실패:', e, { orgId, yearMonth });
         setMonthStats({ activityHours: 0 });
         setMonthComposition(emptyActivityCompositionResult());
@@ -191,6 +199,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
           getPaymentThresholdSettings(orgId).catch(() => []),
           getCityGroupTypeSettings(orgId).catch(() => []),
         ]);
+        if (isStale()) return;
         // 당사자 목록은 위 월 묶음 조회가 이미 가져왔다 — 따로 읽지 않는다.
         const beneficiaries = monthBeneficiaries;
         // 저장된 기준이 없는 달도 시스템 기본 80%로 폴백 → 어떤 달이든 결제율 달성 여부 표시
@@ -216,6 +225,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         setCitySettlement(aggregateCitySettlement(beneficiaries, activityHoursById, groupTypeSettings, yearMonth));
         setCitySettlementGap(summarizeCitySettlementGap(beneficiaries, activityHoursById, yearMonth));
       } catch (e) {
+        if (isStale()) return;
         logger.error('[useAnalyticsDashboard] 바우처 결제 집계 실패:', e, { orgId, yearMonth });
         setBeneficiarySettlement([]);
         setCitySettlement([]);
@@ -228,10 +238,13 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
       logger.error('[useAnalyticsDashboard] 통계 로드 실패:', e, { orgId, yearMonth });
       sectionFailed = true;
     } finally {
-      if (sectionFailed) {
-        setError(new Error('통계 데이터를 불러오지 못했습니다.'));
+      // 뒤처진 요청은 오류·로딩 상태도 건드리지 않는다 — 최신 요청이 마무리한다
+      if (!isStale()) {
+        if (sectionFailed) {
+          setError(new Error('통계 데이터를 불러오지 못했습니다.'));
+        }
+        setLoading(false);
       }
-      setLoading(false);
     }
   }, [orgId, yearMonth]);
 

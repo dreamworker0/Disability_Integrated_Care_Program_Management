@@ -20,6 +20,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# GITHUB_TOKEN 최소 권한 — 두 잡 모두 체크아웃·캐시만 하고 PR 코멘트·체크런·릴리스를 만들지 않는다.
+# (actions/cache 는 GITHUB_TOKEN 이 아니라 러너 런타임 토큰을 쓰므로 권한이 필요 없다)
+# 선언이 없으면 리포 기본값(쓰기일 수 있음)을 그대로 받는다. 새 스텝이 쓰기를 필요로 하면
+# 그 잡에만 `permissions:` 를 따로 연다.
+permissions:
+  contents: read
+
 jobs:
   ci:
     # PR 은 로컬 WSL 러너, master push 는 호스티드로 나눈다.
@@ -38,9 +45,14 @@ jobs:
     # 러너는 Windows 드라이브(/mnt/*)의 키 파일·인증 정보까지 읽을 수 있다(2026-10-18 부하 점검 보고).
     # 판정은 PR **작성자**로 한다 — github.actor 는 사람이 재실행하면 바뀐다.
     #
+    # ⛔ **포크 PR 도 항상 호스티드**(2026-11 감사 P2). 포크 PR 의 코드는 이 리포에 쓰기 권한이 없는
+    # 누구나 보낼 수 있고, 위 Dependabot 과 같은 이유로 상주 러너에 닿으면 안 된다. 리포 설정의
+    # "포크 PR 워크플로 승인 요구"는 설정이라 조용히 풀릴 수 있으므로 워크플로에서도 막는다.
+    # head.repo 가 없는 경우(포크 삭제)도 `!=` 쪽이 참이 되어 호스티드로 간다.
+    #
     # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
     # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것.
-    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]') && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     # 25분은 호스티드 기준이었다. 로컬 러너는 actions/checkout 이 매번 git clean -ffdx 로
     # node_modules 를 지우고 캐시 업/다운로드가 가정용 회선에 묶여 훨씬 느리다. 실제로
@@ -95,14 +107,21 @@ jobs:
 
       # ts-jest가 diagnostics:false라 단위테스트가 타입에러를 못 잡으므로 CI에서 별도 검증.
       # prebuild가 ../src/lib/faqData.ts를 functions/src로 복사한다(임포트 해소에 필요).
+      # functions/tsconfig.json 은 __tests__ 를 빼므로 테스트 코드는 tsconfig.test.json 으로 따로 본다
+      # (ts-jest 가 diagnostics:false 라 Jest 도 테스트 코드 타입 오류를 못 잡는다 — 2026-11 P2).
       - name: Type check (functions)
-        run: cd functions && npm run prebuild && npx tsc --noEmit
+        run: cd functions && npm run prebuild && npx tsc --noEmit && npm run type-check:tests
 
       - name: Check agent docs sync
         run: npm run check:agent-docs
 
+      # 시크릿을 `run:` 에 `${{ }}` 로 직접 넣지 않는다 — 치환이 셸 파싱 **전에** 일어나서 값 안의
+      # `$`·백틱·`"`·`\` 가 셸 문법으로 해석된다(값이 조용히 바뀌거나 명령이 실행될 수 있다).
+      # env 로 넘기고 printf '%s' 로 쓰면 값이 글자 그대로 기록된다.
       - name: Create .env file
-        run: echo "${{ secrets.ENV_FILE }}" > .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: printf '%s\n' "$ENV_FILE" > .env
 
       - name: Build
         run: npm run build

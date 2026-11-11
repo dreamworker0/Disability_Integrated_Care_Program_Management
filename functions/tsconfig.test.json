@@ -1,0 +1,28 @@
+{
+    // Cloud Functions 테스트 코드 전용 타입 검사 설정 (출력 없음).
+    //
+    // tsconfig.json 은 배포 빌드용이라 `exclude: ["src/__tests__"]` 로 테스트를 뺀다(lib/ 에 테스트가
+    // 섞여 배포되지 않게). 그런데 Jest 는 ts-jest 를 `diagnostics: false` 로 돌리므로 테스트가 초록이어도
+    // 테스트 코드의 타입 오류는 어떤 게이트에서도 잡히지 않았다 — 특히 mock 팩토리·픽스처의 형상이
+    // 실제 모듈·스키마와 어긋나도 런타임까지 안 드러난다(루트 tsconfig.test.json 과 같은 문제).
+    //
+    // 실행: `npm run type-check:tests` (functions 폴더) 또는 루트 `npm run type-check:functions-tests`.
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        // tsconfig.json 의 rootDir(src) 밖인 jest/uuidShim.ts 도 함께 검사한다.
+        "rootDir": ".",
+        "declaration": false,
+        "declarationMap": false,
+        "sourceMap": false,
+        "types": ["jest", "node"]
+    },
+    "include": [
+        "src",
+        "jest"
+    ],
+    "exclude": [
+        "node_modules",
+        "lib"
+    ]
+}

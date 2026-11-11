@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './useAuth';
 import { format } from 'date-fns';
 import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
@@ -47,7 +47,13 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
 
   const targetDateStr = format(targetDate, 'yyyy-MM-dd');
 
+  // 요청 시퀀스 가드 — 날짜를 빠르게 넘기면 이전 날짜 요청이 나중에 끝나 새 날짜의 화면을 덮어썼다.
+  // 호출마다 번호를 올리고, await 뒤에는 자기 번호가 최신일 때만 상태를 쓴다.
+  const fetchSeqRef = useRef(0);
+
   const fetchData = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    const isStale = () => seq !== fetchSeqRef.current;
     const userId = userData?.uid || userData?.id;
     
     if (!userData?.organizationId || !userId) {
@@ -75,6 +81,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
         }),
         canReadMembers ? getCachedMembers(userData.organizationId, userId) : Promise.resolve([]),
       ]);
+      if (isStale()) return;
       const allPlans = data.plans ?? [];
       const benList = data.beneficiaries ?? [];
       const matchings = data.classMatchings ?? [];
@@ -125,6 +132,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
           throw indexErr; // 다른 에러는 그대로 던짐
         }
       }
+      if (isStale()) return;
       setTodayRecords(groupRecords);
 
       const benMap = benList.reduce((acc, b) => {
@@ -194,10 +202,12 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       setMyGroups(myGroups);
 
     } catch (err) {
+      // 이미 다른 날짜로 넘어간 요청의 실패는 현재 화면과 무관하다
+      if (isStale()) return;
       logger.error(err);
       toast.error('오류가 발생했습니다.');
     } finally {
-      setIsLoading(false);
+      if (!isStale()) setIsLoading(false);
     }
   }, [userData, targetDateStr]);
 

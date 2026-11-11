@@ -37,6 +37,7 @@ jest.mock("firebase-functions/params", () => ({
 jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
 
 import fft from "firebase-functions-test";
+import { callableRequest } from "../../jest/callableRequest";
 import { createOrder } from "../api/createOrder";
 import { confirmPayment } from "../api/confirmPayment";
 
@@ -44,7 +45,7 @@ const testEnv = fft({ projectId: "demo-vehicle-log" });
 const wrappedCreateOrder = testEnv.wrap(createOrder);
 const wrappedConfirmPayment = testEnv.wrap(confirmPayment);
 
-const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any };
+const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } };
 
 describe("결제 함수 레이트리밋 배선", () => {
     beforeEach(() => {
@@ -56,7 +57,7 @@ describe("결제 함수 레이트리밋 배선", () => {
     afterAll(() => testEnv.cleanup());
 
     it("createOrder는 uid 확보 직후 createOrder 한도로 레이트리밋을 검사한다", async () => {
-        await wrappedCreateOrder({ data: {}, auth: adminAuth });
+        await wrappedCreateOrder(callableRequest({}, adminAuth));
         expect(mockCheckRateLimitByUid).toHaveBeenCalledWith("createOrder", "admin-1", 10, 60);
     });
 
@@ -64,7 +65,7 @@ describe("결제 함수 레이트리밋 배선", () => {
         mockCheckRateLimitByUid.mockRejectedValueOnce(
             new HttpsError("resource-exhausted", "요청이 너무 많습니다.")
         );
-        await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
+        await expect(wrappedCreateOrder(callableRequest({}, adminAuth))).rejects.toThrow(
             /요청이 너무 많습니다/
         );
         // 레이트리밋이 먼저 차단하므로 결제 금액 산정(count 쿼리)에 도달하지 않는다.
@@ -76,10 +77,9 @@ describe("결제 함수 레이트리밋 배선", () => {
             new HttpsError("resource-exhausted", "요청이 너무 많습니다.")
         );
         await expect(
-            wrappedConfirmPayment({
-                data: { paymentKey: "pk", orderId: "order_1", amount: 1000 },
-                auth: adminAuth,
-            })
+            wrappedConfirmPayment(
+                callableRequest({ paymentKey: "pk", orderId: "order_1", amount: 1000 }, adminAuth)
+            )
         ).rejects.toThrow(/요청이 너무 많습니다/);
         expect(mockCheckRateLimitByUid).toHaveBeenCalledWith("confirmPayment", "admin-1", 10, 60);
         expect(mockRunTransaction).not.toHaveBeenCalled();

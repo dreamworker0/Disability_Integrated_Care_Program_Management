@@ -41,6 +41,26 @@ interface TossPaymentResponse {
     [key: string]: unknown;
 }
 
+/** 토스 승인 API 대기 상한 — 함수 timeoutSeconds(30)보다 짧아야 PENDING 복구가 실행된다. */
+const TOSS_TIMEOUT_MS = 20_000;
+
+/**
+ * paymentKey 로 토스 결제를 조회한다. 실패하면 null(호출부가 승인 실패로 처리한다).
+ * ALREADY_PROCESSED_PAYMENT 복구 전용 — 승인 경로에서만 쓴다.
+ */
+async function lookupTossPayment(paymentKey: string, authHeader: string): Promise<TossPaymentResponse | null> {
+    try {
+        const res = await fetch(`https://api.tosspayments.com/v1/payments/${encodeURIComponent(paymentKey)}`, {
+            headers: { Authorization: authHeader },
+            signal: AbortSignal.timeout(5_000),
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as TossPaymentResponse;
+    } catch {
+        return null;
+    }
+}
+
 export const confirmPayment = onCall(
     {
         region: "asia-northeast3",
@@ -162,6 +182,11 @@ export const confirmPayment = onCall(
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({ paymentKey, orderId, amount }),
+                // 함수 제한 시간(30초)보다 먼저 끊는다. 끊지 않으면 토스가 응답하지 않을 때 함수가
+                // 강제 종료돼 아래 PENDING 복구가 실행되지 않고, 주문이 PROCESSING 에 영구히 묶였다
+                // (재시도는 "이미 처리 중"으로 거부). 끊긴 사이 토스에서 실제로 승인됐다면 재시도가
+                // ALREADY_PROCESSED_PAYMENT 를 받으므로 아래에서 결제를 조회해 이어서 확정한다.
+                signal: AbortSignal.timeout(TOSS_TIMEOUT_MS),
             });
         } catch (fetchErr) {
             // 외부 호출 실패 → 주문 상태를 PENDING 으로 되돌려 재시도 허용
@@ -172,23 +197,38 @@ export const confirmPayment = onCall(
             throw new HttpsError("unavailable", "결제 서버에 연결할 수 없습니다.");
         }
 
-        const responseData = (await tossResponse.json()) as TossPaymentResponse & {
+        // 본문이 JSON 이 아닐 수 있다(게이트웨이 502 HTML 등). 예전에는 여기서 던져 아래 PENDING 복구를
+        // 건너뛰었고, 주문이 PROCESSING 에 묶여 같은 주문으로 다시 결제할 수 없었다.
+        let responseData = (await tossResponse.json().catch(() => null)) as (TossPaymentResponse & {
             code?: string;
             message?: string;
-        };
+        }) | null;
+
+        // 4-1. 이미 승인된 결제 — 앞선 시도가 타임아웃·네트워크 오류로 응답을 못 받은 사이 토스에서는
+        // 승인됐던 경우다. 결제를 조회해 같은 주문·금액의 완료 건이면 그대로 확정한다(돈은 나갔는데 기록이
+        // 없는 상태를 남기지 않는다). 조회가 맞지 않으면 아래 실패 처리로 간다.
+        if (!tossResponse.ok && responseData?.code === "ALREADY_PROCESSED_PAYMENT") {
+            const existing = await lookupTossPayment(paymentKey, authHeader);
+            if (existing && existing.orderId === orderId && existing.totalAmount === amount && existing.status === "DONE") {
+                log("WARNING", "confirmPayment", "이미 승인된 결제를 조회해 확정한다", { orderId });
+                tossResponse = new Response(null, { status: 200 });
+                responseData = existing;
+            }
+        }
 
         // 5. 결제 승인 실패 처리 → 주문 상태 복구
-        if (!tossResponse.ok) {
+        if (!tossResponse.ok || !responseData) {
             await orderRef.update({ status: "PENDING" }).catch(() => undefined);
             log("WARNING", "confirmPayment", "결제 승인 실패", {
                 status: tossResponse.status,
-                code: responseData.code,
-                message: responseData.message,
+                code: responseData?.code,
+                message: responseData?.message,
+                unparsableBody: responseData === null,
                 orderId,
             });
             throw new HttpsError(
                 "aborted",
-                responseData.message || "결제 승인에 실패했습니다."
+                responseData?.message || "결제 승인에 실패했습니다."
             );
         }
 

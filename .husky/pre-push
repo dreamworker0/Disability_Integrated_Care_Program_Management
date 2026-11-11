@@ -76,6 +76,7 @@ fi
 if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^functions/')" ]; then
   echo "── Functions 타입 검사 ──"
   (cd functions && npx tsc --noEmit)
+  (cd functions && npm run type-check:tests)
   echo "── Functions 테스트 ──"
   (cd functions && npm test)
 else

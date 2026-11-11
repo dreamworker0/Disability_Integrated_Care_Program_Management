@@ -101,7 +101,7 @@ export const BATCH_CHUNK_SIZE = 450;
  * 중간 실패 시 "옛 문서 + 새 문서가 잠시 겹침"이 되어 재업로드로 정리되며, "둘 다 없음"이 되지 않는다.
  * (삭제 대상은 조회된 기존 문서, 쓰기는 새 ID 라 순서를 바꿔도 서로 지우지 않는다.)
  */
-export function chunkUnits<T extends { type: 'delete' | 'set' }>(
+export function chunkUnits<T extends { type: 'delete' | 'set' | 'update' }>(
   units: T[][],
   size: number = BATCH_CHUNK_SIZE,
 ): T[][] {
@@ -111,7 +111,8 @@ export function chunkUnits<T extends { type: 'delete' | 'set' }>(
   for (const unit of units) {
     if (unit.length > size) {
       flush();
-      const ordered = [...unit.filter(op => op.type === 'set'), ...unit.filter(op => op.type !== 'set')];
+      // 쓰기(set·update)를 먼저, 삭제를 마지막에 — 중간 실패 시 "둘 다 없음"이 되지 않게
+      const ordered = [...unit.filter(op => op.type !== 'delete'), ...unit.filter(op => op.type === 'delete')];
       for (let i = 0; i < ordered.length; i += size) chunks.push(ordered.slice(i, i + size));
       continue;
     }

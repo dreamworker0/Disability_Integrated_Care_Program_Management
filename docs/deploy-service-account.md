@@ -220,8 +220,8 @@ Settings → Secrets and variables → Actions.
 |---|---|---|
 | Secret | `FIREBASE_SERVICE_ACCOUNT` | 서비스 계정 JSON **전체** (`{` 부터 `}` 까지) |
 | Secret | `ENV_FILE` | 루트 `.env` **+ `functions/.env`** 를 합친 내용 (아래 참고) |
-| Secret | `EMAILJS_PRIVATE_KEY` | EmailJS 개인 키 |
-| Secret | `HOLIDAY_API_KEY` | 공휴일 API 키 |
+| Secret | `HOLIDAY_API_KEY` | 공휴일 API 키 — `deploy.yml` 이 `functions/.env` 에만 덧붙인다 |
+| ~~Secret~~ | ~~`EMAILJS_PRIVATE_KEY`~~ | **폐기(2026-11)** — EmailJS 를 쓰지 않아 `deploy.yml` 이 더는 주입하지 않는다. 남아 있으면 리포 시크릿에서 삭제 |
 | Variable | `FIREBASE_PROJECT_ID` | `disability-integrated-care` |
 
 `GEMINI_REVIEW_API_KEY` 는 **넣지 않는다** — ADR-0006 (6) 참고(무료 티어는 전송 코드가 모델
