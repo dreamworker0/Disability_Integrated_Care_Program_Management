@@ -55,11 +55,14 @@ export default defineConfig(({ mode }) => {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webp}'],
         // 특정 라우트/액션에서만 쓰는 무거운 청크는 precache에서 제외하고 sw.ts에서 런타임 캐싱한다.
         // (초기 SW 설치 시 ~2MB 가량의 불필요한 선다운로드 제거 — 모바일/종량제 최적화)
+        // 목록은 src/lib/swHeavyChunks.ts 의 HEAVY_ON_DEMAND_CHUNK_PREFIXES 와 같아야 한다(테스트가 대조).
+        // voucherParser.worker: 관리자 바우처 업로드 전용 파서 워커(~120KB gz) — 직원 기기에 선다운로드하지 않는다.
         globIgnores: [
           '**/excel-*.js',
           '**/recharts-*.js',
           '**/xlsx-*.js',
           '**/image-*.js',
+          '**/voucherParser.worker-*.js',
         ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },

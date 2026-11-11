@@ -44,6 +44,7 @@ export {
     createNotification,
     getNotifications,
     markNotificationRead,
+    markNotificationsRead,
     subscribeNotifications,
     deleteNotification,
 } from './notifications';

@@ -4,7 +4,7 @@
 import {
     doc, updateDoc,
     collection, query, where, getDocs, addDoc, deleteDoc,
-    orderBy, limit, serverTimestamp, onSnapshot,
+    orderBy, limit, serverTimestamp, onSnapshot, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
@@ -50,6 +50,31 @@ export const markNotificationRead = async (notificationId: string) => {
         });
     } catch (error) {
         captureError(error as Error, { context: 'markNotificationRead', notificationId });
+        throw error;
+    }
+};
+
+/** 한 배치에 담는 최대 쓰기 수 — Firestore 한도(500)보다 여유를 둔다 */
+export const NOTIFICATION_READ_BATCH_SIZE = 450;
+
+/**
+ * 여러 알림을 한 번에 읽음 처리한다 — 문서마다 updateDoc 을 따로 보내지 않고 writeBatch 로 묶는다
+ * (450건마다 나눠 커밋). 같은 id 는 한 번만 쓴다.
+ * 배치는 원자적이라, 한 건이 rules 에 막히거나 이미 지워졌으면 그 배치 전체가 실패한다.
+ */
+export const markNotificationsRead = async (notificationIds: readonly string[]) => {
+    const ids = [...new Set(notificationIds.filter(Boolean))];
+    if (ids.length === 0) return;
+    try {
+        for (let i = 0; i < ids.length; i += NOTIFICATION_READ_BATCH_SIZE) {
+            const batch = writeBatch(db);
+            for (const id of ids.slice(i, i + NOTIFICATION_READ_BATCH_SIZE)) {
+                batch.update(doc(db, 'notifications', id), { read: true });
+            }
+            await batch.commit();
+        }
+    } catch (error) {
+        captureError(error as Error, { context: 'markNotificationsRead', count: ids.length });
         throw error;
     }
 };

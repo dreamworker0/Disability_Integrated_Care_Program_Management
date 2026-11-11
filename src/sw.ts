@@ -5,6 +5,7 @@ import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
+import { isHeavyOnDemandChunk } from './lib/swHeavyChunks';
 
 // Navigation Preload 비활성화
 // 이전 버전의 SW에서 활성화된 navigation preload가 브라우저에 남아있으면
@@ -59,31 +60,17 @@ registerRoute(
     })
 );
 
-// 지도(Tile) 이미지 캐싱 제한 적용
-// Leaflet 지도 조각 이미지가 디바이스 용량을 무한정 잡아먹지 않도록 제한합니다.
+// 무거운 on-demand 청크(엑셀/차트/엑셀파서 워커/이미지압축)는 precache 대신 런타임 캐싱한다.
+// (vite.config.js의 globIgnores로 precache에서 제외됨 — 목록은 lib/swHeavyChunks.ts 한 곳)
+// 첫 사용 시 네트워크에서 받아 캐시하고 이후 오프라인에서도 재사용 — 초기 SW 설치 다운로드
+// 용량(모바일/종량제)을 크게 줄인다.
+//
+// CacheFirst: 대상은 `assets/[name]-[hash].js` 처럼 내용 해시가 붙은 파일뿐이라 같은 URL 의 내용이
+// 바뀌지 않는다(배포가 바뀌면 URL 자체가 바뀐다). 예전의 StaleWhileRevalidate 는 캐시가 있어도
+// 매 사용마다 같은 바이트를 백그라운드로 다시 받았다. 호스팅도 *.js 를 immutable 로 내보낸다(firebase.json).
 registerRoute(
-    /^https:\/\/[a-c]\.tile\.openstreetmap\.org\/.*/i,
-    new StaleWhileRevalidate({
-        cacheName: 'map-tiles-cache',
-        plugins: [
-            new ExpirationPlugin({ 
-                maxEntries: 200, 
-                maxAgeSeconds: 60 * 60 * 24 * 15, // 15일 보관
-                purgeOnQuotaError: true // 용량 부족시 우선 삭제
-            }),
-        ],
-    })
-);
-
-// 무거운 on-demand 청크(PDF/엑셀/차트/엑셀파서/이미지압축)는 precache 대신 런타임 캐싱한다.
-// (vite.config.js의 globIgnores로 precache에서 제외됨) 첫 사용 시 네트워크에서 받아 캐시하고
-// 이후 오프라인에서도 재사용 — 초기 SW 설치 다운로드 용량(모바일/종량제)을 크게 줄인다.
-registerRoute(
-    ({ url, request }) =>
-        request.destination === 'script' &&
-        url.origin === self.location.origin &&
-        /\/assets\/(pdf|excel|recharts|xlsx|image)-[^/]+\.js$/.test(url.pathname),
-    new StaleWhileRevalidate({
+    ({ url, request }) => isHeavyOnDemandChunk(url, request.destination, self.location.origin),
+    new CacheFirst({
         cacheName: 'heavy-chunks',
         plugins: [
             new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true }),
