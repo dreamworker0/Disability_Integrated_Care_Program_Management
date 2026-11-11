@@ -10,7 +10,8 @@
  * - SW 런타임 캐시 'firebase-storage' (Cache Storage — 영수증·증빙 사진)
  *
  * Firestore SDK 자체의 IndexedDB 영속 캐시(persistentLocalCache)는 여기서 비우지 않는다 —
- * clearIndexedDbPersistence 는 Firestore 인스턴스를 terminate 한 뒤에만 동작해 앱 재시작이 필요하다.
+ * Firestore 를 terminate 한 뒤에만 지울 수 있어 페이지를 다시 열어야 한다. 그 일은 logout() 이 이 정리 뒤에
+ * firestorePurge.purgeFirestoreAndReload 로 한다(다른 탭의 로그아웃처럼 logout() 을 거치지 않는 해제는 제외).
  *
  * 어떤 단계가 실패해도 throw 하지 않는다(로그아웃 흐름을 막지 않는다). 여러 번 호출해도 안전하다.
  */
