@@ -137,6 +137,19 @@ html.dark {
     padding-bottom: env(safe-area-inset-bottom);
   }
 
+  /* safe-area 는 한 곳에서만 처리한다.
+     위 body 패딩은 자체 처리가 없는 화면(로그인·신청 등)의 기본값이다. 로그인 후 레이아웃은 sticky 헤더에
+     `safe-top`(스크롤해 붙은 뒤에도 노치를 피해야 하므로 헤더가 맡는다)을, 직원 레이아웃은 하단 탭 바에
+     `safe-bottom` 을 직접 두므로, 루트에 data-safe-area-top/bottom 을 단 레이아웃이 떠 있으면 body 쪽을 끈다.
+     안 끄면 노치·다이나믹 아일랜드 기기에서 inset 이 두 번 들어간다. (:has 미지원 구형 iOS<15.4 는 예전처럼 이중 패딩) */
+  body:has([data-safe-area-top]) {
+    padding-top: 0;
+  }
+
+  body:has([data-safe-area-bottom]) {
+    padding-bottom: 0;
+  }
+
   /* 모바일 입력 필드 줌 방지 */
   input[type="text"],
   input[type="email"],

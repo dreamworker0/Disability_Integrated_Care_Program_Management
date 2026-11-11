@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 
+/** 화면 맨 위(fixed top-0)에 뜨므로 노치·상태 표시줄 아래로 글자를 내린다 — py-2 의 위쪽 0.5rem + safe-area inset */
+const SAFE_TOP_PADDING = { paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' } as const;
+
 export default function OfflineBanner() {
     const [isOffline, setIsOffline] = useState(!navigator.onLine);
     const [showReconnected, setShowReconnected] = useState(false);
@@ -26,6 +29,7 @@ export default function OfflineBanner() {
             <div
                 role="alert"
                 aria-live="assertive"
+                style={SAFE_TOP_PADDING}
                 className="fixed top-0 left-0 right-0 z-[9999] bg-red-500 dark:bg-red-600 text-white text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-fade-in"
             >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -41,6 +45,7 @@ export default function OfflineBanner() {
             <div
                 role="status"
                 aria-live="polite"
+                style={SAFE_TOP_PADDING}
                 className="fixed top-0 left-0 right-0 z-[9999] bg-green-500 dark:bg-green-600 text-white text-center py-2 px-4 text-sm font-medium flex items-center justify-center gap-2 animate-fade-in"
             >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
