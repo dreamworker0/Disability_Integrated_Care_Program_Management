@@ -10,6 +10,10 @@ interface PublicFeedbackModalProps {
     onClose: () => void;
 }
 
+/** 서버(submitPublicFeedback)·firestore.rules 와 같은 한도. 넘기면 서버가 거부하므로 입력 단계에서 막는다. */
+const PUBLIC_FEEDBACK_MESSAGE_MAX = 2000;
+const PUBLIC_FEEDBACK_NAME_MAX = 100;
+
 export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackModalProps) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -88,6 +92,7 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                             className="w-full px-4 py-2 border border-surface-300 dark:border-surface-600 rounded-xl bg-white dark:bg-surface-700/50 text-surface-900 dark:text-white focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
                             value={name}
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+                            maxLength={PUBLIC_FEEDBACK_NAME_MAX}
                             required
                             disabled={isSubmitting}
                         />
@@ -119,9 +124,15 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                             placeholder="어떤 점이 불편하신가요? 구체적으로 적어주실수록 정확한 안내가 가능합니다."
                             value={message}
                             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setMessage(e.target.value)}
+                            maxLength={PUBLIC_FEEDBACK_MESSAGE_MAX}
+                            aria-describedby={`${titleId}-message-count`}
                             required
                             disabled={isSubmitting}
                         />
+                        {/* 글자 수는 입력할 때마다 읽히지 않게 라이브 영역이 아닌 설명(aria-describedby)으로만 연결한다 */}
+                        <p id={`${titleId}-message-count`} className="text-xs text-right text-surface-600 dark:text-surface-400">
+                            {message.length.toLocaleString()} / {PUBLIC_FEEDBACK_MESSAGE_MAX.toLocaleString()}자
+                        </p>
                     </div>
 
                     <div className="pt-2">
