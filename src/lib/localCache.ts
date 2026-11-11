@@ -78,10 +78,13 @@ class LocalMemoryCache {
 
   /**
    * 모든 캐시를 비웁니다.
+   * @param options.silent true 면 구독자에게 알리지 않는다 — 로그아웃 정리처럼 refetch 를 일으키면
+   *   안 되는 경우(인증이 이미 풀려 permission-denied 만 난다)에 쓴다.
    */
-  clear() {
+  clear(options: { silent?: boolean } = {}) {
     this.cache.clear();
     this.pending.clear();
+    if (options.silent) return;
     for (const cbs of this.listeners.values()) {
       cbs.forEach(cb => cb());
     }
