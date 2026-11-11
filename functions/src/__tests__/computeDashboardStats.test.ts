@@ -10,31 +10,23 @@ const activityRecords = {
     count: jest.fn(),
 };
 
+const approvedOrg = {
+    id: "org-1",
+    data: {
+        name: "테스트 기관",
+        status: "approved",
+        createdAt: "2026-05-01T00:00:00.000Z",
+        approvedAt: "2026-05-01T00:00:00.000Z",
+    },
+};
+let orgDocs: { id: string; data: Record<string, unknown> }[] = [approvedOrg];
+
 const mockDb = {
     collection: jest.fn((name: string) => {
         if (name === "activityRecords") return activityRecords;
         if (name === "organizations") {
             return {
-                get: jest.fn().mockResolvedValue(snapshot([{
-                    id: "org-1",
-                    data: {
-                        name: "테스트 기관",
-                        status: "approved",
-                        createdAt: "2026-05-01T00:00:00.000Z",
-                        approvedAt: "2026-05-01T00:00:00.000Z",
-                    },
-                }])),
-            };
-        }
-        if (name === "orgApplications") {
-            return {
-                where: jest.fn().mockReturnValue({
-                    count: jest.fn().mockReturnValue({
-                        get: jest.fn().mockResolvedValue({
-                            data: () => ({ count: 0 }),
-                        }),
-                    }),
-                }),
+                get: jest.fn().mockResolvedValue(snapshot(orgDocs)),
             };
         }
         return {
@@ -64,6 +56,7 @@ describe("computeAllDashboardStats", () => {
         );
         writes.clear();
         jest.clearAllMocks();
+        orgDocs = [approvedOrg];
         activityRecords.get.mockResolvedValue(snapshot([{
             id: "record-prev-month",
             data: {
@@ -103,5 +96,17 @@ describe("computeAllDashboardStats", () => {
             totalRecords: 1,
             totalActivityMinutes: 60,
         });
+    });
+    it("대기 신청 수는 승인 전(status:'pending') organizations 문서로 센다 — 레거시 orgApplications 는 보지 않는다", async () => {
+        orgDocs = [
+            approvedOrg,
+            { id: "org-2", data: { name: "대기 기관 A", status: "pending", createdAt: "2026-07-29T00:00:00.000Z" } },
+            { id: "org-3", data: { name: "대기 기관 B", status: "pending", createdAt: "2026-07-29T00:00:00.000Z" } },
+        ];
+
+        await computeAllDashboardStats();
+
+        expect(writes.get("system/dashboardStats")).toMatchObject({ pendingApps: 2 });
+        expect(mockDb.collection).not.toHaveBeenCalledWith("orgApplications");
     });
 });
