@@ -75,12 +75,23 @@ service cloud.firestore {
       allow read: if isOwner(userId)
                   || isSuperAdmin()
                   || (resource != null && isOrgAdmin(resource.data.organizationId));
+      // email 은 **로그인 계정의 이메일과 같아야 하고, 본인·기관 admin 은 바꿀 수 없다.**
+      // addSuperAdmin(src/lib/firestore/superAdmin.ts)과 joinOrganization 의 사전등록 매칭이
+      // users.email 로 사람을 찾기 때문에, 자기 문서의 email 을 남의 이메일로 덮어쓰면
+      // superAdmin 승격이나 사전등록 자리를 가로챌 수 있었다(2026-11 감사 P0-1).
+      // 정식 문서 생성은 서버(joinOrganization, Admin SDK)가 토큰 이메일로 한다.
+      function emailUnchanged() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']);
+      }
       allow create: if isOwner(userId)
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
                     && request.resource.data.keys().hasAll(['email'])
                     && request.resource.data.email is string
+                    && request.auth.token.email is string
+                    && request.resource.data.email == request.auth.token.email
                     && !request.resource.data.keys().hasAny(['role', 'organizationId']);
       allow update: if (isOwner(userId)
+                        && emailUnchanged()
                         && (
                             (
                               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'organizationId'])
@@ -113,6 +124,9 @@ service cloud.firestore {
                             || request.resource.data.role in ['admin', 'employee']
                            )
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['organizationId'])
+                        // admin 도 멤버의 email 을 바꿀 수 없다 — 멤버 문서에 superAdmin 승격 예정자의
+                        // 이메일을 심어 두는 경로가 된다. 이메일 편집 UI 는 없다.
+                        && emailUnchanged()
                        );
       allow delete: if isSuperAdmin();
     }
