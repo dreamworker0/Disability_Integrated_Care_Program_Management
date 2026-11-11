@@ -16,7 +16,7 @@ vi.mock('../../hooks/useAuth', () => ({
     useAuth: () => ({ user: mockUser }),
 }));
 
-const deleteNotification = vi.fn(() => Promise.resolve());
+const deleteNotification = vi.fn((_id: string) => Promise.resolve());
 vi.mock('../../lib/firestore', () => ({
     subscribeNotifications: vi.fn((_uid: string, cb: (n: unknown[]) => void) => {
         cb([{ id: 'n1', title: '승인 완료', message: 'x', read: false }]);
