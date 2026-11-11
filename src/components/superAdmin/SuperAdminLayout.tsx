@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense, type ReactNode } from 'react';
+import { useState, useEffect, useRef, Suspense, type ReactNode } from 'react';
 import { Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
@@ -14,6 +14,8 @@ import { useTheme } from '../../hooks/useTheme';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { logger } from '../../lib/logger';
 import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
+import ThemeToggleSwitch from '../common/ThemeToggleSwitch';
+import { useMobileDrawer } from '../../hooks/useMobileDrawer';
 
 const OrgApplicationList = lazyWithRetry(() => import('./OrgApplicationList'));
 const OrgManagement = lazyWithRetry(() => import('./OrgManagement'));
@@ -26,12 +28,14 @@ interface NavItemProps {
     icon: ReactNode;
     label: string;
     badge?: number | null;
+    onClick?: () => void;
 }
 
-function NavItem({ to, icon, label, badge }: NavItemProps) {
+function NavItem({ to, icon, label, badge, onClick }: NavItemProps) {
     return (
         <NavLink
             to={to}
+            onClick={onClick}
             className={({ isActive }) =>
                 `sidebar-link ${isActive ? 'sidebar-link-active' : ''}`
             }
@@ -50,6 +54,13 @@ function NavItem({ to, icon, label, badge }: NavItemProps) {
 export default function SuperAdminLayout() {
     const { user } = useAuth();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const asideRef = useRef<HTMLElement>(null);
+    const closeSidebar = () => setSidebarOpen(false);
+    const { drawerOpen, asideInert } = useMobileDrawer({
+        open: sidebarOpen,
+        onClose: closeSidebar,
+        drawerRef: asideRef,
+    });
     const [pendingCount, setPendingCount] = useState(0);
     const [activeOrgCount, setActiveOrgCount] = useState(0);
     const [totalOrgCount, setTotalOrgCount] = useState(0);
@@ -106,25 +117,32 @@ export default function SuperAdminLayout() {
     }, []);
 
     return (
-        <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+        // data-safe-area-top: 상단 safe-area 는 아래 sticky 헤더(·사이드바)가 직접 처리하므로 body 기본 패딩을 끈다 (index.css)
+        <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex" data-safe-area-top="">
             <SkipLink />
             {/* 모바일 오버레이 */}
             {sidebarOpen && (
                 <button
                     type="button"
                     aria-label="사이드바 닫기"
+                    tabIndex={-1}
                     className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default"
                     onClick={() => setSidebarOpen(false)}
                 />
             )}
 
             {/* 사이드바 */}
-            <aside className={`
+            <aside
+                ref={asideRef}
+                inert={asideInert}
+                {...(drawerOpen ? { role: 'dialog', 'aria-modal': true, 'aria-label': '슈퍼관리자 메뉴' } : {})}
+                tabIndex={-1}
+                className={`
         fixed lg:sticky inset-y-0 left-0 lg:top-0 lg:h-screen z-50
         w-64 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-700
         transform transition-transform duration-300 ease-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        flex flex-col
+        flex flex-col safe-top safe-bottom focus:outline-none
       `}>
                 <div className="p-4 border-b border-surface-100 dark:border-surface-700">
                     <div className="flex items-center gap-3">
@@ -143,6 +161,7 @@ export default function SuperAdminLayout() {
 
                 <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
                     <NavItem
+                        onClick={closeSidebar}
                         to="/super-admin/applications"
                         icon={
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -153,6 +172,7 @@ export default function SuperAdminLayout() {
                         badge={pendingCount}
                     />
                     <NavItem
+                        onClick={closeSidebar}
                         to="/super-admin/organizations"
                         icon={
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -163,6 +183,7 @@ export default function SuperAdminLayout() {
                         badge={activeOrgCount}
                     />
                     <NavItem
+                        onClick={closeSidebar}
                         to="/super-admin/dashboard"
                         icon={
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -173,6 +194,7 @@ export default function SuperAdminLayout() {
                         badge={totalOrgCount}
                     />
                     <NavItem
+                        onClick={closeSidebar}
                         to="/super-admin/feedbacks"
                         icon={
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -183,6 +205,7 @@ export default function SuperAdminLayout() {
                         badge={feedbackCount}
                     />
                     <NavItem
+                        onClick={closeSidebar}
                         to="/super-admin/admins"
                         icon={
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -212,15 +235,7 @@ export default function SuperAdminLayout() {
                             )}
                             <span className="text-sm text-surface-600 dark:text-surface-300">{isDark ? '다크 모드' : '라이트 모드'}</span>
                         </div>
-                        <button
-                            type="button"
-                            onClick={toggleTheme}
-                            aria-label="다크 모드"
-                            aria-pressed={isDark}
-                            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 focus:outline-none ${isDark ? 'bg-primary-600' : 'bg-surface-200'}`}
-                        >
-                            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
-                        </button>
+                        <ThemeToggleSwitch isDark={isDark} onToggle={toggleTheme} />
                     </div>
                     <button onClick={logout} className="sidebar-link w-full text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-300">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -232,37 +247,39 @@ export default function SuperAdminLayout() {
             </aside>
 
             {/* 메인 콘텐츠 */}
-            <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 flex flex-col min-w-0 focus:outline-none">
-                {/* 상단 바 */}
-                <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top">
-                    <button
-                        type="button"
-                        onClick={() => setSidebarOpen(true)}
-                        aria-label="메뉴 열기"
-                        aria-expanded={sidebarOpen}
-                        className="btn-icon lg:hidden"
-                    >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                        </svg>
-                    </button>
-                    <div className="flex-1" />
-                    {/* 테스트 모드 버튼 (전체 화면) */}
-                    <div className="flex items-center gap-1.5 mr-2">
+            <main id={MAIN_CONTENT_ID} tabIndex={-1} inert={drawerOpen} className="flex-1 flex flex-col min-w-0 focus:outline-none">
+                {/* 상단 바 — safe-top 은 바깥 header 에, 고정 높이(h-14)는 안쪽 줄에 (한 상자에 같이 두면 노치 기기에서 inset 이 h-14 를 잠식한다) */}
+                <header className="sticky top-0 z-30 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 safe-top">
+                    <div className="px-4 lg:px-6 h-14 flex items-center justify-between">
                         <button
-                            onClick={() => { localStorage.setItem(SA_TEST_ROLE_KEY, 'admin'); window.location.href = '/admin'; }}
-                            className="py-1 px-2.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 active:bg-primary-100 dark:bg-primary-900/40 dark:text-primary-300 dark:active:bg-primary-900/60"
+                            type="button"
+                            onClick={() => setSidebarOpen(true)}
+                            aria-label="메뉴 열기"
+                            aria-expanded={sidebarOpen}
+                            className="btn-icon lg:hidden"
                         >
-                            🏢 관리자
+                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                            </svg>
                         </button>
-                        <button
-                            onClick={() => { localStorage.setItem(SA_TEST_ROLE_KEY, 'employee'); window.location.href = '/employee'; }}
-                            className="py-1 px-2.5 rounded-lg text-xs font-medium bg-surface-100 text-surface-700 active:bg-surface-200 dark:bg-surface-700 dark:text-surface-300 dark:active:bg-surface-600"
-                        >
-                            🙋 직원
-                        </button>
-                    </div>
+                        <div className="flex-1" />
+                        {/* 테스트 모드 버튼 (전체 화면) */}
+                        <div className="flex items-center gap-1.5 mr-2">
+                            <button
+                                onClick={() => { localStorage.setItem(SA_TEST_ROLE_KEY, 'admin'); window.location.href = '/admin'; }}
+                                className="py-1 px-2.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 active:bg-primary-100 dark:bg-primary-900/40 dark:text-primary-300 dark:active:bg-primary-900/60"
+                            >
+                                🏢 관리자
+                            </button>
+                            <button
+                                onClick={() => { localStorage.setItem(SA_TEST_ROLE_KEY, 'employee'); window.location.href = '/employee'; }}
+                                className="py-1 px-2.5 rounded-lg text-xs font-medium bg-surface-100 text-surface-700 active:bg-surface-200 dark:bg-surface-700 dark:text-surface-300 dark:active:bg-surface-600"
+                            >
+                                🙋 직원
+                            </button>
+                        </div>
 
+                    </div>
                 </header>
 
                 {/* 페이지 콘텐츠 */}

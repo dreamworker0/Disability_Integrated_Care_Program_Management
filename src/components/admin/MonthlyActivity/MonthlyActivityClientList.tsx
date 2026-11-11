@@ -220,19 +220,13 @@ export default function MonthlyActivityClientList({
           const totalIssues = stat.mismatch + stat.missingRecord + stat.missingPlan + stat.missingVoucher;
 
           return (
+            // 카드 전체를 <div role="button" aria-label="… 출력 화면 열기"> 로 만들면 aria-label 이 이름·검수 상태를
+            // 덮어 읽히지 않고, 안쪽 검수 배지·출력 버튼이 버튼 속 버튼으로 중첩된다. 카드는 평범한 상자로 두고,
+            // 카드 어디를 눌러도 열리던 동작은 '출력 화면' 버튼의 투명 ::after 를 카드 전체로 늘려 유지한다
+            // (검수 배지는 relative z-10 으로 그 위에 두고, 배지 사이 빈 곳은 눌림이 카드로 통과하게 한다).
             <div
               key={c.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`${c.name} 출력 화면 열기`}
-              onClick={() => onSelectClient(c.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectClient(c.id);
-                }
-              }}
-              className="p-4 space-y-3 cursor-pointer active:bg-surface-50 dark:active:bg-surface-800/50 transition-colors"
+              className="relative p-4 space-y-3 cursor-pointer active:bg-surface-50 dark:active:bg-surface-800/50 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-base text-surface-900 dark:text-surface-100 flex items-center gap-2 min-w-0 truncate">
@@ -242,16 +236,17 @@ export default function MonthlyActivityClientList({
                 <StatusBadge stat={stat} totalIssues={totalIssues} />
               </div>
               {totalIssues > 0 && (
-                <DetailChips clientId={c.id} stat={stat} onEditRecord={onEditRecord} />
+                <div className="relative z-10 pointer-events-none [&_button]:pointer-events-auto">
+                  <DetailChips clientId={c.id} stat={stat} onEditRecord={onEditRecord} />
+                </div>
               )}
               <button
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-white dark:bg-surface-800 hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 rounded-lg text-sm font-medium transition-all shadow-sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectClient(c.id);
-                }}
+                type="button"
+                aria-label={`${c.name} 출력 화면`}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-white dark:bg-surface-800 hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 rounded-lg text-sm font-medium transition-all shadow-sm after:absolute after:inset-0 after:content-['']"
+                onClick={() => onSelectClient(c.id)}
               >
-                출력 화면 <ChevronRight className="w-4 h-4 opacity-50" />
+                출력 화면 <ChevronRight className="w-4 h-4 opacity-50" aria-hidden="true" />
               </button>
             </div>
           );

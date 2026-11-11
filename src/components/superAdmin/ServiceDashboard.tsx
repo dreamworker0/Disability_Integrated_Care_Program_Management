@@ -63,6 +63,7 @@ export default function ServiceDashboard() {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                     <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 shrink-0">서비스 운영 대시보드</h1>
                     <SearchableOrgSelect
+                        aria-label="통계 대상 기관"
                         value={selectedOrgId}
                         onChange={setSelectedOrgId}
                         options={[...topOrgs]

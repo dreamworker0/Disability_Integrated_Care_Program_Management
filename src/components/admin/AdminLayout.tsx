@@ -1,4 +1,4 @@
-import React, { useState, Suspense, startTransition, useEffect, useMemo } from 'react';
+import React, { useState, Suspense, startTransition, useEffect, useMemo, useRef } from 'react';
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,6 +13,8 @@ import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../..
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
+import ThemeToggleSwitch from '../common/ThemeToggleSwitch';
+import { useMobileDrawer } from '../../hooks/useMobileDrawer';
 
 const AdminDashboard = lazyWithRetry(() => import('./AdminDashboard'));
 const EmployeeManager = lazyWithRetry(() => import('./EmployeeManager'));
@@ -63,6 +65,12 @@ function NavItem({ to, icon, label, badge, readOnly, onClick }: NavItemProps) {
 export default function AdminLayout() {
   const { user, userData, isSuperAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const { drawerOpen, asideInert } = useMobileDrawer({
+    open: sidebarOpen,
+    onClose: () => setSidebarOpen(false),
+    drawerRef: asideRef,
+  });
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem('admin_sidebar_collapsed');
@@ -132,12 +140,19 @@ export default function AdminLayout() {
 
 
   return (
-    <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+    // data-safe-area-top: 상단 safe-area 는 아래 sticky 헤더(·사이드바)가 직접 처리하므로 body 기본 패딩을 끈다 (index.css)
+    <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex" data-safe-area-top="">
       <SkipLink />
       {sidebarOpen && (
-        <button type="button" aria-label="사이드바 닫기" className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default" onClick={() => setSidebarOpen(false)} />
+        <button type="button" aria-label="사이드바 닫기" tabIndex={-1} className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default" onClick={() => setSidebarOpen(false)} />
       )}
-      <aside className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-50 w-64 h-screen bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-700 transform transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} flex flex-col print:hidden`}>
+      <aside
+        ref={asideRef}
+        inert={asideInert}
+        {...(drawerOpen ? { role: 'dialog', 'aria-modal': true, 'aria-label': '관리자 메뉴' } : {})}
+        tabIndex={-1}
+        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-50 w-64 h-screen bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-700 transform transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} flex flex-col safe-top safe-bottom focus:outline-none print:hidden`}
+      >
         <div className="p-4 border-b border-surface-100 dark:border-surface-700" role="banner">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/40 rounded-xl flex items-center justify-center text-xl">♿</div>
@@ -183,9 +198,7 @@ export default function AdminLayout() {
               )}
               <span className="text-sm text-surface-600 dark:text-surface-300">{isDark ? '다크 모드' : '라이트 모드'}</span>
             </div>
-            <button type="button" onClick={toggleTheme} aria-label="다크 모드" aria-pressed={isDark} className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-300 focus:outline-none ${isDark ? 'bg-primary-600' : 'bg-surface-200'}`}>
-              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-300 ${isDark ? 'translate-x-6' : 'translate-x-1'}`} />
-            </button>
+            <ThemeToggleSwitch isDark={isDark} onToggle={toggleTheme} />
           </div>
           <button onClick={logout} className="sidebar-link w-full text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
@@ -194,23 +207,26 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 flex flex-col min-w-0 focus:outline-none" role="main">
-        <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-14 flex items-center justify-between safe-top print:hidden">
-          <button type="button" onClick={() => setSidebarOpen(true)} aria-label="메뉴 열기" aria-expanded={sidebarOpen} className="btn-icon lg:hidden">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
-          </button>
-          <div className="flex-1" />
-          <div className="flex items-center gap-2">
-            {isSuperAdmin && (
-              <button onClick={() => { startTransition(() => { localStorage.removeItem(SA_TEST_ROLE_KEY); window.location.href = '/super-admin'; }); }} className="text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2.5 py-1 rounded-lg font-medium">
-                ⚡ 슈퍼관리자
-              </button>
-            )}
-            <button onClick={() => { if (isSuperAdmin) { localStorage.setItem(SA_TEST_ROLE_KEY, 'employee'); window.location.href = '/employee'; } else { startTransition(() => navigate('/employee')); } }} className="btn-icon text-surface-500 dark:text-surface-400" title="직원 화면 전환">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} inert={drawerOpen} className="flex-1 flex flex-col min-w-0 focus:outline-none" role="main">
+        {/* safe-top 은 바깥 header 에, 고정 높이(h-14)는 안쪽 줄에 — 한 상자에 같이 두면 노치 기기에서 inset 이 h-14 를 잠식한다 */}
+        <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 safe-top print:hidden">
+          <div className="px-4 lg:px-6 h-14 flex items-center justify-between">
+            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="메뉴 열기" aria-expanded={sidebarOpen} className="btn-icon lg:hidden">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
             </button>
-            <AdminNotice />
-            <NotificationBell />
+            <div className="flex-1" />
+            <div className="flex items-center gap-2">
+              {isSuperAdmin && (
+                <button onClick={() => { startTransition(() => { localStorage.removeItem(SA_TEST_ROLE_KEY); window.location.href = '/super-admin'; }); }} className="text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2.5 py-1 rounded-lg font-medium">
+                  ⚡ 슈퍼관리자
+                </button>
+              )}
+              <button onClick={() => { if (isSuperAdmin) { localStorage.setItem(SA_TEST_ROLE_KEY, 'employee'); window.location.href = '/employee'; } else { startTransition(() => navigate('/employee')); } }} className="btn-icon text-surface-500 dark:text-surface-400" title="직원 화면 전환">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+              </button>
+              <AdminNotice />
+              <NotificationBell />
+            </div>
           </div>
         </header>
         <div className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
