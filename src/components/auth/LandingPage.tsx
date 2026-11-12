@@ -99,7 +99,7 @@ export default function LandingPage() {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen flex flex-col bg-surface-950 text-surface-100 font-sans selection:bg-primary-500/30 selection:text-primary-200 overflow-x-hidden relative">
+        <div data-dark-page className="min-h-screen flex flex-col bg-surface-950 text-surface-100 font-sans selection:bg-primary-500/30 selection:text-primary-200 overflow-x-hidden relative">
             <SEOHead
                 title="장애인 통합돌봄 앱 - 사회복지기관·비영리단체 전용"
                 description="장애인의 통합돌봄 계획 수립부터 일지 기록까지. 사회복지기관을 위한 통합돌봄 프로그램 관리 서비스."
