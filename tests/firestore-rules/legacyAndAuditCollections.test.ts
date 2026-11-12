@@ -2,7 +2,7 @@
  * 2026-11 외부 평가 P1 — 규칙 4곳 정리의 회귀 테스트.
  *
  *  - favorites: 이 앱에 쓰는 화면이 없는 포크 잔재 — 클라이언트 읽기·쓰기 전면 차단.
- *  - orgApplications: 레거시. 신청은 submitOrgApplication(Admin SDK)이 organizations 로 만든다.
+ *  - orgApplications: 레거시, 전면 차단. 신청은 submitOrgApplication(Admin SDK)이 organizations 로 만든다.
  *    클라이언트 생성이 열려 있으면 superAdmin 대시보드의 대기 신청 수를 부풀릴 수 있었다.
  *  - organizations/{orgId}/customHolidays: superAdmin 읽기 누락(쓰기는 열려 있었다).
  *  - organizations/{orgId}/employeeStatusLogs: 감사 로그 — 생성만, 수정·삭제 불가.
@@ -99,7 +99,7 @@ describe('favorites — 클라이언트 접근 전면 차단', () => {
   });
 });
 
-describe('orgApplications — 레거시, 클라이언트 생성 차단', () => {
+describe('orgApplications — 레거시, 전면 차단', () => {
   it('로그인 사용자는 자기 이메일로도 신청 문서를 만들 수 없다', async () => {
     const ctx = env.authenticatedContext('applicant-1', { email: 'applicant@x.com' });
     await assertFails(
@@ -123,24 +123,18 @@ describe('orgApplications — 레거시, 클라이언트 생성 차단', () => {
     );
   });
 
-  it('기존 문서 읽기·관리는 그대로 — superAdmin 은 읽고 고칠 수 있다', async () => {
+  it('superAdmin 도 읽기·수정·삭제할 수 없다(운영 문서 0건 확인 후 전면 차단)', async () => {
     const ctx = authed(env, SUPER.uid, SUPER.claims);
-    await assertSucceeds(getDoc(doc(ctx.firestore(), 'orgApplications', 'app-1')));
-    await assertSucceeds(
+    await assertFails(getDoc(doc(ctx.firestore(), 'orgApplications', 'app-1')));
+    await assertFails(
       updateDoc(doc(ctx.firestore(), 'orgApplications', 'app-1'), { status: 'rejected' }),
     );
+    await assertFails(deleteDoc(doc(ctx.firestore(), 'orgApplications', 'app-1')));
   });
 
-  it('신청자 본인은 자기 신청 문서를 읽을 수 있다', async () => {
+  it('신청자 본인도 읽을 수 없다', async () => {
     const ctx = env.authenticatedContext('applicant-1', { email: 'applicant@x.com' });
-    await assertSucceeds(getDoc(doc(ctx.firestore(), 'orgApplications', 'app-1')));
-  });
-
-  it('신청자 본인도 상태를 바꿀 수 없다', async () => {
-    const ctx = env.authenticatedContext('applicant-1', { email: 'applicant@x.com' });
-    await assertFails(
-      updateDoc(doc(ctx.firestore(), 'orgApplications', 'app-1'), { status: 'approved' }),
-    );
+    await assertFails(getDoc(doc(ctx.firestore(), 'orgApplications', 'app-1')));
   });
 });
 
