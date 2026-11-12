@@ -110,8 +110,9 @@ export default function RecordModal({
             </div>
 
             {recordData.attendance === 'absent' ? (
-              /* 결석 사유 (자유 서술) */
-              <div className="flex flex-col flex-1 min-h-[200px]">
+              /* 결석 사유 (자유 서술) — 감싸는 상자에 min-h 를 주지 않는다: 주면 라벨+입력칸(min-h 200)보다
+                 작게 줄어들 수 있어 입력칸이 상자 밖으로 넘쳐 아래 안내 문구와 겹쳤다(2026-11 모바일 화면 점검) */
+              <div className="flex flex-col flex-1">
                 <label htmlFor={`${titleId}-absent-notes`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   결석 사유
                 </label>
@@ -190,8 +191,8 @@ export default function RecordModal({
                   </div>
                 </div>
 
-                {/* 활동 내용 및 관찰 기록 */}
-                <div className="flex flex-col flex-1 min-h-[200px]">
+                {/* 활동 내용 및 관찰 기록 — 감싸는 상자에는 min-h 를 주지 않는다(위 결석 사유와 같은 이유) */}
+                <div className="flex flex-col flex-1">
                   <label htmlFor={`${titleId}-content`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     활동 내용 및 관찰 기록 <span className="text-surface-500 dark:text-surface-500 font-normal">(선택)</span>
                   </label>

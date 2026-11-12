@@ -12,19 +12,13 @@ export default function NetworkStatusManager() {
             });
         };
 
-        const handleOffline = () => {
-            toast.error('오프라인 상태입니다. 변경사항은 로컬에 임시 저장됩니다.', {
-                id: 'network-status',
-                duration: 5000,
-            });
-        };
-
+        // 오프라인 안내는 화면 상단의 OfflineBanner 가 오프라인인 동안 계속 보여 준다. 여기서 같은 내용의
+        // 토스트를 또 띄우면 배너 바로 위에 겹쳐 배너 문구를 가렸다(2026-11 모바일 화면 점검). 그래서
+        // 다시 연결됐을 때의 안내만 토스트로 한다(배너는 그때 사라진다).
         window.addEventListener('online', handleOnline);
-        window.addEventListener('offline', handleOffline);
 
         return () => {
             window.removeEventListener('online', handleOnline);
-            window.removeEventListener('offline', handleOffline);
         };
     }, []);
 
