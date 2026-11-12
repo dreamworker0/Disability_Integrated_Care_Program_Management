@@ -34,7 +34,7 @@ async function main() {
             birthDate: '1995-03-01',
             gender: '남',
             allottedHours: 132,
-            disabilityType: '지적장애',
+            disabilityType: '지적',
             group: GROUP_NAME,
             isActive: true,
             assignedStaffUids: [E2E_USERS.employee.uid],
