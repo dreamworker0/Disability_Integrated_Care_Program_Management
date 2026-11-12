@@ -14,14 +14,21 @@ test.describe('공개 화면 — 라이트 모드 고정', () => {
         });
     });
 
-    for (const path of ['/', '/login', '/apply']) {
-        test(`${path} 는 다크 선호가 저장돼 있어도 html.dark 없이 라이트 배경으로 렌더된다`, async ({ page }) => {
+    // '/'(랜딩)는 디자인 자체가 어두운 화면이라 body 도 같은 어두운 색으로 칠한다(data-dark-page — 상태 표시줄
+    // 뒤까지 같은 색). 그래서 '/'의 body 가 어둡다는 것은 다크 모드가 아니라 랜딩 디자인이다. 다크 모드 여부는
+    // html.dark 로 보고, body 배경은 화면마다 기대값(라이트 / 랜딩 디자인색)과 비교한다.
+    const cases: { path: string; expect: 'light' | 'landing-dark' }[] = [
+        { path: '/', expect: 'landing-dark' },
+        { path: '/login', expect: 'light' },
+        { path: '/apply', expect: 'light' },
+    ];
+    for (const { path, expect: bg } of cases) {
+        test(`${path} 는 다크 선호가 저장돼 있어도 html.dark 없이 화면 고유의 배경으로 렌더된다`, async ({ page }) => {
             await page.goto(path);
             // 경량 엔트리가 실제 화면을 그릴 때까지(로딩 스피너 이후) 기다린다
             await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 15000 });
 
             await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/);
-            // 배경이 라이트 계열인지 — 다크 배경(surface-950)이면 밝기가 낮다
             const luminance = await page.locator('body').evaluate((el) => {
                 // Tailwind v4 는 oklch() 를 내보내고 computed style 도 oklch 로 남는다 — 캔버스에 칠해 sRGB 로 읽는다
                 const ctx = document.createElement('canvas').getContext('2d');
@@ -31,7 +38,13 @@ test.describe('공개 화면 — 라이트 모드 고정', () => {
                 const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
                 return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
             });
-            expect(luminance).toBeGreaterThan(0.8);
+            if (bg === 'light') {
+                expect(luminance).toBeGreaterThan(0.8);
+            } else {
+                // 랜딩 디자인색(surface-950) — 다크 선호와 무관하게 늘 같은 색이다
+                expect(luminance).toBeLessThan(0.15);
+                await expect(page.locator('[data-dark-page]')).toBeAttached();
+            }
         });
     }
 });
