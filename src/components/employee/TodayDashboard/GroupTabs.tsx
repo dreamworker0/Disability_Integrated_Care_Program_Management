@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import { formatGroupLabel } from '../../../lib/groupLabel';
 
 interface GroupTabsProps {
   myGroups: string[];
@@ -31,7 +32,7 @@ export default memo(function GroupTabs({ myGroups, selectedGroup, onSelectGroup 
               : 'bg-white dark:bg-surface-800 text-surface-600 dark:text-surface-400 border-surface-200 dark:border-surface-700 hover:border-primary-300 dark:hover:border-primary-700 hover:text-primary-600 dark:hover:text-primary-400'
           }`}
         >
-          {group}반
+          {formatGroupLabel(group)}
         </button>
       ))}
     </div>

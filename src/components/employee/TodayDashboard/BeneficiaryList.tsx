@@ -8,6 +8,7 @@ import type { ActivityRecord } from '../../../types/activityRecord';
 import { type DailyPlanTemplate, getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
+import { formatGroupLabel } from '../../../lib/groupLabel';
 
 interface BeneficiaryListProps {
   matchingsByGroup: Record<string, ClassMatching[]>;
@@ -87,7 +88,7 @@ export default memo(function BeneficiaryList({
             {/* 반 헤더 */}
             <div className="flex items-center gap-2 px-4 py-2 bg-surface-50 dark:bg-surface-800/60 border-b border-surface-100 dark:border-surface-700/60">
               <div className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />
-              <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{groupName}반</span>
+              <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{formatGroupLabel(groupName)}</span>
               <span className="text-xs text-surface-500 dark:text-surface-500 ml-auto">{matchings.length}명</span>
             </div>
             
