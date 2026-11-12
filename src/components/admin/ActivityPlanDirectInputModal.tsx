@@ -14,6 +14,7 @@ import { logger } from '../../lib/logger';
 import ModalShell from '../common/ModalShell';
 import { useBulkRows } from '../../hooks/useBulkRows';
 import { DEFAULT_TIME_SLOTS } from '../../lib/constants';
+import { formatGroupLabel } from '../../lib/groupLabel';
 
 interface InputRow {
   id: string;
@@ -400,7 +401,7 @@ export default function ActivityPlanDirectInputModal({
                           </div>
                         </div>
                         <div className="px-4 w-20 shrink-0 font-medium text-surface-900 dark:text-surface-100">
-                          {row.group}반
+                          {formatGroupLabel(row.group)}
                         </div>
                         <div className="px-4 w-32 shrink-0 text-surface-600 dark:text-surface-300 text-xs">
                           <span className="px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800">

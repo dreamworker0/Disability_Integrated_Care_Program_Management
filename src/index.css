@@ -150,6 +150,13 @@ html.dark {
     padding-bottom: 0;
   }
 
+  /* 어두운 화면(랜딩)은 body 의 safe-area 패딩 자리(상태 표시줄·홈 인디케이터 뒤)도 같은 어두운 색으로 칠한다.
+     안 그러면 설치된 앱(PWA)에서 맨 위로 스크롤했을 때 상태 표시줄 뒤만 밝은 띠로 보였다(2026-11 모바일 화면 점검). */
+  body:has([data-dark-page]) {
+    background-color: var(--color-surface-950);
+    background-image: none;
+  }
+
   /* 모바일 입력 필드 줌 방지 */
   input[type="text"],
   input[type="email"],

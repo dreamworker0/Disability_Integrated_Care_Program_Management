@@ -7,6 +7,7 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { Program } from '../../../types/program';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
+import { formatGroupLabel } from '../../../lib/groupLabel';
 
 /** 계획틀에 없는 요일/추가 시간대에 입력하는 임의 슬롯 (자체 시작·종료 시간 보유) */
 export interface GroupCustomSlot {
@@ -86,7 +87,7 @@ export default function ActivityPlanGroupModal({
       <div className="flex justify-between items-start mb-6">
         <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
           <Edit2 className="w-5 h-5 text-primary-500" />
-          {format(selectedGroupModal.date, 'M월 d일 (E)', { locale: ko })} - {selectedGroupModal.group}반
+          {format(selectedGroupModal.date, 'M월 d일 (E)', { locale: ko })} - {formatGroupLabel(selectedGroupModal.group)}
         </h3>
         <button onClick={onClose} aria-label="닫기" className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
