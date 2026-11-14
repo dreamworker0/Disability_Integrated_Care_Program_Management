@@ -6,6 +6,7 @@ import { useConfirmStore } from '../../store/useConfirmStore';
 import { replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch } from '../../lib/firestore/activityPlans';
 import { enrichPlanCategory, buildProgramCategoryMap } from '../../lib/activityPlanProgramCategory';
 import { logger } from '../../lib/logger';
+import { formatGroupLabel } from '../../lib/groupLabel';
 import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../../types/activityPlan';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
@@ -105,7 +106,7 @@ export function useGroupPlanModals(params: {
     const group = selectedGroupModal.group;
     const ok = await confirm({
       title: '일정 초기화',
-      message: `${dateStr} ${group}반의 모든 일정을 초기화하시겠습니까?`,
+      message: `${dateStr} ${formatGroupLabel(group)}의 모든 일정을 초기화하시겠습니까?`,
       confirmText: '초기화',
       confirmColor: 'danger',
     });
