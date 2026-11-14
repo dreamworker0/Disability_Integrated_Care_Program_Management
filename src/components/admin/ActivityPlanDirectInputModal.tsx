@@ -354,7 +354,7 @@ export default function ActivityPlanDirectInputModal({
                         : 'bg-white dark:bg-surface-900 text-surface-500 border-surface-200 dark:border-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800'
                     }`}
                   >
-                    {grp}반
+                    {formatGroupLabel(grp)}
                   </button>
                 ))}
               </div>
