@@ -15,6 +15,7 @@
  */
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, browserLocalPersistence, setPersistence, connectAuthEmulator } from 'firebase/auth';
+import { EMULATOR_AUTH_HOST } from './emulatorHosts';
 
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -34,7 +35,7 @@ export const auth = getAuth(app);
 // (firebase.ts의 connectAuthEmulator와 중복 호출돼도 동일 설정이면 무해하다)
 // 프로덕션 빌드에서는 조건이 상수 false 가 되어 번들에서 제거된다.
 if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefined') {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectAuthEmulator(auth, `http://${EMULATOR_AUTH_HOST}`, { disableWarnings: true });
 }
 // setPersistence 완료를 기다려야 새 탭에서 IndexedDB 세션 복원이 보장됨
 export const authReady = setPersistence(auth, browserLocalPersistence).catch((err) => {

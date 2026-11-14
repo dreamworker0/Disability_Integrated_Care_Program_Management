@@ -58,6 +58,7 @@ Three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged
 
 - Docs-only pushes finish in seconds; a full run is ~4 min. Force everything with `PREPUSH_FULL=1 sh .husky/pre-push` — worth doing before a deploy.
 - The Rules step first checks for Java and `node_modules/.bin/firebase` and names what is missing (a missing tool used to fail as "command not found", read as a test failure, and got bypassed with `--no-verify`, which skips **every** gate). To skip only that step, use `PREPUSH_SKIP_RULES=1 git push`; the PR's CI Rules job still runs the suite before merge.
+- **CI and pre-push emulators use their own ports** (default + 10000: firestore 18080, auth 19099, storage 19199) via a generated `firebase.ci-emulators.json` (`npm run emulators:ci-config`, source of truth `scripts/lib/ciEmulatorConfig.ts`). The self-hosted runner shares localhost with this Windows PC, so an emulator another project left running on the default ports kept failing CI with "port taken" (four times on 2026-11-14). Tests read the port from the `*_EMULATOR_HOST` env that `emulators:exec` sets — never hard-code emulator ports in tests or the app's emulator wiring (`src/lib/emulatorHosts.ts`).
 - Root `type-check` excludes `functions/` (tsconfig `include: ["src"]`), so functions get their own `tsc --noEmit` in the hook.
 
 ### Cloud (web) session bootstrap

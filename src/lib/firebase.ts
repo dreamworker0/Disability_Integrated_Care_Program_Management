@@ -6,6 +6,7 @@ import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 import { logger } from './logger';
+import { EMULATOR_AUTH_HOST, EMULATOR_FIRESTORE_HOST, EMULATOR_STORAGE_HOST, splitHost } from './emulatorHosts';
 
 // === E2E 에뮬레이터 모드 ===
 // playwright.emulator.config.ts 의 dev 서버에서만 'true' — 프로덕션 빌드에서는
@@ -103,7 +104,7 @@ scheduleIdle(() => {
 export const auth = getAuth(app);
 // 에뮬레이터 연결은 어떤 인증 동작보다도 먼저 수행해야 한다
 if (USE_EMULATORS && typeof window !== 'undefined') {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectAuthEmulator(auth, `http://${EMULATOR_AUTH_HOST}`, { disableWarnings: true });
 }
 // iOS Safari ITP 대응: 명시적으로 local persistence 설정하여 세션 유지 보장
 // useAuth에서 await하여 persistence 설정 완료 후 onAuthStateChanged 구독을 시작한다.
@@ -279,7 +280,7 @@ function initFirestoreSync() {
 db = initFirestoreSync()!;
 
 if (USE_EMULATORS && typeof window !== 'undefined' && db) {
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    connectFirestoreEmulator(db, ...splitHost(EMULATOR_FIRESTORE_HOST));
 }
 
 // 2단계: 비동기로 IndexedDB 검사 후 사용 불가 시 memoryLocalCache로 재초기화
@@ -309,7 +310,7 @@ export const firebaseFunctions = getFunctions(app, 'asia-northeast3');
 // window.__E2E__ 는 Playwright 테스트가 Google 팝업 없이 시드 계정으로
 // 로그인하기 위한 우회 경로 — 프로덕션 빌드에서는 코드 자체가 제거된다.
 if (USE_EMULATORS && typeof window !== 'undefined') {
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    connectStorageEmulator(storage, ...splitHost(EMULATOR_STORAGE_HOST));
     connectFunctionsEmulator(firebaseFunctions, '127.0.0.1', 5001);
 
     // 정적 import 사용 — 동적 import('firebase/auth')는 Vite dev 서버가 신규 의존성으로

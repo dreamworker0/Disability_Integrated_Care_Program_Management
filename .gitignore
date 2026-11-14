@@ -59,6 +59,8 @@ scratch/
 fix-imports.cjs
 # Firebase
 .firebase/
+# CI·pre-push 용 에뮬레이터 설정 — npm run emulators:ci-config 가 firebase.json 에서 생성한다
+firebase.ci-emulators.json
 *-adminsdk-*.json
 firebase-debug.log
 firestore-debug.log
