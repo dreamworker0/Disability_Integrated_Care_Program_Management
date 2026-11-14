@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import ServiceDashboard from '../../components/superAdmin/ServiceDashboard';
@@ -79,6 +79,14 @@ const mockData = {
 };
 
 describe('ServiceDashboard', () => {
+    // '운영 요약' 탭은 ChartFirstEmployee 를 lazy 로 불러오는데, 이 컴포넌트는 모킹하지 않으므로 실제 recharts
+    // 모듈 트리를 평가한다. 부하가 걸린 러너에서는 그게 수 초 걸려, 그 순간 돌고 있던 테스트가 5초 제한에 걸렸다
+    // (2026-11-14 로컬 pre-push 에서는 '기관 활성도', PR #111 CI 에서는 '빈 데이터 상태' — 매번 다른 테스트).
+    // 무거운 모듈 평가를 여기서 한 번 미리 끝내 두면 개별 테스트의 시간 제한과 무관해진다.
+    beforeAll(async () => {
+        await import('../../components/superAdmin/dashboard/ChartFirstEmployee');
+    }, 60_000);
+
     beforeEach(() => {
         vi.clearAllMocks();
         (useServiceDashboard as ReturnType<typeof vi.fn>).mockReturnValue(mockData);
