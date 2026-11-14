@@ -28,6 +28,7 @@ npm run test:e2e:emulator
 - `playwright.emulator.config.ts`의 webServer env가 `VITE_USE_EMULATORS=true` + **demo 프로젝트 ID로 Firebase 설정을 덮어써** 운영 백엔드 접근을 원천 차단한다 (Vite는 OS 환경변수를 `.env`보다 우선).
 - `src/lib/firebase.ts` · `src/lib/firebaseAuth.ts`가 이 플래그를 보고 `connectAuthEmulator`/`connectFirestoreEmulator` 등을 호출하고 `window.__E2E__` 로그인 헬퍼를 노출한다. 프로덕션 빌드에서는 조건이 상수 false라 **전부 번들에서 제거**된다(빌드 후 grep으로 확인됨).
 - 로그인은 Google 팝업 대신 에뮬레이터에 시드된 이메일/비밀번호 계정을 쓴다(에뮬레이터는 프로바이더 활성화 여부를 검증하지 않음).
+- **에뮬레이터 포트는 고정이 아니다.** `constants.ts` 는 `emulators:exec` 가 넣어 주는 `FIREBASE_AUTH_EMULATOR_HOST`·`FIRESTORE_EMULATOR_HOST` 를 따르고(없으면 9099·8080), webServer env 가 그 주소를 `VITE_EMULATOR_*_HOST` 로 앱에 넘긴다(`src/lib/emulatorHosts.ts`). CI 는 같은 PC 의 다른 에뮬레이터와 부딪히지 않게 `firebase --config firebase.ci-emulators.json`(기본 포트 + 10000, `npm run emulators:ci-config` 로 생성)으로 띄운다 → `scripts/lib/ciEmulatorConfig.ts`. 앱·테스트에 에뮬레이터 포트를 숫자로 다시 박지 말 것.
 
 ## 주의 (과거에 실제로 깨졌던 지점)
 

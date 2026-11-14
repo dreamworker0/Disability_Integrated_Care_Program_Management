@@ -1,5 +1,11 @@
 import { defineConfig } from '@playwright/test';
-import { DEV_SERVER_PORT, E2E_PROJECT_ID } from './e2e/emulator/constants';
+import {
+    AUTH_EMULATOR_HOST,
+    DEV_SERVER_PORT,
+    E2E_PROJECT_ID,
+    FIRESTORE_EMULATOR_HOST,
+    STORAGE_EMULATOR_HOST,
+} from './e2e/emulator/constants';
 
 const isCI = !!process.env.CI;
 
@@ -28,6 +34,11 @@ export default defineConfig({
         env: {
             // 에뮬레이터 연결 게이트 (src/lib/firebase.ts)
             VITE_USE_EMULATORS: 'true',
+            // 앱이 붙을 에뮬레이터 주소(src/lib/emulatorHosts.ts) — emulators:exec 가 띄운 포트를 그대로 넘긴다.
+            // CI 는 기본 포트가 아닌 번호를 쓴다(scripts/lib/ciEmulatorConfig.ts).
+            VITE_EMULATOR_AUTH_HOST: AUTH_EMULATOR_HOST,
+            VITE_EMULATOR_FIRESTORE_HOST: FIRESTORE_EMULATOR_HOST,
+            VITE_EMULATOR_STORAGE_HOST: STORAGE_EMULATOR_HOST,
             // demo-* 프로젝트로 덮어써 운영 백엔드 접근을 원천 차단.
             // (OS 환경변수가 .env 파일보다 우선하는 Vite 규칙을 이용)
             VITE_FIREBASE_PROJECT_ID: E2E_PROJECT_ID,

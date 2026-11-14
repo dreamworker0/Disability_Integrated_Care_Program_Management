@@ -7,10 +7,13 @@
 import { initializeApp, getApps, deleteApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
-// 에뮬레이터 호스트 설정
-process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+// 에뮬레이터 호스트 설정 — `emulators:exec` 가 넣어 준 주소가 있으면 그것을 따른다.
+// CI 는 로컬 에뮬레이터와 부딪히지 않게 기본 포트가 아닌 번호로 띄운다(scripts/lib/ciEmulatorConfig.ts).
+process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST ??= "127.0.0.1:9099";
 process.env.GCLOUD_PROJECT = "demo-vehicle-log";
+const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST;
+const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 
 let initialized = false;
 
@@ -32,7 +35,7 @@ export function initializeTestApp() {
  */
 export async function clearFirestoreData() {
     const response = await fetch(
-        "http://127.0.0.1:8080/emulator/v1/projects/demo-vehicle-log/databases/(default)/documents",
+        `http://${FIRESTORE_HOST}/emulator/v1/projects/demo-vehicle-log/databases/(default)/documents`,
         { method: "DELETE" }
     );
     if (!response.ok) {
@@ -45,7 +48,7 @@ export async function clearFirestoreData() {
  */
 export async function clearAuthUsers() {
     const response = await fetch(
-        "http://127.0.0.1:9099/emulator/v1/projects/demo-vehicle-log/accounts",
+        `http://${AUTH_HOST}/emulator/v1/projects/demo-vehicle-log/accounts`,
         { method: "DELETE" }
     );
     if (!response.ok) {

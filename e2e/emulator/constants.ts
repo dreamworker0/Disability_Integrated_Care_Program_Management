@@ -3,8 +3,11 @@
 // 어떤 경우에도 운영 백엔드에 닿지 않는다.
 export const E2E_PROJECT_ID = 'demo-e2e-disability';
 
-export const AUTH_EMULATOR_HOST = '127.0.0.1:9099';
-export const FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+// `emulators:exec` 가 넣어 준 주소를 따른다 — CI 는 같은 PC 의 다른 에뮬레이터와 부딪히지 않게
+// 기본 포트가 아닌 번호로 띄운다(scripts/lib/ciEmulatorConfig.ts). 없으면 firebase.json 기본 포트.
+export const AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
+export const FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+export const STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST || '127.0.0.1:9199';
 
 /** 에뮬레이터 전용 dev 서버 포트 (기존 mock E2E의 5173과 분리) */
 export const DEV_SERVER_PORT = 5180;
