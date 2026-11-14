@@ -43,7 +43,7 @@ grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 
 1. **Firestore 네이티브 오프라인 퍼시스턴스** — `src/lib/firebase.ts`에서 `persistentLocalCache`(25MB 제한 + `persistentMultipleTabManager`)로 초기화. IndexedDB 사용 불가 기기는 `memoryLocalCache`로 자동 폴백. 오프라인 중의 쓰기는 SDK가 큐잉했다가 재연결 시 자동 반영한다.
    (같은 파일의 `experimentalAutoDetectLongPolling: true`는 자동 감지다 — **강제 롱 폴링은 R3 금지**.)
-2. **전역 상태 표시** — `src/components/common/OfflineBanner.tsx`(상단 고정 배너 + 재연결 안내), `src/components/common/NetworkStatusManager.tsx`(온/오프라인 전환 토스트). 화면별 상태가 따로 필요하면 `navigator.onLine` + `online`/`offline` 이벤트 훅을 `src/hooks/`에 작성한다.
+2. **전역 상태 표시** — `src/components/common/OfflineBanner.tsx`(상단 고정 배너 — 오프라인 안내 + 재연결 안내). 온·오프라인 전환을 **토스트로 또 띄우지 않는다**: 예전 `NetworkStatusManager` 토스트가 배너와 겹치고 스크린리더가 두 번 읽어 2026-11 제거했다. 화면별 상태가 따로 필요하면 `navigator.onLine` + `online`/`offline` 이벤트 훅을 `src/hooks/`에 작성한다.
 3. **재시도** — 네트워크 실패 가능성이 있는 비동기 호출은 `useRetry().runWithRetry(key, asyncFn, opts)`로 감싼다 (`src/hooks/useRetry.ts` — 재시도 토스트/백오프/타임아웃 내장).
 
 동시편집 충돌 가드(`expectedUpdatedAt`)를 포함한 상세 원칙은 [offline-first 룰](../../rules/offline-first.md) 참고.
@@ -60,5 +60,5 @@ grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 - [ ] FCM SW 변경은 `public/firebase-messaging-sw.template.js`에 (생성본 직접 수정 금지)
 - [ ] 무거운 신규 청크는 `globIgnores` + `src/sw.ts` 런타임 캐싱 검토 (프리캐시 비대 방지)
 - [ ] 빌드 후처리 플러그인을 추가했다면 `dist/sw.js` 중복 프리캐시 검사 (§2)
-- [ ] 네트워크 실패 경로에 `useRetry().runWithRetry` 적용, UI는 OfflineBanner/토스트로 표시
+- [ ] 네트워크 실패 경로에 `useRetry().runWithRetry` 적용, 연결 상태는 OfflineBanner 가, 개별 작업 실패는 `runWithRetry` 토스트가 표시
 - [ ] `e2e/offline-pwa.spec.ts` 등 관련 E2E가 깨지지 않는지 확인
