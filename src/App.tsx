@@ -8,7 +8,6 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 import { Routes, Route } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import { AuthGuard } from './components/auth/AuthGuard';
-import NetworkStatusManager from './components/common/NetworkStatusManager';
 import { useAppInitialization } from './hooks/useAppInitialization';
 
 // 레이아웃 (기존)
@@ -105,7 +104,6 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <NetworkStatusManager />
       <AppContent />
       <GlobalConfirmModal />
       <SessionRecoveryDialog />
