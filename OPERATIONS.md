@@ -148,7 +148,7 @@ npx firebase-tools functions:log --only ocrDocument -n 50 --project disability-i
 
 | API | 영향 | 대응 |
 |-----|------|------|
-| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | `syncHolidaysScheduled`(매주 월 06:00 KST) 재시도를 기다리거나 `system/holidays` 문서에 수동 입력 |
+| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | data.go.kr 이 실패한 연도는 구글 공휴일 피드로 자동 보충(없는 날짜만 추가, `_sync.lastFallbackAt` 에 흔적). 둘 다 실패하면 `syncHolidaysScheduled`(매주 월 06:00 KST) 재시도를 기다리거나 `system/holidays` 문서에 수동 입력. 2026-11 부터 GCP → data.go.kr 은 타임아웃(국내 PC 는 정상) |
 
 ### 3.3 서비스 전체 장애 시
 

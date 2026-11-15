@@ -20,12 +20,21 @@
  * 그래서 (1) 연도별 호출을 병렬로 돌려 예산을 연 1회분으로 줄이고,
  * (2) timeoutSeconds 에 여유를 두고, (3) 스케줄 재시도를 끈다(프로젝트 관례: retryCount 0).
  * 주 1회 스케줄이므로 한 번 걸러도 다음 주에 따라잡고, 그 사이 캐시는 그대로 유효하다.
+ *
+ * ## data.go.kr 이 막히면 구글 공휴일 피드로 채운다
+ *
+ * 2026-11-08 부터 GCP → data.go.kr 이 매번 타임아웃이었다(국내 PC 에서는 정상 — GCP 발신 IP 를
+ * 받지 않는다). 두 번째 실패(11-15)에 Sentry DISABILITY-INTEGRATED-CARE-6 이 재발했다.
+ * 우리 쪽에서 풀 수 없는 차단이라, 실패한 연도는 구글 캘린더 공개 피드로 보충한다
+ * (`utils/googleHolidayCalendar.ts`). 보충은 **기존 캐시에 없는 날짜만 더한다** — data.go.kr 이
+ * 준 이름·날짜를 덮어쓰거나 지우지 않는다. 보충까지 실패한 연도만 아래 실패 규칙을 탄다.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineString } from "firebase-functions/params";
 import { getFirestore, FieldValue, type DocumentData } from "firebase-admin/firestore";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
 import { buildHolidayApiUrl, redactServiceKey } from "../utils/holidayApi";
+import { GOOGLE_KR_HOLIDAY_ICS_URL, parseKoreanPublicHolidaysIcs } from "../utils/googleHolidayCalendar";
 import { log } from "../utils/helpers";
 
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
@@ -73,6 +82,27 @@ export interface HolidaySyncState {
     consecutiveFailures?: number;
     /** 마지막으로 ERROR(=알림)까지 올린 시각(ISO) */
     lastAlertAt?: string;
+    /** data.go.kr 실패를 구글 피드로 메운 마지막 시각(ISO). data.go.kr 이 다 성공하면 지운다. */
+    lastFallbackAt?: string;
+    /** 그때의 data.go.kr 실패 사유 — 차단이 계속되는지 문서만 보고 알 수 있게 남긴다 */
+    lastFallbackReason?: string;
+}
+
+type HolidayMap = Record<string, string>;
+
+/**
+ * 보충 데이터에서 기존 캐시에 **없는 날짜만** 고른다.
+ *
+ * 문서는 `set(..., { merge: true })` 로 쓰므로 고른 날짜만 넘기면 기존 날짜는 그대로 남는다.
+ * 전체를 넘기면 data.go.kr 이 준 이름("기독탄신일")이 구글 이름("크리스마스")으로 바뀌고,
+ * 구글이 빠뜨린 날(2027-02-06)은 원래 캐시에 남아 있으니 지울 이유도 없다.
+ */
+export function pickMissingDates(existing: HolidayMap | undefined, incoming: HolidayMap): HolidayMap {
+    const added: HolidayMap = {};
+    for (const [date, name] of Object.entries(incoming)) {
+        if (!existing || !(date in existing)) added[date] = name;
+    }
+    return added;
 }
 
 export interface StaleDecision {
@@ -160,6 +190,13 @@ async function fetchHolidaysForYear(apiKey: string, year: number): Promise<Recor
     return map;
 }
 
+/** 구글 공휴일 피드 원문. 실패하면 throw. 한 파일에 여러 해가 들어 있어 한 번만 받는다. */
+async function fetchGoogleHolidayIcs(): Promise<string> {
+    const response = await fetchWithRetry(GOOGLE_KR_HOLIDAY_ICS_URL, { timeoutMs: 10000, retries: 1 });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+}
+
 export const syncHolidaysScheduled = onSchedule(
     {
         schedule: "0 6 * * 1",   // 매주 월요일 오전 6시
@@ -167,7 +204,8 @@ export const syncHolidaysScheduled = onSchedule(
         // 실패해도 다음 주에 따라잡으면 되는 작업이다. 재시도를 켜 두면 같은 장애에
         // 알림만 4배로 늘어난다(2026-08-31). 프로젝트 관례도 스케줄은 retryCount: 0.
         retryCount: 0,
-        // 연도별 호출은 병렬이라 최악이 약 33초지만, 백오프·콜드스타트 여유를 둔다.
+        // 연도별 호출은 병렬이라 최악이 약 33초, 구글 피드 보충이 최악 약 21초 —
+        // 합쳐 1분 안팎이고, 백오프·콜드스타트 여유를 둔다.
         timeoutSeconds: 120,
     },
     async () => {
@@ -181,11 +219,13 @@ export const syncHolidaysScheduled = onSchedule(
             const currentYear = new Date().getFullYear();
             const yearsToFetch = [currentYear, currentYear + 1];
 
-            // 이전 동기화 상태를 먼저 읽는다(신선도 판단 기준).
+            // 이전 캐시와 동기화 상태를 먼저 읽는다(신선도 판단 + 보충 시 기존 날짜 보존).
+            let prevData: DocumentData | undefined;
             let prevState: HolidaySyncState | undefined;
             try {
                 const snap = await docRef.get();
-                prevState = (snap.data() as DocumentData | undefined)?._sync as HolidaySyncState | undefined;
+                prevData = snap.data() as DocumentData | undefined;
+                prevState = prevData?._sync as HolidaySyncState | undefined;
             } catch (readErr: unknown) {
                 // 상태를 못 읽어도 동기화 자체는 계속한다. 판단만 보수적으로(=WARNING) 간다.
                 log("WARNING", "syncHolidays", "이전 동기화 상태 조회 실패", { error: (readErr as Error).message });
@@ -202,23 +242,53 @@ export const syncHolidaysScheduled = onSchedule(
                 }),
             );
 
-            const holidaysData: Record<string, Record<string, string>> = {};
-            const failures: string[] = [];
+            const holidaysData: Record<string, HolidayMap> = {};
+            const apiFailures: { year: number; error: string }[] = [];
             for (const result of settled) {
                 if (result.map) {
                     holidaysData[result.year] = result.map;
                     log("INFO", "syncHolidays", `${result.year}년 공휴일 ${Object.keys(result.map).length}개 조회 완료`);
                 } else {
-                    // 개별 연도 실패는 여기서 알리지 않는다. 아래에서 신선도로 한 번만 판단한다.
-                    failures.push(`${result.year}년: ${result.error}`);
+                    // 개별 연도 실패는 여기서 알리지 않는다. 보충을 해 보고, 그래도 안 되면 신선도로 한 번만 판단한다.
+                    apiFailures.push({ year: result.year, error: result.error ?? "알 수 없는 오류" });
                     log("WARNING", "syncHolidays", `${result.year}년 공휴일 API 호출 실패`, { error: result.error });
+                }
+            }
+
+            // data.go.kr 이 실패한 연도는 구글 공휴일 피드로 보충한다(헤더 참고).
+            const failures: string[] = [];
+            const fallbackYears: number[] = [];
+            if (apiFailures.length > 0) {
+                let ics: string | null = null;
+                let icsError = "";
+                try {
+                    ics = await fetchGoogleHolidayIcs();
+                } catch (icsErr: unknown) {
+                    icsError = (icsErr as Error).message;
+                }
+                for (const { year, error } of apiFailures) {
+                    const fromIcs = ics ? parseKoreanPublicHolidaysIcs(ics, year) : {};
+                    if (Object.keys(fromIcs).length === 0) {
+                        // 피드를 못 받았거나 그 해가 아직 피드에 없다 — 보충 실패로 본다.
+                        failures.push(`${year}년: ${error} (구글 피드: ${icsError || "해당 연도 없음"})`);
+                        continue;
+                    }
+                    const prevYear = prevData?.[String(year)] as HolidayMap | undefined;
+                    const added = pickMissingDates(prevYear, fromIcs);
+                    if (Object.keys(added).length > 0) holidaysData[year] = added;
+                    fallbackYears.push(year);
+                    log("INFO", "syncHolidays",
+                        `${year}년 공휴일을 구글 피드로 보충 (${Object.keys(fromIcs).length}개 중 새 날짜 ${Object.keys(added).length}개)`);
                 }
             }
 
             if (failures.length === 0) {
                 // merge: true 는 중첩 맵도 병합하므로, 회복했을 때 실패 흔적을 명시적으로 지운다.
                 // 남겨 두면 다음 장애의 신선도·알림 주기 계산이 지난 장애 값에 끌려간다.
+                // 보충으로 메운 경우도 성공이다 — "임시공휴일 누락"이라는 알림의 이유가 사라졌다.
+                // 대신 data.go.kr 실패 흔적(lastFallback*)을 남기고 WARNING 으로 기록한다.
                 const cleared = FieldValue.delete();
+                const apiReason = apiFailures.map((f) => `${f.year}년: ${f.error}`).join(" / ").slice(0, 500);
                 await docRef.set({
                     ...holidaysData,
                     _sync: {
@@ -228,9 +298,17 @@ export const syncHolidaysScheduled = onSchedule(
                         lastFailureAt: cleared,
                         lastFailureReason: cleared,
                         lastAlertAt: cleared,
+                        lastFallbackAt: fallbackYears.length > 0 ? nowIso : cleared,
+                        lastFallbackReason: fallbackYears.length > 0 ? apiReason : cleared,
                     },
                 }, { merge: true });
-                log("INFO", "syncHolidays", "Firestore 공휴일 캐시 갱신 완료");
+                if (fallbackYears.length > 0) {
+                    log("WARNING", "syncHolidays",
+                        `data.go.kr 호출 실패 — ${fallbackYears.join(", ")}년은 구글 공휴일 피드로 보충해 캐시를 갱신했습니다`,
+                        { reason: apiReason });
+                } else {
+                    log("INFO", "syncHolidays", "Firestore 공휴일 캐시 갱신 완료");
+                }
                 return;
             }
 
@@ -246,6 +324,8 @@ export const syncHolidaysScheduled = onSchedule(
                 ...(decision.severity === "ERROR"
                     ? { lastAlertAt: nowIso }
                     : (prevState?.lastAlertAt ? { lastAlertAt: prevState.lastAlertAt } : {})),
+                ...(prevState?.lastFallbackAt ? { lastFallbackAt: prevState.lastFallbackAt } : {}),
+                ...(prevState?.lastFallbackReason ? { lastFallbackReason: prevState.lastFallbackReason } : {}),
             };
             await docRef.set({ ...holidaysData, _sync: syncState }, { merge: true });
 
