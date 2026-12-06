@@ -29,35 +29,17 @@ permissions:
 
 jobs:
   ci:
-    # PR 은 로컬 WSL 러너, master push 는 호스티드로 나눈다.
-    #
-    # 분(minute) 소모는 거의 전부 PR 쪽이다. 그 대부분을 로컬로 옮겨 과금을 없애면서,
-    # master push 에서만 도는 E2E·인증 E2E 는 호스티드에 남겨 타이밍 안정성을 지킨다 —
-    # 이 PC 는 4개 리포의 러너 5개를 함께 돌리므로 경합이 평상시 상태이고(실적관리
-    # ci.yml 만 7잡 병렬), 주간활동 리포에서 그 여파로 CI 가 9분 34초 → 14분 20초로
-    # 느려지면서 Authed E2E 22개 중 3개가 60초 타임아웃으로 실패했다(2026-09-15, OOM 아님).
-    # 이 리포는 CI_RUNNER 를 켠 뒤 master 푸시가 없어 아직 겪지 않았을 뿐, 같은 구조다.
-    # (주간활동 #323 과 같은 수정)
-    #
-    # ⛔ **Dependabot PR 은 항상 호스티드**(주간활동과 같다). 그 PR 의 내용은 외부 npm 패키지의 새
-    # 버전이고 `npm ci` 가 install 스크립트를 실행한다. 상주 러너에서 돌리면 악성 버전 하나가
-    # ~/.npm·npx 캐시나 러너에 남아 이후 잡(같은 PC 의 다른 리포 포함)으로 번질 수 있고, 이 PC 의
-    # 러너는 Windows 드라이브(/mnt/*)의 키 파일·인증 정보까지 읽을 수 있다(2026-10-18 부하 점검 보고).
-    # 판정은 PR **작성자**로 한다 — github.actor 는 사람이 재실행하면 바뀐다.
-    #
-    # ⛔ **포크 PR 도 항상 호스티드**(2026-11 감사 P2). 포크 PR 의 코드는 이 리포에 쓰기 권한이 없는
-    # 누구나 보낼 수 있고, 위 Dependabot 과 같은 이유로 상주 러너에 닿으면 안 된다. 리포 설정의
-    # "포크 PR 워크플로 승인 요구"는 설정이라 조용히 풀릴 수 있으므로 워크플로에서도 막는다.
-    # head.repo 가 없는 경우(포크 삭제)도 `!=` 쪽이 참이 되어 호스티드로 간다.
-    #
-    # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
-    # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것.
-    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # ⛔ **항상 GitHub 호스티드 러너**에서 돈다 — 셀프호스트 러너를 다시 붙이지 말 것
+    # (do-not-reintroduce R18). 2026-12-06 리포를 공개로 바꾸면서 이 PC 의 WSL 러너(CARE·CARE-2)와
+    # 리포 변수 CI_RUNNER 를 지웠다. 공개 리포에 셀프호스트 러너가 붙어 있으면, 포크 PR 이 자기
+    # 브랜치의 워크플로 파일에서 runs-on 만 바꿔도 그 PC 에서 코드를 실행할 수 있다 — 포크 PR 은
+    # 이 파일이 아니라 PR 쪽 워크플로로 돌기 때문에, 예전처럼 runs-on 표현식에서 포크·Dependabot 을
+    # 호스티드로 돌리는 분기로는 막을 수 없다. 공개 리포는 호스티드 분(minute)이 무료라 로컬로 옮길
+    # 비용상 이유도 사라졌다.
+    runs-on: ubuntu-latest
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
-    # 25분은 호스티드 기준이었다. 로컬 러너는 actions/checkout 이 매번 git clean -ffdx 로
-    # node_modules 를 지우고 캐시 업/다운로드가 가정용 회선에 묶여 훨씬 느리다. 실제로
-    # Weekly 리포(#320)에서 preview 잡이 npm ci 한 스텝에서 10분 타임아웃으로 죽었다.
-    # 한 대에 러너 여러 개가 붙어 있어 잡이 겹치면 더 느려지므로 여유를 크게 둔다.
+    # 25분은 호스티드 기준이었는데, 로컬 러너를 쓰던 시절(2026-09~12) 느린 러너에 맞춰 40분으로
+    # 올렸다. 호스티드로 돌아온 뒤에도 실측 없이 줄이지 않았다 — 잡이 꾸준히 짧으면 낮춰도 된다.
     timeout-minutes: 40
     env:
       TZ: "Asia/Seoul"
@@ -69,11 +51,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: 22
-          # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다 — preview.yml 의 같은 자리 주석 참고.
-          # ⚠️ 판정은 vars 가 아니라 runner.environment 로 한다. 이 잡은 이벤트에 따라
-          #    호스티드/셀프호스티드를 오가므로(위 runs-on), 변수로 판정하면 master push 가
-          #    호스티드에서 도는데도 캐시를 꺼버려 매번 새로 받는다.
-          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
+          cache: npm
           # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
           # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
           cache-dependency-path: |
@@ -129,11 +107,8 @@ jobs:
       # --coverage로 vitest.config.js의 커버리지 임계치를 실제 게이트로 강제한다.
       # test:verified 는 워커 기동 실패로 조용히 빠진 테스트 파일이 있으면 한 번 재실행하고(커버리지
       # 실행이라 전체를 다시 돈다 — 일부만 돌면 임계치가 깨진다), 그래도 빠지면 실패시킨다.
-      # 셀프호스티드에서만 워커를 4개로 묶는다(2026-10-18 부하 점검). 기본값은 코어 수에 맞춰 8~15개라,
-      # 이 PC 에서 잡 2~3개가 겹치면 16스레드에 30개 이상이 몰리고 WSL 메모리가 Windows 페이징으로 밀려
-      # 모든 스텝이 2~10배 느려졌다(단위 테스트 5초 제한 초과 실패까지). 호스티드는 기본값 그대로다.
       - name: Unit tests (+coverage gate)
-        run: npm run test:verified -- --coverage ${{ runner.environment == 'self-hosted' && '--maxWorkers=4' || '' }}
+        run: npm run test:verified -- --coverage
 
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
@@ -150,9 +125,6 @@ jobs:
           java-version: 21
 
       - name: Cache Firebase emulators
-        # 셀프호스티드에서는 건너뛴다 — ~/.cache 가 러너에 그대로 남아 원격 캐시가
-        # 이득 없이 업/다운로드만 유발한다(setup-node 의 cache 주석 참고).
-        if: runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -192,19 +164,15 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        # 셀프호스티드에서는 건너뛴다 — Cache Firebase emulators 의 주석 참고.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && runner.environment != 'self-hosted'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
-      # --with-deps 는 내부에서 sudo apt-get 을 부른다. 셀프호스티드 러너 계정에는
-      # 무암호 sudo 가 없어서(sudo -n 실패) 그대로 두면 이 스텝에서 막힌다. 로컬 WSL 에는
-      # chromium 시스템 의존성을 이미 깔아뒀으므로 브라우저 바이너리만 받으면 된다.
       - name: Install Playwright browsers
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
+        run: npx playwright install --with-deps chromium
 
       - name: E2E tests
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
