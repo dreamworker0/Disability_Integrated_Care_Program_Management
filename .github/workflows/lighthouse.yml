@@ -18,8 +18,7 @@ permissions:
 
 jobs:
   lighthouse:
-    # 여기도 호스티드로 남긴다. 위 cron 이 월요일 03:00 KST — PC 가 꺼져 있을 시간이라
-    # 로컬 러너로 돌리면 측정이 통째로 빠진다(ci.yml 의 CI_RUNNER 주석 참고).
+    # 항상 호스티드 — 셀프호스트 러너 금지(ci.yml runs-on 주석 · do-not-reintroduce R18).
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

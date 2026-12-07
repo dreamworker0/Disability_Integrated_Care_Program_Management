@@ -21,10 +21,10 @@ jobs:
   preview:
     # 같은 repo 의 사람 PR 에서만 실행. Dependabot 은 시크릿(ENV_FILE)이 없어 빌드/배포가 헛돌므로 제외.
     if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-    # 러너 전환 스위치 — ci.yml 의 CI_RUNNER 주석 참고.
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    # 10분은 호스티드 기준. Weekly 리포(#320)에서 이 잡이 npm ci 도중 10분 타임아웃으로
-    # 실패한 전례가 있어 로컬 러너 속도에 맞춰 올린다(ci.yml timeout-minutes 주석 참고).
+    # ⛔ 항상 호스티드 — 셀프호스트 러너 금지(ci.yml runs-on 주석 · do-not-reintroduce R18).
+    runs-on: ubuntu-latest
+    # 10분은 호스티드 기준. 로컬 러너 시절(Weekly 리포 #320 의 npm ci 타임아웃) 25분으로 올린 값을
+    # 그대로 둔다(ci.yml timeout-minutes 주석 참고).
     timeout-minutes: 25
 
     steps:
@@ -34,18 +34,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: 22
-          # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다. 러너가 상주해 ~/.npm 이
-          # 그대로 남으므로(checkout 의 git clean -ffdx 는 워크스페이스만 지운다)
-          # 원격 캐시는 이득 없이 업/다운로드 시간만 먹는다. 주간활동 리포 실측:
-          # 실제 작업 1분 56초에 캐시 저장이 8분 1초 붙어 잡이 취소됐다(2026-09-14).
-          #
-          # 조건을 != 로 쓰고 'npm' 을 참 쪽에 두는 게 핵심이다. 반대로 == 로 쓰고 '' 를
-          # 참 쪽에 두면 이 표현식은 아무 일도 하지 않는다 — Actions 표현식은 JS 처럼
-          # 값을 반환하고 빈 문자열이 falsy 라서, `true && ''` → '' → `|| 'npm'` 이
-          # 발동해 셀프호스티드에서도 결과가 늘 'npm' 이 된다. 참 쪽에는 falsy 값을
-          # 두지 않는다.
-          # 판정은 vars 가 아니라 runner.environment 로 한다 — ci.yml 의 같은 자리 주석 참고.
-          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
