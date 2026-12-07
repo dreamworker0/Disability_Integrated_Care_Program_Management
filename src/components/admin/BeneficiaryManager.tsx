@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback } from 'react';
+import { Suspense, useCallback } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { User as UserIcon, Search, Loader2, Plus, Upload } from 'lucide-react';
 import { FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
 
-const BeneficiaryBulkInputModal = lazy(() => import('./BeneficiaryBulkInputModal'));
+const BeneficiaryBulkInputModal = lazyWithRetry(() => import('./BeneficiaryBulkInputModal'));
 import ErrorBoundary from '../common/ErrorBoundary';
 import BeneficiaryFormFields from './Beneficiary/BeneficiaryFormFields';
 import BeneficiaryDetailPanel from './Beneficiary/BeneficiaryDetailPanel';

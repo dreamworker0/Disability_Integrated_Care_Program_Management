@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Scale } from 'lucide-react';
@@ -18,7 +19,7 @@ import { computeActivityRecordMinutes } from './ActivityRecord/activityRecordTot
 import { useActivityRecordModal } from '../../hooks/useActivityRecordModal';
 
 // 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
-const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
+const ActivityPlanNewProgramModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
 
 interface ActivityRecordModalProps {
   isOpen: boolean;

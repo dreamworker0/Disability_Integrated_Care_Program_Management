@@ -18,7 +18,11 @@ z.config({ jitless: true });
 
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authReady } from './lib/firebaseAuth';
+import { installChunkErrorRecovery } from './lib/chunkReload';
 import './index.css';
+
+// 배포 뒤 옛 청크 로드 실패 → 새로고침으로 복구 (엔트리 분기 import 보다 먼저 설치)
+installChunkErrorRecovery();
 
 // PWA beforeinstallprompt 이벤트 전역 캡처
 window.addEventListener('beforeinstallprompt', (e) => {
