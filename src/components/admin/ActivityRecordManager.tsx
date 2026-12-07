@@ -1,5 +1,6 @@
  
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
 import { FileSpreadsheet, RefreshCw, CalendarX2, Upload } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
@@ -10,12 +11,12 @@ import type { StaffPopoverInfo } from './ActivityCalendarCell';
 import ErrorBoundary from '../common/ErrorBoundary';
 
 // ActivityRecordModal is heavy, apply lazy loading
-const ActivityRecordModal = lazy(() => import('./ActivityRecordModal'));
-const ActivityRecordCommonProgramModal = lazy(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
-const BulkAbsenceModal = lazy(() => import('./BulkAbsenceModal'));
-const ActivityRecordBulkUploadModal = lazy(() => import('./ActivityRecord/ActivityRecordBulkUploadModal'));
+const ActivityRecordModal = lazyWithRetry(() => import('./ActivityRecordModal'));
+const ActivityRecordCommonProgramModal = lazyWithRetry(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
+const BulkAbsenceModal = lazyWithRetry(() => import('./BulkAbsenceModal'));
+const ActivityRecordBulkUploadModal = lazyWithRetry(() => import('./ActivityRecord/ActivityRecordBulkUploadModal'));
 // 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
-const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
+const ActivityPlanNewProgramModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
 
 function ActivityRecordManager() {
   const managerState = useActivityRecordManager();

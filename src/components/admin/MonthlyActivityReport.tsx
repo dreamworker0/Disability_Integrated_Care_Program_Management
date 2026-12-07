@@ -1,4 +1,5 @@
-import React, { lazy, Suspense } from 'react';
+import React, { Suspense } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { useAuth } from '../../hooks/useAuth';
 import { useMonthlyActivityReport } from '../../hooks/useMonthlyActivityReport';
 
@@ -9,7 +10,7 @@ import { computeReportReadiness } from '../../hooks/monthlyActivityReport/report
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
 
-const MonthlyActivityPrintView = lazy(() => import('./MonthlyActivity/MonthlyActivityPrintView'));
+const MonthlyActivityPrintView = lazyWithRetry(() => import('./MonthlyActivity/MonthlyActivityPrintView'));
 
 export default function MonthlyActivityReport() {
   const { userData } = useAuth();

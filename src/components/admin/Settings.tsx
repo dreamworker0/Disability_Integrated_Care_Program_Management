@@ -2,7 +2,8 @@
  * Settings — 기관 설정 페이지
  * 로직은 useSettings 훅, 공휴일 관리는 HolidayManager 사용
  */
-import { lazy, Suspense, useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import useSettings from '../../hooks/useSettings';
 import { useAuth } from '../../hooks/useAuth';
 import useNotification from '../../hooks/useNotification';
@@ -16,8 +17,8 @@ import AppInfoSection from './Settings/AppInfoSection';
 import HolidayManager from './HolidayManager';
 import EmployeeMenuPermissionsManager from './EmployeeMenuPermissionsManager';
 
-const ScheduleSettingsManager = lazy(() => import('./ScheduleSettingsManager'));
-const PaymentThresholdManager = lazy(() => import('./PaymentThresholdManager'));
+const ScheduleSettingsManager = lazyWithRetry(() => import('./ScheduleSettingsManager'));
+const PaymentThresholdManager = lazyWithRetry(() => import('./PaymentThresholdManager'));
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
