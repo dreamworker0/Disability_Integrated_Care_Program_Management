@@ -23,6 +23,11 @@ updates:
   # 호환되는 생태계가 나올 때까지 아래 메이저만 제외한다 — ignore 는 version updates 에만
   # 적용되므로 보안 PR 은 계속 올라온다. 조건이 풀리면 해당 항목을 지운다.
   #   - typescript 7: typescript-eslint 8.x 가 지원하지 않는다("does not support TS 7.0" 로 lint 실패).
+  #
+  # labels(2026-12-07): 여기 적은 라벨은 저장소에 미리 만들어 둬야 한다 — 없으면 Dependabot 이 PR 에
+  # 경고 댓글만 남기고 라벨 없이 연다(ci·functions 가 그랬다). 라벨을 추가하면 저장소에도 만든다.
+  # 워크플로의 액션 고정 주석은 `# v7.2.0` 처럼 정확한 버전으로 쓴다. `# v6` 처럼 메이저만 쓰면
+  # Dependabot 이 SHA 만 올리고 주석은 그대로 둬서 실제 버전과 어긋난다.
   - package-ecosystem: npm
     directory: /
     schedule:
