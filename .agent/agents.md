@@ -166,7 +166,7 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 - [ ] `장애인통합돌봄앱_구현계획서.md` 체크리스트·히스토리 최신 상태로 갱신
 - [ ] 자동 교정 루프 전체 통과 → §2 (+ master 반영 전 `PREPUSH_FULL=1 sh .husky/pre-push` 권장)
 - [ ] **master 머지 = 프로덕션 배포**(ADR-0006) — 머지 전 [deploy-guard](rules/deploy-guard.md) 확인, 배포 여부는 Actions `deploy` 잡의 **스텝 단위 결론**으로 확인 ([deploy-gh-actions](workflows/deploy-gh-actions.md))
-- [ ] 긴급 폴백(로컬 CLI 배포)일 때만: Node.js 22 확인(`fnm use 22 && node --version`) 후 `/deploy` 워크플로우 실행, 이후 master에도 동일 변경 반영
+- [ ] 긴급 폴백(로컬 CLI 배포)일 때만: Node.js 24 확인(`fnm use 24 && node --version`) 후 `/deploy` 워크플로우 실행, 이후 master에도 동일 변경 반영
 
 ---
 

@@ -208,7 +208,8 @@ callable 19 + `holidayProxy`)를 두고, **소스와 어긋나면 테스트와 C
 - **1세대(v1) 함수가 하나 있다.** `onUserDelete` 는 `firebase-functions/v1` 의 auth 트리거로
   **Cloud Run 서비스가 아니다.** 드리프트 테스트가 이걸 "해석 불가"로 잡아냈고, v1 을 명시적으로
   인식하도록 했다. 단 v1 **HTTP** 함수(`functions.https.*`)는 얘기가 다르므로 해석하지 않은 채
-  남겨 사람이 판단하게 한다.
+  남겨 사람이 판단하게 한다. (추기 2026-12-08: Node 24 전환 때 `onUserDelete` 를 2세대 스케줄러
+  `anonymizeDeletedAuthUsers` 로 바꿔 1세대 함수는 이제 없다 — 다시 생기면 테스트가 실패한다.)
 
 #### (6) `pr-review-gemini.yml` 은 보류 권장
 

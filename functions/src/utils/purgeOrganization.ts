@@ -126,8 +126,8 @@ export async function purgeOrganizationData(orgId: string, deps: PurgeDeps): Pro
         }
         await writer.flush();
 
-        // 3) 로그인 계정 — 이미 없는 계정은 성공으로 본다(재실행 안전). onUserDelete 트리거가 users 문서를
-        //    익명화할 수 있지만, 바로 다음 단계에서 문서 자체를 지운다.
+        // 3) 로그인 계정 — 이미 없는 계정은 성공으로 본다(재실행 안전). users 문서는 바로 다음 단계에서
+        //    지우므로 익명화(scheduler/anonymizeDeletedAuthUsers)를 기다릴 필요가 없다.
         for (let i = 0; i < memberUids.length; i += 1000) {
             await deleteAuthUsers(memberUids.slice(i, i + 1000));
         }

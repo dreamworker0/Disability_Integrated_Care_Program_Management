@@ -38,7 +38,7 @@
 ### 백엔드 & 인프라
 * **인증**: Firebase Auth (Google 로그인 전용)
 * **데이터베이스**: Cloud Firestore (실시간 구독 + 하이브리드 캐시)
-* **서버리스**: Cloud Functions for Firebase (TypeScript ESM, Node.js 22)
+* **서버리스**: Cloud Functions for Firebase (TypeScript ESM, Node.js 24)
 * **호스팅**: Firebase Hosting
 * **모니터링 & AI**: Sentry (`@sentry/node`), Google GenAI (`@google/genai`)
 * **알림톡**: 알리고 API + Cafe24 PHP 프록시 (카카오 알림톡)
@@ -59,9 +59,9 @@
 
 ### 사전 요구사항
 
-- **Node.js 22 LTS** (필수)
+- **Node.js 24 LTS** (필수)
 - Firebase CLI — 루트 devDependency로 고정돼 있으니 전역 설치 없이 `npx firebase-tools …`로 쓴다
-- `fnm use 22`로 Node 버전 전환 권장
+- `fnm use 24`로 Node 버전 전환 권장
 
 ### 설치 및 환경 설정
 
@@ -181,7 +181,7 @@ PR 머지 → ci.yml (린트·타입·테스트·커버리지·Rules·E2E·번�
 - 로컬 CLI 배포는 **긴급 폴백**으로만 남아 있다. 다음 `master` 배포가 덮어쓰므로 같은 내용을 반드시 `master`에도 반영한다.
 
 ```bash
-# 긴급 폴백 — Node 22, 채워진 .env / functions/.env 필요
+# 긴급 폴백 — Node 24, 채워진 .env / functions/.env 필요
 npm run validate:deploy-env
 npm run build
 npx firebase-tools deploy --only hosting,firestore:indexes --project disability-integrated-care

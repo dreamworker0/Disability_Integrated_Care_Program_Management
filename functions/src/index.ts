@@ -47,7 +47,6 @@ export { sendRejectionAlimtalk } from "./api/sendRejectionAlimtalk";
 // =======================
 export { setCustomClaims } from "./triggers/setCustomClaims";
 export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
-export { onUserDelete } from "./triggers/onUserDelete";
 export { notifyRoleChange } from "./triggers/notifyRoleChange";
 export { autoApproveOrgApplication } from "./triggers/autoApproveOrgApplication";
 
@@ -57,6 +56,7 @@ export { autoApproveOrgApplication } from "./triggers/autoApproveOrgApplication"
 export { syncHolidaysScheduled } from "./scheduler/syncHolidays";
 export { backupFirestore } from "./scheduler/backupFirestore";
 export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
+export { anonymizeDeletedAuthUsers } from "./scheduler/anonymizeDeletedAuthUsers";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";

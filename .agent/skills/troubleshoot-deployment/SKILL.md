@@ -79,7 +79,7 @@ CI 배포(`deploy.yml`)가 자동으로 막아 주는 것들이 로컬 폴백 �
     ├── "Quota exceeded"
     │   └── Cloud Functions 할당량 확인, 불필요한 함수 정리
     ├── "Precondition check failed"
-    │   └── Node.js 버전 확인: fnm use 22 && node --version
+    │   └── Node.js 버전 확인: fnm use 24 && node --version
     └── "User code failed to load. Cannot determine backend specification. Timeout after 10000"
         └── 대개 코드 문제가 아니다 → 아래 §2.1
 ```
@@ -170,7 +170,7 @@ pre-commit (type-check + check:agent-docs + lint-staged) 실패?
 
 ```bash
 # Node.js 버전 확인
-fnm use 22 && node --version
+fnm use 24 && node --version
 
 # Firebase CLI 인증 상태
 firebase login:list
@@ -194,6 +194,6 @@ firebase firestore:rules:list
 - [ ] 로컬 배포에는 deploy.yml의 안전망 3개가 없다는 점을 기억한다 (§0)
 - [ ] 에러 메시지를 정확히 읽고 위 플로우차트에서 해당 경로를 따라간다
 - [ ] 로컬에서 빌드/린트/타입체크가 통과하는지 먼저 확인한다
-- [ ] Node.js 22 환경인지 확인한다 (`fnm use 22`)
+- [ ] Node.js 24 환경인지 확인한다 (`fnm use 24`)
 - [ ] 최근 변경된 파일이 에러의 원인인지 `git diff`로 확인한다
 - [ ] 해결 후 반드시 동일 배포 명령으로 재검증한다 (커밋·푸시만으로는 "수정함 ≠ 배포됨")

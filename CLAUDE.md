@@ -8,11 +8,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-장애인 통합돌봄 프로그램 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions ESM on Node 22, Storage, Hosting).
+장애인 통합돌봄 프로그램 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions ESM on Node 24, Storage, Hosting).
 
 ## Commands
 
-Run from repo root unless noted. Node 22 is required (`fnm use 22`).
+Run from repo root unless noted. Node 24 is required (`fnm use 24`).
 
 | Command | Purpose |
 |---|---|
@@ -115,7 +115,7 @@ It reads **both** the root `.env` and `functions/.env`: locally those hold the f
 
 **After any `--only functions` deploy, re-verify Cloud Run invoker bindings** with `npm run verify:invoker-bindings` — gen2 functions are Cloud Run services, and browser-facing ones (callable + CORS HTTP) need `allUsers`/`roles/run.invoker` or Cloud Run 403s before the container runs, which surfaces in the browser as a **CORS error** (symptom and cause diverge, so it burns diagnosis time). `deploy.yml` runs this right after the functions deploy (ADR-0006).
 
-The check reads Cloud Run v2 IAM and compares both directions against `PUBLIC_INVOKER_FUNCTIONS` in `scripts/lib/publicInvokerPolicy.ts` — missing binding on a public function is an outage, and a binding on a trigger/scheduler is unintended exposure. That list is explicit rather than inferred so adding a callable forces a decision about whether it should be public; a test derives the kinds from `functions/src/index.ts` and fails on drift. Deriving it surfaced three traps worth knowing: per-file grep is wrong (one file can define several functions — bind the *exported symbol* to its definition), `holidayProxy` needs one level of factory resolution (`createAuthenticatedProxy` returns `onRequest`), and `onUserDelete` is a **gen1** `firebase-functions/v1` auth trigger, so it is not a Cloud Run service at all. Anything the deriver cannot resolve fails loudly instead of defaulting to "private".
+The check reads Cloud Run v2 IAM and compares both directions against `PUBLIC_INVOKER_FUNCTIONS` in `scripts/lib/publicInvokerPolicy.ts` — missing binding on a public function is an outage, and a binding on a trigger/scheduler is unintended exposure. That list is explicit rather than inferred so adding a callable forces a decision about whether it should be public; a test derives the kinds from `functions/src/index.ts` and fails on drift. Deriving it surfaced three traps worth knowing: per-file grep is wrong (one file can define several functions — bind the *exported symbol* to its definition), `holidayProxy` needs one level of factory resolution (`createAuthenticatedProxy` returns `onRequest`), and gen1 (`firebase-functions/v1`) functions are not Cloud Run services at all. There are none left: gen1 does not support the `nodejs24` runtime, and the runtime is per codebase, so the 2026-12-08 Node 24 move replaced the gen1 `onUserDelete` auth trigger with the daily `anonymizeDeletedAuthUsers` scheduler (gen2 has no account-deletion trigger) — a test fails if a gen1 function comes back. Anything the deriver cannot resolve fails loudly instead of defaulting to "private".
 
 ## Architecture
 
