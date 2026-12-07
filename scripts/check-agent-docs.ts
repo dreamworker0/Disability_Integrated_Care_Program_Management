@@ -29,8 +29,9 @@
  * package.json:  "check:agent-docs": "tsx scripts/check-agent-docs.ts"
  * CI(ci.yml):    - run: npm run check:agent-docs
  *
- * 주의: ci.yml 은 paths-ignore 로 **.md 변경만 있는 PR 은 건너뛴다.
- *       그래서 이 검사는 pre-commit 훅에도 걸어 로컬 커밋(문서 전용 포함)에서 잡는다.
+ * 주의: ci.yml 은 PR 에서는 문서 전용 변경에도 돌지만(2026-12-07~), master 푸시에서는
+ *       paths-ignore 로 **.md 변경만 있는 커밋을 건너뛴다. 머지 전에 잡도록 이 검사는
+ *       pre-commit 훅에도 걸어 로컬 커밋(문서 전용 포함)에서 잡는다.
  */
 import fs from 'fs';
 import path from 'path';
