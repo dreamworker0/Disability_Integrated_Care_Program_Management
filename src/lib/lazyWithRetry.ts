@@ -1,23 +1,24 @@
-import { lazy } from 'react';
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { reloadOnceForStaleChunk } from './chunkReload';
 
 /**
- * 새 배포 후 구버전 해시 청크를 요청할 때 발생하는
- * "Failed to fetch dynamically imported module" 에러를 방지하는 lazy 래퍼.
+ * React.lazy + 배포 뒤 옛 청크 복구.
  *
- * 청크 로드 실패 시 sessionStorage 플래그를 이용해
- * 한 번만 강제 새로고침하고, 두 번째 실패 시에는 에러를 그대로 전파한다.
+ * 청크를 못 받으면 새로고침해 새 index.html·새 청크로 다시 연다(가드·SW 갱신은 chunkReload.ts).
+ * 새로고침이 이미 시작됐으면(전역 `vite:preloadError` 처리기가 먼저 시작한 경우 포함) 오류 화면을
+ * 잠깐 띄우지 않도록 끝나지 않는 Promise 로 Suspense 대기 상태를 유지한다.
+ * 직전에 새로고침했는데도 또 실패하면 원래 오류를 던져 ErrorBoundary 가 받게 한다.
+ *
+ * 앱 안의 모든 React.lazy 는 이 함수를 쓴다(plain lazy 는 배포 직후 복구되지 않는다).
  */
-export function lazyWithRetry(importFn: () => Promise<{ default: React.ComponentType<Record<string, unknown>> }>) {
+export function lazyWithRetry<P extends object>(
+    importFn: () => Promise<{ default: ComponentType<P> }>,
+): LazyExoticComponent<ComponentType<P>> {
     return lazy(() =>
-        importFn().catch((err) => {
-            const retried = sessionStorage.getItem('chunk-reload-retried');
-            if (!retried) {
-                sessionStorage.setItem('chunk-reload-retried', '1');
-                window.location.reload();
-                // reload 될 때까지 resolve되지 않도록 pending Promise 반환
-                return new Promise(() => { });
+        importFn().catch((err: unknown) => {
+            if (reloadOnceForStaleChunk()) {
+                return new Promise<never>(() => { });
             }
-            // 두 번째도 실패하면 에러를 그대로 throw (ErrorBoundary가 잡음)
             throw err;
         })
     );

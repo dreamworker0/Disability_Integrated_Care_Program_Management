@@ -1,7 +1,8 @@
-import React, { useMemo, Suspense, lazy } from 'react';
+import React, { useMemo, Suspense } from 'react';
+import { lazyWithRetry } from '../../../lib/lazyWithRetry';
 
-const ChartOrgTrend = lazy(() => import('./ChartOrgTrend'));
-const ChartDAU = lazy(() => import('./ChartDAU'));
+const ChartOrgTrend = lazyWithRetry(() => import('./ChartOrgTrend'));
+const ChartDAU = lazyWithRetry(() => import('./ChartDAU'));
 
 interface Props {
     // 일별 기관 추이

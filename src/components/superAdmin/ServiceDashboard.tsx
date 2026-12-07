@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import useServiceDashboard from '../../hooks/useServiceDashboard';
 import { ORG_PAGE_SIZE } from './dashboard/dashboardUtils';
 import {
@@ -8,10 +9,10 @@ import {
 } from './dashboard';
 import SearchableOrgSelect from '../common/SearchableOrgSelect';
 
-const DashboardFunnelChart = lazy(() => import('./dashboard/DashboardFunnelChart'));
-const DashboardChartSection = lazy(() => import('./dashboard/DashboardChartSection'));
-const ChartFirstEmployee = lazy(() => import('./dashboard/ChartFirstEmployee'));
-const DashboardNotificationStats = lazy(() => import('./dashboard/DashboardNotificationStats'));
+const DashboardFunnelChart = lazyWithRetry(() => import('./dashboard/DashboardFunnelChart'));
+const DashboardChartSection = lazyWithRetry(() => import('./dashboard/DashboardChartSection'));
+const ChartFirstEmployee = lazyWithRetry(() => import('./dashboard/ChartFirstEmployee'));
+const DashboardNotificationStats = lazyWithRetry(() => import('./dashboard/DashboardNotificationStats'));
 
 type TabType = 'overview' | 'analysis' | 'experience';
 
