@@ -1,16 +1,17 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { Calendar as CalendarIcon, Edit2, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { useActivityPlanManager } from '../../hooks/useActivityPlanManager';
 import ActivityPlanCalendar from './ActivityPlan/ActivityPlanCalendar';
 import ErrorBoundary from '../common/ErrorBoundary';
 
-const ActivityPlanDirectInputModal = lazy(() => import('./ActivityPlanDirectInputModal'));
-const ActivityPlanBulkUploadModal = lazy(() => import('./ActivityPlan/ActivityPlanBulkUploadModal'));
-const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
-const ActivityPlanGroupModal = lazy(() => import('./ActivityPlan/ActivityPlanGroupModal'));
+const ActivityPlanDirectInputModal = lazyWithRetry(() => import('./ActivityPlanDirectInputModal'));
+const ActivityPlanBulkUploadModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanBulkUploadModal'));
+const ActivityPlanNewProgramModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
+const ActivityPlanGroupModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanGroupModal'));
 
-const ActivityPlanCommonInputModal = lazy(() => import('./ActivityPlan/ActivityPlanCommonInputModal'));
-const ActivityPlanPrintWrapper = lazy(() => import('./MonthlyActivity/ActivityPlanPrintWrapper'));
+const ActivityPlanCommonInputModal = lazyWithRetry(() => import('./ActivityPlan/ActivityPlanCommonInputModal'));
+const ActivityPlanPrintWrapper = lazyWithRetry(() => import('./MonthlyActivity/ActivityPlanPrintWrapper'));
 
 export default function ActivityPlanManager() {
   const state = useActivityPlanManager();

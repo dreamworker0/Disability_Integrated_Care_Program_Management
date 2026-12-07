@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
+import { lazyWithRetry } from '../../../lib/lazyWithRetry';
 import { format, startOfYear } from 'date-fns';
 import { Download, Loader2 } from 'lucide-react';
 import { uploadActivityRecordsBatch } from '../../../lib/firestore/activityRecords';
@@ -30,7 +31,7 @@ import BulkUploadShell, {
 import { useBulkUploadFile, readFirstSheetRows } from '../common/useBulkUploadFile';
 
 // 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
-const ActivityPlanNewProgramModal = lazy(() => import('../ActivityPlan/ActivityPlanNewProgramModal'));
+const ActivityPlanNewProgramModal = lazyWithRetry(() => import('../ActivityPlan/ActivityPlanNewProgramModal'));
 
 interface Props {
   isOpen: boolean;
