@@ -39,8 +39,9 @@ describe('대상 함수 목록 — functions/src/index.ts 에서 유도', () => 
     it('삭제된 함수는 들어 있지 않고 실제 함수는 들어 있다', () => {
         const names = exportedFunctionNames(indexSource());
         expect(names.length).toBeGreaterThan(20);
-        expect(names).toEqual(expect.arrayContaining(['ocrDocument', 'holidayProxy', 'backupFirestore', 'onUserDelete']));
+        expect(names).toEqual(expect.arrayContaining(['ocrDocument', 'holidayProxy', 'backupFirestore', 'anonymizeDeletedAuthUsers']));
         // 예전 손 목록에 남아 있던 이름 — index.ts 에서 사라진 지 오래다
+        expect(names).not.toContain('onUserDelete'); // 1세대 — 2026-12-08 Node 24 전환 때 제거
         expect(names).not.toContain('autoVerifyDocument');
         expect(names).not.toContain('cleanupRateLimits');
     });

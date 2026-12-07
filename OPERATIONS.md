@@ -323,7 +323,7 @@ npm run dev
 
 # 전체 배포 — 표준 경로는 master 머지(자동)다. 아래는 긴급 폴백이며 일시적이다
 # (다음 master 푸시가 덮어쓰므로 master 에도 같은 내용을 반영할 것 — 0절 참고)
-fnm use 22 && npm run build && firebase deploy
+fnm use 24 && npm run build && firebase deploy
 
 # Functions만 배포
 firebase deploy --only functions
