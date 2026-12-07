@@ -135,13 +135,11 @@ jobs:
       # npm run test:rules 를 경유한다. vitest 를 직접 호출하면 셸별 인자 파싱 차이로 리눅스에서
       # rules 대신 단위 테스트 전체를 중복 실행하고도 통과하는 false-green 이 된다.
       - name: Firestore Rules tests (emulator)
-        # /tmp/firebase-emulators.lock 은 이 머신의 모든 러너(리포 3곳)가 공유한다.
-        # 에뮬레이터는 firebase.json 의 고정 포트를 쓰고 세 리포가 같은 번호를 쓰므로,
-        # 두 개가 동시에 뜨면 "port taken" 으로 반드시 깨진다. 잠금을 못 잡으면 앞
-        # 잡이 끝날 때까지 기다린다 — 실패가 아니라 대기다.
+        # 예전에는 이 PC 의 셀프호스트 러너들이 에뮬레이터 고정 포트를 나눠 써서 `flock` 잠금으로
+        # 줄을 세웠다. 호스티드만 쓰게 된 뒤(do-not-reintroduce R18) 잡마다 새 VM 이라 뺐다(2026-12-07).
         # storage 도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가 storage.rules 를 검증한다
         # (전에는 storage.rules 가 바뀌어도 Firestore 스위트만 돌고 통과로 표시됐다).
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
+        run: npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
 
       # ── Functions 에뮬레이터 통합 테스트 (functions/src/__tests__/*.emulator.test.ts) ──
       # 위 "Functions unit tests" 는 firebase-admin 을 mock 하므로 실제 Firestore/Auth 경로
@@ -149,9 +147,8 @@ jobs:
       # 돌지 않았고, 그사이 uuid@14(ESM 전용) 때문에 22개 중 17개가 로드 단계에서 깨져 있었다.
       # emulator.setup.ts 가 auth(9099)·firestore(8080)와 projectId demo-vehicle-log 를 고정하므로
       # --only 와 --project 를 그에 맞춘다(demo- 접두사라 실 프로젝트 자원에 닿지 않는다).
-      # 잠금은 Rules 스텝과 같은 이유(고정 포트 공유)로 같은 파일을 쓴다.
       - name: Functions emulator tests
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"
+        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.
@@ -188,7 +185,7 @@ jobs:
       # npm run test:e2e:emulator 스크립트와 동일한 인자.
       - name: Authed E2E (emulator)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
 
@@ -281,7 +278,6 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
-      # 호스티드는 매번 새 VM 이라 에뮬레이터 포트를 다른 리포와 공유하지 않으므로 flock 이 필요 없다.
       - name: Authed E2E (emulator)
         if: steps.paths.outputs.run == 'true'
         run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
