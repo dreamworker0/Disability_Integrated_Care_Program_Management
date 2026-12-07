@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
-import { GoogleGenAI } from "@google/genai";
+import { createGeminiClient } from "../utils/gemini";
 import { buildFaqPromptText } from "../utils/faqData";
 import { getServiceUrl } from "../utils/serviceUrls";
 import { loadFeedbackImageParts } from "../utils/feedbackImage";
@@ -136,7 +136,7 @@ ${pastExamples}
             }
             const parts: GeminiPart[] = [{ text: prompt }, ...imageParts];
 
-            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value().trim() });
+            const ai = createGeminiClient(geminiApiKey.value());
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts }],
