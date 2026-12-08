@@ -117,6 +117,23 @@ describe("submitOrgApplication — 입력 검증", () => {
         },
     );
 
+    // 초대 코드 알림톡이 이 번호로 가므로 유선 번호는 받지 않는다 (화면의 isMobilePhoneNumber 와 같은 규칙)
+    it.each(["02-123-4567", "031-123-4567", "070-1234-5678", "1588-1234", "010-1234-567"])(
+        "휴대폰이 아닌 번호(%s)는 레이트리밋 카운터를 쓰기 전에 invalid-argument",
+        async (phone) => {
+            const err = await errorOf(callOrgApp(validApplication({ applicantPhone: phone })));
+            expect(err.code).toBe("invalid-argument");
+            expect(mockCheckRateLimitByUid).not.toHaveBeenCalled();
+            expect(mockCheckRateLimitByIp).not.toHaveBeenCalled();
+            expectNothingStored();
+        },
+    );
+
+    it.each(["010-1234-5678", "01012345678", "011-123-4567"])("휴대폰 번호(%s)는 받는다", async (phone) => {
+        await callOrgApp(validApplication({ applicantPhone: phone }));
+        expect(mockOrgSet).toHaveBeenCalled();
+    });
+
     it.each([
         ["이미지 데이터", { imageBase64: "" }],
         ["MIME", { imageMimeType: "" }],
