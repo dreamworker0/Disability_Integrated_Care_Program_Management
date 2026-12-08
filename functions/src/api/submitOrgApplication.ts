@@ -24,6 +24,13 @@ const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "ap
 /** 같은 IP 의 시간당 신청 상한 — 이메일을 바꿔가며 OCR 비용을 태우는 반복을 IP 단위로도 막는다. */
 const IP_HOURLY_MAX = 10;
 
+/**
+ * 신청자 휴대폰 번호 — 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 간다(sendApprovalSideEffects·
+ * sendManualApprovalAlimtalk). 사무실 유선 번호는 알림톡을 받지 못하므로 휴대폰 번호만 받는다.
+ * 하이픈·공백은 무시하고 숫자만 본다. 신청 화면(useOrgApplication 의 isMobilePhoneNumber)과 같은 규칙.
+ */
+const MOBILE_PHONE_RE = /^(010\d{8}|01[16789]\d{7,8})$/; // 010 은 11자리뿐, 011·016~019 는 10~11자리
+
 interface SubmitApplicationPayload {
     orgName: string;
     applicantName: string;
@@ -117,6 +124,9 @@ export const submitOrgApplication = onCall(
         // 1. 필수 값 검증
         if (!payload.orgName || !payload.applicantName || !payload.applicantEmail || !payload.applicantPhone) {
             throw new HttpsError("invalid-argument", "필수 입력 항목이 누락되었습니다.");
+        }
+        if (typeof payload.applicantPhone !== "string" || !MOBILE_PHONE_RE.test(payload.applicantPhone.replace(/[\s-]/g, ""))) {
+            throw new HttpsError("invalid-argument", "카카오톡을 받을 수 있는 휴대폰 번호를 입력해주세요.");
         }
         if (!payload.imageBase64 || !payload.imageMimeType) {
             throw new HttpsError("invalid-argument", "증빙서류 이미지 데이터가 누락되었습니다.");

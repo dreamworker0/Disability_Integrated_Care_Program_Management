@@ -57,6 +57,16 @@ export function formatPhoneNumber(value: string) {
     return `${nums.slice(0, 3)}-${nums.slice(3, 7)}-${nums.slice(7)}`;
 }
 
+/**
+ * 휴대폰 번호인지 확인 (하이픈·공백 무시).
+ * 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 가므로 사무실 유선 번호는 받지 않는다.
+ * 서버(functions/src/api/submitOrgApplication.ts 의 MOBILE_PHONE_RE)와 같은 규칙이다.
+ */
+export function isMobilePhoneNumber(value: string) {
+    // 010 은 11자리뿐, 011·016~019 는 10~11자리
+    return /^(010\d{8}|01[16789]\d{7,8})$/.test(value.replace(/[\s-]/g, ''));
+}
+
 export default function useOrgApplication() {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const currentUser = firebaseAuth.currentUser;
@@ -133,12 +143,15 @@ export default function useOrgApplication() {
     const handleSubmit = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (!form.orgName || !form.applicantName || !form.applicantEmail) {
+        if (!form.orgName || !form.applicantName || !form.applicantEmail || !form.applicantPhone) {
             setError('필수 항목을 모두 입력해주세요.');
             return;
         }
 
-
+        if (!isMobilePhoneNumber(form.applicantPhone)) {
+            setError('카카오톡을 받을 수 있는 휴대폰 번호(010으로 시작)를 입력해주세요.');
+            return;
+        }
 
         if (!imageFile) {
             setError('비영리 증빙서류를 업로드해주세요.');
