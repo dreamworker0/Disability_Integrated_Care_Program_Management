@@ -122,7 +122,7 @@ export function deriveFunctions(
             primitive = resolveFactoryPrimitive(called, readModule);
         } else {
             // 정규식이 `= xxx(` 를 못 찾는 경우 — 1세대(v1) 함수의 줄바꿈 체이닝이 여기 걸린다.
-            // 예: `export const onUserDelete = functions\n  .region(...)\n  .auth.user()\n  .onDelete(...)`
+            // 예: `export const legacyAuth = functions\n  .region(...)\n  .auth.user()\n  .onDelete(...)`
             primitive = resolveV1Primitive(name, source);
         }
 
@@ -145,7 +145,7 @@ export function deriveFunctions(
  *
  * 단 v1 **HTTP** 함수(`functions.https.*`)는 얘기가 다르므로 해석하지 않은 채로 남긴다 —
  * 그러면 드리프트 테스트가 깨지고 사람이 판단하게 된다. 조용히 "비공개"로 넘기지 않는 것이
- * 이 파일의 원칙이다. (현재 이 저장소의 v1 함수는 auth 트리거 하나뿐이다)
+ * 이 파일의 원칙이다. (2026-12-08 이후 이 저장소에는 v1 함수가 없다 — 1세대는 nodejs24 를 지원하지 않는다)
  */
 function resolveV1Primitive(exportName: string, source: string): string | undefined {
     if (!/from ['"]firebase-functions\/v1['"]/.test(source)) return undefined;

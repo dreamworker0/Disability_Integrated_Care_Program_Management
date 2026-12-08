@@ -37,8 +37,8 @@
 | Firestore indexes | `firestore.indexes.json` | Datastore 인덱스 관리 |
 | Functions — callable/HTTP | 19 callable + `holidayProxy`(onRequest) | **2세대 = Cloud Run + Artifact Registry + Cloud Build** |
 | Functions — Firestore 트리거 | 5개 (`setCustomClaims` 등) | **Eventarc + Pub/Sub** |
-| Functions — 스케줄러 | 6개 (`backupFirestore` 등) | **Cloud Scheduler + Pub/Sub** |
-| Functions — Auth 트리거 | `onUserDelete` **1세대** | 1세대 Cloud Functions (Cloud Run 아님) |
+| Functions — 스케줄러 | 7개 (`backupFirestore` 등) | **Cloud Scheduler + Pub/Sub** |
+| Functions — Auth 트리거 | 없음 — 1세대 `onUserDelete` 는 2026-12-08 Node 24 전환 때 스케줄러 `anonymizeDeletedAuthUsers` 로 바뀌었다 | (1세대 함수는 nodejs24 를 지원하지 않는다) |
 | Functions — 비밀 4개 | `ALIMTALK_PROXY_TOKEN`, `GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `TOSS_SECRET_KEY` | **Secret Manager** — 배포 시 런타임 SA 에 접근 권한을 부여해야 한다 |
 
 `HOLIDAY_API_KEY` 는 `defineString` 파라미터로 `.env` 에서 오므로 Secret Manager 와 무관하다.
@@ -109,7 +109,7 @@ done
 | `firebasehosting.admin` | Hosting 릴리스 생성 |
 | `firebaserules.admin` | `firestore.rules` 배포 |
 | `datastore.indexAdmin` | `firestore.indexes.json` 반영. **데이터 읽기 권한은 없다**(의도적) |
-| `cloudfunctions.admin` | 함수 생성·수정·삭제 (1세대 `onUserDelete` 포함) |
+| `cloudfunctions.admin` | 함수 생성·수정·삭제 (2026-12-08 1세대 `onUserDelete` 삭제 배포에도 쓰였다) |
 | `run.admin` | 2세대 함수는 Cloud Run 서비스. invoker 바인딩 조회·설정도 여기 포함 |
 | `eventarc.admin` | Firestore 트리거 5개가 Eventarc 를 쓴다 |
 | `cloudscheduler.admin` | 스케줄 함수 6개 |

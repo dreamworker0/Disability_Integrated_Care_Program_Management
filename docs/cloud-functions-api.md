@@ -220,16 +220,16 @@
 
 ---
 
-### 2.3 `onUserDelete`
+### 2.3 `anonymizeDeletedAuthUsers` (옛 `onUserDelete`)
 
 | 항목 | 내용 |
 |------|------|
-| **타입** | `auth.user().onDelete` (v1 Auth 트리거) |
-| **트리거 조건** | Firebase Auth 사용자 삭제 시 |
-| **설명** | 탈퇴한 사용자의 Firestore 문서를 익명화 처리 (개인정보 삭제) |
+| **타입** | `onSchedule` (v2) — 매일 03:30 KST |
+| **트리거 조건** | 예약 실행. users 문서 중 Firebase Auth 계정이 없는 것을 찾는다 |
+| **설명** | 계정이 지워진 사용자의 Firestore 문서를 익명화 처리 (개인정보 삭제) |
 | **응답 형식** | (반환값 없음) |
-| **권한 요구사항** | (트리거 — 권한 검사 없음) |
-| **비고** | v1 함수 (`firebase-functions/v1`). 이름, 이메일, 전화번호를 마스킹 처리하고 `status: 'disabled'`, `deletedAt` 기록 |
+| **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
+| **비고** | 이름, 이메일, 전화번호를 마스킹하고 `status: 'disabled'`, `role`·`organizationId: null`, `deletedAt` 기록. 2026-12-08 Node 24 전환 때 1세대 Auth 트리거 `onUserDelete`(nodejs24 미지원)를 대체했다 — 익명화가 최대 하루 늦어진다. 기관 영구 삭제는 users 문서를 직접 지우므로 이 함수와 무관하고, 실제 대상은 Firebase 콘솔에서 직접 지운 계정이다. 한 번에 50건을 넘으면 이상 상황으로 보고 아무것도 바꾸지 않는다(ERROR 알림) |
 
 ---
 
@@ -450,5 +450,5 @@
 | **admin / superAdmin** | `disableUser`, `createOrder` |
 | **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
-| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
-| **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
+| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
+| **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `anonymizeDeletedAuthUsers`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |

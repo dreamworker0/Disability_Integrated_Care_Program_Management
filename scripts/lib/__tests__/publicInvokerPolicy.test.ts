@@ -38,9 +38,23 @@ describe('실제 functions/src 에서의 유도', () => {
     });
 
     it('1세대(v1) auth 트리거는 Cloud Run 서비스가 아니므로 공개 대상이 아니다', () => {
-        const fn = realDerived().find(f => f.name === 'onUserDelete');
+        // 실제 트리에는 1세대 함수가 없다(아래 테스트) — 해석기 자체는 가짜 소스로 고정한다.
+        const index = `export { legacyAuth } from "./triggers/legacyAuth";`;
+        const source = [
+            `import * as functions from 'firebase-functions/v1';`,
+            `export const legacyAuth = functions`,
+            `    .region('asia-northeast3')`,
+            `    .auth.user()`,
+            `    .onDelete(async () => undefined);`,
+        ].join('\n');
+        const [fn] = deriveFunctions(index, () => source);
         expect(fn?.primitive).toBe('v1');
         expect(fn?.needsPublicInvoker).toBe(false);
+    });
+
+    it('1세대(v1) 함수가 없다 — 1세대는 nodejs24 런타임을 지원하지 않아 Functions 배포 전체가 실패한다', () => {
+        // 2026-12-08 Node 24 전환 때 onUserDelete(v1 auth onDelete)를 scheduler/anonymizeDeletedAuthUsers 로 바꿨다.
+        expect(realDerived().filter(f => f.primitive === 'v1').map(f => f.name)).toEqual([]);
     });
 
     it('스케줄러·Firestore 트리거는 공개 대상이 아니다', () => {
