@@ -26,14 +26,23 @@ jest.mock("firebase-admin/auth", () => ({ getAuth: jest.fn() }));
 
 const mockLog = log as jest.MockedFunction<typeof log>;
 
-function deps(uids: string[], existing: Set<string>, over: Partial<AnonymizeDeps> = {}) {
-    const anonymize = jest.fn(async (_uid: string) => undefined);
-    const findMissingAuthUids = jest.fn(async (chunk: string[]) => chunk.filter((u) => !existing.has(u)));
+type MockDeps = {
+    listActiveUserUids: AnonymizeDeps["listActiveUserUids"];
+    findMissingAuthUids: jest.Mock<Promise<string[]>, [string[]]>;
+    anonymize: jest.Mock<Promise<void>, [string]>;
+};
+
+function deps(
+    uids: string[],
+    existing: Set<string>,
+    over: Partial<Pick<MockDeps, "findMissingAuthUids" | "anonymize">> = {},
+): MockDeps {
     return {
         listActiveUserUids: async () => uids,
-        findMissingAuthUids,
-        anonymize,
-        ...over,
+        findMissingAuthUids:
+            over.findMissingAuthUids ??
+            jest.fn<Promise<string[]>, [string[]]>(async (chunk) => chunk.filter((u) => !existing.has(u))),
+        anonymize: over.anonymize ?? jest.fn<Promise<void>, [string]>(async () => undefined),
     };
 }
 
@@ -90,7 +99,7 @@ describe("runAnonymizeDeletedAuthUsers", () => {
 
     it("계정 조회가 실패하면 아무것도 바꾸지 않고 오류를 올린다(조회 실패 ≠ 계정 없음)", async () => {
         const d = deps(["a"], new Set(), {
-            findMissingAuthUids: jest.fn(async () => {
+            findMissingAuthUids: jest.fn<Promise<string[]>, [string[]]>(async () => {
                 throw new Error("auth unavailable");
             }),
         });
@@ -99,7 +108,7 @@ describe("runAnonymizeDeletedAuthUsers", () => {
     });
 
     it("한 건이 실패해도 나머지는 처리하고 실패를 ERROR 로 남긴다", async () => {
-        const anonymize = jest.fn(async (uid: string) => {
+        const anonymize = jest.fn<Promise<void>, [string]>(async (uid) => {
             if (uid === "a") throw new Error("write failed");
         });
         const d = deps(["a", "b"], new Set(), { anonymize });
