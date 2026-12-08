@@ -24,7 +24,7 @@ vi.mock('browser-image-compression', () => ({
     default: (file: File) => Promise.resolve(file),
 }));
 
-import useOrgApplication from '../../hooks/useOrgApplication';
+import useOrgApplication, { isMobilePhoneNumber } from '../../hooks/useOrgApplication';
 
 /** 폼 필수값을 채우고 증빙 파일을 선택한 상태로 만든다. */
 function fillForm(result: { current: ReturnType<typeof useOrgApplication> }) {
@@ -33,6 +33,7 @@ function fillForm(result: { current: ReturnType<typeof useOrgApplication> }) {
         result.current.handleChange({ target: { name: 'orgName', value: '행복복지관' } } as never);
         result.current.handleChange({ target: { name: 'applicantName', value: '홍길동' } } as never);
         result.current.handleChange({ target: { name: 'applicantEmail', value: 'a@b.kr' } } as never);
+        result.current.handlePhoneChange({ target: { value: '01012345678' } } as never);
     });
     act(() => {
         result.current.handleImageChange({ target: { files: [file] } } as never);
@@ -89,5 +90,57 @@ describe('useOrgApplication — 제출 실패 처리', () => {
 
         expect(result.current.success).toBe(true);
         expect(result.current.error).toBe('');
+    });
+});
+
+/**
+ * 승인되면 초대 코드가 신청자 번호로 카카오 알림톡으로 간다. 유선 번호를 받으면 알림톡이 가지 않으므로
+ * 휴대폰 번호만 받는다. 번호가 없을 때도 서버까지 가서 막연한 오류를 받지 않고 화면에서 바로 안내한다.
+ */
+describe('useOrgApplication — 휴대폰 번호 검증', () => {
+    beforeEach(() => {
+        mockCallable.mockReset();
+        URL.createObjectURL = () => 'blob:preview';
+    });
+
+    it.each([
+        ['010-1234-5678', true],
+        ['01012345678', true],
+        ['011-123-4567', true],
+        [' 010 1234 5678 ', true],
+        ['02-123-4567', false],
+        ['031-123-4567', false],
+        ['070-1234-5678', false],
+        ['1588-1234', false],
+        ['010-1234-567', false],
+        ['', false],
+    ])('isMobilePhoneNumber(%j) → %s', (value, expected) => {
+        expect(isMobilePhoneNumber(value)).toBe(expected);
+    });
+
+    it('번호를 비우면 서버를 부르지 않고 필수 항목 안내를 보여준다', async () => {
+        const { result } = renderHook(() => useOrgApplication());
+        fillForm(result);
+        act(() => {
+            result.current.handlePhoneChange({ target: { value: '' } } as never);
+        });
+
+        await act(async () => { await result.current.handleSubmit(submitEvent); });
+
+        expect(result.current.error).toBe('필수 항목을 모두 입력해주세요.');
+        expect(mockCallable).not.toHaveBeenCalled();
+    });
+
+    it('유선 번호면 서버를 부르지 않고 휴대폰 번호를 요청한다', async () => {
+        const { result } = renderHook(() => useOrgApplication());
+        fillForm(result);
+        act(() => {
+            result.current.handlePhoneChange({ target: { value: '0212345678' } } as never);
+        });
+
+        await act(async () => { await result.current.handleSubmit(submitEvent); });
+
+        expect(result.current.error).toMatch(/휴대폰 번호/);
+        expect(mockCallable).not.toHaveBeenCalled();
     });
 });
