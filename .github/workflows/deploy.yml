@@ -189,10 +189,10 @@ jobs:
           # (workflow_dispatch면 head_sha가 비어 있어 기본 브랜치 HEAD가 그대로 쓰인다)
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           # 셀프호스티드(DEPLOY_RUNNER)에서는 $HOME 이 잡 사이에 유지돼 ~/.npm 이 이미
           # 따뜻하다. 그런데 이 액션은 잡이 끝날 때마다 캐시를 GitHub 로 업로드해
           # 러너를 붙잡는다 — 받아 올 이유가 없는 것을 올려 보내는 셈이다. 그래서 뺐다.
@@ -310,7 +310,7 @@ jobs:
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
           # 셀프호스티드 러너(DEPLOY_RUNNER)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # node 는 위 Setup Node 24 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
           # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           set +e
@@ -343,7 +343,7 @@ jobs:
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
           # 셀프호스티드 러너(DEPLOY_RUNNER)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # node 는 위 Setup Node 24 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
           # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
