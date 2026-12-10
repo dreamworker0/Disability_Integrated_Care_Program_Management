@@ -10,6 +10,7 @@ import { useTheme } from '../../hooks/useTheme';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../../config/adminMenuRegistry';
+import { isPaymentOpen } from '../../config/paymentLaunch';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import SkipLink, { MAIN_CONTENT_ID } from '../common/SkipLink';
@@ -116,7 +117,10 @@ export default function AdminLayout() {
 
   // 메뉴를 업무 흐름 그룹으로 묶는다. 직원(위임) 뷰는 허용된 항목만 남기고 빈 그룹은 제거한다.
   const menuGroups = useMemo(() => {
-    const source: AdminMenuDef[] = isEmployeeViewer ? allowedMenus : ADMIN_MENU_REGISTRY;
+    // 결제 메뉴는 유료화 시작(2028-01-01) 전에는 숨긴다 — paymentLaunch.ts
+    const paymentOpen = isPaymentOpen();
+    const source: AdminMenuDef[] = (isEmployeeViewer ? allowedMenus : ADMIN_MENU_REGISTRY)
+      .filter((m) => m.key !== 'payment' || paymentOpen);
     const byKey = new Map(source.map((m) => [m.key, m]));
     const toItem = (m: AdminMenuDef) => ({
       to: m.to,
@@ -254,8 +258,15 @@ export default function AdminLayout() {
                 <Route path="activity-records" element={<ActivityRecordManager />} />
                 <Route path="vouchers" element={<VoucherUploadTab />} />
                 <Route path="monthly-activity-report" element={<MonthlyActivityReport />} />
-                <Route path="payment" element={<PaymentHistoryPage />} />
-                <Route path="payment/checkout" element={<PaymentPage />} />
+                {isPaymentOpen() ? (
+                  <>
+                    <Route path="payment" element={<PaymentHistoryPage />} />
+                    <Route path="payment/checkout" element={<PaymentPage />} />
+                  </>
+                ) : (
+                  // 유료화 전에는 결제 주소로 직접 들어와도 대시보드로 보낸다
+                  <Route path="payment/*" element={<Navigate to="/admin/dashboard" replace />} />
+                )}
                 <Route path="analytics" element={<AnalyticsDashboard />} />
                 <Route path="settings" element={<Settings />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
