@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { subscribeNotifications, markNotificationsRead, getNotifications, deleteNotification } from '../../lib/firestore';
 import type { Notification } from '../../types/notification';
 import { logger } from '../../lib/logger';
+import MarkdownText from './MarkdownText';
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;
 
@@ -152,9 +153,20 @@ export default function NotificationBell() {
                                                         </svg>
                                                     </button>
                                                 </div>
-                                                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 break-words whitespace-pre-wrap leading-relaxed">
-                                                    {renderMessageWithLinks(n.message)}
-                                                </p>
+                                                {/* 문의·건의 답변만 운영자가 쓴 서식대로 그린다. 다른 알림은 서버가 만든 평문이라 그대로 둔다.
+                                                    링크를 눌러도 항목·바깥 요소의 클릭으로 번지지 않게 막는다. */}
+                                                {n.type === 'feedback_reply' ? (
+                                                    <MarkdownText
+                                                        text={n.message}
+                                                        size="xs"
+                                                        stopLinkPropagation
+                                                        className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed"
+                                                    />
+                                                ) : (
+                                                    <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 break-words whitespace-pre-wrap leading-relaxed">
+                                                        {renderMessageWithLinks(n.message)}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                     </li>
