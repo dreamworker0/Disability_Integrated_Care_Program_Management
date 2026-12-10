@@ -47,7 +47,7 @@ await createInAppNotification(
 ```
 
 **실전 예시** (그대로 베낄 것):
-- 개별 사용자: `functions/src/utils/sendFeedbackReply.ts` — onCall + 권한 검사 + 푸시(미리보기) + 인앱(전문) 순서.
+- 개별 사용자: `functions/src/utils/sendFeedbackReply.ts` — onCall + 권한 검사 + 푸시(미리보기) + 인앱(전문) 순서. 받는 사람이 실제 계정이 아니면(비로그인 문의 `PUBLIC_INQUIRY_AUTHOR_UID`) 푸시·인앱 대신 메일로 보내는 분기도 이 파일에 있다.
 - 기관 전체: `functions/src/utils/sendAdminNotice.ts` — `checkRateLimitByUid`(시간당 20회, [add-rate-limiting](../add-rate-limiting/SKILL.md)) + 기관 소속 검증 + `createInAppNotificationForOrg` → `sendPushToOrg(orgId, ..., uid)`.
 
 ### ③ 클라이언트 아이콘 매핑

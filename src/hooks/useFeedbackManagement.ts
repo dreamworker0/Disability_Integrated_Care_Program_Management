@@ -5,6 +5,7 @@ import type { Feedback } from '../types';
 import { useToast } from './useToast';
 import { toast } from '../lib/toast';
 import { logger } from '../lib/logger';
+import { feedbackReplyResultToast } from '../lib/feedbackReplyResult';
 
 function getTime(fb: Feedback) {
     if (!fb.createdAt) return 0;
@@ -200,7 +201,7 @@ export default function useFeedbackManagement() {
         try {
             const fns = getFunctions(undefined, 'asia-northeast3');
             const fn = httpsCallable(fns, 'sendFeedbackReply');
-            await fn({ feedbackId, replyText });
+            const response = await fn({ feedbackId, replyText });
             // 로컬 상태 즉시 업데이트
             setFeedbacks(prev =>
                 prev.map(f => f.id === feedbackId
@@ -208,14 +209,17 @@ export default function useFeedbackManagement() {
                     : f
                 )
             );
-            showToast('답변이 성공적으로 발송되었습니다.', 'success');
+            // 비로그인 문의는 메일로 나가며, 메일이 실패해도 답변은 저장된다 — 결과를 나눠 알린다
+            const recipientEmail = feedbacks.find(f => f.id === feedbackId)?.userEmail;
+            const result = feedbackReplyResultToast(response.data, recipientEmail);
+            showToast(result.message, result.type, result.duration);
         } catch (err) {
             logger.error('답변 발송 실패:', err);
         setReplyError('답변 발송에 실패했습니다. 다시 시도해주세요.');
         } finally {
             setSendingReply(null);
         }
-    }, [showToast]);
+    }, [showToast, feedbacks]);
 
     const totalFiltered = groupedFeedbacks.reduce((s, g) => s + g.items.length, 0);
     const unreadCount = feedbacks.filter(f => f.status !== 'read' && f.status !== 'resolved').length;

@@ -408,11 +408,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | 슈퍼관리자가 피드백에 답변 발송 — Firestore 저장 + FCM 푸시 + 앱 내 알림 |
+| **설명** | 슈퍼관리자가 피드백에 답변 발송 — Firestore 저장 후, 로그인 사용자 건의는 FCM 푸시 + 앱 내 알림, 비로그인 문의(`authorUid = "public-inquiry"`)는 문의 때 받은 `userEmail` 로 답변 메일(Gmail SMTP, `utils/sendInquiryReplyEmail.ts`) |
 | **필수 파라미터** | `feedbackId` (string), `replyText` (string) |
-| **응답 형식** | `{ success: true }` |
+| **응답 형식** | `{ success: true, channel: "email" \| "app" \| "none", emailSent?: boolean }` — 화면이 결과 토스트를 고른다(`src/lib/feedbackReplyResult.ts`) |
 | **권한 요구사항** | `superAdmin` 전용 |
-| **비고** | `timeout: 30s`, `enforceAppCheck: true`. 이미 답변 완료(resolved)된 의견은 중복 발송 차단 |
+| **비고** | `timeout: 30s`, `enforceAppCheck: true`, secrets: `GMAIL_APP_PASSWORD`. 이미 답변 완료(resolved)된 의견은 중복 발송 차단. 답변 메일이 실패해도 답변 저장은 유지하고 Discord 로 알리며 `emailSent: false` 를 돌려준다 |
 
 ---
 
@@ -438,7 +438,7 @@
 | `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft`, `submitOrgApplication`, `autoApproveOrgApplication` |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
 | `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled`, `autoApproveOrgApplication` |
-| `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
+| `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication`, `sendFeedbackReply` |
 | `HOLIDAY_API_KEY` (params) | `holidayProxy`, `syncHolidaysScheduled` |
 
 ## 부록: 권한 요구사항 요약
