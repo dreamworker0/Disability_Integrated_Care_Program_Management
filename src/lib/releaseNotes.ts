@@ -22,6 +22,13 @@ interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
         date: '2026-12-10',
+        title: '🎁 2027년 말까지 무료로 이용하세요',
+        items: [
+            { type: 'improved', text: '2027년 12월 31일까지 모든 기관이 무료로 이용할 수 있습니다. 이용 요금(당사자 1인당 5,000원)은 2028년 1월부터 부과될 예정입니다.' },
+        ],
+    },
+    {
+        date: '2026-12-10',
         title: '💬 건의하기 답변을 보기 좋게',
         items: [
             { type: 'improved', text: '건의하기에 대한 답변이 굵은 글씨, 목록, 제목, 링크 같은 서식대로 보여 더 읽기 쉽습니다. 답변은 화면 위쪽 종 모양 알림에서 확인할 수 있습니다.' },
