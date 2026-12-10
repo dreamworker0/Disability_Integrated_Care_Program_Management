@@ -14,7 +14,7 @@ test.describe('랜딩 페이지', () => {
         await expect(page.getByRole('button', { name: '서비스 도입 신청' })).toBeVisible();
         await expect(page.getByRole('button', { name: '직원 로그인' })).toBeVisible();
         // 요금 안내 텍스트
-        await expect(page.getByText(/당사자 1인당 5,000원/)).toBeVisible();
+        await expect(page.getByText(/2027년까지 무료 · 2028년부터 당사자 1인당 5,000원/)).toBeVisible();
     });
 
     test('3단계 시작 섹션이 표시된다', async ({ page }) => {
