@@ -17,8 +17,9 @@
  *       **굵게** / *기울임* / `코드` / [글자](주소) / 맨 주소 자동 링크
  * 표·이미지·HTML·각주는 넣지 않는다.
  *
- * **HTML은 해석하지 않는다.** 결과는 문자열이 아니라 구조(AST)이고, 그리는 쪽(MarkdownText)이
- * 글자를 텍스트 노드로만 넣는다. 사용자가 쓴 질문을 그대로 그려도 스크립트가 끼어들 수 없다.
+ * **HTML은 해석하지 않는다.** 결과는 문자열이 아니라 구조(AST)이고, 그리는 쪽이 글자를 안전하게
+ * 넣는다(화면의 MarkdownText는 텍스트 노드로, 이메일의 renderMarkdownEmailHtml은 모든 글자를
+ * 이스케이프해서). 사용자가 쓴 질문을 그대로 그려도 스크립트가 끼어들 수 없다.
  * 링크는 http·https·mailto만 링크로 만든다.
  *
  * 이 파일은 다른 모듈을 import 하지 않는다 — functions 트리로 복사돼도 그대로 컴파일되어야 한다.
@@ -196,4 +197,52 @@ export function markdownToPlainText(source: string): string {
             case 'hr': return '';
         }
     }).filter(Boolean).join('\n');
+}
+
+// ── 이메일 HTML (비로그인 문의 답변 메일) ──
+
+/** HTML 특수문자를 모두 이스케이프한다 — 글자와 속성값 어디에 넣어도 안전하게 */
+export function escapeHtml(s: string): string {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function inlineHtml(nodes: MdInline[]): string {
+    return nodes.map(n => {
+        switch (n.type) {
+            case 'text': return escapeHtml(n.text);
+            case 'strong': return `<strong>${inlineHtml(n.children)}</strong>`;
+            case 'em': return `<em>${inlineHtml(n.children)}</em>`;
+            case 'code': return `<code style="background:#F1F5F9;border-radius:4px;padding:1px 4px;font-family:Consolas,monospace;font-size:0.9em;">${escapeHtml(n.text)}</code>`;
+            case 'link':
+                // 해석기가 이미 안전한 주소만 링크로 만들지만, 그리는 쪽에서도 한 번 더 막는다
+                return isSafeHref(n.href)
+                    ? `<a href="${escapeHtml(n.href)}" style="color:#2563EB;text-decoration:underline;" target="_blank" rel="noopener noreferrer">${inlineHtml(n.children)}</a>`
+                    : inlineHtml(n.children);
+        }
+    }).join('');
+}
+
+/**
+ * 이메일 본문용 HTML. 메일 프로그램은 <style>을 자주 버리므로 스타일은 전부 인라인으로 단다.
+ * 사용자·운영자가 쓴 글자는 모두 escapeHtml 을 거친다. 바깥 글자색·크기는 감싸는 쪽이 정한다.
+ */
+export function renderMarkdownEmailHtml(source: string): string {
+    const P = 'margin:0 0 10px;';
+    return parseMarkdown(source).map(b => {
+        switch (b.type) {
+            case 'paragraph': return `<p style="${P}">${b.lines.map(inlineHtml).join('<br>')}</p>`;
+            case 'heading': {
+                const size = b.level === 1 ? 18 : b.level === 2 ? 16 : 15;
+                return `<p style="margin:12px 0 6px;font-size:${size}px;font-weight:bold;">${inlineHtml(b.children)}</p>`;
+            }
+            case 'quote': return `<blockquote style="margin:0 0 10px;padding:4px 12px;border-left:3px solid #CBD5E1;color:#475569;">${b.lines.map(inlineHtml).join('<br>')}</blockquote>`;
+            case 'list': {
+                const tag = b.ordered ? 'ol' : 'ul';
+                const start = b.ordered && b.start !== 1 ? ` start="${b.start}"` : '';
+                return `<${tag}${start} style="margin:0 0 10px;padding-left:22px;">${b.items.map(it => `<li style="margin:2px 0;">${inlineHtml(it)}</li>`).join('')}</${tag}>`;
+            }
+            case 'hr': return '<hr style="border:none;border-top:1px solid #E2E8F0;margin:12px 0;">';
+        }
+    }).join('');
 }

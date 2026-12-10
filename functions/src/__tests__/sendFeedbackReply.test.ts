@@ -4,13 +4,19 @@
  * 운영자 답변 칸에 서식 단추가 생겨 답변이 마크다운으로 저장된다. 그래서 못 박는 것:
  *  1. 푸시 알림 미리보기는 서식을 못 그리므로 기호(**, #, >, [](...))를 걷은 한 줄 평문을 80자로 자른다
  *  2. 앱 안 알림과 피드백 문서에는 원문(마크다운)을 그대로 저장한다 — 알림함이 서식대로 그린다
+ *
+ * 그리고 전달 경로(2026-12-10):
+ *  3. 비로그인 문의(authorUid = public-inquiry)는 실제 계정이 없으니 푸시·앱 안 알림 대신 userEmail 로 메일
+ *  4. 메일이 실패해도 답변 저장은 유지하고, 응답으로 실패를 알린다(화면이 경고 토스트를 띄운다)
  */
-type CallHandler = (request: unknown) => Promise<{ success: boolean }>;
+type CallHandler = (request: unknown) => Promise<{ success: boolean; channel?: string; emailSent?: boolean }>;
 
 const mockGet = jest.fn();
 const mockUpdate = jest.fn();
 const mockSendPush = jest.fn();
 const mockCreateInApp = jest.fn();
+const mockSendInquiryEmail = jest.fn();
+const mockOnCallOpts: unknown[] = [];
 
 jest.mock("firebase-functions/v2/https", () => {
     class HttpsError extends Error {
@@ -22,7 +28,10 @@ jest.mock("firebase-functions/v2/https", () => {
     }
     return {
         HttpsError,
-        onCall: (_opts: unknown, handler: CallHandler) => handler,
+        onCall: (opts: unknown, handler: CallHandler) => {
+            mockOnCallOpts.push(opts);
+            return handler;
+        },
     };
 });
 
@@ -40,7 +49,12 @@ jest.mock("../utils/sendNotification", () => ({
     createInAppNotification: (...args: unknown[]) => mockCreateInApp(...args),
 }));
 
+jest.mock("../utils/sendInquiryReplyEmail", () => ({
+    sendInquiryReplyEmail: (...args: unknown[]) => mockSendInquiryEmail(...args),
+}));
+
 import { sendFeedbackReply, buildReplyPushPreview } from "../utils/sendFeedbackReply";
+import { GMAIL_APP_PASSWORD } from "../utils/secretParams";
 
 const call = sendFeedbackReply as unknown as CallHandler;
 
@@ -81,9 +95,11 @@ describe("buildReplyPushPreview", () => {
 describe("sendFeedbackReply", () => {
     it("푸시는 평문 미리보기, 앱 안 알림과 문서에는 마크다운 원문을 보낸다", async () => {
         const reply = "**반영했습니다**\n- 다음 배포에 들어갑니다";
-        await expect(call(request(`  ${reply}  `))).resolves.toEqual({ success: true });
+        await expect(call(request(`  ${reply}  `))).resolves.toEqual({ success: true, channel: "app" });
 
         expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ reply, status: "resolved" }));
+        // 로그인 사용자의 건의는 메일로 보내지 않는다 — 기존 경로 그대로
+        expect(mockSendInquiryEmail).not.toHaveBeenCalled();
         expect(mockSendPush).toHaveBeenCalledWith("user-1", {
             title: "의견에 답변이 도착했습니다",
             body: "반영했습니다 • 다음 배포에 들어갑니다",
@@ -102,5 +118,74 @@ describe("sendFeedbackReply", () => {
         mockGet.mockResolvedValue({ exists: true, data: () => ({ status: "resolved", authorUid: "user-1" }) });
         await expect(call(request("답변"))).rejects.toMatchObject({ code: "already-exists" });
         expect(mockSendPush).not.toHaveBeenCalled();
+    });
+
+    it("작성자 UID 가 없으면 저장만 하고 none 으로 알린다", async () => {
+        mockGet.mockResolvedValue({ exists: true, data: () => ({ status: "unread" }) });
+        jest.spyOn(console, "warn").mockImplementation(() => {});
+        await expect(call(request("답변"))).resolves.toEqual({ success: true, channel: "none" });
+        expect(mockUpdate).toHaveBeenCalled();
+        expect(mockSendPush).not.toHaveBeenCalled();
+    });
+
+    it("메일 비밀값(GMAIL_APP_PASSWORD)을 함수에 선언한다 — 빠뜨리면 메일이 전건 실패한다", () => {
+        expect(mockOnCallOpts).toEqual([
+            expect.objectContaining({ secrets: expect.arrayContaining([GMAIL_APP_PASSWORD]) }),
+        ]);
+    });
+});
+
+describe("sendFeedbackReply — 비로그인 문의", () => {
+    const inquiry = {
+        status: "unread",
+        type: "inquiry",
+        authorUid: "public-inquiry",
+        userName: "홍길동",
+        userEmail: "asker@example.com",
+        message: "가입은 어떻게 하나요?",
+        content: "가입은 어떻게 하나요?",
+    };
+
+    beforeEach(() => {
+        mockGet.mockResolvedValue({ exists: true, data: () => inquiry });
+    });
+
+    it("푸시·앱 안 알림 대신 문의 이메일로 답변 메일을 보낸다", async () => {
+        mockSendInquiryEmail.mockResolvedValue(true);
+        const reply = "**기관 신청**부터 해 주세요.\n- 승인 후 초대코드가 갑니다";
+
+        await expect(call(request(`  ${reply}  `))).resolves.toEqual({ success: true, channel: "email", emailSent: true });
+
+        expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ reply, status: "resolved" }));
+        expect(mockSendInquiryEmail).toHaveBeenCalledWith({
+            feedbackId: "fb-1",
+            recipientEmail: "asker@example.com",
+            userName: "홍길동",
+            question: "가입은 어떻게 하나요?",
+            replyText: reply,
+        });
+        // 'public-inquiry' 는 실제 계정이 아니다 — 거기로 보내면 아무에게도 닿지 않는다
+        expect(mockSendPush).not.toHaveBeenCalled();
+        expect(mockCreateInApp).not.toHaveBeenCalled();
+    });
+
+    it("메일이 실패해도 답변 저장은 유지하고 emailSent: false 로 알린다", async () => {
+        mockSendInquiryEmail.mockResolvedValue(false);
+
+        await expect(call(request("답변"))).resolves.toEqual({ success: true, channel: "email", emailSent: false });
+
+        expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ reply: "답변", status: "resolved" }));
+        expect(mockSendPush).not.toHaveBeenCalled();
+    });
+
+    it("이메일이 없으면 메일을 보내지 않고 none 으로 알린다", async () => {
+        mockGet.mockResolvedValue({ exists: true, data: () => ({ ...inquiry, userEmail: "  " }) });
+        jest.spyOn(console, "warn").mockImplementation(() => {});
+
+        await expect(call(request("답변"))).resolves.toEqual({ success: true, channel: "none" });
+
+        expect(mockSendInquiryEmail).not.toHaveBeenCalled();
+        expect(mockSendPush).not.toHaveBeenCalled();
+        expect(mockCreateInApp).not.toHaveBeenCalled();
     });
 });

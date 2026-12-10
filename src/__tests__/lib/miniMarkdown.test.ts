@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMarkdown, parseInline, markdownToPlainText, isSafeHref } from '@/lib/miniMarkdown';
+import { parseMarkdown, parseInline, markdownToPlainText, isSafeHref, escapeHtml, renderMarkdownEmailHtml } from '@/lib/miniMarkdown';
 
 /**
  * 문의·건의 질문과 운영자 답변용 작은 마크다운 해석기(src/lib/miniMarkdown.ts).
@@ -129,5 +129,55 @@ describe('markdownToPlainText', () => {
 
     it('기호 없이 쓴 글은 바뀌지 않는다', () => {
         expect(markdownToPlainText('안녕하세요.\n확인했습니다.')).toBe('안녕하세요.\n확인했습니다.');
+    });
+});
+
+describe('escapeHtml', () => {
+    it('HTML 특수문자 다섯 가지를 모두 바꾼다', () => {
+        expect(escapeHtml(`<a href="x" title='y'>&</a>`))
+            .toBe('&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
+    });
+});
+
+describe('renderMarkdownEmailHtml', () => {
+    it('서식을 인라인 스타일이 붙은 HTML 로 그린다', () => {
+        const html = renderMarkdownEmailHtml(['## 안내', '**반영**했습니다.', '- 하나', '3. 셋째', '> 인용', '---'].join('\n'));
+        expect(html).toContain('font-weight:bold;">안내</p>');
+        expect(html).toContain('<strong>반영</strong>했습니다.');
+        expect(html).toContain('<ul style="margin:0 0 10px;padding-left:22px;"><li style="margin:2px 0;">하나</li></ul>');
+        expect(html).toContain('<ol start="3"');
+        expect(html).toContain('<blockquote style=');
+        expect(html).toContain('<hr style=');
+        // <style> 블록이나 class 는 쓰지 않는다 — 메일 프로그램이 버린다
+        expect(html).not.toMatch(/<style|class=/);
+    });
+
+    it('문단 안 줄바꿈은 <br> 로 살린다', () => {
+        expect(renderMarkdownEmailHtml('가\n나')).toBe('<p style="margin:0 0 10px;">가<br>나</p>');
+    });
+
+    it('글 안의 HTML 은 모두 이스케이프돼 태그가 되지 않는다', () => {
+        const html = renderMarkdownEmailHtml('<img src=x onerror="alert(1)"> **<script>x</script>** `<b>`');
+        expect(html).not.toContain('<img');
+        expect(html).not.toContain('<script');
+        expect(html).not.toContain('<b>');
+        expect(html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+        expect(html).toContain('<strong>&lt;script&gt;x&lt;/script&gt;</strong>');
+    });
+
+    it('http·https·mailto 만 링크로 만들고 주소 속 따옴표는 이스케이프한다', () => {
+        const html = renderMarkdownEmailHtml('[안내](https://a.kr/?q="x") [메일](mailto:help@example.com)');
+        expect(html).toContain('href="https://a.kr/?q=&quot;x&quot;"');
+        expect(html).toContain('href="mailto:help@example.com"');
+    });
+
+    it.each(['javascript:alert(1)', 'data:text/html,x', 'vbscript:x'])('%s 주소는 링크가 되지 않는다', (href) => {
+        const html = renderMarkdownEmailHtml(`[누르기](${href})`);
+        expect(html).not.toContain('<a ');
+        expect(html).toContain('[누르기]');
+    });
+
+    it('빈 글은 빈 문자열', () => {
+        expect(renderMarkdownEmailHtml('')).toBe('');
     });
 });
