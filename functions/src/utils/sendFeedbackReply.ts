@@ -7,6 +7,19 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { sendPushToUser, createInAppNotification } from "./sendNotification";
+import { markdownToPlainText } from "./miniMarkdown";
+
+/** 푸시 알림 미리보기 길이 — 알림창은 서식을 못 그리므로 기호를 걷은 글자를 이만큼 자른다 */
+const PUSH_PREVIEW_MAX = 80;
+
+/**
+ * 푸시 미리보기 글자. 답변은 마크다운이라(운영자 답변 칸의 서식 단추) 그대로 자르면 `**`·`#` 같은
+ * 기호가 알림창에 보인다. 기호를 걷고, 줄바꿈은 한 칸 띄움으로 바꿔 한 줄로 만든 뒤 자른다.
+ */
+export function buildReplyPushPreview(replyText: string): string {
+    const plain = markdownToPlainText(replyText).replace(/\s*\n\s*/g, " ").trim();
+    return plain.length > PUSH_PREVIEW_MAX ? plain.slice(0, PUSH_PREVIEW_MAX) + "..." : plain;
+}
 
 const db = getFirestore();
 
@@ -65,10 +78,8 @@ export const sendFeedbackReply = onCall(
         const orgId = feedbackData.organizationId || "";
 
         if (targetUid) {
-            // 답변 미리보기 (알림에 표시할 짧은 텍스트)
-            const previewText = replyText.trim().length > 80
-                ? replyText.trim().slice(0, 80) + "..."
-                : replyText.trim();
+            // 답변 미리보기 (알림에 표시할 짧은 평문)
+            const previewText = buildReplyPushPreview(replyText);
 
             // FCM 푸시 알림
             await sendPushToUser(targetUid, {
@@ -76,7 +87,7 @@ export const sendFeedbackReply = onCall(
                 body: previewText,
             });
 
-            // 앱 내 알림 (전체 내용 저장)
+            // 앱 내 알림 (전체 내용 저장 — 알림함이 마크다운 서식대로 그린다)
             await createInAppNotification(
                 targetUid,
                 "feedback_reply",
