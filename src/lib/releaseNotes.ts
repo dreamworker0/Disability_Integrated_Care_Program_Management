@@ -21,6 +21,14 @@ interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        date: '2026-12-10',
+        title: '💬 건의하기 답변을 보기 좋게',
+        items: [
+            { type: 'improved', text: '건의하기에 대한 답변이 굵은 글씨, 목록, 제목, 링크 같은 서식대로 보여 더 읽기 쉽습니다. 답변은 화면 위쪽 종 모양 알림에서 확인할 수 있습니다.' },
+            { type: 'improved', text: '휴대폰 알림에 보이는 답변 미리보기에는 서식 기호(별표 등) 없이 글자만 깔끔하게 나옵니다.' },
+        ],
+    },
+    {
         date: '2026-10-18',
         title: '✅ 활동 일지 확인 절차·직원 계정 관리 강화',
         items: [

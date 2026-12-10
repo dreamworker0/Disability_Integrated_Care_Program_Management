@@ -2,7 +2,7 @@
     "name": "functions",
     "description": "Cloud Functions for 장애인 통합돌봄 프로그램 관리",
     "scripts": {
-        "prebuild": "node -e \"require('fs').copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts')\"",
+        "prebuild": "node -e \"const fs=require('fs');fs.copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts');fs.copyFileSync('../src/lib/miniMarkdown.ts','./src/utils/miniMarkdown.ts')\"",
         "build": "tsc",
         "build:watch": "tsc --watch",
         "type-check:tests": "tsc -p tsconfig.test.json",

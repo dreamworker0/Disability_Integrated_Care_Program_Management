@@ -13,6 +13,7 @@ export default defineConfig([globalIgnores([
   // functions/ 는 소스만 린트한다 — lib/ 는 tsc 산출물, faqData.ts 는 prebuild 가
   // src/lib/faqData.ts 에서 복사해 넣는 생성물이라 원본 쪽에서 이미 린트된다.
   'functions/lib', 'functions/node_modules', 'functions/src/utils/faqData.ts', 'functions/src/lib/faqData.ts',
+  'functions/src/utils/miniMarkdown.ts',
 ]), {
   files: ['**/*.{js,jsx}'],
   extends: [
