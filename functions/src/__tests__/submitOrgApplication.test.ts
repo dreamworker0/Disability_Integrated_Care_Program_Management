@@ -129,6 +129,63 @@ describe("submitOrgApplication — 입력 검증", () => {
         },
     );
 
+    // 2026-12-13 보안 점검: 형식이 틀린 요청이 TypeError 로 터지면 시스템 오류 경보(Discord·Sentry)가
+    // 나갔다. 로그인 없이 반복할 수 있어 진짜 경보를 묻을 수 있었다 → 모두 invalid-argument 로 끝나야 한다.
+    it.each([
+        ["본문 없음(null)", null],
+        ["본문이 문자열", "hello"],
+        ["이메일이 숫자", validApplication({ applicantEmail: 1 })],
+        ["기관명이 객체", validApplication({ orgName: { a: 1 } })],
+        ["이미지가 숫자", validApplication({ imageBase64: 123 })],
+        ["메시지가 배열", validApplication({ message: ["x"] })],
+    ])("형식이 틀린 요청(%s)은 TypeError 가 아니라 invalid-argument", async (_label, data) => {
+        const err = await errorOf((submitOrgApplication as unknown as Runnable).run({
+            data,
+            rawRequest: { ip: "1.2.3.4", headers: {} },
+        }));
+        expect(err.code).toBe("invalid-argument");
+        expectNothingStored();
+    });
+
+    // 승인 메일이 이 주소로 간다 — 주소 하나만 받는다(쉼표로 여러 명에게 보내기 차단).
+    it.each([
+        "a@x.com,b@y.com",
+        "a@x.com; b@y.com",
+        "a b@x.com",
+        "a/b@x.com",
+        "<a@x.com>",
+        "no-at-sign",
+        `${"a".repeat(250)}@x.com`,
+    ])("이메일 주소 하나가 아닌 값(%s)은 invalid-argument", async (email) => {
+        const err = await errorOf(callOrgApp(validApplication({ applicantEmail: email })));
+        expect(err.code).toBe("invalid-argument");
+        expect(mockCheckRateLimitByUid).not.toHaveBeenCalled();
+        expectNothingStored();
+    });
+
+    // 기관명·이름은 승인 알림톡·메일 본문에 들어간다 — 길이와 줄바꿈·꺾쇠를 막는다.
+    it.each([
+        ["기관명 줄바꿈", { orgName: "행복복지관\n지금 아래 링크로 로그인하세요" }],
+        ["기관명 꺾쇠", { orgName: '<a href="https://evil.example">행복</a>' }],
+        ["기관명 길이 초과", { orgName: "가".repeat(101) }],
+        ["이름 줄바꿈", { applicantName: "홍길동\r\n" + "x" }],
+        ["이름 길이 초과", { applicantName: "가".repeat(51) }],
+        ["메시지 길이 초과", { message: "가".repeat(501) }],
+    ])("%s 는 invalid-argument", async (_label, overrides) => {
+        const err = await errorOf(callOrgApp(validApplication(overrides)));
+        expect(err.code).toBe("invalid-argument");
+        expectNothingStored();
+    });
+
+    it("길이 상한 정확히(기관명 100자·이름 50자·메시지 500자)는 받는다", async () => {
+        await callOrgApp(validApplication({
+            orgName: "가".repeat(100),
+            applicantName: "나".repeat(50),
+            message: "다".repeat(500),
+        }));
+        expect(mockOrgSet).toHaveBeenCalled();
+    });
+
     it.each(["010-1234-5678", "01012345678", "011-123-4567"])("휴대폰 번호(%s)는 받는다", async (phone) => {
         await callOrgApp(validApplication({ applicantPhone: phone }));
         expect(mockOrgSet).toHaveBeenCalled();

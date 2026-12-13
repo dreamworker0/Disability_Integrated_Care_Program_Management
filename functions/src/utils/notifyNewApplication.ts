@@ -6,6 +6,8 @@ import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { getServiceUrl } from "./serviceUrls";
+// 신청서 값은 로그인 없이 누구나 넣는다 — 메일 HTML 에는 반드시 이스케이프해서 넣는다(2026-12-13 보안 점검).
+import { escapeHtml } from "./miniMarkdown";
 
 function createTransporter() {
     return nodemailer.createTransport({
@@ -89,19 +91,19 @@ export const notifyNewApplication = onDocumentWritten(
                             <table style="width: 100%; border-collapse: collapse;">
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B; width: 100px;">기관명</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #1E293B;">${orgName}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #1E293B;">${escapeHtml(orgName)}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">신청자</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${applicantName}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${escapeHtml(applicantName)}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">이메일</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${orgEmail}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${escapeHtml(orgEmail)}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">연락처</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${orgPhone}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${escapeHtml(orgPhone)}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; color: #64748B;">신청일시</td>
