@@ -105,7 +105,6 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                         // Sentry 사용자 컨텍스트 설정 (에러 추적 시 역할/기관 파악)
                         setSentryUser({ 
                             uid: firebaseUser.uid, 
-                            email: firebaseUser.email || '', 
                             role: data.role, 
                             organizationId: data.organizationId || '' 
                         });
