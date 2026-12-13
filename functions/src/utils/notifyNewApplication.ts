@@ -8,6 +8,7 @@ import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { getServiceUrl } from "./serviceUrls";
 // 신청서 값은 로그인 없이 누구나 넣는다 — 메일 HTML 에는 반드시 이스케이프해서 넣는다(2026-12-13 보안 점검).
 import { escapeHtml } from "./miniMarkdown";
+import { maskEmail, maskName, maskPhone } from "./piiMask";
 
 function createTransporter() {
     return nodemailer.createTransport({
@@ -52,11 +53,12 @@ export const notifyNewApplication = onDocumentWritten(
             // 디스코드 알림
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
-                description: `**${orgName}** (이름: ${applicantName}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
+                // Discord 는 외부 공용 채널 — 신청자 이름·연락처는 가린다. 원문은 신청 관리 화면과 운영자 메일에 있다.
+                description: `**${orgName}** (신청자: ${maskName(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
                 color: 3447003, // 파란색 계열
                 fields: [
-                    { name: "신청자 연락처", value: orgPhone, inline: true },
-                    { name: "기관 이메일", value: orgEmail, inline: true }
+                    { name: "신청자 연락처", value: maskPhone(orgPhone), inline: true },
+                    { name: "기관 이메일", value: maskEmail(orgEmail), inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
 

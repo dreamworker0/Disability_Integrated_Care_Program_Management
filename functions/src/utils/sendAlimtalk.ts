@@ -7,6 +7,7 @@
 
 import { fetchWithRetry } from "./fetchWithRetry";
 import { getServiceUrl } from "./serviceUrls";
+import { maskPhone } from "./piiMask";
 
 interface AlimtalkResult {
     success: boolean;
@@ -16,11 +17,8 @@ interface AlimtalkResult {
 
 const SERVICE_URL = getServiceUrl();
 
-// 전화번호는 개인정보 — Cloud Logging 에 평문으로 남기지 않는다 (프로젝트 Viewer 도 로그 열람 가능)
-function maskPhone(phone: string): string {
-    const clean = phone.replace(/-/g, "");
-    return clean.length >= 7 ? `${clean.slice(0, 3)}****${clean.slice(-2)}` : "***";
-}
+// 전화번호는 개인정보 — Cloud Logging 에 평문으로 남기지 않는다 (프로젝트 Viewer 도 로그 열람 가능).
+// 가림 규칙은 Discord 알림과 같은 utils/piiMask.ts 의 maskPhone 을 쓴다.
 
 /**
  * 승인 알림톡 발송 (Cafe24 프록시 경유)

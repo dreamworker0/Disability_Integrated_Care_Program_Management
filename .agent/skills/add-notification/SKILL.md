@@ -83,11 +83,11 @@ await createInAppNotification(
 `firestore.rules`의 `match /notifications/{notificationId}` (298행 부근, [firestore-rules](../../rules/firestore-rules.md) 참고):
 
 - **read**: `resource.data.targetUid == request.auth.uid || isSuperAdmin()` — **수신자 본인만**. 조직 멤버라고 남의 알림을 못 읽는다.
-- **create**: superAdmin이거나, 로그인 + `targetUid` 존재 + `organizationId == userOrgId()` + `notificationTargetInMyOrg()` (수신자의 `users` 문서 `organizationId`가 발신자 기관과 같은지 `get()`으로 검증 — 교차 테넌트 알림 주입 차단, 없는 사용자는 fail-closed).
+- **create**: **superAdmin 만** (`allow create: if isSuperAdmin()`). 2026-12-13 보안 점검 전에는 같은 기관 구성원도 만들 수 있었는데, 종류·내용을 막지 않아 직원이 관리자에게 '운영자 답변'(`feedback_reply`)을 사칭한 피싱 링크를 보낼 수 있었다. 새 알림은 Cloud Function(Admin SDK)에서 만든다 — 클라이언트 생성 권한을 다시 넓히지 말 것.
 - **update**: 수신자 본인이 `read`·`updatedAt` 키만 변경 가능 (읽음 처리 전용).
 - **delete**: 수신자 본인 또는 superAdmin.
 
-Cloud Functions는 Admin SDK라 rules를 우회하지만, **문서 필드 형태는 위와 동일하게** 유지한다 (클라이언트 스키마 파싱·rules 정합성). 클라이언트에서 직접 생성하는 드문 경우(`createNotification` in `src/lib/firestore/notifications.ts`)는 위 create 조건을 만족해야 한다.
+Cloud Functions는 Admin SDK라 rules를 우회하지만, **문서 필드 형태는 위와 동일하게** 유지한다 (클라이언트 스키마 파싱·rules 정합성). 클라이언트에서 직접 생성하는 경우(`createNotification` in `src/lib/firestore/notifications.ts`)는 superAdmin 화면(신청 승인·반려 안내)뿐이다.
 
 읽기 파싱은 `src/types/notification.ts`의 `NotificationSchema`(모든 필드 `.catch` 폴백)로 한다 — 새 필드를 추가하면 스키마에도 `.catch`와 함께 추가 ([advanced-zod-error-handling](../advanced-zod-error-handling/SKILL.md)).
 
