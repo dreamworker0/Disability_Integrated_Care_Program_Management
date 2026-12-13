@@ -58,9 +58,11 @@ describe('승인 메일 실패 시 Discord 알림', () => {
         // 어느 기관의 어느 주소로 못 갔는지가 곧 대응 정보다
         expect(alert.description).toContain('테스트기관');
         expect(alert.description).toContain('Invalid login');
+        // 주소는 외부 공용 채널이라 가려서 싣는다(utils/piiMask.ts) — 기관 이름으로 신청 관리 화면에서 찾는다.
         expect(alert.fields).toEqual(
-            expect.arrayContaining([expect.objectContaining({ value: 'admin@org.test' })]),
+            expect.arrayContaining([expect.objectContaining({ value: 'ad***@org.test' })]),
         );
+        expect(JSON.stringify(alert)).not.toContain('admin@org.test');
     });
 
     it('GMAIL 환경변수가 없으면 전건 실패이므로 역시 알린다', async () => {

@@ -12,6 +12,7 @@ import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { getServiceUrl } from "./serviceUrls";
 import { sendDiscordAlert } from "./discord";
 import { escapeHtml } from "./miniMarkdown";
+import { maskEmail } from "./piiMask";
 
 const SERVICE_URL = getServiceUrl();
 
@@ -46,7 +47,8 @@ async function notifyEmailFailure(orgName: string, recipientEmail: string, reaso
 **오류**: ${reason}`,
         fields: [
             { name: "기관", value: orgName, inline: true },
-            { name: "수신자", value: recipientEmail, inline: true },
+            // 주소는 가린다(외부 공용 채널). 원문은 기관 이름으로 신청 관리 화면에서 찾는다.
+            { name: "수신자", value: maskEmail(recipientEmail), inline: true },
         ],
     }).catch(e => console.error("Discord alert error:", e));
 }

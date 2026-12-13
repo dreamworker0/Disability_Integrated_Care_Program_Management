@@ -98,5 +98,13 @@ describe('신청 관련 메일 — HTML 이스케이프', () => {
         expect(html).not.toContain('<a href="https://evil.example');
         expect(html).not.toContain('<img src=x');
         expect(html).toContain('&lt;a href=&quot;https://evil.example/login&quot;&gt;');
+
+        // Discord(세 서비스 공용 외부 채널)에는 신청자 연락처·이메일·이름을 가려서 싣는다
+        expect(mockSendDiscordAlert).toHaveBeenCalledTimes(1);
+        const alert = JSON.stringify(mockSendDiscordAlert.mock.calls[0][0]);
+        expect(alert).not.toContain('010-0000-0000');
+        expect(alert).not.toContain('a@x.com');
+        expect(alert).not.toContain(EVIL_NAME);
+        expect(alert).toContain('010****00');
     });
 });

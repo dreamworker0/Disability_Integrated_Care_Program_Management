@@ -127,11 +127,12 @@ describe("sendInquiryReplyEmail", () => {
         const alert = mockSendDiscordAlert.mock.calls[0][0];
         expect(alert.title).toContain("전송 실패");
         expect(alert.description).toContain("Invalid login");
-        // 어느 문의의 어느 주소로 못 갔는지가 곧 대응 정보다
+        // 어느 문의로 못 갔는지가 대응 정보다. 주소는 외부 공용 채널이라 가려서 싣는다(utils/piiMask.ts).
         expect(alert.fields).toEqual(expect.arrayContaining([
             expect.objectContaining({ value: "fb-1" }),
-            expect.objectContaining({ value: "asker@example.com" }),
+            expect.objectContaining({ value: "as***@example.com" }),
         ]));
+        expect(JSON.stringify(alert)).not.toContain("asker@example.com");
     });
 
     it("GMAIL 환경변수가 없으면 보내지 않고 false 를 돌려주며 Discord 로 알린다", async () => {

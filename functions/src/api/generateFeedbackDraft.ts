@@ -10,6 +10,7 @@ import { defineSecret } from "firebase-functions/params";
 import { createGeminiClient } from "../utils/gemini";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
+import { maskEmail, maskName } from "../utils/piiMask";
 import { getServiceUrl } from "../utils/serviceUrls";
 import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
 import { checkRateLimitByUid } from "../utils/rateLimit";
@@ -109,13 +110,14 @@ export const generateFeedbackDraft = onDocumentCreated(
         const userNameInfo = data.userName || data.authorName || "";
         const emailInfo = data.userEmail || data.authorEmail || "";
         
+        // Discord 는 외부 공용 채널(utils/discord.ts) — 작성자 이름·이메일은 가린다(utils/piiMask.ts).
         let authorName = "이름 없음";
         if (userNameInfo && emailInfo) {
-            authorName = `${userNameInfo} (${emailInfo})`;
+            authorName = `${maskName(userNameInfo)} (${maskEmail(emailInfo)})`;
         } else if (userNameInfo) {
-            authorName = userNameInfo;
+            authorName = maskName(userNameInfo);
         } else if (emailInfo) {
-            authorName = emailInfo;
+            authorName = maskEmail(emailInfo);
         }
 
         const category = data.category || "일반";
@@ -141,7 +143,9 @@ export const generateFeedbackDraft = onDocumentCreated(
             fields: [
                 { name: "작성자", value: finalAuthorDisplay, inline: true },
                 { name: "분류", value: category, inline: true },
-                { name: "내용", value: message, inline: false },
+                // 본문은 싣지 않는다 — 직원이 이용자 이름·장애 정보를 적을 수 있다(2026-12-13 보안 점검).
+                // (본문 2000자는 Discord 필드 한도 1024자도 넘어 알림이 통째로 실패하곤 했다.)
+                { name: "내용", value: `${message.length}자 · 운영자 화면 '의견 관리'에서 확인하세요\n${getServiceUrl()}/super-admin/feedbacks`, inline: false },
             ]
         }).catch(e => console.error("Discord alert error:", e));
         // ---------------------
