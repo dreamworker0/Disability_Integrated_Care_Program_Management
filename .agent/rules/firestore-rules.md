@@ -24,7 +24,7 @@ description: Firestore & Storage 보안 규칙 수정 가이드. firestore.rules
 |------|------|
 | `isSignedIn()` | 로그인 여부 (`request.auth != null`) |
 | `isSuperAdmin()` | `request.auth.token.role == 'superAdmin'` |
-| `isOrgMember(orgId)` | `request.auth.token.orgId == orgId` — 해당 기관 소속 여부 |
+| `isOrgMember(orgId)` | `orgId is string && userOrgId() == orgId` (`userOrgId()` = `token.get('orgId', null)`) — 해당 기관 소속 여부. 문자열 검사는 소속 없는 사용자(claim `orgId:null`)가 격리 필드 null 문서와 `null == null` 로 맞아떨어지는 것을 막는다 |
 | `isOrgAdmin(orgId)` | 해당 기관 소속 + `role == 'admin'` |
 | `isOwner(uid)` | 자신의 문서 여부 (`request.auth.uid == uid`) |
 | `userOrgId()` | 현재 사용자의 orgId claim |
@@ -125,7 +125,7 @@ match /organizations/{orgId} {
 `storage.rules`도 동일하게 **Custom Claims 헬퍼**(`isSuperAdmin()`, `isOrgAdmin(orgId)`)를 최상단에 정의해 사용한다. `allow read, write: if request.auth != null` 같은 **로그인만 확인하는 전역 규칙은 금지** — 실제 파일은 경로별로 좁게 연다:
 
 - `organizations/{orgId}/**` — 기관 고유번호증 사본. **클라이언트 쓰기 전면 금지**(`allow write: if false`) — 업로드는 `submitOrgApplication`, 삭제는 `cleanupCertificateImages`(둘 다 Admin SDK). 읽기는 superAdmin·해당 기관 admin만. 예전의 기관 멤버 쓰기 허용과 신청자 `firestore.get()` 폴백은 2026-09-26 제거했다(직원의 고유번호증 덮어쓰기·임의 파일 호스팅 구멍, 폴백은 `applicantUid`가 항상 `"anonymous-app"`이라 한 번도 참이 된 적 없음).
-- `feedbacks/{userId}/{fileName}` — 본인 폴더에 **새 파일 생성만**(`resource == null` — Storage 에서는 덮어쓰기도 create 로 평가된다), 파일명 형식 고정, 덮어쓰기·삭제 불가.
+- `feedbacks/{userId}/{fileName}` — 본인 폴더에 **새 파일 생성만**(`resource == null` — Storage 에서는 덮어쓰기도 create 로 평가된다), 파일명 형식 고정(번호 0~4), 덮어쓰기·삭제 불가. 규칙은 업로드 개수를 셀 수 없으므로, 어떤 의견도 가리키지 않는 사진은 `cleanupOrphanFeedbackImages` 가 매일 지운다.
 
 새 업로드 경로를 열 때는 **크기·타입 제한**과 **파일명/경로를 좁히는 조건**을 반드시 포함하고, `tests/firestore-rules/storage.test.ts` 에 테스트를 추가한다(`npm run test:rules:ci` 가 Storage 에뮬레이터를 함께 띄운다). Storage 규칙은 `deploy.yml` 의 별도 스텝(`--only storage`)으로 배포된다.
 

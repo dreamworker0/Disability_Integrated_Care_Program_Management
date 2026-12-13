@@ -20,7 +20,7 @@
  * 타입 검사는 일부러 넣지 않았다 — 전체 tsc 는 수십 초라 편집마다 돌릴 수 없고,
  * 그 층은 pre-commit(type-check)·pre-push(type-check:tests 등)이 담당한다.
  */
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,9 +54,15 @@ const isAgentDoc = rel.startsWith('.agent/') || base === 'CLAUDE.md' || base ===
 // .mjs/.cjs 도 포함한다 — 이 훅 자신이 .mjs 라서 빠뜨리면 스스로는 검사되지 않는다.
 const isCode = /\.(tsx?|jsx?|mjs|cjs)$/.test(rel);
 
+/**
+ * 검사를 실행한다. `cmd` 가 문자열이면 셸로(고정 명령만), 배열이면 셸 없이 [실행 파일, ...인자] 로.
+ * 편집 파일 경로는 반드시 배열 쪽으로 넘긴다 — 셸 문자열에 넣으면 `a"; 명령 #.ts` 같은 파일 이름이
+ * 명령으로 실행된다(2026-12-13 보안 점검).
+ */
 function run(cmd, label) {
     try {
-        execSync(cmd, { cwd: root, stdio: 'pipe' });
+        if (Array.isArray(cmd)) execFileSync(cmd[0], cmd.slice(1), { cwd: root, stdio: 'pipe' });
+        else execSync(cmd, { cwd: root, stdio: 'pipe' });
         process.exit(0);
     } catch (e) {
         const out = `${e.stdout?.toString() || ''}${e.stderr?.toString() || ''}`.trim();
@@ -76,7 +82,9 @@ if (isAgentDoc) {
     // 약해지고, 결국 커밋 시점에야 알게 된다.
     // (레포 전체 경고 0건임을 확인하고 켰다. --no-warn-ignored 는 eslint 무시 대상
     //  파일에서 나는 "File ignored" 경고가 거짓 실패가 되는 것을 막는다.)
-    run(`npx eslint --max-warnings=0 --no-warn-ignored "${rel}"`, 'eslint');
+    // npx(.cmd)는 Windows 에서 셸 없이 실행할 수 없으므로 eslint 진입점을 node 로 직접 부른다.
+    const eslintBin = path.join(root, 'node_modules', 'eslint', 'bin', 'eslint.js');
+    run([process.execPath, eslintBin, '--max-warnings=0', '--no-warn-ignored', '--', rel], 'eslint');
 } else {
     process.exit(0); // 문서/설정 변경은 검증 생략
 }

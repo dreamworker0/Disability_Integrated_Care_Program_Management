@@ -2,13 +2,14 @@
  * generateFeedbackDraft — 의견 등록 시 AI 답변 초안 자동 생성
  *
  * Firestore `feedbacks` 컬렉션 onCreate 트리거.
- * Gemini API로 FAQ 매칭 + 과거 답변 사례 참고 + 답변 초안을 생성한다.
+ * Gemini API로 FAQ 매칭 + 고정 말투 예시 참고 + 답변 초안을 생성한다.
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { createGeminiClient } from "../utils/gemini";
 import { buildFaqPromptText } from "../utils/faqData";
+import { buildDraftStyleExamplesText } from "../utils/feedbackDraftExamples";
 import { sendDiscordAlert } from "../utils/discord";
 import { maskEmail, maskName } from "../utils/piiMask";
 import { getServiceUrl } from "../utils/serviceUrls";
@@ -18,27 +19,6 @@ import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
-
-/** 최근 답변 완료된 피드백을 조회하여 few-shot example 텍스트 생성 */
-async function buildPastExamplesText(limit = 5): Promise<string> {
-    const snap = await db
-        .collection("feedbacks")
-        .where("status", "==", "resolved")
-        .orderBy("repliedAt", "desc")
-        .limit(limit)
-        .get();
-
-    if (snap.empty) return "";
-
-    const examples = snap.docs.map((doc) => {
-        const d = doc.data();
-        const question = d.message || d.content || "";
-        const finalReply = d.reply || "";
-        return `---\n의견: "${question}"\n최종 답변: "${finalReply}"`;
-    });
-
-    return `\n[과거 답변 사례 — 이 스타일과 톤을 참고하세요]\n${examples.join("\n")}\n`;
-}
 
 /** Gemini 응답 JSON 파싱 */
 function parseAiResponse(text: string): {
@@ -154,8 +134,8 @@ export const generateFeedbackDraft = onDocumentCreated(
             // 1. FAQ 프롬프트 텍스트 생성
             const faqText = buildFaqPromptText();
 
-            // 2. 과거 답변 사례 조회
-            const pastExamples = await buildPastExamplesText(5);
+            // 2. 답변 말투 예시 — 다른 기관의 실제 건의·답변은 넣지 않는다(utils/feedbackDraftExamples.ts)
+            const pastExamples = buildDraftStyleExamplesText();
 
             // 3. Gemini 프롬프트 구성
             const prompt = `당신은 '장애인통합돌봄 기록관리' 앱의 고객 지원 담당자입니다.
@@ -176,7 +156,7 @@ ${pastExamples}
 2. FAQ와 매칭되면 답변을 기반으로 초안을 작성하고, 매칭된 항목의 고유 ID(faqId)와 확신도(confidence, 0~1)를 응답에 포함하세요.
 3. 첨부된 이미지가 있는 경우, 텍스트 질문이 너무 짧더라도 이미지 속 상황(수정 버튼 없음, 에러 메시지 등)을 분석해 문의 의도를 파악하세요.
 4. FAQ에 없는 내용이라도 (기능 요청, 버그 신고 등) 반드시 친절한 답변 초안을 작성하세요.
-5. 과거 답변 사례를 참고해 사람처럼 자연스럽고 친절하게 본론을 작성하세요. (존댓말, 2~4문장 내외)
+5. 답변 사례의 말투를 참고해 사람처럼 자연스럽고 친절하게 본론을 작성하세요. (존댓말, 2~4문장 내외)
 6. FAQ와 매칭된 경우, 답변 끝에 반드시 해당 FAQ 항목으로 바로 이동할 수 있는 링크를 남겨주세요.
    - 링크 형식: ${getServiceUrl()}/faq#{해당 faqId}
    - 예시 문구: "자세한 설정 방법은 아래 링크(자주 하는 질문)를 참고해 주세요. \n👉 ${getServiceUrl()}/faq#app-install"

@@ -67,7 +67,7 @@ export const addSuperAdmin = async (email: string) => {
         });
         return user;
     } catch (error) {
-        captureError(error as Error, { context: 'addSuperAdmin', email });
+        captureError(error as Error, { context: 'addSuperAdmin' });
         throw error;
     }
 };
