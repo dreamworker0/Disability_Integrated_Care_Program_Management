@@ -78,6 +78,7 @@ function getSentry(): SentryLike | null {
 }
 
 import { sendDiscordAlert } from "./discord";
+import { redactPiiContext } from "./piiMask";
 
 /** Discord 발송을 시작하고 추적한다. 실패는 흡수한다(알림 실패가 본 처리를 깨면 안 된다). */
 function trackDiscordAlert(options: Parameters<typeof sendDiscordAlert>[0]): void {
@@ -119,7 +120,9 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
     const fn = typeof context.function === "string" && context.function ? context.function : null;
     let contextJson: string;
     try {
-        contextJson = JSON.stringify(context, null, 2);
+        // Discord 는 외부 공용 채널이다 — 이메일·전화번호 키는 가려서 싣는다(utils/piiMask.ts).
+        // Sentry 쪽은 dataCollection 설정이 이미 개인정보를 걸러 원문 context 를 그대로 둔다.
+        contextJson = JSON.stringify(redactPiiContext(context), null, 2);
     } catch {
         contextJson = "(직렬화 불가)";
     }

@@ -170,7 +170,7 @@ firebase deploy --only firestore:rules,storage
 
 ## 6. 주의사항
 
-1. **get()/exists() 제한**: 보안 규칙 평가당 최대 10회까지만 허용된다. Custom Claims 헬퍼는 get()을 쓰지 않지만, `canWriteMenu`(employee 경로)·`notificationTargetInMyOrg()` 등 get() 기반 헬퍼의 중첩 사용에 주의한다.
+1. **get()/exists() 제한**: 보안 규칙 평가당 최대 10회까지만 허용된다. Custom Claims 헬퍼는 get()을 쓰지 않지만, `canWriteMenu`(employee 경로) 같은 get() 기반 헬퍼의 중첩 사용에 주의한다.
 2. **인덱스**: 새 컬렉션에 복합 쿼리가 필요하면 `firestore.indexes.json`에 인덱스 추가
 3. **배포 영향**: 규칙 변경은 **즉시 모든 사용자에게 적용**되므로, 신중하게 테스트 후 배포한다
 4. **하드코딩 회피**: 특정 UID나 이메일을 규칙에 하드코딩하지 않는다 (role은 Custom Claims로 판별)
