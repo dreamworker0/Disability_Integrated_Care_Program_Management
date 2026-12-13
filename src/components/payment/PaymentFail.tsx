@@ -2,17 +2,21 @@
  * PaymentFail — 결제 실패 안내 페이지
  *
  * 결제위젯 결제 요청 실패 시 리다이렉트되는 페이지.
- * 쿼리 파라미터에서 에러 코드와 메시지를 표시한다.
+ *
+ * 쿼리의 `message` 는 화면에 쓰지 않는다. 누구나 `/payment/fail?message=...` 링크를 만들어
+ * 서비스 화면 안에 가짜 안내문(계좌이체 유도 등)을 띄울 수 있었고, `%` 한 글자로 decodeURIComponent 가
+ * 던져 화면이 깨졌다(2026-12-13 보안 점검). 오류 코드별로 정해 둔 문구만 보여 준다.
  */
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { XCircle } from 'lucide-react';
+import { paymentFailMessage, safePaymentErrorCode } from '../../lib/paymentFailMessage';
 
 export default function PaymentFail() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const errorCode = searchParams.get('code') || 'UNKNOWN_ERROR';
-  const errorMessage = searchParams.get('message') || '결제 처리 중 문제가 발생했습니다.';
+  const errorCode = safePaymentErrorCode(searchParams.get('code'));
+  const errorMessage = paymentFailMessage(errorCode);
 
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-900 flex items-center justify-center px-4">
@@ -27,7 +31,7 @@ export default function PaymentFail() {
           결제에 실패했습니다
         </h2>
         <p className="text-surface-500 dark:text-surface-400">
-          {decodeURIComponent(errorMessage)}
+          {errorMessage}
         </p>
 
         {/* 에러 코드 */}

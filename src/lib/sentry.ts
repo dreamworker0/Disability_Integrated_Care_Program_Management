@@ -165,16 +165,14 @@ export function initSentry() {
 /**
  * 인증된 사용자 정보를 Sentry 컨텍스트에 설정한다.
  * 에러 발생 시 어떤 사용자/역할/기관에서 발생했는지 추적할 수 있다.
- * @param {{ uid: string, email?: string, role?: string, organizationId?: string }} userInfo
+ * 이메일은 보내지 않는다 — 사용자 번호(uid)만으로 운영자가 Firestore 에서 찾을 수 있다.
+ * Sentry 는 외부 서비스라 직원 개인정보를 넘길 이유가 없다(2026-12-13 보안 점검).
  */
-export function setSentryUser(userInfo: { uid: string; email?: string; role?: string; organizationId?: string } | null) {
+export function setSentryUser(userInfo: { uid: string; role?: string; organizationId?: string } | null) {
     if (!SENTRY_DSN) return;
     withSentry(Sentry => {
         if (userInfo) {
-            Sentry.setUser({
-                id: userInfo.uid,
-                email: userInfo.email || undefined,
-            });
+            Sentry.setUser({ id: userInfo.uid });
             Sentry.setTag('user.role', userInfo.role || 'unknown');
             if (userInfo.organizationId) {
                 Sentry.setTag('organizationId', userInfo.organizationId);

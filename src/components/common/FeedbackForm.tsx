@@ -120,12 +120,15 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
             }
 
             // Firestore에 피드백 저장
+            // 보안 규칙이 기관은 로그인 토큰(claim)의 기관, 이메일은 토큰의 이메일과 같아야 받는다.
+            // 사용자 문서(userData)의 기관은 토큰보다 늦거나 빠를 수 있어 토큰 값을 그대로 쓴다.
+            const { claims } = await user.getIdTokenResult();
             const feedbackData: CreateFeedbackData = {
                 message: message.trim(),
                 imageUrls,
-                userEmail: user.email || '',
-                userName: user.displayName || userData?.name || '',
-                organizationId: userData?.organizationId || '',
+                userEmail: typeof claims.email === 'string' ? claims.email : '',
+                userName: (user.displayName || userData?.name || '').slice(0, 100),
+                organizationId: typeof claims.orgId === 'string' ? claims.orgId : '',
                 authorUid: user.uid,
             };
 

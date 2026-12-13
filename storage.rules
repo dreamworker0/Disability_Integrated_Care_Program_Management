@@ -40,12 +40,14 @@ service firebase.storage {
     // 새로 올리기만 허용한다(덮어쓰기·삭제 불가). 파일명 형식을 고정해 임의 파일 호스팅을 막는다.
     // contentType 은 image/* 로 둔다 — 압축에 실패하면 원본(HEIC 등)을 그대로 올리기 때문이다.
     // Storage 에서는 기존 파일 위에 올리는 것도 create 로 평가되므로 resource == null 로 막는다.
+    // 번호는 0~4 (의견 한 건의 첨부 상한 5장 — firestore.rules feedbacks). 규칙은 업로드 개수를 셀 수
+    // 없으므로, 어떤 의견도 가리키지 않는 사진은 cleanupOrphanFeedbackImages 가 매일 지운다.
     match /feedbacks/{userId}/{fileName} {
       allow read: if (isSignedIn() && request.auth.uid == userId) || isSuperAdmin();
       allow create: if isSignedIn()
                     && resource == null
                     && request.auth.uid == userId
-                    && fileName.matches('[0-9]{13}_[0-9]{1,2}[.]jpg')
+                    && fileName.matches('[0-9]{13}_[0-4][.]jpg')
                     && request.resource.size < 5 * 1024 * 1024
                     && request.resource.contentType.matches('image/.*');
     }

@@ -8,7 +8,7 @@
 
 | 편집 파일 | 실행 |
 |---|---|
-| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `npx eslint --max-warnings=0 --no-warn-ignored <file>` (약 3.4초) |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `eslint --max-warnings=0 --no-warn-ignored -- <file>` (약 3.4초 — 파일 이름이 명령으로 실행되지 않도록 셸 없이 `node node_modules/eslint/bin/eslint.js` 로 부른다) |
 | `.agent/**` `CLAUDE.md` `AGENTS_SHARED.md` | `npm run check:agent-docs` (약 1.2초) |
 | 그 외(`.md` `.json` `.css` 등) | 생략 |
 

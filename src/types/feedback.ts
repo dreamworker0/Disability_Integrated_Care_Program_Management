@@ -42,5 +42,4 @@ export interface CreateFeedbackData {
     userName: string;
     organizationId: string;
     authorUid: string;
-    type?: string;
 }

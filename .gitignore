@@ -66,6 +66,19 @@ ui-debug.log
 
 # Secrets — never commit these
 functions/.env
+# 환경별 env 파일(.env.production, .env.staging, functions/.env.<프로젝트명> 등)도 모두 제외한다.
+# 예시 파일만 추적한다(2026-12-13 보안 점검 — 공개 저장소).
+.env.*
+!.env.local.example
+!.env.example
+functions/.env.*
+!functions/.env.example
+# 서비스 계정 키 — 흔한 이름들
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+sa.json
+*-sa-key.json
 functions/.secret.local
 *.pem
 *.key

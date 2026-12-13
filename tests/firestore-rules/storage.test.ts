@@ -119,6 +119,10 @@ describe('storage — feedbacks/{uid}/{fileName} (의견 보내기 첨부)', () 
     await assertFails(put(emp, path(EMP_A.uid), bytes(5 * 1024 * 1024), 'image/jpeg'));
     await assertFails(put(emp, path(EMP_A.uid), bytes(), 'text/plain'));
     await assertFails(put(emp, path(EMP_A.uid, 'x.png'), bytes(), 'image/png'));
+    // 번호는 0~4 (의견 한 건의 첨부 상한 5장)
+    await assertSucceeds(put(emp, path(EMP_A.uid, '1727000009999_4.jpg'), bytes(), 'image/jpeg'));
+    await assertFails(put(emp, path(EMP_A.uid, '1727000009999_5.jpg'), bytes(), 'image/jpeg'));
+    await assertFails(put(emp, path(EMP_A.uid, '1727000009999_10.jpg'), bytes(), 'image/jpeg'));
   });
 
   it('only the owner and superAdmin can read', async () => {
