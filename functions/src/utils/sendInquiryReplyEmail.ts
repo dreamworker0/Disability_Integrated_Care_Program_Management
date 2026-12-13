@@ -14,6 +14,7 @@
 import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
 import { escapeHtml, markdownToPlainText, renderMarkdownEmailHtml } from "./miniMarkdown";
+import { maskEmail } from "./piiMask";
 
 export interface InquiryReplyEmailInput {
     feedbackId: string;
@@ -88,7 +89,8 @@ async function notifyFailure(input: InquiryReplyEmailInput, reason: string): Pro
 **오류**: ${reason}`,
         fields: [
             { name: "문의 ID", value: input.feedbackId, inline: true },
-            { name: "수신자", value: input.recipientEmail, inline: true },
+            // 주소는 가린다(외부 공용 채널). 원문은 문의 ID 로 운영자 화면에서 찾는다.
+            { name: "수신자", value: maskEmail(input.recipientEmail), inline: true },
         ],
     }).catch(e => console.error("Discord alert error:", e));
 }
