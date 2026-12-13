@@ -58,6 +58,7 @@ export { backupFirestore } from "./scheduler/backupFirestore";
 export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
 export { anonymizeDeletedAuthUsers } from "./scheduler/anonymizeDeletedAuthUsers";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
+export { cleanupOrphanFeedbackImages } from "./scheduler/cleanupOrphanFeedbackImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
 

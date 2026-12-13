@@ -42,7 +42,7 @@ export interface FeedbackImagePart {
  * 바뀐 시점 전후의 URL 중 한쪽이 조용히 거부된다. 두 별칭 모두 **우리 프로젝트 소유**라
  * SSRF 관점에서는 동등하므로 함께 허용한다.
  */
-function allowedBuckets(): Set<string> {
+export function allowedFeedbackBuckets(): Set<string> {
     const primary = getStorage().bucket().name;
     const prefix = primary.split(".")[0];
     return new Set([primary, `${prefix}.appspot.com`, `${prefix}.firebasestorage.app`]);
@@ -141,7 +141,7 @@ export async function loadFeedbackImageParts(
         return [];
     }
 
-    const buckets = allowedBuckets();
+    const buckets = allowedFeedbackBuckets();
     const primary = getStorage().bucket().name;
     const parts: FeedbackImagePart[] = [];
 

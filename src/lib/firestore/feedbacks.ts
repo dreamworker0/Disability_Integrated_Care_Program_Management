@@ -26,10 +26,9 @@ export const createFeedback = async (data: CreateFeedbackData) => {
             status: 'unread',
             createdAt: serverTimestamp(),
         };
-        if (data.type !== undefined) payload.type = data.type;
         return await addDoc(collection(db, 'feedbacks'), payload);
     } catch (error) {
-        captureError(error as Error, { context: 'createFeedback', data });
+        captureError(error as Error, { context: 'createFeedback', authorUid: data.authorUid, imageCount: data.imageUrls.length });
         throw error;
     }
 };

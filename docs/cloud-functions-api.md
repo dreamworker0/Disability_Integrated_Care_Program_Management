@@ -310,6 +310,19 @@
 
 ---
 
+### 3.4.1 `cleanupOrphanFeedbackImages`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onSchedule` |
+| **스케줄** | `30 4 * * *` (Asia/Seoul) = 매일 새벽 4시 30분 (KST) |
+| **설명** | 어떤 의견(`feedbacks`) 문서도 가리키지 않는 첨부 사진(`feedbacks/{uid}/…`)을 Storage 에서 삭제 |
+| **응답 형식** | (반환값 없음) |
+| **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
+| **비고** | `retryCount: 0`. 만든 지 24시간이 지난 파일만 본다(올리는 중인 사진 보호). storage.rules 가 업로드 개수를 셀 수 없어 생긴 저장 공간 남용을 회수한다(2026-12-13 보안 점검) |
+
+---
+
 ### 3.5 `sendInactiveOrgAlimtalkScheduled`
 
 | 항목 | 내용 |
@@ -451,4 +464,4 @@
 | **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
-| **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `anonymizeDeletedAuthUsers`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
+| **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `anonymizeDeletedAuthUsers`, `cleanupCertificateImages`, `cleanupOrphanFeedbackImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
