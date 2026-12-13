@@ -11,6 +11,7 @@ import { RATE_LIMITS } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { getServiceUrl } from "./serviceUrls";
 import { sendDiscordAlert } from "./discord";
+import { escapeHtml } from "./miniMarkdown";
 
 const SERVICE_URL = getServiceUrl();
 
@@ -56,6 +57,13 @@ export async function sendApprovalEmailHelper(
     inviteCode: string,
     applicantName?: string
 ): Promise<{ success: boolean; message?: string }> {
+    // 받는 주소는 하나만 — 쉼표·세미콜론·공백이 섞이면 nodemailer 가 여러 수신자로 나눠 보낸다.
+    // 신청 단계(submitOrgApplication)가 이미 막지만, 예전 문서나 다른 호출 경로를 위해 여기서도 막는다.
+    if (!recipientEmail || /[\s,;<>]/.test(recipientEmail) || (recipientEmail.match(/@/g) || []).length !== 1) {
+        await notifyEmailFailure(orgName, recipientEmail, "받는 주소 형식 오류(주소 하나가 아님)");
+        return { success: false, message: "이메일 주소 형식 오류" };
+    }
+
     // Gmail 환경변수 확인
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD?.trim()) {
         console.error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다.");
@@ -64,7 +72,10 @@ export async function sendApprovalEmailHelper(
         return { success: false, message: "GMAIL 설정 미비" };
     }
 
-    const displayName = applicantName || orgName;
+    // 기관명·신청자 이름은 로그인 없이 받은 신청서 값이다 — HTML 본문에는 이스케이프해서 넣는다
+    // (2026-12-13 보안 점검: 꺾쇠가 그대로 들어가 공식 메일에 남의 링크를 심을 수 있었다).
+    const displayName = escapeHtml(applicantName || orgName);
+    const orgNameHtml = escapeHtml(orgName);
     const serviceUrl = `${SERVICE_URL}?code=${inviteCode}`;
 
     const mailOptions = {
@@ -78,7 +89,7 @@ export async function sendApprovalEmailHelper(
                 </div>
                 <div style="background: #F8FAFC; padding: 24px; border: 1px solid #E2E8F0; border-top: none; border-radius: 0 0 12px 12px;">
                     <p style="color: #1E293B; font-size: 16px;">안녕하세요, <strong>${displayName}</strong>님!</p>
-                    <p style="color: #475569;"><strong>${orgName}</strong> 기관의 신청이 승인되었습니다.</p>
+                    <p style="color: #475569;"><strong>${orgNameHtml}</strong> 기관의 신청이 승인되었습니다.</p>
                     <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: center;">
                         <p style="color: #64748B; font-size: 14px; margin: 0 0 8px;">초대 코드</p>
                         <p style="color: #1E293B; font-size: 24px; font-weight: 700; margin: 0; letter-spacing: 2px;">${inviteCode}</p>

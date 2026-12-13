@@ -6,13 +6,30 @@
  *   - 과통과(이상한 서류를 접수함) → superAdmin 이 손으로 거른다. 종전과 같음.
  * 그래서 "차단해야 한다"보다 "차단하면 안 된다" 케이스를 더 촘촘히 고정한다.
  */
-import { evaluateOrgDocument, isNonProfitDocument } from "../utils/orgDocumentPolicy";
+import { evaluateOrgDocument, isNonProfitDocument, isValidBusinessNumber } from "../utils/orgDocumentPolicy";
 import type { OcrResult } from "../utils/orgDocumentOcr";
+
+describe("isValidBusinessNumber — 사업자등록번호·고유번호 검증번호", () => {
+    it.each(["220-81-62517", "2208162517", "123-82-45679", " 123 82 45679 "])("올바른 번호 %s → true", (n) => {
+        expect(isValidBusinessNumber(n)).toBe(true);
+    });
+
+    it.each([
+        ["검증번호 틀림", "220-81-62518"],
+        ["자릿수 부족", "123-82-4567"],
+        ["자릿수 초과", "123-82-456790"],
+        ["숫자 아님", "abc-de-fghij"],
+        ["빈 값", ""],
+        ["null", null],
+    ])("%s → false", (_label, n) => {
+        expect(isValidBusinessNumber(n)).toBe(false);
+    });
+});
 
 function ocr(overrides: Partial<OcrResult> = {}): OcrResult {
     return {
         documentType: "고유번호증",
-        uniqueNumber: "123-82-45678",
+        uniqueNumber: "123-82-45679",
         extractedName: "행복복지관",
         nameMatch: true,
         address: "서울시 강남구",
@@ -32,17 +49,25 @@ describe("evaluateOrgDocument — 접수 허용", () => {
         expect(result.nonProfit).toBe(true);
     });
 
-    it("고유번호증이면 번호를 못 읽었어도 pass — 번호는 비영리 근거가 아니라 중복 방지 열쇠일 뿐", () => {
+    // 2026-12-13 보안 점검: 서류는 로그인 없이 누구나 올린다. "고유번호증"이라고 그린 가짜 이미지로
+    // 자동 승인이 나지 않도록, 번호가 없거나 검증번호가 틀리면 자동 승인(pass) 대신 수동 검토(review)로 내린다.
+    // 차단(block)은 아니다 — 정상 기관이 흐린 사진을 올려도 접수는 된다.
+    it("고유번호증이어도 번호를 못 읽었으면 review — 접수는 되고 사람이 검토한다", () => {
         const result = evaluateOrgDocument(ocr({ uniqueNumber: null, aiVerified: false }), "행복복지관");
-        expect(result.verdict).toBe("pass");
+        expect(result.verdict).toBe("review");
     });
 
-    it("분류가 비어도 문서 제목이 고유번호증이면 번호 없이 pass", () => {
+    it("분류가 비고 제목만 고유번호증이며 번호가 없으면 review", () => {
         const result = evaluateOrgDocument(
             ocr({ documentCategory: null, documentType: "고유 번호증", uniqueNumber: null }),
             "행복복지관",
         );
-        expect(result.verdict).toBe("pass");
+        expect(result.verdict).toBe("review");
+    });
+
+    it("고유번호의 검증번호(마지막 자리)가 틀리면 review", () => {
+        const result = evaluateOrgDocument(ocr({ uniqueNumber: "123-82-45678" }), "행복복지관");
+        expect(result.verdict).toBe("review");
     });
 
     it("고유번호증이 아닌 서류는 번호를 못 읽으면 여전히 review — 근거가 이름 키워드뿐이다", () => {
@@ -191,7 +216,7 @@ describe("isNonProfitDocument", () => {
     });
 
     it("사회복지 키워드 + 비영리 사업자번호(82)는 비영리", () => {
-        expect(isNonProfitDocument("사업자등록증", "123-82-45678", "사회복지법인 나눔", "나눔")).toBe(true);
+        expect(isNonProfitDocument("사업자등록증", "123-82-45679", "사회복지법인 나눔", "나눔")).toBe(true);
     });
 
     it("주식회사는 비영리가 아니다", () => {

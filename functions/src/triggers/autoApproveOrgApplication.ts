@@ -7,9 +7,13 @@
  *
  * 자동 승인 조건 (AND):
  *   1. 서류상 기관명 = 신청 기관명 (nameMatch)
- *   2. 고유번호(사업자/고유) 추출됨 — 단, 서류가 고유번호증 자체면 번호를 못 읽어도 통과
+ *   2. 고유번호(사업자/고유)가 형식·국세청 검증번호까지 맞음 — 못 읽었거나 틀리면 수동 검토
+ *      (2026-12-13 보안 점검: 예전엔 "고유번호증이면 번호 없어도 통과"였고, 위조 이미지 한 장으로
+ *      승인돼 알림톡·메일이 아무 번호·주소로 나갈 수 있었다)
  *   3. 비영리 문서로 판별됨 (고유번호증 또는 비영리 키워드/사업자번호 점수)
  *   4. 중복 신청 아님 — 고유번호 기준, 번호가 없으면 기관명 기준
+ *   5. 하루 자동 승인 상한(AUTO_APPROVE_DAILY_MAX) 이내 — 넘으면 수동 검토
+ *      (실제 신규 신청은 하루 한 자릿수. 위조가 판정을 뚫어도 하루 피해를 이 숫자로 묶는다)
  * 1~3 의 판정은 utils/orgDocumentPolicy 의 evaluateOrgDocument 하나로 통일돼 있다 —
  * 접수 차단(submitOrgApplication)과 자동 승인이 서로 다른 기준으로 갈라지지 않게 하기 위해서다.
  *
@@ -38,6 +42,7 @@ import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../uti
 import { captureError } from "../utils/sentry";
 import { certificatePathOf } from "../utils/certificatePath";
 import { allocateInviteCode, generateInviteCodeCandidate, inviteCodeFields } from "../utils/inviteCode";
+import { checkRateLimitByUid } from "../utils/rateLimit";
 
 /**
  * 저장된 aiVerifyDetail(submitOrgApplication 이 접수 시 기록) → OcrResult 복원.
@@ -94,10 +99,28 @@ export interface AutoApproveDeps {
     reportError: (err: Error, context: Record<string, unknown>) => void;
     /** 초대코드 후보 생성기(CSPRNG). 중복 확인은 트랜잭션 안의 allocateInviteCode 가 한다. */
     generateInviteCode: () => string;
+    /**
+     * 하루 자동 승인 상한을 1건 소모한다. 남아 있으면 true, 다 썼거나 확인에 실패하면 false.
+     * 확인 실패를 통과로 보지 않는다 — 상한이 위조 승인의 마지막 방어선이고, 놓쳐도 수동 검토일 뿐이다.
+     */
+    consumeAutoApproveQuota: () => Promise<boolean>;
+}
+
+/** 하루(24시간 창) 자동 승인 상한. 넘는 건은 pending 으로 남아 superAdmin 이 검토한다. */
+export const AUTO_APPROVE_DAILY_MAX = 5;
+
+async function consumeAutoApproveQuotaDefault(): Promise<boolean> {
+    try {
+        await checkRateLimitByUid("autoApproveOrg", "__global__", AUTO_APPROVE_DAILY_MAX, 86400, { failClosed: true });
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 function defaultDeps(): AutoApproveDeps {
     return {
+        consumeAutoApproveQuota: consumeAutoApproveQuotaDefault,
         db: getFirestore(),
         downloadFile: downloadFileAsBase64,
         analyze: (base64, mimeType, orgName) =>
@@ -190,7 +213,11 @@ export async function processOrgApplication(
             // 하나라도 불충족이면 pending 유지 — 자동 거절은 하지 않는다.
             const policy = evaluateOrgDocument(ocr, orgName);
             const nonProfit = policy.nonProfit;
-            const wantApprove = policy.verdict === "pass";
+            let wantApprove = policy.verdict === "pass";
+            if (wantApprove && !(await deps.consumeAutoApproveQuota())) {
+                console.log(`[AutoApprove] 하루 자동 승인 상한(${AUTO_APPROVE_DAILY_MAX}건) 초과 → pending 유지: ${orgName} (${orgId})`);
+                wantApprove = false;
+            }
 
             // 승인 확정은 트랜잭션으로: 라이브 상태 재확인(멱등성) + 중복 고유번호 재확인(경합 직렬화) + 문서 쓰기.
             // 트랜잭션 콜백은 재시도될 수 있으므로 내부에서는 순수 Firestore read/write 만 수행한다(외부 I/O 금지).

@@ -31,6 +31,17 @@ const IP_HOURLY_MAX = 10;
  */
 const MOBILE_PHONE_RE = /^(010\d{8}|01[16789]\d{7,8})$/; // 010 은 11자리뿐, 011·016~019 는 10~11자리
 
+/** 입력 길이 상한 — 신청 화면(OrgApplicationPage)의 maxLength 와 같다. */
+export const ORG_NAME_MAX = 100;
+export const APPLICANT_NAME_MAX = 50;
+export const MESSAGE_MAX = 500;
+const EMAIL_MAX = 254;
+/** 이메일 주소 한 개. 쉼표·공백·'/' 등은 받지 않는다. */
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+/** 기관명·이름에 넣을 수 없는 문자 — 줄바꿈 등 제어문자와 꺾쇠(< >). */
+// eslint-disable-next-line no-control-regex
+const NAME_FORBIDDEN_RE = /[\u0000-\u001f\u007f<>]/;
+
 interface SubmitApplicationPayload {
     orgName: string;
     applicantName: string;
@@ -119,16 +130,37 @@ export const submitOrgApplication = onCall(
         secrets: [GEMINI_API_KEY],
     },
     wrapHandler("submitOrgApplication", async (request: CallableRequest<Partial<SubmitApplicationPayload>>) => {
-        const payload = request.data;
-
-        // 1. 필수 값 검증
-        if (!payload.orgName || !payload.applicantName || !payload.applicantEmail || !payload.applicantPhone) {
+        // 1. 필수 값·형식 검증 — 무엇보다 먼저. 형식이 틀린 요청(빈 본문, 숫자 이메일 등)이 아래에서
+        //    TypeError 로 터지면 wrapHandler 가 시스템 오류로 보고 Discord·Sentry 경보를 낸다.
+        //    로그인 없이 부를 수 있는 함수라 그 경보를 반복해 진짜 경보를 묻을 수 있었다(2026-12-13 보안 점검).
+        const payload = (request.data && typeof request.data === "object" ? request.data : {}) as Partial<SubmitApplicationPayload>;
+        const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
+        if (!isText(payload.orgName) || !isText(payload.applicantName) || !isText(payload.applicantEmail) || !isText(payload.applicantPhone)) {
             throw new HttpsError("invalid-argument", "필수 입력 항목이 누락되었습니다.");
+        }
+        if (payload.message !== undefined && payload.message !== null && typeof payload.message !== "string") {
+            throw new HttpsError("invalid-argument", "추가 문의 사항 형식이 올바르지 않습니다.");
+        }
+        // 기관명·이름은 승인 알림톡·메일 본문에 그대로 들어간다 — 길이를 묶고 줄바꿈·꺾쇠를 받지 않는다.
+        // (긴 문장이나 줄바꿈으로 공식 채널의 메시지 내용을 바꿔 쓰는 것을 막는다)
+        if (payload.orgName.trim().length > ORG_NAME_MAX || NAME_FORBIDDEN_RE.test(payload.orgName)) {
+            throw new HttpsError("invalid-argument", `기관명은 ${ORG_NAME_MAX}자 이내로, 줄바꿈이나 < > 기호 없이 입력해주세요.`);
+        }
+        if (payload.applicantName.trim().length > APPLICANT_NAME_MAX || NAME_FORBIDDEN_RE.test(payload.applicantName)) {
+            throw new HttpsError("invalid-argument", `신청자 이름은 ${APPLICANT_NAME_MAX}자 이내로, 줄바꿈이나 < > 기호 없이 입력해주세요.`);
+        }
+        if ((payload.message ?? "").trim().length > MESSAGE_MAX) {
+            throw new HttpsError("invalid-argument", `추가 문의 사항은 ${MESSAGE_MAX}자 이내로 입력해주세요.`);
+        }
+        // 이메일은 주소 하나만 — 승인 메일이 이 주소로 간다. 쉼표로 여러 주소를 넣거나
+        // 아무 문자나 넣지 못하게 한다(이 값은 횟수 제한의 열쇠로도 쓰여 '/' 같은 문자가 들어가면 안 된다).
+        if (payload.applicantEmail.trim().length > EMAIL_MAX || !EMAIL_RE.test(payload.applicantEmail.trim())) {
+            throw new HttpsError("invalid-argument", "올바른 이메일 주소 하나를 입력해주세요.");
         }
         if (typeof payload.applicantPhone !== "string" || !MOBILE_PHONE_RE.test(payload.applicantPhone.replace(/[\s-]/g, ""))) {
             throw new HttpsError("invalid-argument", "카카오톡을 받을 수 있는 휴대폰 번호를 입력해주세요.");
         }
-        if (!payload.imageBase64 || !payload.imageMimeType) {
+        if (!isText(payload.imageBase64) || !payload.imageMimeType) {
             throw new HttpsError("invalid-argument", "증빙서류 이미지 데이터가 누락되었습니다.");
         }
         if (typeof payload.imageMimeType !== "string" || !ALLOWED_MIME_TYPES.has(payload.imageMimeType)) {
