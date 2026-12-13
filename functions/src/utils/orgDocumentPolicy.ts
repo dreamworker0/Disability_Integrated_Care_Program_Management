@@ -92,13 +92,26 @@ function hasForProfitMarker(name: string): boolean {
         || n.includes("유한책임회사");
 }
 
+/** 사업자등록번호·고유번호 검증번호 가중치 (앞 9자리용) */
+const BUSINESS_NUMBER_WEIGHTS = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+
 /**
- * 서류 자체가 고유번호증인가 — 번호 문자열을 못 읽었어도 비영리 근거로는 충분한 경우.
- * 분류(폐쇄 목록)와 문서 제목(자유 문자열) 중 하나라도 고유번호증을 가리키면 인정한다.
+ * 고유번호·사업자등록번호가 형식(10자리)과 국세청 검증번호 규칙에 맞는가.
+ * 하이픈·공백은 무시한다. 고유번호(가운데 82 등)도 같은 규칙으로 발급된다.
+ *
+ * 자동 승인의 마지막 관문이다(evaluateOrgDocument 4번). 모델이 그럴듯한 숫자를 지어내거나
+ * 위조 이미지에 아무 숫자나 적어도 검증번호까지 맞을 확률은 1/10 이다 — 완전한 확인은
+ * 국세청 상태조회지만, 여기서는 하루 자동 승인 상한(autoApproveOrgApplication)과 함께 쓴다.
  */
-function isCertificateOfUniqueNumber(ocr: OcrResult): boolean {
-    return ocr.documentCategory === "고유번호증"
-        || (ocr.documentType || "").replace(/\s+/g, "").includes("고유번호");
+export function isValidBusinessNumber(value: string | null | undefined): boolean {
+    if (!value) return false;
+    const digits = value.replace(/[\s-]/g, "");
+    if (!/^\d{10}$/.test(digits)) return false;
+    const d = digits.split("").map(Number);
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += d[i] * BUSINESS_NUMBER_WEIGHTS[i];
+    sum += Math.floor((d[8] * 5) / 10);
+    return (10 - (sum % 10)) % 10 === d[9];
 }
 
 /**
@@ -151,14 +164,14 @@ export function evaluateOrgDocument(ocr: OcrResult, orgName: string): OrgDocumen
         };
     }
 
-    // 4) 자동 승인 조건 — 비영리 + 기관명 일치 + (고유번호 추출 또는 고유번호증 자체).
+    // 4) 자동 승인 조건 — 비영리 + 기관명 일치 + **검증번호까지 맞는** 고유번호(사업자번호).
     //
-    //    번호 문자열은 "이 단체가 비영리인가"의 근거가 아니라 중복 신청을 걸러내는 열쇠일 뿐이다.
-    //    고유번호증이라는 서류 종류와 기관명 일치가 이미 확인됐는데 번호 몇 자리가 흐릿하다는
-    //    이유로 pending 에 남기면, 사람이 봐도 똑같이 승인할 건을 손으로 처리하게 된다.
-    //    번호가 없는 건의 중복 방지는 자동 승인 직전 기관명 대조로 대신한다
-    //    (autoApproveOrgApplication 트랜잭션 참고).
-    if (nonProfit && ocr.nameMatch && (!!ocr.uniqueNumber || isCertificateOfUniqueNumber(ocr))) {
+    //    서류는 로그인 없이 누구나 올리고, 판정은 모델이 이미지를 읽은 결과뿐이다. "고유번호증"이라고
+    //    그려 넣은 가짜 이미지 한 장으로 자동 승인이 나면 승인 알림톡·메일이 신청서에 적힌 아무
+    //    번호·주소로 나간다(2026-12-13 보안 점검). 그래서 예전의 "번호를 못 읽어도 고유번호증이면
+    //    통과" 분기를 없애고, 번호 형식과 국세청 검증번호(마지막 자리)가 맞을 때만 자동 승인한다.
+    //    번호를 못 읽었거나 틀린 건은 거절이 아니라 수동 검토로 내린다 — 정상 기관은 늦어질 뿐 막히지 않는다.
+    if (nonProfit && ocr.nameMatch && isValidBusinessNumber(ocr.uniqueNumber)) {
         return { verdict: "pass", reasonCode: "ok", message: "", nonProfit: true };
     }
 

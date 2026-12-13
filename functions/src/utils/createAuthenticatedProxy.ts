@@ -8,7 +8,7 @@
 import type { Request, Response } from "express";
 import { onRequest } from "firebase-functions/v2/https";
 import { wrapHttps, verifyAuthToken } from "./helpers";
-import { checkRateLimitByIp } from "./rateLimit";
+import { checkRateLimitByIp, clientIpOf } from "./rateLimit";
 import { getRateLimits, type RateLimitKey } from "./constants";
 import { getAllowedOrigins } from "./serviceUrls";
 
@@ -44,10 +44,8 @@ export function createAuthenticatedProxy(
 
             // 2. IP 기반 Rate Limit (Remote Config에서 실시간 조회)
             const rateLimit = await getRateLimits(name);
-            const clientIp =
-                req.ip ||
-                (req.headers["x-forwarded-for"] as string) ||
-                "unknown";
+            // 요청자가 적은 X-Forwarded-For 앞 값이 아니라 구글이 붙인 실제 접속 IP 를 쓴다(clientIpOf 주석).
+            const clientIp = clientIpOf(req) ?? "unknown";
             const exceeded = await checkRateLimitByIp(
                 name,
                 clientIp,
