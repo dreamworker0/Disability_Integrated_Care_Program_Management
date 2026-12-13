@@ -132,7 +132,7 @@ function passingOcr(overrides: Partial<OcrResult> = {}): OcrResult {
         documentCategory: "고유번호증",
         entityType: "비영리",
         legible: true,
-        uniqueNumber: "123-82-12345",
+        uniqueNumber: "123-82-12348",
         extractedName: ORG_NAME,
         nameMatch: true,
         address: "서울시 어딘가 1",
@@ -166,6 +166,7 @@ let deps: AutoApproveDeps & {
     sendSideEffects: jest.Mock;
     reportError: jest.Mock;
     generateInviteCode: jest.Mock;
+    consumeAutoApproveQuota: jest.Mock;
 };
 
 /** 문서를 저장소에 넣고(=생성 이벤트 직후 상태) 본체를 실행한다 */
@@ -184,6 +185,7 @@ beforeEach(() => {
         sendSideEffects: jest.fn().mockResolvedValue(undefined),
         reportError: jest.fn(),
         generateInviteCode: jest.fn().mockReturnValue("ABC123"),
+        consumeAutoApproveQuota: jest.fn().mockResolvedValue(true),
     };
     jest.spyOn(console, "log").mockImplementation(() => undefined);
     jest.spyOn(console, "error").mockImplementation(() => undefined);
@@ -366,19 +368,44 @@ describe("autoApproveOrgApplication — 승인 조건 (엄격)", () => {
         expect(org().uniqueNumber).toBe("");
     });
 
-    it("고유번호증이면 번호를 못 읽어도 승인하되, 중복은 기관명으로 확인한다", async () => {
+    // 2026-12-13 보안 점검: 예전엔 "고유번호증이면 번호 없이도 승인"이었다. 서류는 누구나 올리므로
+    // 위조 이미지 한 장으로 승인돼 알림톡·메일이 아무 번호·주소로 나갔다 — 이제 수동 검토로 남긴다.
+    it("고유번호증이어도 번호를 못 읽었으면 승인하지 않고 pending 으로 남긴다", async () => {
         deps.analyze.mockResolvedValue(passingOcr({ uniqueNumber: null }));
 
         await createAndRun(pendingOrg());
 
+        expect(org().status).toBe("pending");
+        expect(deps.sendSideEffects).not.toHaveBeenCalled();
+    });
+
+    it("고유번호의 검증번호가 틀리면 승인하지 않는다 (지어낸 번호 차단)", async () => {
+        deps.analyze.mockResolvedValue(passingOcr({ uniqueNumber: "123-82-12345" }));
+
+        await createAndRun(pendingOrg());
+
+        expect(org().status).toBe("pending");
+        expect(deps.sendSideEffects).not.toHaveBeenCalled();
+        expect(deps.consumeAutoApproveQuota).not.toHaveBeenCalled();
+    });
+
+    it("하루 자동 승인 상한을 다 썼으면 조건을 다 갖춰도 pending 으로 남긴다", async () => {
+        deps.consumeAutoApproveQuota.mockResolvedValue(false);
+
+        await createAndRun(pendingOrg());
+
+        expect(org().status).toBe("pending");
+        expect(org().inviteCode).toBeUndefined();
+        expect(deps.sendSideEffects).not.toHaveBeenCalled();
+        // 수동 검토를 돕는 검증 상세는 그대로 남긴다
+        expect((org().aiVerifyDetail as DocData).uniqueNumber).toBe("123-82-12348");
+    });
+
+    it("승인 조건을 갖춘 건만 하루 상한을 소모한다", async () => {
+        await createAndRun(pendingOrg());
+
         expect(org().status).toBe("approved");
-        // 초대코드 중복 확인 쿼리(inviteCode ==)는 따로 돈다 — 여기서는 기관 중복 확인만 본다.
-        const dupQueries = db.txQueries.filter((q) => q.filters.every((f) => f.field !== "inviteCode"));
-        expect(dupQueries).toHaveLength(1);
-        expect(dupQueries[0].filters).toEqual([
-            { field: "name", op: "==", value: ORG_NAME },
-            { field: "status", op: "in", value: ["pending", "approved"] },
-        ]);
+        expect(deps.consumeAutoApproveQuota).toHaveBeenCalledTimes(1);
     });
 
     it("영리 회사(주식회사) 서류는 승인하지 않는다", async () => {
@@ -400,7 +427,7 @@ describe("autoApproveOrgApplication — 승인 조건 (엄격)", () => {
         deps.analyze.mockResolvedValue(passingOcr({
             documentType: "사업자등록증",
             documentCategory: "사업자등록증",
-            uniqueNumber: "123-82-54321",
+            uniqueNumber: "123-82-54329",
         }));
 
         await createAndRun(pendingOrg());
@@ -436,12 +463,12 @@ describe("autoApproveOrgApplication — 승인 시 쓰기와 알림", () => {
                 documentCategory: "고유번호증",
                 entityType: "비영리",
                 legible: true,
-                uniqueNumber: "123-82-12345",
+                uniqueNumber: "123-82-12348",
                 extractedName: ORG_NAME,
                 nameMatch: true,
                 address: "서울시 어딘가 1",
             },
-            uniqueNumber: "123-82-12345",
+            uniqueNumber: "123-82-12348",
             address: "서울시 어딘가 1",
         });
     });
@@ -491,7 +518,7 @@ describe("autoApproveOrgApplication — 승인 시 쓰기와 알림", () => {
 
 describe("autoApproveOrgApplication — 중복 신청 방지", () => {
     it.each(["pending", "approved"])("같은 고유번호의 %s 기관이 있으면 승인을 보류한다", async (status) => {
-        db.seed("organizations", "existing", { status, name: "기존기관", uniqueNumber: "123-82-12345" });
+        db.seed("organizations", "existing", { status, name: "기존기관", uniqueNumber: "123-82-12348" });
 
         await createAndRun(pendingOrg());
 
@@ -499,13 +526,13 @@ describe("autoApproveOrgApplication — 중복 신청 방지", () => {
         expect(org().aiVerifyDetail).toBeDefined();
         expect(deps.sendSideEffects).not.toHaveBeenCalled();
         expect(db.txQueries[0].filters).toEqual([
-            { field: "uniqueNumber", op: "==", value: "123-82-12345" },
+            { field: "uniqueNumber", op: "==", value: "123-82-12348" },
             { field: "status", op: "in", value: ["pending", "approved"] },
         ]);
     });
 
     it.each(["rejected", "withdrawn", "deleted"])("같은 고유번호라도 %s 기관은 중복으로 보지 않는다", async (status) => {
-        db.seed("organizations", "old", { status, uniqueNumber: "123-82-12345" });
+        db.seed("organizations", "old", { status, uniqueNumber: "123-82-12348" });
 
         await createAndRun(pendingOrg());
 
@@ -523,7 +550,7 @@ describe("autoApproveOrgApplication — 중복 신청 방지", () => {
     });
 
     it("자기 자신(pending)은 중복으로 세지 않는다", async () => {
-        await createAndRun(pendingOrg({ uniqueNumber: "123-82-12345" }));
+        await createAndRun(pendingOrg({ uniqueNumber: "123-82-12348" }));
 
         expect(org().status).toBe("approved");
     });

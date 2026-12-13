@@ -2,6 +2,8 @@
  * rateLimit — Firestore 기반 Rate Limiting 유틸리티
  * 사용자(uid) 또는 IP별로 요청 횟수를 제한한다.
  */
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/https";
 import { log } from "./helpers";
@@ -99,8 +101,10 @@ export async function checkRateLimitByIp(
     windowSeconds: number
 ): Promise<boolean> {
     const windowKey = getWindowKey(windowSeconds);
-    // IP에 포함된 특수문자(콜론, 점)를 안전한 문자로 치환
-    const safeIp = ip.replace(/[.:]/g, "_");
+    // IP 를 그대로 문서 ID 에 넣지 않고 해시한다. 예전에는 문자 치환만 해서, 아주 긴 값을 넣으면
+    // 문서 ID 길이 한도(1500바이트)를 넘겨 트랜잭션이 실패했고 — 실패는 통과로 처리되므로 —
+    // 횟수 제한을 건너뛸 수 있었다(2026-12-13 보안 점검). 해시는 길이가 고정이고 원래 IP 도 남기지 않는다.
+    const safeIp = hashKey(ip);
     const docId = `${functionName}:${safeIp}:${windowKey}`;
 
     const db = getFirestore();
@@ -118,7 +122,7 @@ export async function checkRateLimitByIp(
             tx.set(ref, {
                 count: FieldValue.increment(1),
                 functionName,
-                ip: safeIp,
+                ipHash: safeIp,
                 expiresAt: new Date(Date.now() + windowSeconds * 1000),
                 updatedAt: FieldValue.serverTimestamp(),
             }, { merge: true });
@@ -127,12 +131,12 @@ export async function checkRateLimitByIp(
         });
 
         if (result) {
-            log("WARNING", functionName, "Rate limit exceeded (IP)", { ip: safeIp, maxRequests, windowSeconds });
+            log("WARNING", functionName, "Rate limit exceeded (IP)", { ipHash: safeIp, maxRequests, windowSeconds });
         }
         return result;
     } catch (err) {
         // Firestore 에러 시 Rate Limit을 무시하고 통과
-        log("WARNING", functionName, "Rate limit check failed (IP), allowing request", { ip: safeIp, error: (err as Error).message });
+        log("WARNING", functionName, "Rate limit check failed (IP), allowing request", { ipHash: safeIp, error: (err as Error).message });
         return false;
     }
 }
@@ -146,10 +150,22 @@ export async function checkRateLimitByIp(
  */
 export function clientIpOf(rawRequest: { ip?: string; headers?: Record<string, unknown> } | undefined): string | null {
     if (!rawRequest) return null;
-    if (typeof rawRequest.ip === "string" && rawRequest.ip) return rawRequest.ip;
+    // X-Forwarded-For 는 "요청자가 직접 적어 보낸 값들…, 구글 프런트엔드가 붙인 실제 접속 IP" 순서다.
+    // 맨 앞 값(그리고 trust proxy 가 켜진 Express 의 req.ip)은 요청자가 마음대로 정할 수 있어서,
+    // 요청마다 다른 값을 적으면 IP 상한이 매번 새로 시작됐다(2026-12-13 보안 점검). 그래서 **맨 뒤** 값을 쓴다.
     const forwarded = rawRequest.headers?.["x-forwarded-for"];
-    const first = typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : "";
-    return first || null;
+    const header = Array.isArray(forwarded) ? forwarded.join(",") : forwarded;
+    if (typeof header === "string") {
+        const last = header.split(",").map((s) => s.trim()).filter(Boolean).pop();
+        if (last && isIP(last)) return last;
+    }
+    if (typeof rawRequest.ip === "string" && isIP(rawRequest.ip)) return rawRequest.ip;
+    return null;
+}
+
+/** 횟수 제한 문서 ID 에 쓰는 고정 길이 키 — 입력 길이와 무관하게 32자. */
+function hashKey(value: string): string {
+    return createHash("sha256").update(value).digest("hex").slice(0, 32);
 }
 
 /**

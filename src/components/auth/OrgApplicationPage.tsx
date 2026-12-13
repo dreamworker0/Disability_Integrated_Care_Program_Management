@@ -80,7 +80,7 @@ export default function OrgApplicationPage() {
                                 id={`${fieldId}-name`}
                                 type="text" name="applicantName" value={form.applicantName}
                                 onChange={handleChange} className="input" placeholder="홍길동" required
-                                autoFocus
+                                maxLength={50} autoFocus
                             />
                         </div>
                         <div>
@@ -89,7 +89,7 @@ export default function OrgApplicationPage() {
                                 id={`${fieldId}-email`}
                                 type="email" name="applicantEmail" value={form.applicantEmail}
                                 onChange={handleChange} className={`input ${currentUser?.email ? 'bg-surface-50 dark:bg-surface-800' : ''}`} readOnly={!!currentUser?.email}
-                                placeholder="example@email.com" required
+                                placeholder="example@email.com" required maxLength={254}
                             />
                         </div>
                         <div>
@@ -120,6 +120,7 @@ export default function OrgApplicationPage() {
                                 id={`${fieldId}-org`}
                                 type="text" name="orgName" value={form.orgName}
                                 onChange={handleChange} className="input" placeholder="○○복지관" required
+                                maxLength={100}
                             />
                         </div>
 
