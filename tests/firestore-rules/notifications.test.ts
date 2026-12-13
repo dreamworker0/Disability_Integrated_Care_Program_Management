@@ -123,6 +123,17 @@ describe('notifications — create authorization', () => {
       }),
     );
   });
+
+  it('superAdmin CANNOT create a notification without organizationId (기관 삭제가 찾는 열쇠)', async () => {
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n6'), {
+        targetUid: 'recipient-B',
+        title: 'approval',
+        message: 'no org tag',
+      }),
+    );
+  });
 });
 
 describe('notifications — read authorization', () => {
