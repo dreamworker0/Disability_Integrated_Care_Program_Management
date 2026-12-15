@@ -46,6 +46,21 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 여전히 동작하지만 **일시적**이다 — `master` 가 CI/CD 의 정본이므로, 로컬에서 배포해도 다음
 `master` 푸시가 그 위에 덮어쓴다. 긴급 조치로 쓰고, 반드시 `master` 에도 같은 내용을 반영한다.
 
+### 자동 PR 리뷰 (2026-12-15)
+
+PR 이 열리거나 드래프트가 풀리거나 다시 열리면 두 AI 리뷰어가 한 번씩 코멘트를 단다.
+커밋을 더 올려도 다시 돌지 않는다 — 다시 받으려면 PR 을 닫았다 다시 연다.
+
+| 워크플로 | 모델 | 인증(GitHub 시크릿) | 요금 |
+|---|---|---|---|
+| `pr-review-gemini.yml` | `gemini-flash-latest` (PR-Agent) | `GEMINI_REVIEW_API_KEY` | 무료 티어(결제 꺼진 별도 프로젝트의 키) |
+| `pr-review-claude.yml` | `claude-opus-5-5` (claude-code-action) | `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token` 으로 발급) | Claude 구독 사용량에서 차감 |
+
+> 🚨 **`review` 체크가 초록이라고 리뷰를 받은 것이 아니다.** 시크릿이 없거나, Claude 쪽은
+> 워크플로 파일이 `master` 판과 다른 PR(그 파일을 고치는 PR 자체)이면 리뷰 없이 `success` 로
+> 끝난다. 실제로 받았는지는 PR 의 코멘트로 확인한다. Claude 리뷰는 저장소에
+> Claude GitHub 앱이 설치돼 있어야 코멘트를 달 수 있다.
+
 ---
 
 ## 1. 일상 운영 체크리스트
