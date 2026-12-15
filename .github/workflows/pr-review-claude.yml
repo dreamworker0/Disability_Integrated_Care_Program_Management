@@ -1,0 +1,81 @@
+# PR 자동 코드 리뷰 — Claude Opus (anthropics/claude-code-action).
+# Gemini 리뷰(pr-review-gemini.yml)와 나란히 돈다 — 두 리뷰어가 서로 놓친 것을 보완한다.
+#
+# - PR 열림/드래프트 해제/다시 열림 시 1회 리뷰. 커밋마다 재리뷰(synchronize)는 제외 —
+#   구독 사용량 절약. 다시 받으려면 PR 을 닫았다 다시 열면 된다.
+# - 인증: CLAUDE_CODE_OAUTH_TOKEN (Pro/Max 구독자가 로컬에서 `claude setup-token` 으로 발급).
+#   API 요금이 아니라 구독 사용량에서 차감된다. 미설정이면 조용히 스킵.
+# - 저장소에 Claude GitHub 앱(https://github.com/apps/claude) 이 설치돼 있어야 코멘트를 단다
+#   (id-token: write 로 OIDC 토큰을 받아 앱 토큰과 교환).
+# - 봇·dependabot·드래프트는 건너뜀. 포크 PR 은 액션이 기본으로 건너뛴다(시크릿도 없음).
+name: PR 리뷰 — Claude Opus
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+
+# PR당 한 실행만 — 연타 시 이전 실행 취소
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.draft == false
+    # 항상 호스티드 — 셀프호스트 러너 금지(ci.yml runs-on 주석 · do-not-reintroduce R18).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      # 시크릿 컨텍스트는 job-level if 에서 못 읽으므로 스텝에서 게이트한다
+      - name: 인증 시크릿 존재 확인
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          echo "run=${HAS_TOKEN}" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::CLAUDE_CODE_OAUTH_TOKEN 시크릿이 없어 Claude 리뷰를 건너뜁니다."
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Claude 리뷰
+        if: steps.gate.outputs.run == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            이 PR 을 코드 리뷰해 줘. 모든 코멘트는 한국어로 쓴다.
+            먼저 CLAUDE.md, AGENTS_SHARED.md, .agent/agents.md 를 읽고, 바뀐 영역에 해당하는
+            .agent/rules/*.md 와 .agent/rules/do-not-reintroduce.md 를 확인한다.
+
+            이 저장소 고유 위험을 우선 확인해:
+            - 조직 격리 필드(orgId vs organizationId) 오용·교차 조직 접근
+            - RBAC 이중 검증(UI만 막고 firestore.rules/storage.rules/서버 검증 누락)
+            - AI_RULES(Firestore/API 데이터의 bare schema.parse()·as 캐스팅, permission-denied 시 자동 signOut/리다이렉트)
+            - do-not-reintroduce.md 에 적힌 제거 항목의 재도입
+            - Cloud Functions 비용 설정(minInstances/memory)·발송(알림톡·메일) 자동 재시도
+            - 클라이언트-서버 계약 드리프트, onSnapshot 구독 해제 누락, 캐시 무효화 누락
+            - 개인정보가 로그·외부 알림(디스코드·Sentry)으로 새는 경로
+
+            실제 결함·회귀 위험만 짚고, 사소한 스타일 지적은 생략한다.
+            구체적인 줄에 대한 지적은 인라인 코멘트로, 전체 요약은 PR 코멘트 하나로 남긴다.
+            지적할 것이 없으면 요약 코멘트에 그렇게만 쓴다.
+          claude_args: |
+            --model claude-opus-5-5
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
