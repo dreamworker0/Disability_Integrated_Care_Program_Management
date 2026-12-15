@@ -20,9 +20,12 @@ on:
   issue_comment:
     types: [created]
 
-# PR당 한 실행만 — 연타 시 이전 실행 취소
+# PR당 한 실행만 — 연타 시 이전 실행 취소.
+# 그룹을 이벤트 종류로도 나눈다: PR 에 코멘트가 달리면(Claude 리뷰 봇 코멘트 포함) issue_comment
+# 실행이 생기고, 같은 그룹이면 job 이 건너뛰어지기 전에 진행 중인 PR 리뷰를 취소해 버린다
+# (2026-12-15 PR #137 에서 Claude 리뷰 코멘트가 Gemini 리뷰를 취소한 실제 사례).
 concurrency:
-  group: gemini-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: gemini-review-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
