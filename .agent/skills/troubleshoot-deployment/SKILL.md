@@ -25,7 +25,7 @@ npx firebase-tools functions:log --limit 20
 CI 배포(`deploy.yml`)가 자동으로 막아 주는 것들이 로컬 폴백 배포에는 **없다.** 아래를 사람이 직접 확인한다.
 
 1. **`.env` 검증** — deploy.yml의 `npm run validate:deploy-env` 스텝이 사전 차단하는 항목. 로컬에서도 같은 명령을 직접 돌린다(훼손 시 빌드는 성공하고 라이브에서 `auth/invalid-api-key`가 난다 — 2026-06-10 장애 패턴).
-2. **Secret Manager 키 중복 필터** — deploy.yml이 grep으로 걸러 주던 항목. `functions/.env`에 `TOSS_SECRET_KEY`·`GEMINI_API_KEY`·`GMAIL_APP_PASSWORD`·`ALIMTALK_PROXY_TOKEN`이 남아 있으면 Functions 배포가 400 `"Secret environment variable overlaps non secret environment variable"`로 실패한다.
+2. **Secret Manager 키 중복 필터** — deploy.yml이 grep으로 걸러 주던 항목. `functions/.env`에 `TOSS_SECRET_KEY`·`GEMINI_API_KEY`·`ANTHROPIC_API_KEY`·`GMAIL_APP_PASSWORD`·`ALIMTALK_PROXY_TOKEN`이 남아 있으면 Functions 배포가 400 `"Secret environment variable overlaps non secret environment variable"`로 실패한다.
 3. **무해한 Hosting 400 처리** — deploy.yml이 성공으로 흘려주던 항목. 아래 표 참고.
 
 ### 알려진 반복 이슈 (재발 시 참고)

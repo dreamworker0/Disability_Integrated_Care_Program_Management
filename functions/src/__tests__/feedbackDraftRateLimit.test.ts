@@ -2,12 +2,12 @@
  * generateFeedbackDraft — 작성자별 상한.
  *
  * feedbacks 는 로그인 사용자가 SDK 로 직접 만들 수 있는 문서다. 그 생성이 이 트리거를 깨워
- * Gemini 1회(이미지 최대 5장) + Discord 1건으로 이어지므로, 상한이 없으면 addDoc 반복만으로
+ * AI 호출 1회(이미지 최대 5장) + Discord 1건으로 이어지므로, 상한이 없으면 addDoc 반복만으로
  * 비용을 무제한 키울 수 있었다(submitPublicFeedback 의 이메일 상한을 그대로 우회).
  */
 type TriggerHandler = (event: unknown) => Promise<unknown>;
 
-const generateContent = jest.fn().mockResolvedValue({ text: '{"faqId": null, "confidence": 0, "draft": "답변"}' });
+const generateAiText = jest.fn().mockResolvedValue({ provider: "claude", text: '{"faqId": null, "confidence": 0, "draft": "답변"}' });
 const sendDiscordAlert = jest.fn().mockResolvedValue(undefined);
 const checkRateLimitByUid = jest.fn();
 const mockUpdate = jest.fn().mockResolvedValue(undefined);
@@ -30,10 +30,8 @@ jest.mock("../utils/discord", () => ({ sendDiscordAlert: (...a: unknown[]) => se
 jest.mock("../utils/faqData", () => ({ buildFaqPromptText: () => "[FAQ]" }));
 jest.mock("../utils/feedbackImage", () => ({ loadFeedbackImageParts: jest.fn().mockResolvedValue([]) }));
 jest.mock("../utils/serviceUrls", () => ({ getServiceUrl: () => "https://example.test" }));
-jest.mock("@google/genai", () => ({
-    GoogleGenAI: class {
-        models = { generateContent: (...a: unknown[]) => generateContent(...a) };
-    },
+jest.mock("../utils/aiText", () => ({
+    generateAiText: (...a: unknown[]) => generateAiText(...a),
 }));
 jest.mock("../utils/rateLimit", () => ({
     checkRateLimitByUid: (...a: unknown[]) => checkRateLimitByUid(...a),
@@ -57,7 +55,7 @@ const fire = (authorUid: string | undefined) =>
     });
 
 beforeEach(() => {
-    generateContent.mockClear();
+    generateAiText.mockClear();
     sendDiscordAlert.mockClear();
     checkRateLimitByUid.mockReset().mockResolvedValue(undefined);
     mockUpdate.mockClear();
@@ -68,41 +66,41 @@ describe("generateFeedbackDraft — 작성자별 상한", () => {
         await fire("emp-1");
 
         expect(checkRateLimitByUid).toHaveBeenCalledWith("feedbackDraft", "emp-1", 5, 3600, { failClosed: true });
-        expect(generateContent).toHaveBeenCalledTimes(1);
+        expect(generateAiText).toHaveBeenCalledTimes(1);
         expect(sendDiscordAlert).toHaveBeenCalledTimes(1);
     });
 
-    it("상한을 넘으면 Gemini·Discord 를 모두 건너뛴다", async () => {
+    it("상한을 넘으면 AI·Discord 를 모두 건너뛴다", async () => {
         checkRateLimitByUid.mockRejectedValue(Object.assign(new Error("요청이 너무 많습니다."), { code: "resource-exhausted" }));
 
         await expect(fire("emp-1")).resolves.toBeUndefined(); // 트리거는 throw 하지 않는다
-        expect(generateContent).not.toHaveBeenCalled();
+        expect(generateAiText).not.toHaveBeenCalled();
         expect(sendDiscordAlert).not.toHaveBeenCalled();
         expect(mockUpdate).not.toHaveBeenCalled();
     });
 
-    it("레이트리밋 저장소 장애(failClosed 거부)에도 Gemini 를 부르지 않는다", async () => {
+    it("레이트리밋 저장소 장애(failClosed 거부)에도 AI 를 부르지 않는다", async () => {
         checkRateLimitByUid.mockRejectedValue(Object.assign(new Error("unavailable"), { code: "unavailable" }));
 
         await fire("emp-1");
-        expect(generateContent).not.toHaveBeenCalled();
+        expect(generateAiText).not.toHaveBeenCalled();
     });
 
     it("비로그인 문의(public-inquiry)도 면제하지 않고 공용 상한(publicInquiryDraft)으로 센다", async () => {
-        // 콜러블의 이메일 상한은 이메일만 바꾸면 우회된다 — Gemini 비용의 마지막 방어선은 여기다.
+        // 콜러블의 이메일 상한은 이메일만 바꾸면 우회된다 — AI 비용의 마지막 방어선은 여기다.
         await fire("public-inquiry");
 
         expect(checkRateLimitByUid).toHaveBeenCalledWith(
             "publicInquiryDraft", "public-inquiry", 5, 3600, { failClosed: true },
         );
-        expect(generateContent).toHaveBeenCalledTimes(1);
+        expect(generateAiText).toHaveBeenCalledTimes(1);
     });
 
-    it("비로그인 문의 공용 상한을 넘으면 Gemini·Discord 를 건너뛴다", async () => {
+    it("비로그인 문의 공용 상한을 넘으면 AI·Discord 를 건너뛴다", async () => {
         checkRateLimitByUid.mockRejectedValue(Object.assign(new Error("요청이 너무 많습니다."), { code: "resource-exhausted" }));
 
         await fire("public-inquiry");
-        expect(generateContent).not.toHaveBeenCalled();
+        expect(generateAiText).not.toHaveBeenCalled();
         expect(sendDiscordAlert).not.toHaveBeenCalled();
     });
 

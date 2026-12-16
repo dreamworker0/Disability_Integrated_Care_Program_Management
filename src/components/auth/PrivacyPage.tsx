@@ -82,7 +82,8 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📄 증빙서류 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
                                     <li>증빙서류(고유번호증/사업자등록증)는 기관 신청 심사 목적으로만 사용됩니다.</li>
-                                    <li>Google Gemini API를 통해 AI가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
+                                    <li>Anthropic Claude API(장애 시 Google Gemini API)를 통해 AI가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
+                                    <li>&apos;AI에게 묻기&apos; 질문과 &apos;의견 보내기&apos; 내용(첨부 이미지 포함)도 답변 작성을 위해 같은 AI로 전달됩니다.</li>
                                     <li>업로드된 사본은 Firebase Storage에 암호화되어 저장되며, <strong>심사 완료 후 30일 경과 시 자동 삭제</strong>됩니다.</li>
                                 </ul>
                             </div>

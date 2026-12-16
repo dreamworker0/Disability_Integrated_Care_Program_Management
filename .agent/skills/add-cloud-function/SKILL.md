@@ -193,7 +193,7 @@ const value = process.env.MY_CONFIG_VALUE;
 
 API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cloud-functions 룰 §5](../../rules/cloud-functions.md)):
 
-1. **정의**: 여러 함수가 공유하는 시크릿은 `functions/src/utils/secretParams.ts`에 단일 정의(현재 `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`). 단일 모듈 전용은 그 모듈에서 정의(`GEMINI_API_KEY` → askAI·ocrDocument 등, `TOSS_SECRET_KEY` → confirmPayment).
+1. **정의**: 여러 함수가 공유하는 시크릿은 `functions/src/utils/secretParams.ts`에 단일 정의(현재 `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`, AI 키 `ANTHROPIC_API_KEY`·`GEMINI_API_KEY` — AI 를 부르는 함수는 `secrets: AI_SECRETS` 와 `aiKeys()` 를 쓴다). 단일 모듈 전용은 그 모듈에서 정의(`TOSS_SECRET_KEY` → confirmPayment). AI 호출은 SDK 를 직접 쓰지 말고 `utils/aiText.ts` 의 `generateAiText` 로 — Claude 가 기본, 실패 시 Gemini 가 대신 답한다.
 
     ```ts
     import { defineSecret } from "firebase-functions/params";

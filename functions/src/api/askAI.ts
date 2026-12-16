@@ -2,15 +2,14 @@
  * askAI — AI에게 물어보기 Cloud Function
  *
  * FAQ 데이터 + 사용 설명서를 컨텍스트로 활용하여
- * Gemini flash-lite로 사용자 질문에 답변한다.
+ * Claude Haiku 로 사용자 질문에 답변한다(실패 시 Gemini flash-lite — utils/aiText.ts).
+ * 사용자가 답을 기다리고 매번 FAQ 전체를 싣는 호출이라 가장 싸고 빠른 등급(`fast`)을 쓴다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
-import { createGeminiClient } from "../utils/gemini";
+import { generateAiText } from "../utils/aiText";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 /**
  * 사용 설명서 요약 텍스트 (manualSections.ts의 핵심 내용을 축약)
@@ -43,7 +42,7 @@ export const askAI = onCall(
         memory: "256MiB",
         enforceAppCheck: true,
         cors: true,
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     async (request) => {
         // 인증 확인
@@ -98,17 +97,18 @@ ${MANUAL_SUMMARY}
 
 답변:`;
 
-            const ai = createGeminiClient(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts: [{ text: prompt }] }],
-                config: {
-                    maxOutputTokens: 500,
-                    temperature: 0.3,
-                },
+            // 함수 제한 시간 30s — Claude 는 재시도 없이 12s 만 기다리고, 넘으면 Gemini 가 대신 답한다.
+            const { text } = await generateAiText({
+                label: "[askAI]",
+                tier: "fast",
+                parts: [{ text: prompt }],
+                maxTokens: 1024,
+                keys: aiKeys(),
+                claude: { timeoutMs: 12_000, maxRetries: 0 },
+                geminiConfig: { maxOutputTokens: 500, temperature: 0.3 },
             });
 
-            const answer = response.text?.trim() || "죄송합니다, 답변을 생성하지 못했습니다. '건의하기'를 통해 개발자에게 직접 문의해주세요.";
+            const answer = text || "죄송합니다, 답변을 생성하지 못했습니다. '건의하기'를 통해 개발자에게 직접 문의해주세요.";
 
             return { answer };
         } catch (err: unknown) {

@@ -1,12 +1,12 @@
 /**
- * orgDocumentOcr — 기관 증빙 서류 OCR 코어 (Gemini)
+ * orgDocumentOcr — 기관 증빙 서류 OCR 코어 (Claude Sonnet, 실패 시 Gemini — utils/aiText.ts)
  *
  * ocrDocument(콜러블 · superAdmin 'AI 재분석')과 autoApproveOrgApplication(트리거)이
  * 동일한 판별 로직을 공유하도록 프롬프트·다운로드·파싱을 이 모듈로 단일화한다.
  * 인증·Rate Limit·경로 인가는 호출자(콜러블)의 책임이며 여기서는 순수 OCR 만 수행한다.
  */
 import { getStorage } from "firebase-admin/storage";
-import { createGeminiClient } from "./gemini";
+import { AiKeys, generateAiText } from "./aiText";
 
 /**
  * 서류 종류 폐쇄 목록. 모델이 자유 문자열(documentType)로 답하면 표기 흔들림 때문에
@@ -158,19 +158,19 @@ function normalizeEntityType(value: unknown): OrgEntityType {
 }
 
 /**
- * Gemini 로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고, 신청 기관명과 대조한다.
+ * AI 로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고, 신청 기관명과 대조한다.
+ * 판독 결과가 자동 승인을 가르므로 정확도 등급(`quality` = Claude Sonnet)을 쓴다.
  * @param base64Data 서류 이미지 base64 (data: prefix 제외)
  * @param mimeType 이미지 MIME 타입
  * @param orgName 신청한 기관명 (대조 기준)
- * @param apiKey Gemini API 키 (호출자가 defineSecret 값으로 주입)
+ * @param keys Claude·Gemini API 키 (호출자가 defineSecret 값으로 주입)
  */
 export async function analyzeOrgDocument(
     base64Data: string,
     mimeType: string,
     orgName: unknown,
-    apiKey: string,
+    keys: AiKeys,
 ): Promise<OcrResult> {
-    const ai = createGeminiClient(apiKey);
 
     const prompt = `이 이미지는 비영리 기관이 제출한 증빙 서류로 추정되는 문서입니다.
 실제로는 전혀 다른 서류(신분증, 통장사본, 영수증, 안내문 등)이거나 알아볼 수 없는 사진일 수도 있습니다.
@@ -197,28 +197,22 @@ export async function analyzeOrgDocument(
 
 확인할 수 없는 값은 null로 표시하세요.`;
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        // JSON 강제 — 모델이 항상 유효한 JSON 만 응답하도록 해 파싱 실패율을 낮춘다.
-        // (아래 정규식 매칭은 방어적 폴백으로 유지)
-        config: { responseMimeType: "application/json" },
-        contents: [
-            {
-                role: "user",
-                parts: [
-                    {
-                        inlineData: {
-                            mimeType,
-                            data: base64Data,
-                        },
-                    },
-                    { text: prompt },
-                ],
-            },
+    // 호출부 제한 시간은 모두 120s — Claude 한 번(30s)과 재시도 1회 뒤에도 Gemini 예비 호출이 들어갈 여유를 둔다.
+    const { text } = await generateAiText({
+        label: "[orgDocumentOcr]",
+        tier: "quality",
+        parts: [
+            { inlineData: { mimeType, data: base64Data } },
+            { text: prompt },
         ],
+        maxTokens: 1024,
+        keys,
+        claude: { timeoutMs: 30_000, maxRetries: 1 },
+        // Gemini 예비 호출은 예전처럼 JSON 을 강제한다. Claude 는 프롬프트 지시로 JSON 만 답하며,
+        // 아래 정규식 매칭이 코드 펜스 등 군더더기를 걸러 낸다.
+        geminiConfig: { responseMimeType: "application/json" },
     });
 
-    const text = response.text?.trim() || "";
 
     const result: OcrResult = {
         documentType: null,

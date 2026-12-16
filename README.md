@@ -127,7 +127,8 @@ SENTRY_DSN_FUNCTIONS=...
 같은 키가 남아 있으면 배포가 실패한다 (`functions/src/utils/secretParams.ts` 주석 참고):
 
 ```
-GEMINI_API_KEY        # OCR·AI (ocrDocument, askAI 등)
+ANTHROPIC_API_KEY     # OCR·AI 기본 (Claude — ocrDocument, askAI 등, utils/aiText.ts)
+GEMINI_API_KEY        # OCR·AI 예비 (Claude 실패 시 Gemini)
 TOSS_SECRET_KEY       # 토스페이먼츠 결제 승인 (confirmPayment)
 GMAIL_APP_PASSWORD    # Gmail SMTP 앱 비밀번호
 ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
