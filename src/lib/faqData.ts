@@ -409,7 +409,7 @@ export const FAQ_ITEMS: FAQItem[] = [
 ];
 
 /**
- * FAQ 데이터를 Gemini 프롬프트용 텍스트로 변환
+ * FAQ 데이터를 AI 프롬프트용 텍스트로 변환
  */
 export function buildFaqPromptText(): string {
     return FAQ_ITEMS.map((item) =>

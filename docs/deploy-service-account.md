@@ -39,7 +39,7 @@
 | Functions — Firestore 트리거 | 5개 (`setCustomClaims` 등) | **Eventarc + Pub/Sub** |
 | Functions — 스케줄러 | 7개 (`backupFirestore` 등) | **Cloud Scheduler + Pub/Sub** |
 | Functions — Auth 트리거 | 없음 — 1세대 `onUserDelete` 는 2026-12-08 Node 24 전환 때 스케줄러 `anonymizeDeletedAuthUsers` 로 바뀌었다 | (1세대 함수는 nodejs24 를 지원하지 않는다) |
-| Functions — 비밀 4개 | `ALIMTALK_PROXY_TOKEN`, `GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `TOSS_SECRET_KEY` | **Secret Manager** — 배포 시 런타임 SA 에 접근 권한을 부여해야 한다 |
+| Functions — 비밀 5개 | `ALIMTALK_PROXY_TOKEN`, `ANTHROPIC_API_KEY`(2026-12-16 추가), `GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `TOSS_SECRET_KEY` | **Secret Manager** — 배포 시 런타임 SA 에 접근 권한을 부여해야 한다 |
 
 `HOLIDAY_API_KEY` 는 `defineString` 파라미터로 `.env` 에서 오므로 Secret Manager 와 무관하다.
 

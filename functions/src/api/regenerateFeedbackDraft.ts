@@ -1,41 +1,17 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
-import { createGeminiClient } from "../utils/gemini";
+import { AiPart, generateAiText } from "../utils/aiText";
+import { DRAFT_RESPONSE_SCHEMA, isUsableDraftResponse, parseDraftResponse } from "../utils/feedbackDraftResponse";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFaqPromptText } from "../utils/faqData";
 import { buildDraftStyleExamplesText } from "../utils/feedbackDraftExamples";
 import { getServiceUrl } from "../utils/serviceUrls";
 import { loadFeedbackImageParts } from "../utils/feedbackImage";
 
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
-/** Gemini 응답 JSON 파싱 */
-function parseAiResponse(text: string): {
-    faqId: string | null;
-    confidence: number;
-    draft: string;
-} {
-    const defaults = { faqId: null, confidence: 0, draft: "" };
-
-    try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
-        if (!jsonMatch) return defaults;
-
-        const parsed = JSON.parse(jsonMatch[0]);
-        return {
-            faqId: parsed.faqId ?? parsed.faqIndex ?? null,
-            confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0,
-            draft: parsed.draft || "",
-        };
-    } catch {
-        console.error("[regenerateFeedbackDraft] JSON 파싱 실패:", text);
-        return defaults;
-    }
-}
-
 export const regenerateFeedbackDraft = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: [geminiApiKey] },
+    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: AI_SECRETS },
     async (request) => {
         // 인증 확인
         if (!request.auth) {
@@ -74,7 +50,7 @@ export const regenerateFeedbackDraft = onCall(
             // 2. 답변 말투 예시 — 다른 기관의 실제 건의·답변은 넣지 않는다(utils/feedbackDraftExamples.ts)
             const pastExamples = buildDraftStyleExamplesText();
 
-            // 3. Gemini 프롬프트 구성
+            // 3. AI 프롬프트 구성
             const prompt = `당신은 '장애인통합돌봄 기록관리' 앱의 고객 지원 담당자입니다.
 사용자의 의견에 친절하고 비전문가도 쉽게 이해할 수 있는 일상적인 언어로 답변 초안을 작성해주세요.
 
@@ -102,7 +78,7 @@ ${pastExamples}
 
 매칭되는 FAQ가 없다면 faqId를 null로 설정하세요.`;
 
-            // 4. 첨부 이미지 처리 및 Gemini API 호출
+            // 4. 첨부 이미지 처리 및 AI 호출 (Claude Sonnet, 실패 시 Gemini — generateFeedbackDraft 와 같은 등급)
             // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
             // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
             const imageParts = await loadFeedbackImageParts(
@@ -110,20 +86,24 @@ ${pastExamples}
                 data.authorUid,
                 "[regenerateFeedbackDraft]",
             );
-            interface GeminiPart {
-                text?: string;
-                inlineData?: { data: string; mimeType: string };
-            }
-            const parts: GeminiPart[] = [{ text: prompt }, ...imageParts];
+            const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            const ai = createGeminiClient(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts }],
+            // 함수 제한 시간 60s — superAdmin 이 화면에서 기다린다. Claude 20s + Gemini 30s.
+            const { text } = await generateAiText({
+                label: "[regenerateFeedbackDraft]",
+                tier: "quality",
+                parts,
+                maxTokens: 2048,
+                keys: aiKeys(),
+                claude: { timeoutMs: 20_000 },
+                gemini: { timeoutMs: 30_000 },
+                jsonSchema: DRAFT_RESPONSE_SCHEMA,
+                geminiConfig: { responseMimeType: "application/json" },
+                accept: isUsableDraftResponse,
             });
-
-            const text = response.text?.trim() || "";
-            const result = parseAiResponse(text);
+            // 해석할 수 없으면 기존 초안을 빈 초안으로 덮어쓰지 않고 실패로 알린다.
+            const result = parseDraftResponse(text);
+            if (!result) throw new Error("AI 응답을 초안으로 해석하지 못함");
 
             // 5. Firestore 업데이트
             await docRef.update({

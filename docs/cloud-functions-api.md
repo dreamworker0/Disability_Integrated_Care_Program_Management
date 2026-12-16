@@ -25,11 +25,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | 비영리 증빙 서류를 Gemini API로 OCR 처리하여 기관 정보를 추출 |
+| **설명** | 비영리 증빙 서류를 AI(Claude Sonnet, 실패 시 Gemini)로 OCR 처리하여 기관 정보를 추출 |
 | **필수 파라미터** | `storagePath` (string) 또는 `imageBase64` (string) 중 하나 필수. 선택: `mimeType` (string) |
 | **응답 형식** | `{ orgName, bizNumber, repName, address, phone, isNonProfit, orgType, confidence, raw }` |
 | **권한 요구사항** | 인증된 사용자 (로그인 필수) |
-| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. 이미지 크기 최대 5MB |
+| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. 이미지 크기 최대 5MB |
 
 ---
 
@@ -90,11 +90,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | AI 도우미 — FAQ + 사용 설명서 기반으로 Gemini flash-lite가 사용자 질문에 답변 |
+| **설명** | AI 도우미 — FAQ + 사용 설명서 기반으로 Claude Haiku(실패 시 Gemini flash-lite)가 사용자 질문에 답변 |
 | **필수 파라미터** | `question` (string, 최대 500자) |
 | **응답 형식** | `{ answer: string }` |
 | **권한 요구사항** | 인증된 사용자 (로그인 필수) |
-| **비고** | `timeout: 30s`, `enforceAppCheck: true`, `cors: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 분당 5회 |
+| **비고** | `timeout: 30s`, `enforceAppCheck: true`, `cors: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit: 분당 5회 |
 
 ---
 
@@ -107,7 +107,7 @@
 | **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
 | **응답 형식** | `{ success: true, orgId, uniqueNumberImageUrl }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
-| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`, `secrets: [GEMINI_API_KEY]`. Rate Limit: 동일 이메일로 시간당 6회 + OCR 전역 300회/일. 파일 크기 5MB 제한 |
+| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit: 동일 이메일로 시간당 6회 + OCR 전역 300회/일. 파일 크기 5MB 제한 |
 | **접수 전 서류 검증** | 업로드·문서 생성 **이전에** OCR(`analyzeOrgDocument`) → 정책 판정(`utils/orgDocumentPolicy.evaluateOrgDocument`). `block`(판독 불가 · 인정되지 않는 서류 · 영리 사업자)이면 `failed-precondition` 으로 거부하고 Storage·Firestore에 **아무것도 남기지 않는다**. `pass`/`review` 면 종전대로 `pending` 문서를 생성하되 OCR 결과를 `aiVerifyDetail` 에 함께 저장해 `autoApproveOrgApplication` 이 재분석 없이 재사용한다. OCR 자체가 실패하면 차단하지 않고 접수한다 |
 | **자동 승인(`pass`) 조건** | 비영리 판별 + 기관명 일치 + (고유번호 추출 **또는** 서류가 고유번호증 자체). 번호를 못 읽은 건은 `autoApproveOrgApplication` 이 기관명으로 중복 검사한다(`organizations` 에 `name`+`status` 복합 인덱스 필요) |
 
@@ -136,7 +136,7 @@
 | **필수 파라미터** | (트리거 — 파라미터 없음) |
 | **응답 형식** | (반환값 없음, Firestore `feedbacks` 문서에 `aiDraft`, `aiMatchedFaqId`, `aiConfidence` 필드 업데이트) |
 | **권한 요구사항** | (트리거 — 권한 검사 없음) |
-| **비고** | `timeout: 90s`, `memory: 512MiB`, secrets: `GEMINI_API_KEY`. 실패 시 기본 초안 저장. 첨부 이미지가 있으면 멀티모달 분석 |
+| **비고** | `timeout: 90s`, `memory: 512MiB`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. 실패 시 기본 초안 저장. 첨부 이미지가 있으면 멀티모달 분석 |
 
 ---
 
@@ -149,7 +149,7 @@
 | **필수 파라미터** | `feedbackId` (string) |
 | **응답 형식** | `{ success: true, faqId, confidence, draft }` |
 | **권한 요구사항** | `superAdmin` 전용 |
-| **비고** | `timeout: 60s`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. 첨부 이미지 멀티모달 분석 포함 |
+| **비고** | `timeout: 60s`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. 첨부 이미지 멀티모달 분석 포함 |
 
 ---
 
@@ -448,7 +448,8 @@
 
 | Secret 이름 | 사용 함수 |
 |-------------|----------|
-| `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft`, `submitOrgApplication`, `autoApproveOrgApplication` |
+| `ANTHROPIC_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft`, `submitOrgApplication`, `autoApproveOrgApplication` — 기본 AI(Claude). `utils/aiText.ts` |
+| `GEMINI_API_KEY` | 위와 같은 함수 — Claude 실패 시 예비 AI(Gemini) |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
 | `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled`, `autoApproveOrgApplication` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication`, `sendFeedbackReply` |

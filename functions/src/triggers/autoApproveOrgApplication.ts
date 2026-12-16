@@ -38,7 +38,7 @@ import { getFirestore, FieldValue, type Firestore } from "firebase-admin/firesto
 import { analyzeOrgDocument, downloadFileAsBase64, isOrgNameMatch, type OcrResult } from "../utils/orgDocumentOcr";
 import { evaluateOrgDocument, OCR_SKIPPED_DAILY_CAP } from "../utils/orgDocumentPolicy";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
-import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
+import { AI_SECRETS, aiKeys, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
 import { certificatePathOf } from "../utils/certificatePath";
 import { allocateInviteCode, generateInviteCodeCandidate, inviteCodeFields } from "../utils/inviteCode";
@@ -124,7 +124,7 @@ function defaultDeps(): AutoApproveDeps {
         db: getFirestore(),
         downloadFile: downloadFileAsBase64,
         analyze: (base64, mimeType, orgName) =>
-            analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value()),
+            analyzeOrgDocument(base64, mimeType, orgName, aiKeys()),
         sendSideEffects: sendApprovalSideEffects,
         reportError: captureError,
         generateInviteCode: generateInviteCodeCandidate,
@@ -294,7 +294,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
         memory: "512MiB",
         timeoutSeconds: 120,
         // minInstances 미지정 = 0 유지 (상시 워밍 512MiB 재도입 금지 — do-not-reintroduce R4)
-        secrets: [GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
+        secrets: [...AI_SECRETS, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
     },
     async (event) => {
         const after = event.data?.data();

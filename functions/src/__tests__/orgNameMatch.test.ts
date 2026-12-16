@@ -6,17 +6,18 @@
  * 최소 길이·길이 비율을 만족할 때만 인정한다.
  */
 jest.mock("firebase-admin/storage", () => ({ getStorage: jest.fn() }));
-const mockGenerateContent = jest.fn();
-jest.mock("@google/genai", () => ({
-    GoogleGenAI: class {
-        models = { generateContent: (...a: unknown[]) => mockGenerateContent(...a) };
-    },
+const mockGenerateAiText = jest.fn();
+jest.mock("../utils/aiText", () => ({
+    ...jest.requireActual("../utils/aiText"),
+    generateAiText: (...a: unknown[]) => mockGenerateAiText(...a),
 }));
 
 import {
     analyzeOrgDocument,
     coreOrgName,
     isOrgNameMatch,
+    ORG_DOCUMENT_RESPONSE_SCHEMA,
+    OrgDocumentOcrParseError,
 } from "../utils/orgDocumentOcr";
 
 describe("coreOrgName — 법인격 표기·공백·구두점 제거", () => {
@@ -70,7 +71,8 @@ describe("isOrgNameMatch", () => {
 
 describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", () => {
     async function analyzeWith(extractedName: string, orgName: string) {
-        mockGenerateContent.mockResolvedValue({
+        mockGenerateAiText.mockResolvedValue({
+            provider: "claude",
             text: JSON.stringify({
                 documentType: "고유번호증",
                 documentCategory: "고유번호증",
@@ -82,7 +84,7 @@ describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", ()
             }),
         });
         jest.spyOn(console, "log").mockImplementation(() => undefined);
-        return analyzeOrgDocument("BASE64", "image/jpeg", orgName, "key");
+        return analyzeOrgDocument("BASE64", "image/jpeg", orgName, { anthropic: "a", gemini: "g" });
     }
 
     afterEach(() => jest.restoreAllMocks());
@@ -97,5 +99,28 @@ describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", ()
         const r = await analyzeWith("사회복지법인 행복복지관", "행복복지관");
         expect(r.nameMatch).toBe(true);
         expect(r.aiVerified).toBe(true);
+    });
+
+    it("해석할 수 없는 응답은 '판독 불가'가 아니라 OCR 실패로 던진다 (정상 신청이 거부되지 않게)", async () => {
+        mockGenerateAiText.mockResolvedValue({ provider: "gemini", text: "판독 결과를 정리하지 못했습니다" });
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        await expect(
+            analyzeOrgDocument("BASE64", "image/jpeg", "행복복지관", { anthropic: "a", gemini: "g" }),
+        ).rejects.toBeInstanceOf(OrgDocumentOcrParseError);
+    });
+
+    it("자동 승인을 가르는 판독이라 정확도 등급(quality)으로 서류와 키를 넘긴다", async () => {
+        await analyzeWith("행복복지관", "행복복지관");
+        expect(mockGenerateAiText).toHaveBeenCalledWith(expect.objectContaining({
+            tier: "quality",
+            keys: { anthropic: "a", gemini: "g" },
+            parts: expect.arrayContaining([{ inlineData: { mimeType: "image/jpeg", data: "BASE64" } }]),
+            jsonSchema: ORG_DOCUMENT_RESPONSE_SCHEMA,
+            geminiConfig: { responseMimeType: "application/json" },
+        }));
+        // Claude 답이 JSON 이 아니면 Gemini 로 넘기도록 accept 를 건다
+        const { accept } = mockGenerateAiText.mock.calls[0][0] as { accept: (t: string) => boolean };
+        expect(accept('{"legible": true}')).toBe(true);
+        expect(accept("설명문")).toBe(false);
     });
 });

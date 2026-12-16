@@ -1,5 +1,5 @@
 /**
- * feedbackImage — 피드백 첨부 이미지를 Gemini 요청에 실을 수 있게 안전하게 읽어 온다.
+ * feedbackImage — 피드백 첨부 이미지를 AI(Claude·Gemini) 요청에 실을 수 있게 안전하게 읽어 온다.
  *
  * ## 왜 이 파일이 있는가
  *
