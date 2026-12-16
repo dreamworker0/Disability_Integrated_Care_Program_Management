@@ -13,6 +13,13 @@
  *   (도구가 없으면 사고하지 않는다). 둘 다 effort `high` 이하에서만 받으며, 기본값이 그 범위다.
  * - **샘플링 값 없음**: Haiku 5.5·Sonnet 5.5 는 `temperature` 등 기본값이 아닌 샘플링 값을 400 으로
  *   거절한다. Gemini 예비 호출에만 예전 설정을 그대로 넘긴다.
+ * - **JSON 을 받아야 하는 호출**(OCR·피드백 초안)은 `jsonSchema` 로 Claude 에 형식을 강제하고
+ *   (structured outputs — Gemini 의 `responseMimeType: "application/json"` 에 해당), `accept` 로 한 번 더
+ *   확인한다. 형식이 맞지 않거나 `max_tokens` 로 잘린 답은 "답을 못 준 것"으로 보고 Gemini 로 넘긴다.
+ *   PR #138 리뷰: OCR 답이 깨지면 정상 신청이 '판독 불가'로 거부되는 경로가 있었다.
+ * - **시간 제한**: Claude 는 재시도 없이 정한 시간만 기다리고, Gemini 에도 상한을 둔다. 둘을 더해도
+ *   함수 제한 시간 안에 들어와야 호출부의 실패 처리(기본 초안 저장 등)가 돌 수 있다. SDK 는 타임아웃도
+ *   재시도하므로 재시도를 켜면 Claude 단계가 두 배로 늘어난다(PR #138 리뷰).
  *
  * 입력 형식은 Gemini 의 parts(`{text}` / `{inlineData}`)를 그대로 쓴다 — 기존 호출부와
  * `loadFeedbackImageParts` 가 이미 이 모양이라, Claude 용으로는 여기서만 바꿔 싣는다.
@@ -49,12 +56,17 @@ export interface AiTextRequest {
     maxTokens: number;
     keys: AiKeys;
     /**
-     * Claude 한 번 시도의 제한 시간과 재시도 횟수. 함수 제한 시간 안에 Gemini 예비 호출이 들어갈
-     * 여유를 남기도록 호출부마다 정한다.
+     * 각 단계의 제한 시간. `claude.timeoutMs + gemini.timeoutMs` 에 앞뒤 작업 시간을 더해도 함수 제한
+     * 시간 안에 들어오게 호출부마다 정한다. Claude 는 재시도하지 않는다(머리말 '시간 제한').
      */
-    claude: { timeoutMs: number; maxRetries: number };
+    claude: { timeoutMs: number };
+    gemini: { timeoutMs: number };
     /** Gemini 예비 호출에만 넘기는 설정(예전 동작 유지용). */
     geminiConfig?: { maxOutputTokens?: number; temperature?: number; responseMimeType?: string };
+    /** Claude 응답 형식을 강제할 JSON 스키마(structured outputs). */
+    jsonSchema?: Record<string, unknown>;
+    /** Claude 답을 쓸 수 있는지 확인. false 면 Gemini 로 넘긴다. */
+    accept?: (text: string) => boolean;
 }
 
 export interface AiTextResult {
@@ -103,16 +115,15 @@ async function callClaude(req: AiTextRequest): Promise<string> {
     if (!apiKey) throw new UnsupportedForClaudeError("ANTHROPIC_API_KEY 가 비어 있음");
 
     const content = toClaudeContent(req.parts);
-    const client = new Anthropic({
-        apiKey,
-        timeout: req.claude.timeoutMs,
-        maxRetries: req.claude.maxRetries,
-    });
+    const client = new Anthropic({ apiKey, timeout: req.claude.timeoutMs, maxRetries: 0 });
     const response = await client.messages.create({
         model: CLAUDE_MODELS[req.tier],
         max_tokens: req.maxTokens,
         thinking: thinkingFor(req.tier),
         messages: [{ role: "user", content }],
+        ...(req.jsonSchema
+            ? { output_config: { format: { type: "json_schema" as const, schema: req.jsonSchema } } }
+            : {}),
     });
 
     if (response.stop_reason === "refusal") {
@@ -124,6 +135,9 @@ async function callClaude(req: AiTextRequest): Promise<string> {
         .join("")
         .trim();
     if (!text) throw new ClaudeNoAnswerError(`빈 응답(stop_reason=${response.stop_reason})`);
+    // 잘린 답은 JSON 이면 깨져 있고, 글이면 문장 중간에서 끊긴다 — Gemini 로 다시 받는다.
+    if (response.stop_reason === "max_tokens") throw new ClaudeNoAnswerError("max_tokens 로 잘린 응답");
+    if (req.accept && !req.accept(text)) throw new ClaudeNoAnswerError("요구한 형식이 아닌 응답");
     return text;
 }
 
@@ -132,9 +146,34 @@ async function callGemini(req: AiTextRequest): Promise<string> {
     const response = await ai.models.generateContent({
         model: GEMINI_FALLBACK_MODEL,
         contents: [{ role: "user", parts: req.parts }],
-        ...(req.geminiConfig ? { config: req.geminiConfig } : {}),
+        config: { ...req.geminiConfig, abortSignal: AbortSignal.timeout(req.gemini.timeoutMs) },
     });
     return response.text?.trim() || "";
+}
+
+/**
+ * AI 응답에서 JSON 객체 하나를 꺼낸다. 못 꺼내면 null.
+ *
+ * 코드 펜스(```json)를 벗기고 통째로 파싱해 본 뒤, 안 되면 첫 `{` 부터 마지막 `}` 까지를 파싱한다.
+ * 예전 `/\{[\s\S]*?\}/` 는 첫 `}` 에서 끊겨, 답변 글에 `}` 가 들어 있으면 JSON 이 깨졌다.
+ */
+export function parseJsonObject(text: string): Record<string, unknown> | null {
+    const unfenced = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    const candidates = [unfenced];
+    const start = unfenced.indexOf("{");
+    const end = unfenced.lastIndexOf("}");
+    if (start >= 0 && end > start) candidates.push(unfenced.slice(start, end + 1));
+    for (const candidate of candidates) {
+        try {
+            const parsed: unknown = JSON.parse(candidate);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                return parsed as Record<string, unknown>;
+            }
+        } catch {
+            // 다음 후보
+        }
+    }
+    return null;
 }
 
 /** 로그용 실패 사유 — 요청 본문(개인정보가 섞일 수 있음)은 싣지 않는다. */

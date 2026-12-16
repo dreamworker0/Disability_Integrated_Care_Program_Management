@@ -30,8 +30,17 @@
    `askAI` 의 `temperature: 0.3` 은 Gemini 예비 호출에만 남았다.
 5. **서버측 거절 폴백(`fallbacks`) 파라미터는 쓰지 않는다.** Sonnet 5.5 의 폴백 모델은 `between_tools` 를 받지 않고,
    거절은 어차피 Gemini 예비 처리가 받는다.
-6. **Claude 제한 시간은 호출부마다 함수 제한 시간 안에 Gemini 가 들어갈 여유를 남겨 정한다.**
-   askAI 12s·재시도 0(함수 30s), 초안 트리거 30s·재시도 1(90s), 초안 재생성 25s·재시도 0(60s), OCR 30s·재시도 1(120s).
+6. **Claude 는 재시도하지 않고, Gemini 에도 시간 상한을 둔다.** SDK 는 타임아웃도 재시도해서, 재시도를 켜면
+   Claude 장애 때 Claude 단계가 두 배로 늘어 Gemini 몫을 먹는다. 그러면 함수가 강제 종료돼 호출부의 실패 처리
+   (피드백 초안의 기본 초안 저장 등)가 돌지 못한다(PR #138 리뷰). 두 상한의 합이 함수 제한 시간 안에 여유 있게
+   들어오도록 정했다 — askAI 12s+14s(함수 30s), 초안 트리거 25s+40s(90s), 초안 재생성 20s+30s(60s),
+   OCR 35s+50s(120s).
+7. **JSON 을 받아야 하는 호출은 Claude 에 형식을 강제한다(structured outputs).** Gemini 의
+   `responseMimeType: "application/json"` 에 해당한다. 그래도 해석되지 않거나 `max_tokens` 로 잘린 답은 Gemini 로 넘긴다.
+   마지막까지 해석하지 못한 응답은 **실패로 처리한다**:
+   - OCR: '판독 불가'가 아니라 OCR 실패(`OrgDocumentOcrParseError`)다. 신청은 접수되고 자동 승인은 pending 으로 남는다.
+     예전에는 해석 실패가 `legible=false` 로 남아 정상 신청이 "다시 촬영" 안내와 함께 거부될 수 있었다(PR #138 리뷰).
+   - 피드백 초안: 트리거는 기본 초안을 저장하고, 재생성은 기존 초안을 덮어쓰지 않고 오류를 돌려준다.
 
 ## 결과
 

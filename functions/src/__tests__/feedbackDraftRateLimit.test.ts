@@ -110,3 +110,24 @@ describe("generateFeedbackDraft — 작성자별 상한", () => {
         expect(checkRateLimitByUid).toHaveBeenCalledWith("feedbackDraft", "unknown", 5, 3600, { failClosed: true });
     });
 });
+
+describe("generateFeedbackDraft — AI 응답을 해석할 수 없을 때", () => {
+    it("인사말만 있는 초안 대신 기본 초안을 저장한다 (PR #138 리뷰)", async () => {
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        generateAiText.mockResolvedValueOnce({ provider: "gemini", text: "형식이 깨진 답" });
+
+        await fire("emp-1");
+
+        expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
+            aiDraft: expect.stringContaining("소중한 의견 감사합니다. 검토 후 답변드리겠습니다."),
+            aiConfidence: 0,
+        }));
+    });
+
+    it("Claude 와 Gemini 모두에 시간 상한을 걸어, 둘 다 다 써도 함수 제한 시간(90s) 안에 들어온다", async () => {
+        await fire("emp-1");
+        const req = generateAiText.mock.calls[0][0] as { claude: { timeoutMs: number }; gemini: { timeoutMs: number } };
+        // 앞의 상한 확인·Discord 알림·이미지 읽기와 기본 초안 저장 몫으로 20초 이상 남긴다
+        expect(req.claude.timeoutMs + req.gemini.timeoutMs).toBeLessThanOrEqual(70_000);
+    });
+});

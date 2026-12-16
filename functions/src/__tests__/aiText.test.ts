@@ -7,6 +7,8 @@
  *   - Claude 가 답을 못 주는 모든 경우(키 없음·지원하지 않는 첨부·API 오류·거절·빈 응답)에 Gemini 로
  *     넘어가고, Gemini 에는 예전 설정이 그대로 간다.
  *   - 실패 로그에 요청 본문(직원이 이용자 정보를 적을 수 있음)을 싣지 않는다.
+ *   - (PR #138 리뷰) JSON 을 받아야 하는 호출은 Claude 에 형식을 강제하고, 형식이 어긋나거나 잘린 답은
+ *     Gemini 로 넘긴다. Claude 는 재시도하지 않고, Gemini 에도 시간 상한을 둔다.
  */
 const mockCreate = jest.fn();
 const mockCtorArgs: unknown[] = [];
@@ -39,6 +41,7 @@ import {
     CLAUDE_MODELS,
     GEMINI_FALLBACK_MODEL,
     generateAiText,
+    parseJsonObject,
     toClaudeContent,
 } from "../utils/aiText";
 
@@ -51,7 +54,8 @@ function request(overrides: Partial<AiTextRequest> = {}): AiTextRequest {
         parts: [{ text: SECRET_PROMPT }],
         maxTokens: 500,
         keys: { anthropic: " a-key\n", gemini: "g-key" },
-        claude: { timeoutMs: 12_000, maxRetries: 0 },
+        claude: { timeoutMs: 12_000 },
+        gemini: { timeoutMs: 14_000 },
         geminiConfig: { maxOutputTokens: 500, temperature: 0.3 },
         ...overrides,
     };
@@ -87,6 +91,7 @@ describe("Claude 가 답하면 Gemini 를 부르지 않는다", () => {
             messages: [{ role: "user", content: [{ type: "text", text: SECRET_PROMPT }] }],
         });
         expect(params).not.toHaveProperty("temperature");
+        // SDK 는 타임아웃도 재시도한다 — 재시도를 켜면 Claude 단계가 두 배로 늘어 Gemini 몫을 먹는다.
         expect(mockCtorArgs[0]).toEqual({ apiKey: "a-key", timeout: 12_000, maxRetries: 0 });
         expect(mockGeminiGenerate).not.toHaveBeenCalled();
     });
@@ -102,9 +107,19 @@ describe("Claude 가 답하면 Gemini 를 부르지 않는다", () => {
         });
     });
 
-    it("max_tokens 로 끊겨도 받은 글은 쓴다 (Gemini 시절과 같은 동작)", async () => {
-        mockCreate.mockResolvedValue(claudeAnswer("앞부분", "max_tokens"));
-        await expect(generateAiText(request())).resolves.toEqual({ text: "앞부분", provider: "claude" });
+    it("jsonSchema 가 있으면 structured outputs 로 형식을 강제한다", async () => {
+        const schema = { type: "object", properties: {}, required: [], additionalProperties: false };
+        mockCreate.mockResolvedValue(claudeAnswer("{}"));
+
+        await generateAiText(request({ jsonSchema: schema }));
+
+        expect(mockCreate.mock.calls[0][0].output_config).toEqual({ format: { type: "json_schema", schema } });
+    });
+
+    it("jsonSchema 가 없으면 output_config 를 보내지 않는다", async () => {
+        mockCreate.mockResolvedValue(claudeAnswer("답"));
+        await generateAiText(request());
+        expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("output_config");
     });
 });
 
@@ -114,7 +129,7 @@ describe("Claude 가 답을 못 주면 Gemini 가 같은 입력으로 대신 답
         expect(mockGeminiGenerate).toHaveBeenCalledWith({
             model: GEMINI_FALLBACK_MODEL,
             contents: [{ role: "user", parts: req.parts }],
-            config: req.geminiConfig,
+            config: { ...req.geminiConfig, abortSignal: expect.any(AbortSignal) },
         });
         // 실패 로그에 요청 본문이 실리지 않는다
         for (const call of warn.mock.calls) {
@@ -139,6 +154,17 @@ describe("Claude 가 답을 못 주면 Gemini 가 같은 입력으로 대신 답
         await expectGeminiFallback();
     });
 
+    it("max_tokens 로 잘린 응답 — JSON 이면 깨져 있고 글이면 중간에서 끊긴다", async () => {
+        mockCreate.mockResolvedValue(claudeAnswer('{"draft": "앞부분', "max_tokens"));
+        await expectGeminiFallback();
+    });
+
+    it("accept 가 거부한 응답(요구한 형식이 아님)", async () => {
+        mockCreate.mockResolvedValue(claudeAnswer("JSON 이 아닌 설명문"));
+        await expectGeminiFallback(request({ accept: (t) => parseJsonObject(t) !== null }));
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("요구한 형식이 아닌 응답"));
+    });
+
     it("Claude 키가 비어 있으면 Claude 를 부르지 않는다", async () => {
         await expectGeminiFallback(request({ keys: { anthropic: "  ", gemini: "g-key" } }));
         expect(mockCreate).not.toHaveBeenCalled();
@@ -150,14 +176,10 @@ describe("Claude 가 답을 못 주면 Gemini 가 같은 입력으로 대신 답
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it("geminiConfig 가 없으면 config 를 넘기지 않는다", async () => {
+    it("geminiConfig 가 없어도 Gemini 에 시간 상한은 건다", async () => {
         mockCreate.mockRejectedValue(new Error("network"));
-        const req = request({ geminiConfig: undefined });
-        await generateAiText(req);
-        expect(mockGeminiGenerate).toHaveBeenCalledWith({
-            model: GEMINI_FALLBACK_MODEL,
-            contents: [{ role: "user", parts: req.parts }],
-        });
+        await generateAiText(request({ geminiConfig: undefined }));
+        expect(mockGeminiGenerate.mock.calls[0][0].config).toEqual({ abortSignal: expect.any(AbortSignal) });
     });
 
     it("Gemini 까지 실패하면 그 오류를 던진다", async () => {
@@ -178,5 +200,21 @@ describe("toClaudeContent — Gemini parts 를 Claude 블록으로", () => {
             { type: "image", source: { type: "base64", media_type: "image/png", data: "img" } },
             { type: "document", source: { type: "base64", media_type: "application/pdf", data: "pdf" } },
         ]);
+    });
+});
+
+describe("parseJsonObject", () => {
+    it.each([
+        ['{"a": 1}', { a: 1 }],
+        ['```json\n{"a": 1}\n```', { a: 1 }],
+        ['결과입니다: {"a": 1} 끝', { a: 1 }],
+        // 예전 정규식(/\{[\s\S]*?\}/)은 첫 } 에서 끊겨 이런 답을 놓쳤다
+        ['{"draft": "괄호 } 가 든 답", "b": {"c": 2}}', { draft: "괄호 } 가 든 답", b: { c: 2 } }],
+    ])("%s", (text, expected) => {
+        expect(parseJsonObject(text)).toEqual(expected);
+    });
+
+    it.each(["", "JSON 아님", '{"a": ', "[1, 2]", "null"])("해석 불가 → null: %s", (text) => {
+        expect(parseJsonObject(text)).toBeNull();
     });
 });

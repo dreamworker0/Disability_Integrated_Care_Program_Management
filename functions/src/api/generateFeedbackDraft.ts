@@ -8,6 +8,7 @@
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { AiPart, generateAiText } from "../utils/aiText";
+import { DRAFT_RESPONSE_SCHEMA, isUsableDraftResponse, parseDraftResponse } from "../utils/feedbackDraftResponse";
 import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFaqPromptText } from "../utils/faqData";
 import { buildDraftStyleExamplesText } from "../utils/feedbackDraftExamples";
@@ -19,30 +20,6 @@ import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 
 const db = getFirestore();
-
-/** AI 응답 JSON 파싱 */
-function parseAiResponse(text: string): {
-    faqId: string | null;
-    confidence: number;
-    draft: string;
-} {
-    const defaults = { faqId: null, confidence: 0, draft: "" };
-
-    try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
-        if (!jsonMatch) return defaults;
-
-        const parsed = JSON.parse(jsonMatch[0]);
-        return {
-            faqId: parsed.faqId ?? parsed.faqIndex ?? null, // 하위호환성 일시적 유지
-            confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0,
-            draft: parsed.draft || "",
-        };
-    } catch {
-        console.error("[generateFeedbackDraft] JSON 파싱 실패:", text);
-        return defaults;
-    }
-}
 
 export const generateFeedbackDraft = onDocumentCreated(
     {
@@ -176,16 +153,23 @@ ${pastExamples}
             );
             const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            // 함수 제한 시간 90s — Claude 30s·재시도 1회 뒤에도 Gemini 예비 호출이 들어갈 여유를 둔다.
+            // 함수 제한 시간 90s — 앞의 상한 확인·알림·이미지 읽기에 더해 Claude 25s + Gemini 40s 를
+            // 다 써도 아래 catch 의 기본 초안 저장이 돌 여유가 남는다(PR #138 리뷰).
             const { text } = await generateAiText({
                 label: "[generateFeedbackDraft]",
                 tier: "quality",
                 parts,
                 maxTokens: 2048,
                 keys: aiKeys(),
-                claude: { timeoutMs: 30_000, maxRetries: 1 },
+                claude: { timeoutMs: 25_000 },
+                gemini: { timeoutMs: 40_000 },
+                jsonSchema: DRAFT_RESPONSE_SCHEMA,
+                geminiConfig: { responseMimeType: "application/json" },
+                accept: isUsableDraftResponse,
             });
-            const result = parseAiResponse(text);
+            // 해석할 수 없으면 인사말만 있는 초안 대신 아래 catch 의 기본 초안을 저장한다.
+            const result = parseDraftResponse(text);
+            if (!result) throw new Error("AI 응답을 초안으로 해석하지 못함");
 
             // AI가 규칙을 놓칠 경우를 대비하여 접두어 강제 추가
             const prefix = "안녕하세요. 김종원입니다. 초안은 인공지능이 작성합니다.";

@@ -97,14 +97,15 @@ ${MANUAL_SUMMARY}
 
 답변:`;
 
-            // 함수 제한 시간 30s — Claude 는 재시도 없이 12s 만 기다리고, 넘으면 Gemini 가 대신 답한다.
+            // 함수 제한 시간 30s — Claude 12s, 넘거나 실패하면 Gemini 14s.
             const { text } = await generateAiText({
                 label: "[askAI]",
                 tier: "fast",
                 parts: [{ text: prompt }],
                 maxTokens: 1024,
                 keys: aiKeys(),
-                claude: { timeoutMs: 12_000, maxRetries: 0 },
+                claude: { timeoutMs: 12_000 },
+                gemini: { timeoutMs: 14_000 },
                 geminiConfig: { maxOutputTokens: 500, temperature: 0.3 },
             });
 
