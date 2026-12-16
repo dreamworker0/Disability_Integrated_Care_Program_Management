@@ -1,7 +1,7 @@
 /**
  * AskAIModal — 🤖 AI에게 물어보기 모달
  *
- * FAQ + 사용 설명서 기반으로 Gemini가 답변하는 간단한 질의응답 UI
+ * FAQ + 사용 설명서 기반으로 AI(Claude, 장애 시 Gemini)가 답변하는 간단한 질의응답 UI
  */
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { useDialogA11y } from '../../hooks/useDialogA11y';

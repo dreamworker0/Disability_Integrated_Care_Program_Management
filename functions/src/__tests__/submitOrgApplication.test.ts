@@ -274,7 +274,8 @@ describe("submitOrgApplication — 접수 전 서류 판별", () => {
             IMAGE_BYTES.toString("base64"),
             "application/pdf",
             "행복복지관",
-            "test-key",
+            // Claude 가 기본, 실패 시 Gemini — 두 키를 함께 넘긴다(utils/aiText.ts)
+            { anthropic: "test-key", gemini: "test-key" },
         );
     });
 });

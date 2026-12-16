@@ -39,7 +39,7 @@ checkRateLimitByUid(functionName, uid, max, windowSec)
 | 함수 유형 | 권장 한도 | 이유 |
 |----------|:--------:|------|
 | 결제/주문 | 5회/분 | 결제 남용 방지 |
-| AI API 호출 | 5회/5분 | Gemini API 비용 제어 |
+| AI API 호출 | 5회/5분 | AI API(Claude·예비 Gemini) 비용 제어 |
 | 알림톡/이메일 | 3회/시간 | 스팸 방지 + 발송 비용 |
 | 기관 가입/탈퇴 | 3~5회/시간 | 반복 호출 방지 |
 | OCR/문서 분석 | 3회/분 | 무거운 연산 보호 |
@@ -112,7 +112,7 @@ grep -rn "checkRateLimit" functions/src/
 
 > ⚠️ **트리거 예외 — 클라이언트가 쓸 수 있는 문서의 생성/쓰기 트리거가 비용·발송을 낸다면
 > 그 트리거는 사실상 공개 엔드포인트다.** 사용자는 트리거를 "호출"하지 못해도 문서를 반복
-> 생성해 **발화**시킬 수 있다. `generateFeedbackDraft`(feedbacks onCreate → Gemini + Discord)가
+> 생성해 **발화**시킬 수 있다. `generateFeedbackDraft`(feedbacks onCreate → AI + Discord)가
 > 이 구멍이었다 — 비로그인 경로(`submitPublicFeedback`)에는 상한이 있었지만 로그인 사용자의
 > `addDoc` 경로는 상한이 없었다(2026-10 수정). 이런 트리거는 **트리거 안에서** 문서의 작성자
 > 필드(rules 가 `== request.auth.uid` 로 고정한 값)를 키로 `checkRateLimitByUid(..., { failClosed: true })`
