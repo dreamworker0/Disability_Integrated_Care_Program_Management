@@ -6,7 +6,7 @@
  * 인증·Rate Limit·경로 인가는 호출자(콜러블)의 책임이며 여기서는 순수 OCR 만 수행한다.
  */
 import { getStorage } from "firebase-admin/storage";
-import { AiKeys, generateAiText } from "./aiText";
+import { AiKeys, generateAiText, parseJsonObject } from "./aiText";
 
 /**
  * 서류 종류 폐쇄 목록. 모델이 자유 문자열(documentType)로 답하면 표기 흔들림 때문에
@@ -157,6 +157,31 @@ function normalizeEntityType(value: unknown): OrgEntityType {
     return trimmed === "비영리" || trimmed === "영리" ? trimmed : "불명";
 }
 
+const nullableString = { anyOf: [{ type: "string" }, { type: "null" }] };
+
+/**
+ * Claude structured outputs 스키마 — Gemini 의 `responseMimeType: "application/json"` 과 같은 역할.
+ * 모든 속성 required + additionalProperties:false 가 요구 사항이다. 값의 정규화(목록 밖 값 처리)는
+ * 아래 normalize* 가 그대로 맡는다.
+ */
+export const ORG_DOCUMENT_RESPONSE_SCHEMA: Record<string, unknown> = {
+    type: "object",
+    properties: {
+        documentType: nullableString,
+        documentCategory: { type: "string", enum: [...ORG_DOCUMENT_CATEGORIES] },
+        entityType: { type: "string", enum: ["비영리", "영리", "불명"] },
+        legible: { type: "boolean" },
+        uniqueNumber: nullableString,
+        extractedName: nullableString,
+        address: nullableString,
+    },
+    required: ["documentType", "documentCategory", "entityType", "legible", "uniqueNumber", "extractedName", "address"],
+    additionalProperties: false,
+};
+
+/** OCR 응답을 해석하지 못함 — '판독 불가'가 아니라 OCR 실패다. 호출부의 실패 경로(접수 통과·수동 검토)로 간다. */
+export class OrgDocumentOcrParseError extends Error {}
+
 /**
  * AI 로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고, 신청 기관명과 대조한다.
  * 판독 결과가 자동 승인을 가르므로 정확도 등급(`quality` = Claude Sonnet)을 쓴다.
@@ -197,7 +222,7 @@ export async function analyzeOrgDocument(
 
 확인할 수 없는 값은 null로 표시하세요.`;
 
-    // 호출부 제한 시간은 모두 120s — Claude 한 번(30s)과 재시도 1회 뒤에도 Gemini 예비 호출이 들어갈 여유를 둔다.
+    // 호출부 제한 시간은 모두 120s — 파일 다운로드 등에 더해 Claude 35s + Gemini 50s 를 다 써도 들어온다.
     const { text } = await generateAiText({
         label: "[orgDocumentOcr]",
         tier: "quality",
@@ -207,12 +232,13 @@ export async function analyzeOrgDocument(
         ],
         maxTokens: 1024,
         keys,
-        claude: { timeoutMs: 30_000, maxRetries: 1 },
-        // Gemini 예비 호출은 예전처럼 JSON 을 강제한다. Claude 는 프롬프트 지시로 JSON 만 답하며,
-        // 아래 정규식 매칭이 코드 펜스 등 군더더기를 걸러 낸다.
+        claude: { timeoutMs: 35_000 },
+        gemini: { timeoutMs: 50_000 },
+        // 두 모델 모두 JSON 을 강제한다. Claude 답이 그래도 해석되지 않으면 Gemini 로 넘긴다.
+        jsonSchema: ORG_DOCUMENT_RESPONSE_SCHEMA,
+        accept: (t) => parseJsonObject(t) !== null,
         geminiConfig: { responseMimeType: "application/json" },
     });
-
 
     const result: OcrResult = {
         documentType: null,
@@ -227,27 +253,27 @@ export async function analyzeOrgDocument(
         legible: false,
     };
 
-    try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
-        if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            result.documentType = parsed.documentType || null;
-            result.uniqueNumber = parsed.uniqueNumber || null;
-            result.extractedName = parsed.extractedName || null;
-            result.address = parsed.address || null;
-            result.documentCategory = normalizeCategory(parsed.documentCategory);
-            result.entityType = normalizeEntityType(parsed.entityType);
-            // legible 은 모델이 빠뜨릴 수 있다. 명시적으로 false 일 때만 판독불가로 보고,
-            // 누락 시에는 "무언가 읽어냈는가"(종류/번호/기관명 중 하나)로 대신 판단한다.
-            // 초기값 false 를 그대로 두면 필드 하나 누락이 곧 접수 차단이 되어 과차단이 된다.
-            result.legible = parsed.legible === false
-                ? false
-                : result.documentCategory !== "판독불가"
-                    && !!(result.documentType || result.uniqueNumber || result.extractedName);
-        }
-    } catch (parseErr) {
-        console.error("OCR JSON 파싱 실패:", parseErr);
+    // 해석하지 못한 응답을 legible=false(=판독 불가 → 접수 거부)로 두면 안 된다. 신청자 잘못이 아니므로
+    // OCR 실패로 던져 호출부의 실패 경로(submitOrgApplication: 접수 통과, 자동 승인: pending 유지)로 보낸다.
+    // (PR #138 리뷰 — 예전에는 해석 실패가 초기값 legible=false 로 남아 정상 신청이 거부될 수 있었다)
+    const parsed = parseJsonObject(text);
+    if (!parsed) {
+        console.error("OCR JSON 파싱 실패 — OCR 실패로 처리");
+        throw new OrgDocumentOcrParseError("OCR 응답을 해석하지 못함");
     }
+    result.documentType = typeof parsed.documentType === "string" && parsed.documentType ? parsed.documentType : null;
+    result.uniqueNumber = typeof parsed.uniqueNumber === "string" && parsed.uniqueNumber ? parsed.uniqueNumber : null;
+    result.extractedName = typeof parsed.extractedName === "string" && parsed.extractedName ? parsed.extractedName : null;
+    result.address = typeof parsed.address === "string" && parsed.address ? parsed.address : null;
+    result.documentCategory = normalizeCategory(parsed.documentCategory);
+    result.entityType = normalizeEntityType(parsed.entityType);
+    // legible 은 모델이 빠뜨릴 수 있다. 명시적으로 false 일 때만 판독불가로 보고,
+    // 누락 시에는 "무언가 읽어냈는가"(종류/번호/기관명 중 하나)로 대신 판단한다.
+    // 초기값 false 를 그대로 두면 필드 하나 누락이 곧 접수 차단이 되어 과차단이 된다.
+    result.legible = parsed.legible === false
+        ? false
+        : result.documentCategory !== "판독불가"
+            && !!(result.documentType || result.uniqueNumber || result.extractedName);
 
     // 기관명 대조 — 법인격 표기를 뗀 핵심명 기준, 부분일치는 길이·비율 조건이 있을 때만 (isOrgNameMatch).
     if (typeof orgName === "string" && orgName.trim() && result.extractedName) {

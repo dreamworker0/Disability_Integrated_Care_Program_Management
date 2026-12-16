@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { AiPart, generateAiText } from "../utils/aiText";
+import { DRAFT_RESPONSE_SCHEMA, isUsableDraftResponse, parseDraftResponse } from "../utils/feedbackDraftResponse";
 import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFaqPromptText } from "../utils/faqData";
 import { buildDraftStyleExamplesText } from "../utils/feedbackDraftExamples";
@@ -8,30 +9,6 @@ import { getServiceUrl } from "../utils/serviceUrls";
 import { loadFeedbackImageParts } from "../utils/feedbackImage";
 
 const db = getFirestore();
-
-/** AI 응답 JSON 파싱 */
-function parseAiResponse(text: string): {
-    faqId: string | null;
-    confidence: number;
-    draft: string;
-} {
-    const defaults = { faqId: null, confidence: 0, draft: "" };
-
-    try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
-        if (!jsonMatch) return defaults;
-
-        const parsed = JSON.parse(jsonMatch[0]);
-        return {
-            faqId: parsed.faqId ?? parsed.faqIndex ?? null,
-            confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0,
-            draft: parsed.draft || "",
-        };
-    } catch {
-        console.error("[regenerateFeedbackDraft] JSON 파싱 실패:", text);
-        return defaults;
-    }
-}
 
 export const regenerateFeedbackDraft = onCall(
     { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: AI_SECRETS },
@@ -111,16 +88,22 @@ ${pastExamples}
             );
             const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            // 함수 제한 시간 60s — superAdmin 이 화면에서 기다리므로 Claude 는 재시도 없이 25s 만 기다린다.
+            // 함수 제한 시간 60s — superAdmin 이 화면에서 기다린다. Claude 20s + Gemini 30s.
             const { text } = await generateAiText({
                 label: "[regenerateFeedbackDraft]",
                 tier: "quality",
                 parts,
                 maxTokens: 2048,
                 keys: aiKeys(),
-                claude: { timeoutMs: 25_000, maxRetries: 0 },
+                claude: { timeoutMs: 20_000 },
+                gemini: { timeoutMs: 30_000 },
+                jsonSchema: DRAFT_RESPONSE_SCHEMA,
+                geminiConfig: { responseMimeType: "application/json" },
+                accept: isUsableDraftResponse,
             });
-            const result = parseAiResponse(text);
+            // 해석할 수 없으면 기존 초안을 빈 초안으로 덮어쓰지 않고 실패로 알린다.
+            const result = parseDraftResponse(text);
+            if (!result) throw new Error("AI 응답을 초안으로 해석하지 못함");
 
             // 5. Firestore 업데이트
             await docRef.update({
