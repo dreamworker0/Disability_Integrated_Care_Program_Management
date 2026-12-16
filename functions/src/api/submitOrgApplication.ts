@@ -6,7 +6,7 @@ import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByIp, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { analyzeOrgDocument, type OcrResult } from "../utils/orgDocumentOcr";
 import { evaluateOrgDocument, OCR_SKIPPED_DAILY_CAP } from "../utils/orgDocumentPolicy";
-import { GEMINI_API_KEY } from "../utils/secretParams";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 
 /**
  * 접수 전 OCR 총량 캡 — 로그인 없이 호출되는 공개 엔드포인트에서 Gemini 를 부르게 되므로,
@@ -89,7 +89,7 @@ async function screenDocument(
             return passthrough("ocr_capped");
         }
 
-        const ocr = await analyzeOrgDocument(base64Data, mimeType, orgName, GEMINI_API_KEY.value());
+        const ocr = await analyzeOrgDocument(base64Data, mimeType, orgName, aiKeys());
         const policy = evaluateOrgDocument(ocr, orgName);
         return {
             verdict: policy.verdict,
@@ -123,11 +123,11 @@ export const submitOrgApplication = onCall(
     {
         region: "asia-northeast3",
         memory: "512MiB",
-        // OCR(Gemini) 왕복이 요청 안으로 들어왔다 — ocrDocument 와 동일한 120s.
+        // OCR(Claude, 실패 시 Gemini) 왕복이 요청 안으로 들어왔다 — ocrDocument 와 동일한 120s.
         timeoutSeconds: 120,
         // 로그인 전 공개 엔드포인트 — App Check 로 봇 차단 (디버그 토큰 등록 완료 2026-06-11)
         enforceAppCheck: true,
-        secrets: [GEMINI_API_KEY],
+        secrets: AI_SECRETS,
     },
     wrapHandler("submitOrgApplication", async (request: CallableRequest<Partial<SubmitApplicationPayload>>) => {
         // 1. 필수 값·형식 검증 — 무엇보다 먼저. 형식이 틀린 요청(빈 본문, 숫자 이메일 등)이 아래에서

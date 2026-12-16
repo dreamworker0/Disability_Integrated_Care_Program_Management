@@ -2,25 +2,25 @@
  * generateFeedbackDraft — 의견 등록 시 AI 답변 초안 자동 생성
  *
  * Firestore `feedbacks` 컬렉션 onCreate 트리거.
- * Gemini API로 FAQ 매칭 + 고정 말투 예시 참고 + 답변 초안을 생성한다.
+ * Claude Sonnet 으로 FAQ 매칭 + 고정 말투 예시 참고 + 답변 초안을 생성한다
+ * (실패 시 Gemini — utils/aiText.ts). 말투 품질이 중요하고 건수가 적어 `quality` 등급을 쓴다.
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
-import { createGeminiClient } from "../utils/gemini";
+import { AiPart, generateAiText } from "../utils/aiText";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFaqPromptText } from "../utils/faqData";
 import { buildDraftStyleExamplesText } from "../utils/feedbackDraftExamples";
 import { sendDiscordAlert } from "../utils/discord";
 import { maskEmail, maskName } from "../utils/piiMask";
 import { getServiceUrl } from "../utils/serviceUrls";
-import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
+import { loadFeedbackImageParts } from "../utils/feedbackImage";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
-/** Gemini 응답 JSON 파싱 */
+/** AI 응답 JSON 파싱 */
 function parseAiResponse(text: string): {
     faqId: string | null;
     confidence: number;
@@ -50,7 +50,7 @@ export const generateFeedbackDraft = onDocumentCreated(
         region: "asia-northeast3",
         timeoutSeconds: 90,
         memory: "512MiB",
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     async (event) => {
         const snap = event.data;
@@ -66,12 +66,12 @@ export const generateFeedbackDraft = onDocumentCreated(
 
         // --- 작성자별 상한 ---
         // feedbacks 는 로그인 사용자가 직접 만들 수 있는 문서라, 이 트리거가 사실상 공개
-        // 엔드포인트다. 상한이 없으면 addDoc 반복으로 Gemini(이미지 최대 5장) + Discord 를
-        // 무제한 발화시킬 수 있다. 초과·저장소 장애(failClosed)면 Gemini·Discord 만 건너뛴다 —
+        // 엔드포인트다. 상한이 없으면 addDoc 반복으로 AI 호출(이미지 최대 5장) + Discord 를
+        // 무제한 발화시킬 수 있다. 초과·저장소 장애(failClosed)면 AI·Discord 만 건너뛴다 —
         // 의견 문서 자체는 남아 superAdmin 의 건의 관리 화면에서 그대로 보인다.
         //
         // 비로그인 문의(public-inquiry)도 센다. 예전에는 submitPublicFeedback 이 이미 셌다고 보고
-        // 면제했는데, 그 상한은 자기신고 이메일 기준이라 이메일만 바꾸면 Gemini 를 무제한 부를 수 있었다.
+        // 면제했는데, 그 상한은 자기신고 이메일 기준이라 이메일만 바꾸면 AI 를 무제한 부를 수 있었다.
         // 비로그인 문의는 작성자가 모두 같은 값(PUBLIC_INQUIRY_AUTHOR_UID)이라 전체 공용 상한이 된다.
         const authorUid = typeof data.authorUid === "string" && data.authorUid ? data.authorUid : "unknown";
         const limitKey = authorUid === PUBLIC_INQUIRY_AUTHOR_UID ? "publicInquiryDraft" : "feedbackDraft";
@@ -137,7 +137,7 @@ export const generateFeedbackDraft = onDocumentCreated(
             // 2. 답변 말투 예시 — 다른 기관의 실제 건의·답변은 넣지 않는다(utils/feedbackDraftExamples.ts)
             const pastExamples = buildDraftStyleExamplesText();
 
-            // 3. Gemini 프롬프트 구성
+            // 3. AI 프롬프트 구성
             const prompt = `당신은 '장애인통합돌봄 기록관리' 앱의 고객 지원 담당자입니다.
 사용자의 의견에 친절하고 비전문가도 쉽게 이해할 수 있는 일상적인 언어로 답변 초안을 작성해주세요.
 
@@ -166,7 +166,7 @@ ${pastExamples}
 
 매칭되는 FAQ가 없다면 faqId를 null로 설정하세요.`;
 
-            // 4. 첨부 이미지 처리 및 Gemini API 호출
+            // 4. 첨부 이미지 처리 및 AI 호출 (Claude, 실패 시 Gemini)
             // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
             // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
             const imageParts = await loadFeedbackImageParts(
@@ -174,15 +174,17 @@ ${pastExamples}
                 data.authorUid,
                 "[generateFeedbackDraft]",
             );
-            const parts: Array<{ text: string } | FeedbackImagePart> = [{ text: prompt }, ...imageParts];
+            const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            const ai = createGeminiClient(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts }],
+            // 함수 제한 시간 90s — Claude 30s·재시도 1회 뒤에도 Gemini 예비 호출이 들어갈 여유를 둔다.
+            const { text } = await generateAiText({
+                label: "[generateFeedbackDraft]",
+                tier: "quality",
+                parts,
+                maxTokens: 2048,
+                keys: aiKeys(),
+                claude: { timeoutMs: 30_000, maxRetries: 1 },
             });
-
-            const text = response.text?.trim() || "";
             const result = parseAiResponse(text);
 
             // AI가 규칙을 놓칠 경우를 대비하여 접두어 강제 추가

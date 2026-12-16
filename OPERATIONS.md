@@ -156,7 +156,8 @@ npx firebase-tools functions:log --only ocrDocument -n 50 --project disability-i
 
 | 에러 | 원인 | 조치 |
 |------|------|------|
-| `Gemini API quota exceeded` | AI API 일일 한도 초과 (ocrDocument·askAI 등) | Google Cloud Console → API 할당량 확인/증가 |
+| `[askAI] Claude 실패 → Gemini 로 대신 처리` 경고가 계속 찍힘 | Claude API 장애·한도·키 문제 (사용자에게는 Gemini 답이 나가 티가 안 난다) | Claude Console 에서 사용량·결제·키 상태 확인. 키를 바꿨다면 `firebase functions:secrets:set ANTHROPIC_API_KEY` 후 재배포 |
+| `Gemini API quota exceeded` | 예비 AI(Gemini) 한도 초과 — Claude 도 실패했다는 뜻 | Claude 쪽 원인부터 확인, 그다음 Google Cloud Console → API 할당량 |
 | `messaging/registration-token-not-registered` | FCM 토큰 만료 | 자동 삭제됨 (조치 불필요, `functions/src/utils/sendNotification.ts`) |
 | `GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다` | `functions/.env`의 `GMAIL_USER` 누락 또는 호출 함수의 `secrets: [GMAIL_APP_PASSWORD]` 미선언 | `functions/src/utils/secretParams.ts` 주석 참고 → 수정 후 `firebase deploy --only functions` |
 
@@ -250,7 +251,7 @@ gcloud storage buckets add-iam-policy-binding gs://$PROJECT.firebasestorage.app 
 
 | 키 | 위치 | 갱신 방법 |
 |----|------|----------|
-| `GEMINI_API_KEY` `TOSS_SECRET_KEY` `GMAIL_APP_PASSWORD` `ALIMTALK_PROXY_TOKEN` | Secret Manager | `firebase functions:secrets:set <키>` → `firebase deploy --only functions` (**`functions/.env`에 같은 키가 남아 있으면 배포가 400으로 실패**) |
+| `ANTHROPIC_API_KEY` `GEMINI_API_KEY` `TOSS_SECRET_KEY` `GMAIL_APP_PASSWORD` `ALIMTALK_PROXY_TOKEN` | Secret Manager | `firebase functions:secrets:set <키>` → `firebase deploy --only functions` (**`functions/.env`에 같은 키가 남아 있으면 배포가 400으로 실패**) |
 | `GMAIL_USER` `ALIMTALK_PROXY_URL` `NEW_ORG_ALERT_EMAIL` `HOLIDAY_API_KEY` `DISCORD_WEBHOOK_URL` `SENTRY_DSN_FUNCTIONS` | 로컬 `functions/.env` + **GitHub `ENV_FILE` 시크릿**(프로덕션 정본) | 아래 절차 참고. 로컬 파일만 고치면 폴백 CLI 배포에만 반영된다 |
 | `VITE_SENTRY_DSN` 등 `VITE_*` | **GitHub `ENV_FILE` 시크릿**(정본) + 로컬 `.env` | 아래 절차 참고 |
 

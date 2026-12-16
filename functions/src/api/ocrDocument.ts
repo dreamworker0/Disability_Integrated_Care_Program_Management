@@ -1,13 +1,11 @@
 /**
- * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
+ * ocrDocument — 비영리 증빙 서류 OCR (Claude, 실패 시 Gemini — utils/aiText.ts)
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
-
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 
 /** 함수 전체 하루 판독 상한 — superAdmin 의 수동 재분석만 쓰므로 정상 운영에서는 닿지 않는다. */
 export const OCR_DOCUMENT_DAILY_MAX = 100;
@@ -56,7 +54,7 @@ export const ocrDocument = onCall(
         enforceAppCheck: true,
         minInstances: 0, // 상시 워밍 512MiB 인스턴스가 Cloud Run 비용 1위였음(2026-06-27 제거). 재도입 금지.
         concurrency: 5,
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     async (request) => {
         if (!request.auth) {
@@ -111,7 +109,7 @@ export const ocrDocument = onCall(
                 fileMimeType = downloaded.mimeType;
             }
 
-            const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());
+            const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, aiKeys());
 
             return result;
         } catch (error: unknown) {

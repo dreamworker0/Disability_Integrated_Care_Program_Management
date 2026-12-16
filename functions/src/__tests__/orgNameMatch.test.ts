@@ -6,11 +6,9 @@
  * 최소 길이·길이 비율을 만족할 때만 인정한다.
  */
 jest.mock("firebase-admin/storage", () => ({ getStorage: jest.fn() }));
-const mockGenerateContent = jest.fn();
-jest.mock("@google/genai", () => ({
-    GoogleGenAI: class {
-        models = { generateContent: (...a: unknown[]) => mockGenerateContent(...a) };
-    },
+const mockGenerateAiText = jest.fn();
+jest.mock("../utils/aiText", () => ({
+    generateAiText: (...a: unknown[]) => mockGenerateAiText(...a),
 }));
 
 import {
@@ -70,7 +68,8 @@ describe("isOrgNameMatch", () => {
 
 describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", () => {
     async function analyzeWith(extractedName: string, orgName: string) {
-        mockGenerateContent.mockResolvedValue({
+        mockGenerateAiText.mockResolvedValue({
+            provider: "claude",
             text: JSON.stringify({
                 documentType: "고유번호증",
                 documentCategory: "고유번호증",
@@ -82,7 +81,7 @@ describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", ()
             }),
         });
         jest.spyOn(console, "log").mockImplementation(() => undefined);
-        return analyzeOrgDocument("BASE64", "image/jpeg", orgName, "key");
+        return analyzeOrgDocument("BASE64", "image/jpeg", orgName, { anthropic: "a", gemini: "g" });
     }
 
     afterEach(() => jest.restoreAllMocks());
@@ -97,5 +96,15 @@ describe("analyzeOrgDocument — nameMatch 가 isOrgNameMatch 를 따른다", ()
         const r = await analyzeWith("사회복지법인 행복복지관", "행복복지관");
         expect(r.nameMatch).toBe(true);
         expect(r.aiVerified).toBe(true);
+    });
+
+    it("자동 승인을 가르는 판독이라 정확도 등급(quality)으로 서류와 키를 넘긴다", async () => {
+        await analyzeWith("행복복지관", "행복복지관");
+        expect(mockGenerateAiText).toHaveBeenCalledWith(expect.objectContaining({
+            tier: "quality",
+            keys: { anthropic: "a", gemini: "g" },
+            parts: expect.arrayContaining([{ inlineData: { mimeType: "image/jpeg", data: "BASE64" } }]),
+            geminiConfig: { responseMimeType: "application/json" },
+        }));
     });
 });

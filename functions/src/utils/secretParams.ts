@@ -9,6 +9,8 @@
  * 배포 전 필수 (미등록 시 deploy --only functions 가 실패):
  *   firebase functions:secrets:set GMAIL_APP_PASSWORD
  *   firebase functions:secrets:set ALIMTALK_PROXY_TOKEN
+ *   firebase functions:secrets:set ANTHROPIC_API_KEY
+ *   firebase functions:secrets:set GEMINI_API_KEY
  * 등록 후 functions/.env 의 같은 키는 제거할 것 — 남아 있으면 Secret Manager
  * 바인딩과 충돌해 해당 함수 배포가 400으로 실패한다(2026-06-10 TOSS/GEMINI 전환 때 확인).
  *
@@ -18,7 +20,16 @@ import { defineSecret } from "firebase-functions/params";
 
 export const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 export const ALIMTALK_PROXY_TOKEN = defineSecret("ALIMTALK_PROXY_TOKEN");
-// OCR/AI 용 Gemini 키. ocrDocument·askAI 는 각 모듈에서 로컬 defineSecret 하지만,
-// autoApproveOrgApplication 트리거처럼 여러 헬퍼를 함께 쓰는 함수는 여기서 공유 선언한다.
-// (동일 시크릿을 여러 번 defineSecret 해도 동일 Secret Manager 자원을 가리켜 안전)
+// AI 키 두 개 — 앱의 AI 기능(AI에게 묻기·피드백 답변 초안·기관 서류 OCR)은 Claude 를 먼저 부르고
+// 실패하면 Gemini 로 대신 처리한다(utils/aiText.ts). 그래서 AI 를 부르는 함수는 **둘 다** 선언한다.
+// 둘 중 하나라도 Secret Manager 에 없으면 그 함수들의 배포가 실패한다.
+export const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+
+/** AI 를 부르는 함수의 `secrets` 옵션에 펼쳐 넣는다. */
+export const AI_SECRETS = [ANTHROPIC_API_KEY, GEMINI_API_KEY];
+
+/** 런타임에 두 키 값을 꺼낸다 — 핸들러 안에서만 부를 것(배포 시점에는 값이 없다). */
+export function aiKeys(): { anthropic: string; gemini: string } {
+    return { anthropic: ANTHROPIC_API_KEY.value(), gemini: GEMINI_API_KEY.value() };
+}
