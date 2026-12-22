@@ -114,7 +114,7 @@ if [ "$CHANGED" = "ALL" ] || [ -n "$(matches '^(firestore\.rules$|storage\.rules
   else
     RULES_MISSING=""
     command -v java >/dev/null 2>&1 || RULES_MISSING="$RULES_MISSING
-   - Java 21 (에뮬레이터 실행에 필요 — 설치 후 PATH 에 java 가 잡혀야 한다)"
+   - Java 25 이상 (에뮬레이터 실행에 필요 — 설치 후 PATH 에 java 가 잡혀야 한다)"
     [ -e node_modules/.bin/firebase ] || RULES_MISSING="$RULES_MISSING
    - node_modules 의 firebase-tools (devDependency — npm ci 로 설치)"
     if [ -n "$RULES_MISSING" ]; then
