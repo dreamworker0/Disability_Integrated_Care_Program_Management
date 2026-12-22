@@ -17,7 +17,7 @@ Firebase 배포(Hosting, Functions, Firestore Rules)가 실패했을 때의 진�
 
 ```bash
 npx firebase-tools deploy --only hosting --project disability-integrated-care --debug
-npx firebase-tools functions:log --limit 20
+npx firebase-tools functions:log --lines 20
 ```
 
 ### ⚠️ 로컬 폴백 배포는 deploy.yml의 안전망 3개가 없다
@@ -179,7 +179,7 @@ firebase projects:list
 firebase use --add
 
 # Functions 로그 확인 (배포 직후 에러)
-firebase functions:log --limit 20
+firebase functions:log --lines 20
 
 # 현재 배포된 규칙 확인
 firebase firestore:rules:list

@@ -63,12 +63,9 @@ export SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 # ⚠️ 이 프로젝트는 계정이 둘 얽혀 있다. 배포 때 ActAs 를 요구한 것은 App Engine 기본 SA 였고(2026-08-08),
 #    함수 37개가 실제로 실행되는 신분은 Compute 기본 SA 다(2026-12-22 실측).
 #    serviceAccountUser 는 둘 다에 유지하고, 런타임 권한 문제는 Compute 쪽을 본다.
-export RUNTIME_SA="${PROJECT_ID}@appspot.gserviceaccount.com"
-
-# Compute 기본 SA 는 아래 형태다. 어느 쪽인지는 **추측하지 말고**
-# 3.4 의 방법으로 확인한다.
-# export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-# export RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+export RUNTIME_SA_APPENGINE="${PROJECT_ID}@appspot.gserviceaccount.com"
+export RUNTIME_SA_COMPUTE="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 ```
 
 ### 3.2 계정 생성
@@ -119,14 +116,14 @@ done
 | `artifactregistry.admin` | 2세대 빌드 이미지 저장. **첫 배포 때 저장소를 새로 만들어야 하므로** `writer` 로는 부족할 수 있다 |
 | `cloudbuild.builds.editor` | 2세대는 Cloud Build 로 컨테이너를 빌드한다 |
 | `storage.admin` | 함수 소스가 `gcf-sources-*` 버킷에 업로드된다. 첫 배포 때 버킷 생성이 필요하다 |
-| `secretmanager.admin` | 비밀 4개를 함수에 바인딩할 때 **런타임 SA 에 접근 권한을 부여**해야 한다 |
+| `secretmanager.admin` | 비밀 4개를 함수에 바인딩할 때 **런타임 SA(Compute 기본 SA)에 접근 권한을 부여**해야 한다 |
 | `serviceusage.serviceUsageConsumer` | API 활성화 여부 확인 |
 | `firebase.viewer` | Firebase CLI 가 프로젝트 메타데이터를 읽는다 |
 
 ### 3.4 런타임 SA 에 대한 `serviceAccountUser` — 프로젝트 전체가 아니라 그 계정에만
 
 2세대 함수를 배포할 때 배포 계정은 **런타임 SA 로 함수를 실행하도록 지정**한다. 그래서
-그 SA 에 대한 `iam.serviceAccountUser` 가 필요하다. 프로젝트 수준으로 주면 *모든* 서비스
+그 SA(이 프로젝트는 3.1 의 두 계정)에 대한 `iam.serviceAccountUser` 가 필요하다. 프로젝트 수준으로 주면 *모든* 서비스
 계정을 가장할 수 있게 되므로, **해당 SA 리소스에만** 준다.
 
 > ⚠️ **이 단계를 빼먹으면 3절의 프로젝트 수준 역할을 전부 제대로 줘도 functions 배포만
@@ -145,11 +142,18 @@ done
 >
 > 현재 상태 확인은 이렇게 한다:
 > ```bash
-> gcloud iam service-accounts get-iam-policy "$RUNTIME_SA" --project "$PROJECT_ID"
+> gcloud iam service-accounts get-iam-policy "$RUNTIME_SA_APPENGINE" --project "$PROJECT_ID"
+> gcloud iam service-accounts get-iam-policy "$RUNTIME_SA_COMPUTE" --project "$PROJECT_ID"
 > ```
 
 ```bash
-gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+# 두 계정 모두에 준다
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA_APPENGINE" \
+  --project "$PROJECT_ID" \
+  --member "serviceAccount:${SA_EMAIL}" \
+  --role roles/iam.serviceAccountUser
+
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA_COMPUTE" \
   --project "$PROJECT_ID" \
   --member "serviceAccount:${SA_EMAIL}" \
   --role roles/iam.serviceAccountUser
