@@ -35,7 +35,6 @@ CI 배포(`deploy.yml`)가 자동으로 막아 주는 것들이 로컬 폴백 �
 | Hosting 배포가 400 `"...is the current active version"`으로 exit 1 | firebase-tools의 알려진 **무해** 오류(콘텐츠 무변경·릴리스 재시도 레이스). 릴리스는 이미 라이브 반영됨 — Hosting 콘솔에서 릴리스 시각을 확인하고 성공으로 취급한다. 그 외 400은 진짜 실패. (2026-06-26 커밋 `60f5e25`·`70d6032` 참고) |
 | Functions 배포 400 `"Secret environment variable overlaps non secret environment variable"` | `functions/.env`에서 위 §0-2의 Secret Manager 키를 제거하고 재배포. |
 | 빌드는 성공했는데 라이브가 `auth/invalid-api-key` | `.env`의 Firebase 설정 훼손. 위 §0-1 확인. |
-| PR 프리뷰 채널 409 `"already exists"` | **재활성화 전에는 해당 없음** — `preview.yml`은 Actions UI에서 수동 비활성 상태다(이 비활성은 레포 설정에만 있어 워크플로 파일만 읽어서는 안 보인다). 켜기 전에 [deploy-guard §2](../../rules/deploy-guard.md)를 읽을 것. (과거 해결 이력: 커밋 `73b8ec6`→`9fae896`→`583c557`→`e6b740b`) |
 
 ---
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 > **First, read [AGENTS_SHARED.md](AGENTS_SHARED.md)** — cross-agent shared rules (prohibitions S1–S8, tech stack, data patterns) that apply to both Antigravity and Claude Code.
 > **Then, read [.agent/agents.md](.agent/agents.md)** — the project's agent constitution (D1~D20 prohibitions and conflict-resolution priority). It is the authoritative entry point; this file is a quick orientation that links into it.
-> **Before restoring "missing" code or re-adding a library, check [.agent/rules/do-not-reintroduce.md](.agent/rules/do-not-reintroduce.md)** — things deliberately removed after real incidents (R1~R11).
+> **Before restoring "missing" code or re-adding a library, check [.agent/rules/do-not-reintroduce.md](.agent/rules/do-not-reintroduce.md)** — things deliberately removed after real incidents (R1~R18).
 
 ## Project
 
@@ -88,7 +88,7 @@ Every gate is verified to pass in that environment (2026-08-04): type-check, the
 
 - `ci.yml` runs on every PR and master push and is a superset of the local pre-push gate (adds lint, the coverage thresholds as a real gate, E2E + authed E2E on master push, bundle size).
 - `deploy.yml` then runs on CI success and ships hosting + functions + Firestore rules + indexes, plus Storage rules in a separate step (added 2026-09-26 — before that `storage.rules` was never deployed by CI, and the Rules test suite never exercised it either), with the least-privilege `github-deploy@` service account; it also supports `workflow_dispatch` with a `scope` input (`all`/`hosting`/`functions-rules-indexes`) for narrow manual deploys, gated by a typed project-ID confirmation and a check that the target commit has a green CI run.
-- `preview.yml` is **manually disabled in the Actions UI** — note that this disable lives in repo settings, not in the files, so reading `.github/workflows/*` will not show it and one `Enable workflow` click restores it (it publishes a real, publicly reachable preview channel to the production project on every PR).
+- There is no PR preview workflow: `preview.yml` was removed on 2026-12-22 (it had only been disabled in the Actions UI). Do not re-add one that targets the production project — it publishes a publicly reachable preview channel on every PR.
 - `.github/workflows/*` came from the fork but is now the live deploy path — do not describe it as dormant.
 - Local `firebase deploy` still works and remains the fallback. Cloud-migration plan for enabling Actions: `docs/decisions/0006-cloud-migration-deploy-leg.md`.
 
@@ -97,7 +97,7 @@ Operational procedures live in `OPERATIONS.md` §0 (how a deploy goes out, how t
 ### Deploy traps worth carrying forward
 
 - gate's old `git diff HEAD^ HEAD` change-filter silently skipped the deploy after a **rebase** merge (green run, nothing shipped — the filter was removed).
-- The runtime service account here is the **App Engine** default (`{project}@appspot`), whose `iam.serviceAccountUser` binding is invisible on the project IAM page, so a project-IAM review cannot substitute for actually attempting a deploy.
+- The functions run as the **Compute Engine** default service account (`{number}-compute@developer`, all 37 functions as measured on 2026-12-22), but the 2026-08-08 deploy failed asking for `iam.serviceAccounts.ActAs` on the **App Engine** default (`{project}@appspot`). Look at the Compute account for runtime permission problems and keep the deploy account's `iam.serviceAccountUser` binding on both. That binding is invisible on the project IAM page, so a project-IAM review cannot substitute for actually attempting a deploy.
 - `upstream` (the weekly-activity repo this was forked from) and `after-school` both have push deliberately disabled (`DISABLED_PUSH_TO_...`).
 - The rollback rule that matters: **a local CLI rollback is temporary**, because `master` is what CI/CD deploys from — the next `master` push re-ships the bad code, so mitigate immediately (Console/CLI) and then revert `master` to make it stick. Local `npm run build` + `npx firebase-tools deploy --only hosting,firestore:indexes --project disability-integrated-care` (and `--only functions`) still works as the emergency fallback (see `.agent/rules/deploy-guard.md`).
 

@@ -157,7 +157,7 @@ useEffect(() => {
 - 잘못된 `aria-*` 속성명·값, 이미지 `alt` 누락, 무효한 anchor 등
 
 **에러로 켠 것** (2026-09 a11y 기본 정비):
-- `jsx-a11y/label-has-associated-control` — `assert: 'either'`(htmlFor 또는 감싸기), 커스텀 컨트롤 `SearchableSelect`·`SearchableOrgSelect` 인정.
+- `jsx-a11y/label-has-associated-control` — `assert: 'either'`(htmlFor 또는 감싸기), 커스텀 컨트롤 `SearchableOrgSelect` 인정.
   id 는 `useId()` 로 만든다. 여러 컨트롤을 묶는 제목은 `<label>` 대신 `<p>`/`<span>` + `role="group"` 을 쓴다.
 - `jsx-a11y/interactive-supports-focus`
 - `jsx-a11y/click-events-have-key-events` — 클릭 가능한 요소의 키보드 핸들러 누락 (2026-10 warn → error)

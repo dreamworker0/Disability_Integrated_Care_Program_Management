@@ -34,7 +34,6 @@
         "@types/nodemailer": "^8.0.2",
         "firebase-functions-test": "^3.1.0",
         "jest": "^30.5.2",
-        "rollup-plugin-visualizer": "^7.3.0",
         "ts-jest": "^29.4.15",
         "typescript": "^6.0.3"
     },

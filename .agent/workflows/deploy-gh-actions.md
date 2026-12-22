@@ -42,9 +42,8 @@ Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
 
 ## 주의
 
-- `preview.yml`은 **Actions UI에서 수동 비활성** 상태다 — 이 비활성은 레포 설정에만 있어
-  워크플로 파일만 읽어서는 알 수 없고, `Enable workflow` 한 번이면 되살아난다. 켜면 PR마다
-  프로덕션 프로젝트에 인증 없이 접근 가능한 공개 프리뷰 URL이 생긴다(2026-08-08 실증).
+- PR 미리보기 워크플로(`preview.yml`)는 2026-12-22 에 지웠다. 켜면 PR 마다 프로덕션 프로젝트에
+  인증 없이 접근 가능한 공개 URL 이 생기므로 다시 만들지 않는다.
 - 로컬 CLI 배포는 폴백으로 남는다 → [/deploy](deploy.md). **로컬 배포는 일시적이다** —
   master가 CI/CD의 정본이라 다음 master 배포가 덮어쓴다. 롤백도 같다: 로컬 롤백 후
   master를 revert해야 확정된다(ROLLBACK.md).

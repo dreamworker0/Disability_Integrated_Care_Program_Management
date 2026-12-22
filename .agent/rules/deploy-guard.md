@@ -27,10 +27,8 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 - **좁은 수동 배포**가 필요하면 Actions → `Deploy — 프로덕션 배포` → `Run workflow`:
   `confirm`에 프로젝트 ID를 그대로 타이핑하고, `scope`로 `hosting` / `functions-rules-indexes`
   중 하나를 고른다. 수동 경로는 대상 커밋의 **CI 성공까지 확인**하므로 우회 수단이 아니다.
-- `preview.yml`은 **Actions UI에서 수동 비활성**(`Disabled`)이다. ⚠️ 이 비활성은 리포 설정에만
-  있고 파일에는 없다 — 워크플로 파일만 읽어서는 알 수 없고 `Enable workflow` 한 번이면
-  되살아난다. 켜면 PR마다 프로덕션 프로젝트에 **인증 없이 접근 가능한 공개 프리뷰 URL**이
-  생긴다(2026-08-08에 1회 실증).
+- PR 미리보기 워크플로(`preview.yml`)는 2026-12-22 에 지웠다. 켜면 PR마다 프로덕션 프로젝트에
+  **인증 없이 접근 가능한 공개 프리뷰 URL**이 생기므로 다시 만들지 않는다.
 
 ### 배포가 조용히 빠지는 함정 (2026-08-08 실측)
 
@@ -41,16 +39,9 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 - **워크플로가 초록이라고 배포된 것이 아니다.** 잡이 skip돼도 실행은 success로 끝난다.
   배포 여부는 `deploy` 잡의 **스텝 단위 결론**으로 확인한다(15초짜리 초록은 배포가 아니다).
 - `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
-- `.github/workflows/*`는 포크에서 물려받았지만 이 용도에 맞게 만들어져 있다(ADR-0006 분석).
-  **임의로 Actions를 켜지 말 것** — 켜는 것은 ADR-0006의 단계별 절차를 따라야 하고,
-  Phase 0(최소권한 배포 서비스 계정·시크릿·환경 등록)은 리포/GCP 관리 권한이 있는 **사람만**
-  할 수 있다.
-  - 다만 예전에 여기 적혀 있던 "시크릿이 없어 `ci.yml`이 실패한다"는 **사실이 아니다**
-    (2026-08-08 실측: 빈 `ENV_FILE`로도 빌드 `exit 0` — prebuild 가드가 추적된 SW 파일을
-    보존하고 경고만 남긴다). 시크릿 없이 켜면 실제로 빨개지는 것은 `preview.yml`이다
-    (`vars.FIREBASE_PROJECT_ID` 미설정 → 매 PR 실패 체크).
+- `.github/workflows/*`는 포크에서 물려받았지만 지금은 실제 배포 경로다(ADR-0006).
   - `deploy.yml`의 `workflow_dispatch`는 Phase 3-a에서 세 겹으로 제한됐고(확인 입력 ·
-    대상 커밋 CI 성공 확인 · `production-manual` 환경 승인), 배포 잡은 `firebase deploy` 전에
+    대상 커밋 CI 성공 확인 · `production-manual` 환경 — 단, 2026-12-22 현재 승인자가 등록돼 있지 않아 이 겹은 꺼져 있다), 배포 잡은 `firebase deploy` 전에
     `validate:deploy-env`를 돌리므로 시크릿 없는 실행은 배포 이전에 중단된다.
 
 ### 배포 명령
@@ -83,7 +74,7 @@ PREPUSH_FULL=1 sh .husky/pre-push     # 타입검사·빌드·audit·단위·fun
 Step 1: npm run type-check              # 프론트 (tsconfig가 functions를 제외한다)
 Step 2: npm run lint
 Step 3: npm run build
-Step 4: npm test                        # 65파일·609테스트 — 파일 수가 줄면 워커 기동 실패다
+Step 4: npm test                        # 게이트는 test:verified 로 누락된 테스트 파일까지 잡는다
 Step 5: (Functions 포함 시) cd functions && npx tsc --noEmit && npm test
 Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 핵심 자동 검증 (ci.yml에서도 돈다)
 ```
@@ -92,8 +83,7 @@ Step 6: (Rules 변경 시) npm run test:rules:ci   # 다기관 격리의 핵심 
 > 어느 단계라도 실패하면 수정 후 재검증한다.
 > `npm run audit`은 **운영 의존성의 Critical·High 를 차단**한다(exit 1). 개발 전용은 경고다.
 > 도달 불가능함을 확인한 예외는 `scripts/security-audit.ts`의 `ALLOWLIST`에 근거·검토일과 함께 넣는다.
-> Step 4는 통과 여부와 함께 **파일 수가 65인지** 본다. 줄었다면 회귀가 아니라 vitest 워커 기동
-> 실패이므로 `maxWorkers`를 낮춘다 — [pre-commit 룰](pre-commit.md) 참고.
+> Step 4에서 실행된 파일이 빠졌는지 확인하려면 `npm run test:verified` 를 쓴다 — [pre-commit 룰](pre-commit.md) 참고.
 
 ---
 

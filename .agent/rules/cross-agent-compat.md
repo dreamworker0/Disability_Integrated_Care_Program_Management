@@ -14,8 +14,8 @@ description: Antigravity와 Claude Code 양쪽에서 작업할 때의 호환성 
 ```
 1. AGENTS_SHARED.md      ← 양쪽 공통 (SSoT)
 2. AI_RULES.md            ← 안전 규칙 (SSoT)
-3. .agent/agents.md       ← Antigravity 전용 헌법
-4. CLAUDE.md              ← Claude Code 전용 가이드
+3. .agent/agents.md       ← 공통 행동 헌법
+4. CLAUDE.md              ← Claude Code 진입 안내
 5. .agent/rules/*         ← 상세 규칙
 6. .agent/skills/*        ← 패턴 가이드
 ```

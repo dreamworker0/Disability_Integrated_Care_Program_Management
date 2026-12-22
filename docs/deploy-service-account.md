@@ -60,10 +60,12 @@ export SA_NAME=github-deploy
 export SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 
 # 런타임 SA(함수가 실제로 실행될 때의 신분)
-# ⚠️ 이 프로젝트는 App Engine 기본 SA 다 — Compute 기본 SA 가 아니다(2026-08-08 실측).
+# ⚠️ 이 프로젝트는 계정이 둘 얽혀 있다. 배포 때 ActAs 를 요구한 것은 App Engine 기본 SA 였고(2026-08-08),
+#    함수 37개가 실제로 실행되는 신분은 Compute 기본 SA 다(2026-12-22 실측).
+#    serviceAccountUser 는 둘 다에 유지하고, 런타임 권한 문제는 Compute 쪽을 본다.
 export RUNTIME_SA="${PROJECT_ID}@appspot.gserviceaccount.com"
 
-# 참고: Compute 기본 SA 를 쓰는 프로젝트라면 아래 형태다. 어느 쪽인지는 **추측하지 말고**
+# Compute 기본 SA 는 아래 형태다. 어느 쪽인지는 **추측하지 말고**
 # 3.4 의 방법으로 확인한다.
 # export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 # export RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"

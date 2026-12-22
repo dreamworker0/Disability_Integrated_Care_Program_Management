@@ -43,5 +43,5 @@ npx lint-staged
 
 ## 주의사항
 
-- 속도를 위해 **빌드는 훅에서 실행하지 않는다** — 전체 검증은 `/ci-check` 또는 `/quality` 사용
+- 속도를 위해 **빌드는 훅에서 실행하지 않는다** — 전체 검증은 `/ci-check` 사용
 - 훅 파일을 수정하면 이 문서와 [pre-commit 룰](../rules/pre-commit.md)도 함께 갱신할 것
