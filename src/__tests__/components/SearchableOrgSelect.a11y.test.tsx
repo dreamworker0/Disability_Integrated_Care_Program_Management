@@ -1,92 +1,9 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import SearchableSelect from '../../components/common/SearchableSelect';
 import SearchableOrgSelect from '../../components/common/SearchableOrgSelect';
 
 /** combobox 패턴 회귀 테스트 — 예전에는 id·aria-label prop 이 없어 label 을 연결할 수 없었고 role·aria 상태도 없었다 */
-
-const options = [
-    { value: 'a', label: '가나다' },
-    { value: 'b', label: '라마바' },
-];
-
-function ControlledSelect({ onChange }: { onChange?: (v: string) => void }) {
-    const [value, setValue] = useState('');
-    return (
-        <>
-            <label htmlFor="beneficiary-select">이용자</label>
-            <SearchableSelect
-                id="beneficiary-select"
-                options={options}
-                value={value}
-                onChange={(v) => { setValue(v); onChange?.(v); }}
-            />
-        </>
-    );
-}
-
-describe('SearchableSelect', () => {
-    it('label 로 이름이 연결된 combobox 다', () => {
-        render(<ControlledSelect />);
-        const combo = screen.getByRole('combobox', { name: '이용자' });
-        expect(combo).toHaveAttribute('aria-expanded', 'false');
-        expect(combo).toHaveAttribute('aria-autocomplete', 'list');
-    });
-
-    it('aria-label·aria-labelledby 도 받는다', () => {
-        const { rerender } = render(<SearchableSelect options={options} value="" onChange={() => {}} aria-label="프로그램" />);
-        expect(screen.getByRole('combobox', { name: '프로그램' })).toBeInTheDocument();
-        rerender(
-            <>
-                <span id="ext-label">담당자</span>
-                <SearchableSelect options={options} value="" onChange={() => {}} aria-labelledby="ext-label" />
-            </>,
-        );
-        expect(screen.getByRole('combobox', { name: '담당자' })).toBeInTheDocument();
-    });
-
-    it('방향키로 강조를 옮기면 aria-activedescendant 가 따라가고 Enter 로 선택한다(포커스는 입력에 남음)', () => {
-        const onChange = vi.fn();
-        render(<ControlledSelect onChange={onChange} />);
-        const combo = screen.getByRole('combobox', { name: '이용자' });
-        act(() => combo.focus());
-        expect(combo).toHaveAttribute('aria-expanded', 'true');
-        const listbox = screen.getByRole('listbox');
-        expect(combo).toHaveAttribute('aria-controls', listbox.id);
-
-        fireEvent.keyDown(combo, { key: 'ArrowDown' }); // 0: 선택 안 함
-        fireEvent.keyDown(combo, { key: 'ArrowDown' }); // 1: 가나다
-        const active = document.getElementById(combo.getAttribute('aria-activedescendant') ?? '');
-        expect(active).toHaveAttribute('role', 'option');
-        expect(active).toHaveTextContent('가나다');
-
-        fireEvent.keyDown(combo, { key: 'Enter' });
-        expect(onChange).toHaveBeenCalledWith('a');
-        expect(combo).toHaveAttribute('aria-expanded', 'false');
-        expect(document.activeElement).toBe(combo);
-        expect(combo).toHaveValue('가나다');
-    });
-
-    it('Esc 는 목록만 닫고 포커스를 입력에 둔다', () => {
-        render(<ControlledSelect />);
-        const combo = screen.getByRole('combobox', { name: '이용자' });
-        act(() => combo.focus());
-        const notCanceled = fireEvent.keyDown(combo, { key: 'Escape' });
-        expect(notCanceled).toBe(false);
-        expect(combo).toHaveAttribute('aria-expanded', 'false');
-        expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
-        expect(document.activeElement).toBe(combo);
-    });
-
-    it('항목은 option 이고 선택 상태를 aria-selected 로 알린다', () => {
-        render(<SearchableSelect options={options} value="b" onChange={() => {}} aria-label="프로그램" />);
-        const combo = screen.getByRole('combobox');
-        act(() => combo.focus());
-        expect(screen.getByRole('option', { name: '라마바' })).toHaveAttribute('aria-selected', 'true');
-        expect(screen.getByRole('option', { name: '가나다' })).toHaveAttribute('aria-selected', 'false');
-    });
-});
 
 describe('SearchableOrgSelect', () => {
     const orgs = [

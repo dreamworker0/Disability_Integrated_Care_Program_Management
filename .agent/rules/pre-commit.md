@@ -52,7 +52,7 @@
 | `src/` `tests/` `vitest.config` `tsconfig.test.json` `package*.json` | `npm run type-check:tests` — 테스트 코드 타입 검사(수초) |
 | `src/` `public/` `scripts/` `index.html` `package*.json` `vite.config` `tsconfig` | `npm run build` + `npm run audit` |
 | `src/` `tests/`(rules 제외) `scripts/` `vitest.config` `package*.json` | `npm run test:verified` — 전체 단위 테스트 + 수집된 파일이 전부 실행됐는지 확인(누락 시 실패) |
-| `functions/` | `cd functions && npx tsc --noEmit` + `npm test` — 11스위트·69테스트 |
+| `functions/` | `cd functions && npx tsc --noEmit` + `npm test` |
 | `e2e/` | `npm run type-check:e2e` — E2E 실행은 너무 느려 제외, 타입만 검사(수초) |
 | `scripts/` | `npm run type-check:scripts` — 관리 스크립트는 자동 실행이 불가능하니 타입이 유일한 방어선이다 |
 | `firestore.rules` `storage.rules` `tests/firestore-rules/` | `npm run test:rules:ci` — 에뮬레이터 포함 약 90초. Java·`node_modules/.bin/firebase`가 없으면 원인을 출력하고 실패한다. 이 단계만 건너뛰려면 `PREPUSH_SKIP_RULES=1 git push` (`--no-verify` 금지 — 다른 게이트까지 전부 건너뛴다) |
@@ -97,7 +97,7 @@
 | Build | ❌ (속도 위해 생략) | ✅ 전체 빌드 |
 | Push | ❌ | ✅ |
 
-## 3. 설치 상태
+## 4. 설치 상태
 
 - **Husky**: `.husky/pre-commit` 파일로 관리 (`npm run prepare`로 재설치)
 - **lint-staged**: `package.json`의 `lint-staged` 설정으로 관리

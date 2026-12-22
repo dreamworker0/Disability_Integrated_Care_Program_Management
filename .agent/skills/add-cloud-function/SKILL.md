@@ -242,5 +242,5 @@ cd functions && npm run build
 firebase deploy --only functions
 
 # 로그 확인 (/logs 워크플로우 사용)
-firebase functions:log --limit 50
+firebase functions:log --lines 50
 ```

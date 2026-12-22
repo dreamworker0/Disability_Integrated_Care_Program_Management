@@ -41,7 +41,6 @@ ls src/components/common/
 - **`useDialogA11y`** (`src/hooks/useDialogA11y.ts`) — ModalShell 을 못 쓰는 모달(풀스크린 미리보기 등)은
   카드에 `ref` + `role="dialog"` + `aria-modal="true"` + `aria-labelledby` + `tabIndex={-1}` 를 달고 이 훅을 직접 쓴다.
 - **`ConfirmModal`** — 직접 렌더링하지 말고 `useConfirm()` 훅을 경유한다.
-- **`SearchableSelect`** — 검색 가능한 셀렉트. 긴 목록(이용자·프로그램 등) 선택 UI에 재사용.
 - **`ErrorBoundary`** — React 에러 경계. 페이지급 컴포넌트는 이것으로 감싼다.
 
 ### 3. 파일 생성

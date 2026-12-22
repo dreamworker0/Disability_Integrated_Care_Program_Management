@@ -16,8 +16,6 @@ description: 새 알림 유형을 추가하거나 알림 기능(앱 내 알림 +
 
 > ⚠️ 운영자(슈퍼관리자) 대상 알림은 별개 경로다 — 이메일/디스코드(`functions/src/utils/notifyNewApplication.ts`, `functions/src/utils/discord.ts`)를 쓰고, 카카오 알림톡은 [add-alimtalk-template](../add-alimtalk-template/SKILL.md)를 따른다. 이 스킬은 **앱 사용자 대상 인앱+푸시**만 다룬다.
 
-> 참고: 과거 `_archive/implement-fcm-push` 스킬의 유효 내용(onMessage 클린업, 만료 토큰 삭제, SW scope)은 이 문서에 흡수됐다. 아카이브 문서를 다시 참조하지 말 것.
-
 ---
 
 ## 1. 새 알림 유형 추가 — 엔드투엔드 절차

@@ -107,7 +107,7 @@ export default defineConfig([globalIgnores([
     'jsx-a11y/label-has-associated-control': ['error', {
       assert: 'either',
       depth: 3,
-      controlComponents: ['SearchableSelect', 'SearchableOrgSelect'],
+      controlComponents: ['SearchableOrgSelect'],
     }],
     'jsx-a11y/no-autofocus': 'off',
     'jsx-a11y/aria-role': 'off',

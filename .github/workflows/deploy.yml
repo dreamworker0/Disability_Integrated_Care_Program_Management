@@ -52,9 +52,7 @@ permissions:
   contents: read
 
 jobs:
-  # CI 성공 판정 + 배포할 변경이 있는지 검사.
-  # workflow_run 트리거에는 paths-ignore가 없어 워크플로/문서만 바뀐 푸시도 이벤트가
-  # 오므로, 여기서 diff로 걸러 기존 paths-ignore('.github/**', '**.md') 의미를 유지한다.
+  # CI 성공 판정. CI 를 통과한 master 푸시는 변경 파일로 거르지 않고 모두 배포한다(아래 guard 스텝 주석).
   gate:
     # ⛔ 배포는 **항상 GitHub 호스티드**에서 돈다(2026-10-18, 주간활동 deploy.yml 과 같은 결정).
     # 이 PC 의 WSL 러너는 PR CI 와 같은 상주 러너라, PR·외부 패키지 코드가 남긴 흔적이 다음 배포 잡이
@@ -62,17 +60,6 @@ jobs:
     # 읽을 수 있다(2026-10-18 부하 점검 보고). 호스티드는 잡마다 새 VM 이라 이 경로가 없다.
     # 비용: 월 약 270분(같은 보고). 변수로 조용히 셀프호스티드에 되돌아가는 스위치는 두지 않는다.
     # 2026-12-06 리포 공개와 함께 WSL 러너 자체와 리포 변수 DEPLOY_RUNNER 도 지웠다(do-not-reintroduce R18).
-    # 아래는 셀프호스티드로 운영하던 시절(2026-09-24~10-18)의 기록이다 — trap EXIT 정리는 호스티드에서도 무해해 그대로 둔다.
-    #
-    # (옛) 러너 전환 스위치 — ci.yml 의 CI_RUNNER 와 같은 방식이되 배포는 따로 끊는다.
-    # 리포 변수 DEPLOY_RUNNER=self-hosted 면 WSL 러너, 지우면 즉시 ubuntu-latest 로 돌아간다.
-    # 셀프호스티드로 옮기며(2026-09-24) 막았던 이유를 이렇게 풀었다:
-    #  (1) 배포 스텝이 운영 서비스 계정 JSON 을 mktemp 로 러너 디스크에 쓴다. 호스티드는
-    #      VM 째 폐기되지만 로컬 러너는 남으므로, 모든 스텝이 trap EXIT 로 지운다
-    #      (끝의 rm -f 는 실패 경로에서 돌지 않았다).
-    #  (2) 아래 `gh api` 가드 — gh 는 ubuntu-latest 에만 기본 설치돼 있어 WSL 러너에
-    #      apt 로 설치했다. 러너를 새로 만들면 gh 부터 깔 것.
-    # 남는 대가: PC 가 꺼져 있으면 배포가 큐에 쌓여 무한정 늦어진다. 급하면 변수를 지운다.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
@@ -193,10 +180,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          # 셀프호스티드(DEPLOY_RUNNER)에서는 $HOME 이 잡 사이에 유지돼 ~/.npm 이 이미
-          # 따뜻하다. 그런데 이 액션은 잡이 끝날 때마다 캐시를 GitHub 로 업로드해
-          # 러너를 붙잡는다 — 받아 올 이유가 없는 것을 올려 보내는 셈이다. 그래서 뺐다.
-          # 계속 호스티드인 lighthouse.yml 은 cache: npm 을 그대로 둔다.
 
       - name: Install dependencies
         run: npm ci
@@ -304,14 +287,10 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          # 키 파일은 trap 으로 지운다 — 끝에 rm -f 를 두면 배포가 실패할 때(set -e) 돌지 않아
-          # 셀프호스티드 러너의 /tmp 에 운영 키가 남는다(위 gate 주석 (1)).
+          # 키 파일은 trap 으로 지운다 — 끝에 rm -f 를 두면 배포가 실패할 때(set -e) 돌지 않는다.
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
-          # 셀프호스티드 러너(DEPLOY_RUNNER)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 24 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
-          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          # 빈 파일·잘린 값·JSON 이 아닌 값이면 여기서 멈춘다.
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           set +e
           OUT=$(npx firebase-tools deploy --only hosting --force --project "$FIREBASE_PROJECT_ID" 2>&1)
@@ -337,14 +316,10 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          # 키 파일은 trap 으로 지운다 — 끝에 rm -f 를 두면 배포가 실패할 때(set -e) 돌지 않아
-          # 셀프호스티드 러너의 /tmp 에 운영 키가 남는다(위 gate 주석 (1)).
+          # 키 파일은 trap 으로 지운다 — 끝에 rm -f 를 두면 배포가 실패할 때(set -e) 돌지 않는다.
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
-          # 셀프호스티드 러너(DEPLOY_RUNNER)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 24 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
-          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          # 빈 파일·잘린 값·JSON 이 아닌 값이면 여기서 멈춘다.
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project "$FIREBASE_PROJECT_ID"
 
