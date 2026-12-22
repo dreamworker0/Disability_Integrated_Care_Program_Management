@@ -118,12 +118,12 @@ jobs:
 
       # ── Firestore Rules 테스트 (멀티테넌트 격리의 유일한 자동 검증) ──
       # 이건 코드 변경마다 검증할 가치가 커서 PR 단계에도 유지
-      # firebase-tools 15.x는 Java 21 미만을 지원하지 않는다 (17이면 에뮬레이터 기동 실패)
+      # firebase-tools 16 부터 Java 25 미만을 지원하지 않는다 (21이면 에뮬레이터 기동 실패)
       - name: Setup Java (Firebase emulator)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Cache Firebase emulators
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -251,7 +251,7 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Cache Firebase emulators
         if: steps.paths.outputs.run == 'true'

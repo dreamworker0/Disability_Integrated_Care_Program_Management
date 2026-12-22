@@ -66,7 +66,7 @@ Three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged
 
 A `SessionStart` hook (`.claude/hooks/session-start.sh`, remote-only via `CLAUDE_CODE_REMOTE`) installs root + `functions/` deps (`package-lock` hash stamped in `node_modules`, so it no-ops on a cached container and never mutates the lockfile the way `npm install` would), asserts `core.hooksPath`, and pre-downloads the Firestore emulator JAR. It runs **synchronously** — a slower session start beats an agent running tests against a half-installed tree.
 
-Every gate is verified to pass in that environment (2026-08-04): type-check, the full unit suite, build + audit, the Rules emulator suite, functions tsc + Jest. Java 21 is present, but the global `firebase` CLI is **not** guaranteed — it had vanished from the cloud image by 2026-08-29, which silently disarmed the Rules gate ("command not found", not a test failure). `firebase-tools` is therefore pinned as a root devDependency; `test:rules:ci` resolves it from `node_modules/.bin`, so local, cloud, and CI all run the same pinned CLI.
+Every gate is verified to pass in that environment (2026-08-04): type-check, the full unit suite, build + audit, the Rules emulator suite, functions tsc + Jest. Java 21 was present then, but firebase-tools 16 needs Java 25 or newer to run the emulators (CI uses 25). Also, the global `firebase` CLI is **not** guaranteed — it had vanished from the cloud image by 2026-08-29, which silently disarmed the Rules gate ("command not found", not a test failure). `firebase-tools` is therefore pinned as a root devDependency; `test:rules:ci` resolves it from `node_modules/.bin`, so local, cloud, and CI all run the same pinned CLI.
 
 ### Test-suite and type-check traps
 
