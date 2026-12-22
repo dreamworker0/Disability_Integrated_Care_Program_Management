@@ -41,7 +41,7 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 - `upstream`(포크 원본인 주간활동 레포)·`after-school`은 push가 의도적으로 막혀 있다(`DISABLED_PUSH_TO_...`).
 - `.github/workflows/*`는 포크에서 물려받았지만 지금은 실제 배포 경로다(ADR-0006).
   - `deploy.yml`의 `workflow_dispatch`는 Phase 3-a에서 세 겹으로 제한됐고(확인 입력 ·
-    대상 커밋 CI 성공 확인 · `production-manual` 환경 — 단, 2026-12-22 현재 승인자가 등록돼 있지 않아 이 겹은 꺼져 있다), 배포 잡은 `firebase deploy` 전에
+    대상 커밋 CI 성공 확인 · `production-manual` 환경 승인 — 2026-12-22 승인자 등록), 배포 잡은 `firebase deploy` 전에
     `validate:deploy-env`를 돌리므로 시크릿 없는 실행은 배포 이전에 중단된다.
 
 ### 배포 명령
